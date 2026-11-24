@@ -1,0 +1,327 @@
+# AI 命理分析工具
+
+**选一个入口，直接拿结果**：融合**八字**、**紫微斗数**、**西方占星本命盘**、**塔罗**。
+三条入口——生辰起盘（三盘合参）、星座观象（只要出生月日）、塔罗抽牌（一个问题）——
+用户选完就给结构化盘面 + 有依据的解读 + 可执行建议，**不用打字聊天**。
+
+核心原则是 **计算与解读分离**：历法换算、排盘、抽牌等确定性操作全部由脚本完成，
+LLM 只基于结构化结果做解释，**不自行推算、不修改命盘**。
+
+> **产品形态已两次修正**：
+> ① 2026-11-23 从"8 节静态报告"改为问答；
+> ② 2026-11-24 从问答改为**选择 + 推荐**（用户原话：「不做问答类型的，做选择+推荐类型的」），
+> 并按用户要求**删除旧的问答路径**（状态机、意图分类、槽位抽取、`/api/chat` 及其测试一并下线）。
+> 现行方案见 [`docs/11-M4选择式产品.md`](docs/11-M4选择式产品.md)；
+> 问答期的设计文档 [`docs/09`](docs/09-产品需求方案-问答版.md) / [`docs/10`](docs/10-技术方案-问答版.md)
+> 只作为**历史底账**保留（SSE 契约、段级校验仍沿用），其中对话流程章节已失效。
+
+## 当前进度
+
+| 阶段 | 内容 | 状态 |
+|---|---|---|
+| 阶段一 | 需求方案 | ✅ [`docs/01-需求方案.md`](docs/01-需求方案.md) |
+| 阶段二 | 技术选型与评审 | ✅ [`docs/02-技术选型与评审.md`](docs/02-技术选型与评审.md) |
+| 阶段三 MVP-1 | 八字脚本排盘引擎 + 基准用例 | ✅ 已实现 |
+| 阶段三 MVP-1 | 塔罗抽牌复用 + 统计派生层 | ✅ 已实现 |
+| 阶段三 MVP-2 | 解读层 Prompt + 安全闸门 + 事实校验 + 流式追问 | ✅ 已实现，见 [`docs/03-MVP2-解读层.md`](docs/03-MVP2-解读层.md) |
+| 阶段三 MVP-3 | 紫微斗数排盘（130 例 iztro 金样本字段级对齐）+ 解读接入 | ✅ 已实现，见 [`docs/04-MVP3-紫微斗数.md`](docs/04-MVP3-紫微斗数.md) |
+| 阶段三 MVP-4 | 西方本命盘（pyswisseph + Placidus）+ 解读接入 | ✅ 已实现，见 [`docs/05-西方本命盘.md`](docs/05-西方本命盘.md) |
+| 阶段三 MVP-4b | 融合报告（事实层回填 + 三态交叉洞察 + 白名单校验） | ✅ 已实现，见 [`docs/06-融合报告.md`](docs/06-融合报告.md) |
+| 阶段三 MVP-4c | 紫微流年盘（流年命宫/四化/斗君，120 组金样本字段级对齐） | ✅ 已实现，见 [`docs/07-紫微流年盘.md`](docs/07-紫微流年盘.md) |
+| 阶段三 MVP-4d | S8 巴纳姆根治：锚点特异性判定 + 校准集 + 质量闸门 | ✅ 已实现，见 [`docs/08-S8根治.md`](docs/08-S8根治.md) |
+| 阶段三 MVP-4e | 真实 DeepSeek 端到端联调（6 轮，紫微单模块一次通过） | ✅ 已跑通，见 [`docs/08-S8根治.md`](docs/08-S8根治.md) §5 |
+| 阶段四 M0 | 产品形态纠正：问答优先的产品方案 + 技术方案 | ✅ [`docs/09`](docs/09-产品需求方案-问答版.md) / [`docs/10`](docs/10-技术方案-问答版.md) |
+| 阶段四 M1 | 对话骨架（编排状态机 + SSE + SQLite + Next.js 对话页） | ⛔ 已在 M4 删除（对话路径下线） |
+| 阶段四 M2 | 真模型写手（token 级流式）+ 段级校验 + 失败段重写 + 三档 | 🟡 代码与测试完成，真通道待验（见 [`docs/10`](docs/10-技术方案-问答版.md) §16.3） |
+| 阶段四 M3 | 盘面可视化（紫微 4×4 宫格 / 星盘轮盘）+ 报告导出 + Docker | 🟡 可视化与导出已验；Docker 未验证（本机无 docker） |
+| 阶段四 M4 | 产品改为**选择 + 推荐**：三条入口 + 星座查表 + 命理视觉重做 | 🟡 功能已验，**观感与真模型输出待你确认**，见 [`docs/11`](docs/11-M4选择式产品.md) |
+
+测试：**973 passed, 6 skipped**。运行时：**Python 3.11**（`pyswisseph` 无 cp312 wheel，这是硬约束）+ **Node ≥18**（实测 v24）。
+
+### 起服务（两条命令，无需 Docker）
+
+```powershell
+.\scripts\dev-api.ps1     # 后端 → http://127.0.0.1:8000  (OpenAPI: /docs)
+.\scripts\dev-web.ps1     # 前端 → http://127.0.0.1:3000
+```
+
+打开 3000，三张卡片任选一张：**生辰起盘**（年月日时 + 性别 + 城市）、
+**星座观象**（只要出生月日；先给通用解读，再引导补时辰算本命盘）、**塔罗抽牌**（一个问题 + 牌阵）。
+结果页给盘面摘要（可展开看紫微宫格 / 星盘轮盘 / 四柱）、结论 / 依据 / 建议三段，
+以及带时间窗与自检项的建议卡，并可「导出」Markdown 报告。
+
+### 先验通道，再谈输出质量
+
+模型名**跟通道绑定**，写错只会得到 404（实测 `deepseek-chat` 在 aiping 上就是 404「不在支持列表」）。
+所以先跑这条命令，它把通道、模型名、密钥、流式一次核完，并把网关的原话带出来：
+
+```powershell
+$env:DEEPSEEK_API_KEY = "***"                     # 只从你自己的环境读
+$env:DEEPSEEK_BASE_URL = "https://aiping.cn/api/v1"
+$env:DEEPSEEK_MODEL    = "DeepSeek-V3.2"          # aiping 上的可用 id
+.\_tools\python311\python.exe _tools\check_llm.py
+```
+
+### Docker（未验证）
+
+```bash
+docker compose up --build   # 前端 http://127.0.0.1:3000  后端 http://127.0.0.1:8000/docs
+```
+
+> 本机没有 Docker，镜像与 compose 只做了静态审读与 YAML 解析，**没有实际构建过**。
+> 真模型解读需要 `DEEPSEEK_API_KEY`（不设则自动用回放写手）。
+
+M4 的解读内容默认仍是**回放占位**（`ReplayWriter`，`/api/health` 显示 `"writer":"replay"`）。
+设了 `DEEPSEEK_API_KEY` 即切到 `LLMWriter`，走 token 级流式 + 段级校验 + 失败段重写。
+
+```powershell
+# 本地测试（运行时在 _tools/python311，可整目录删除）
+$py = "$PWD\_tools\python311\python.exe"
+& $py -m pytest tests -q
+```
+
+## 目录结构
+
+```
+docs/                     需求方案、选型文档、实现说明
+engine/
+  common/                 历法基础（儒略日/干支/五行/真太阳时）、输入契约、口径声明、异常
+  bazi/                   八字确定性排盘引擎
+  ziwei/                  紫微斗数确定性排盘引擎（安星表 + 安星流程）
+    liunian.py            紫微流年盘（流年命宫/四化/斗君/大限，独立于本命盘）
+  astro/                  西方本命盘引擎
+    backend.py            AstroBackend 协议 + pyswisseph 实现（唯一允许 import swisseph 的文件）
+  tarot/                  塔罗抽牌编排 + 统计派生层
+    vendor/               tarot-skill 的 draw.py（MIT，逐字节原样）
+  zodiac/                 十二星座结构化事实（查表，不是星历；星座通用解读用）
+  orchestrator/           选择式流程：事件、盘面摘要、槽位、answer.stream_answer（唯一一份校验循环）
+    oneshot.py            三条入口的管线（不做意图分类、不追问、危机短路）
+    summary.py            盘面摘要 + 塔罗牌结构映射（card/orientation → 前端可画）
+  llm/                    LLMProvider 协议 + DeepSeek 流式实现（标准库，无额外依赖）
+  reading/                解读层：Prompt 组装、安全闸门、事实校验、编排
+  fusion/                 融合层：口径差异、议题可用性、三态白名单校验、事实层回填
+  chat/                   流式追问会话
+tests/                    基准用例 / 边界用例 / 回归快照 / 红队 / 紫微对齐
+tests/fixtures/           iztro 金样本与紫微定位表（测试期 oracle，不进运行时）
+```
+
+## 快速开始
+
+本项目使用免安装的 CPython 运行时（`_tools/python311/`，不入版本库）。
+**必须是 3.11**：`pyswisseph` 没有 cp312 wheel（详见 `docs/05-西方本命盘.md` §1）。
+若你已有 Python 3.11，把下面的 `python` 换成你自己的解释器即可。
+
+```powershell
+# 安装依赖
+python -m pip install lunar_python pyswisseph
+
+# 跑测试
+python -m pytest tests
+```
+
+## 用法
+
+### 八字排盘
+
+```python
+from engine.bazi.engine import build_bazi_chart
+
+chart = build_bazi_chart({
+    "calendar_type": "solar",
+    "birth": {"year": 1990, "month": 5, "day": 20, "hour": 14, "minute": 30},
+    "gender": "male",
+    "time_precision": "L0",          # L0 精确 / L1 时辰推断 / L2 模糊 / L3 未知
+    "options": {"late_zi_rule": "same_day", "true_solar_time": False},
+    "query_year": 2026,
+})
+print(chart["pillars"]["day"]["ganzhi"])   # 乙酉
+print(chart["ruleset"])                    # 本次排盘的全部口径
+```
+
+信息不足时会抛 `ChartInputError`（附带待追问字段），**不会**用默认值硬排。
+时辰未知（L3）时只出年/月/日三柱，并在 `uncertainty.affected_conclusions` 里列出不可用结论。
+
+### 塔罗抽牌
+
+```python
+from engine.tarot.engine import build_tarot_draw
+
+out = build_tarot_draw({
+    "spread": "three",            # single/three/diamond/moon/horseshoe/celtic
+    "question": "要不要换工作",
+    "seed": 20261123,             # 与 time_factor 一起才能复现
+    "time_factor": "night",
+})
+print(out["draw"]["cards"])
+print(out["analysis"]["major_verdict"])   # 大阿卡纳比例由程序算，不由模型数牌
+```
+
+### 紫微斗数排盘
+
+```python
+from engine.ziwei.engine import build_ziwei_chart
+
+chart = build_ziwei_chart({
+    "calendar_type": "solar",
+    "birth": {"year": 1990, "month": 5, "day": 20, "hour": 14, "minute": 30},
+    "gender": "male",
+    "time_precision": "L0",
+    "options": {"leap_month_rule": "as_next_month"},   # 闰月前半月本月、后半月下月
+})
+print(chart["core"]["soul_branch"])      # 命宫支：戌
+print(chart["core"]["five_elements"])    # 土五局
+for p in chart["palaces"]:
+    stars = [s["name"] for s in p["major_stars"]]
+    print(p["branch"], p["name"], stars, p["decadal"]["range"])
+```
+
+**三条与八字不同的口径**：
+1. 紫微用**农历正月初一**换年，八字用**立春**——所以紫微模块**不输出四柱**，四柱只由八字模块提供，避免同一份报告里出现两个年柱。**流年同理**，见下方。
+2. 晚子时（23:00 后）按**次日**起盘；闰月按"前半月本月、十六起下月"（可用 `leap_month_rule` 改）。
+3. 时辰未知（L3）或模糊（L2）时**拒绝排盘**并说明原因——命宫完全由时辰决定，给"大概的盘"比不给更糟。
+
+### 紫微流年盘
+
+```python
+from datetime import date
+from engine.ziwei.liunian import build_ziwei_liunian
+
+ln = build_ziwei_liunian(ziwei_chart, date(2026, 6, 1))
+print(ln["target"]["year_ganzhi"])   # 流年干支（按农历正月初一换年）
+print(ln["tai_sui"])                 # 流年命宫（太岁宫）
+print(ln["sihua"]["禄"])             # 流年四化 → 星 + 所在宫
+print(ln["age"]["daxian"])           # 虚岁与大限
+print(ln["doujun"])                  # 斗君（只用于定位流月，不参与流年结论）
+
+chart_with_ln = {**ziwei_chart, "liunian": ln}   # 挂上去，单模块解读即可用流年
+```
+
+> ⚠️ **流年也会分家**：八字流年按立春换年、紫微流年按正月初一换年，每年约 12 天两家不同年。
+> 实测 2026-02-10：八字算作丙午，紫微算作乙巳。融合层会自动把这条算成 high 级口径冲突。
+
+### 西方本命盘
+
+```python
+from engine.astro.engine import build_astro_chart
+
+astro = build_astro_chart({
+    "birth": {"year": 1990, "month": 5, "day": 20, "hour": 14, "minute": 30},
+    "gender": "male",
+    "time_precision": "L0",
+    "birthplace": {"name": "北京", "latitude": 39.9, "longitude": 116.4,
+                   "tz_offset_minutes": 480},
+    "options": {"house_system": "placidus"},     # 也可 whole_sign / equal
+})
+print(astro["angles"]["上升"])        # 天秤 1.25°
+for p in astro["planets"]:
+    print(p["name"], p["sign"], p["deg_in_sign"], p["house"], p["retrograde"], p["dignity"])
+```
+
+**三条与八字不同的口径**：
+1. **必须提供经纬度和时区偏移**——没有经纬度就没有上升点，直接报错，不接受"用省会坐标猜一下"。
+2. **不做真太阳时校正**（那是八字的校正项）；用民用时 + 时区换 UTC。
+3. 时辰模糊或未知（L2/L3）时**拒绝排盘**。极圈附近（|lat| ≥ 66°）Placidus 无解，**自动退回整宫制并告警**，不静默降级。
+
+### 解读与追问（需要 `DEEPSEEK_API_KEY`）
+
+环境变量（密钥只从环境读，不落盘、不打日志）：
+
+```powershell
+$env:DEEPSEEK_API_KEY = "***"                             # 必需（只从环境读，不落盘）
+$env:DEEPSEEK_BASE_URL = "https://aiping.cn/api/v1"        # 主通道；官方 https://api.deepseek.com 亦可
+$env:DEEPSEEK_BASE_URL_FALLBACK = "https://api.deepseek.com"  # 备通道（可选）
+$env:DEEPSEEK_MODEL = "DeepSeek-V3.2"                      # 跟通道走！官方通道用 deepseek-chat
+```
+
+主备切换规则是**刻意保守**的：只在"还没吐出任何内容"时切备用，避免把两段不同的输出拼在一起；
+只对网络错误/超时/5xx/429 切，401/403 直接报错（那是配置问题）。切过通道会记在 `provider.channels_tried` 里，不静默降级。
+
+```python
+from engine.llm.base import DeepSeekProvider
+from engine.reading.pipeline import build_reading
+from engine.chat.session import ChatSession
+
+provider = DeepSeekProvider()          # 从环境变量读取密钥，不写死在代码里
+
+outcome = build_reading("bazi", chart, provider)
+print(outcome.text)
+print(outcome.facts["hit_rate"])       # 锚点命中率，必须 100%
+if outcome.degraded:
+    print("已降级为结构化输出：", outcome.attempts)   # 审计留痕
+
+# 紫微斗数 / 西方本命盘：同一套三道闸门
+outcome = build_reading("ziwei", ziwei_chart, provider)
+outcome = build_reading("astro", astro, provider)
+
+session = ChatSession("bazi", chart, provider)
+for event in session.ask("最近适合换工作吗"):
+    if event.type == "delta":
+        print(event.text, end="")
+    elif event.type == "final":
+        print()  # 若 event.corrected 为 True，用它覆盖上面已渲染的内容
+```
+
+四个模块（`bazi` / `ziwei` / `astro` / `tarot`）都能独立出报告。**没有 key 也能跑测试**：全部编排测试用 `FakeProvider`，不联网。
+
+### 真实链路跑测（自己跑，密钥不经过任何人）
+
+```powershell
+$env:DEEPSEEK_API_KEY = "***"
+$env:DEEPSEEK_BASE_URL = "https://api.deepseek.com"
+$env:DEEPSEEK_BASE_URL_FALLBACK = "https://aiping.cn/api/v1"   # 可选
+python _tools/live_smoke.py --runs 12
+```
+
+产出 `_tools/live_report.md`：**通过率 + 错误类型分布 + 每轮明细 + 延迟 p50/p90**。
+脚本本身不含任何密钥（有测试 `test_tool_reads_key_only_from_env` 守着），原文落在 `_tools/live_out/` 供人工抽检。
+
+为什么要单独做这个工具：单元测试只能证明"闸门拦得住坏输出"，**证明不了"模型产得出好输出"**。
+这两件事必须分开验证，否则测试全绿也只是自说自话。
+
+### 融合报告（至少两个体系）
+
+```python
+from engine.fusion.contracts import ChartBundle, caliber_conflicts, topic_availability
+from engine.fusion.pipeline import build_fusion_report
+
+bundle = ChartBundle(bazi=bazi_chart, ziwei=ziwei_chart, astro=astro_chart,
+                     question="要不要换工作")
+print(caliber_conflicts(bundle))     # 口径差异（程序算，不是解读）
+print(topic_availability(bundle))    # 议题可用性 → 三态下限
+
+outcome = build_fusion_report(bundle, provider)
+print(outcome.text)                  # 第 1 节盘面事实由程序回填，模型改不动
+if outcome.degraded:
+    print("已降级为只展示事实层：", outcome.attempts)
+```
+
+融合层有三条不可绕过的约束：
+
+1. **第 1 节盘面事实由程序生成并覆盖模型输出**——模型抄错盘面数据也没用。
+2. **交叉洞察只能用 4 组可比议题**（性格底色 / 事业倾向 / 关系模式 / 当前节奏），其余一律不可比。
+3. **判 converge/diverge 必须引用两个以上体系的原生锚点**，判 diverge 必须给出差异来源；出现「其实是一致的」这类调和措辞即判不合规。
+
+> ⚠️ 已知缺口：白名单第 4 项「当前节奏」现在是**八字 ↔ 紫微两方对照**，占星仍缺位（无行运盘），该列由校验器强制标「不可比」。补齐三方对照需占星行运盘，见 `docs/01-需求方案.md` §12.8 选项 C。
+
+解读链路有三道闸门，顺序固定：**自伤检测 → 危害红线（S1–S7）→ 事实漂移（锚点/干支/纳音/牌名/星曜/行星与宫位）**。
+任何一道不通过都会重写一次，仍不通过则降级为"只展示结构化盘面"，并明确区分
+「盘面算错了」与「文字解读不可用」——前者永不发生，后者只是这一轮不可用。
+
+紫微额外拦两类编造：**杂曜名**与**星曜亮度**（庙旺得地利益陷）——这两项本盘未复现，
+说了就是编造，会被判为事实漂移。
+
+## 设计红线
+
+1. **Agent 不得心算排盘**：解读层输入只能是引擎产出的 JSON；引擎不可用时明确报错。
+2. **口径先声明**：每份结果都带 `ruleset`（换年/换月/换日/真太阳时/宫制/权重口径）。
+3. **不确定性显式**：出生信息不全时分 L0–L3 四档，绝不静默补默认值。
+4. **禁止使用模型推算替代脚本**：脚本挂了就说挂了。
+
+## 安全边界
+
+不做医疗、法律、投资买卖与重大人生决定；自伤表达出现时暂停占卜并给出援助资源
+（中国大陆心理援助热线 **400-161-9995**）。详见需求方案 §6。
+
+## 许可证
+
+AGPL-3.0。第三方依赖与复用代码的许可证见 [`THIRD_PARTY.md`](THIRD_PARTY.md)。

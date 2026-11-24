@@ -1,0 +1,194 @@
+"""M1 的"假模型"与真实引擎适配。
+
+M1 的验收目标是**对话骨架**，不是模型表现。所以：
+
+- `ReplayWriter` 用录制好的答案代替 LLM，让骨架可以被确定性地测试；
+- `ScriptedEngines` 记录引擎调用次数，用来断言"追问不重排"这条产品规则；
+- `RealEngines` 才是生产用的适配器，M1 只在冒烟与联调时用。
+
+把"写手"和"引擎"都做成可注入，是为了不把测试需求写进业务代码（不加 flag、不加 if DEBUG）。
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, Iterator, Protocol
+
+
+@dataclass
+class Answer:
+    """一次回复的三段内容。advice 必须带 when/do/verify（docs/09 §5.3）。"""
+
+    verdict: str
+    reason: str
+    advice: list[dict] = field(default_factory=list)
+    question: str = ""
+
+    def advice_text(self) -> str:
+        lines = []
+        for i, item in enumerate(self.advice, 1):
+            lines.append(f"{i}. [{item['when']}] {item['do']}（自检：{item['verify']}）")
+        if self.question:
+            lines.append(self.question)
+        return "\n".join(lines)
+
+
+class Writer(Protocol):
+    """写手契约：吐 (段名, 文本片段) 流。
+
+    token 级还是段级由实现决定——回放写手一次给一整段，真模型逐 token。
+    编排器不关心这一点，它只按"段切换"这个信号来收尾与校验。
+    """
+
+    name: str
+
+    def stream(self, ctx: dict) -> Iterator[tuple[str, str]]: ...
+
+
+# 默认答案：即便没有夹具，也要满足"三段式 + 建议三要素"，否则就是自己破坏自己的规则
+DEFAULT_ADVICE = [{
+    "when": "本周内",
+    "do": "把最近三个月让你明显消耗的三件事写下来，各写一句「我能改变的部分」",
+    "verify": "写完能数出至少一条你自己能动手的",
+}]
+
+
+class ReplayWriter:
+    """按主模块取夹具；没有夹具时给一个合格但通用的答复。
+
+    M1/M2 都保留它：`api/deps.py` 在没有密钥时用它，测试也用它，
+    这样"没有模型也能把对话流程跑完"是常态，而不是例外。
+    """
+
+    name = "replay"
+
+    def __init__(self, fixtures: dict[str, Answer | dict] | None = None):
+        self.fixtures = fixtures or {}
+        self.calls: list[dict] = []
+
+    def compose(self, ctx: dict) -> Answer:
+        self.calls.append(ctx)
+        key = ctx.get("kind") or "generic"
+        raw = self.fixtures.get(key) or self.fixtures.get("generic")
+        if raw is None:
+            return Answer(
+                verdict=f"未来 3 个月，{ctx.get('kind_label', key)}这条线上的主线是「先稳后动」。",
+                reason="这一段是回放占位答复：对话骨架已经跑通，模型内容属于接入真模型之后。",
+                advice=list(DEFAULT_ADVICE),
+                question="",
+            )
+        if isinstance(raw, Answer):
+            return raw
+        return Answer(verdict=raw.get("verdict", ""), reason=raw.get("reason", ""),
+                      advice=raw.get("advice") or list(DEFAULT_ADVICE),
+                      question=raw.get("question", ""))
+
+    def stream(self, ctx: dict) -> Iterator[tuple[str, str]]:
+        answer = self.compose(ctx)
+        for seg, text in (("verdict", answer.verdict), ("reason", answer.reason),
+                          ("advice", answer.advice_text())):
+            if text:
+                yield seg, text
+
+
+class ScriptedEngines:
+    """假引擎：返回结构化假数据，并记录调用次数。"""
+
+    def __init__(self, fail: dict[str, Exception] | None = None):
+        self.calls: dict[str, int] = {}
+        self.liunian_calls = 0
+        self.fail = fail or {}
+
+    def build(self, kind: str, slots) -> dict:
+        self.calls[kind] = self.calls.get(kind, 0) + 1
+        if kind in self.fail:
+            raise self.fail[kind]
+        if kind == "bazi":
+            return {"pillars": {k: {"ganzhi": "甲子"} for k in ("year", "month", "day", "time")},
+                    "day_master_strength": {"verdict": "身弱"},
+                    "pattern": {"candidates": [{"pattern": "正官格"}]}}
+        if kind == "ziwei":
+            return {"core": {"soul_branch": "戌", "soul_palace_ganzhi": "丙戌",
+                             "five_elements": "土五局"},
+                    "palaces": [{"branch": "戌", "name": "命宫",
+                                 "major_stars": [{"name": "天机"}, {"name": "天梁"}]}]}
+        if kind == "astro":
+            return {"angles": {"上升": {"sign": "天秤", "deg_in_sign": 1.25},
+                               "天顶": {"sign": "巨蟹", "deg_in_sign": 1.43}},
+                    "planets": [{"name": "太阳", "sign": "金牛", "house": 9}]}
+        if kind == "tarot":
+            return {"draw": {"seed": 12345, "time_factor": "morning", "spread": "three",
+                             "cards": [{"name": "星星", "reversed": False}]}}
+        raise AssertionError(f"未预期的模块：{kind}")
+
+    def draw(self, question: str, spread: str) -> dict:
+        self.calls["tarot"] = self.calls.get("tarot", 0) + 1
+        if "tarot" in self.fail:
+            raise self.fail["tarot"]
+        return {"draw": {"seed": 12345, "time_factor": "morning", "spread": spread,
+                         "cards": [{"name": "星星", "reversed": False}]}}
+
+    def liunian(self, chart: dict, year: int) -> dict:
+        self.liunian_calls += 1
+        return {"target": {"year": year, "year_ganzhi": "丙午"}, "age": {"nominal": 37}}
+
+
+class RealEngines:
+    """生产适配器：直接调现有确定性引擎（不在这里做任何解读）。"""
+
+    def __init__(self, today=None):
+        import datetime as _dt
+        self.today = today or _dt.date.today()
+
+    # ---------------------------------------------------------------- 组输入
+    @staticmethod
+    def payload(slots) -> dict:
+        from engine.orchestrator.slots import city_coords
+
+        year, month, day = (int(x) for x in slots.birth_date.split("-"))
+        body: dict[str, Any] = {
+            "calendar_type": slots.calendar_type,
+            "birth": {"year": year, "month": month, "day": day,
+                      "hour": slots.hour, "minute": slots.minute},
+            "gender": slots.gender,
+            "time_precision": slots.time_precision,
+        }
+        # 出生地要一起传：八字要靠经度算真太阳时（有经度就自动开），
+        # 少了它前端来的请求就永远是"未校正"，两边结果对不上。
+        place = city_coords(slots.birthplace)
+        if place is not None:
+            body["birthplace"] = place
+        return body
+
+    def build(self, kind: str, slots) -> dict:
+        from engine.bazi.engine import build_bazi_chart
+        from engine.ziwei.engine import build_ziwei_chart
+        from engine.astro.engine import build_astro_chart
+        from engine.orchestrator.slots import city_coords
+
+        if kind == "bazi":
+            return build_bazi_chart(self.payload(slots))
+        if kind == "ziwei":
+            return build_ziwei_chart(self.payload(slots))
+        if kind == "astro":
+            place = city_coords(slots.birthplace)
+            if place is None:
+                raise LookupError(f"出生地「{slots.birthplace}」还查不到坐标")
+            body = self.payload(slots)
+            return build_astro_chart({**body, "birthplace": place})
+        raise AssertionError(f"不可直接构建：{kind}")
+
+    def draw(self, question: str, spread: str, seed: int | None = None,
+             time_factor: str | None = None) -> dict:
+        from engine.tarot.engine import build_tarot_draw
+        payload: dict[str, Any] = {"spread": spread, "question": question}
+        if seed is not None:
+            payload["seed"] = seed
+        if time_factor:
+            payload["time_factor"] = time_factor
+        return build_tarot_draw(payload)
+
+    def liunian(self, chart: dict, year: int) -> dict:
+        import datetime as _dt
+        from engine.ziwei.liunian import build_ziwei_liunian
+        return build_ziwei_liunian(chart, _dt.date(year, 7, 1))

@@ -1,0 +1,231 @@
+"""出生输入规范化与校验：先追问、再排盘的代码级门禁。
+
+这是**跨模块共享**的输入契约（八字 / 紫微 / 西方本命盘同一套），
+所以放在 `engine/common/` 而不是某个模块内部——避免每个模块各自解释一遍输入。
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime
+
+from lunar_python import Lunar
+
+from engine.common import calendar as cal
+from engine.common.calendar import BRANCHES, TIME_PRECISION, TIME_PRECISION_DESC
+from engine.common.errors import ChartInputError, EngineUnavailableError
+from engine.common.ruleset import DEFAULT_OPTIONS, LATE_ZI_RULES
+
+
+@dataclass
+class BirthInput:
+    calendar_type: str
+    year: int
+    month: int
+    day: int
+    is_leap_month: bool
+    gender: str
+    hour: int | None
+    minute: int | None
+    time_precision: str
+    hour_branch_hint: list[str] = field(default_factory=list)
+    birthplace: dict | None = None
+    options: dict = field(default_factory=dict)
+    provided_chart: dict | None = None
+    original_input: dict = field(default_factory=dict)
+    warnings: list[str] = field(default_factory=list)
+
+    # 规范化后的公历时刻（尚未做真太阳时校正）
+    def civil_datetime(self) -> datetime:
+        return datetime(self.year, self.month, self.day, self.hour or 0, self.minute or 0)
+
+    def gender_code(self) -> int:
+        return 1 if self.gender == "male" else 0
+
+
+def _need(problems: list[dict], key: str, message: str, hint: str | None = None) -> None:
+    problems.append({"field": key, "message": message, "hint": hint})
+
+
+# ---------------------------------------------------------------- 真太阳时（跨体系共用）
+
+TRUE_SOLAR_TIME_SOURCE = {
+    "explicit": "调用方显式指定",
+    "auto": "未指定，按出生地经度自动开启",
+    "off": "未指定且无出生地经度，保持关闭",
+}
+
+
+def resolve_true_solar_time(bi: BirthInput, payload: dict) -> None:
+    """真太阳时口径：显式指定就尊重，没指定时**有经度就开**。
+
+    这是**八字与紫微共用**的一份判定（原先只写在八字里，导致同一个生日
+    八字按 14:19 定时柱、紫微按 14:30 定命宫，两套结果对不上）。
+
+    为什么默认开：经度差是唯一能让时辰整体错位一整段的输入项（中国境内最大约 ±60 分钟），
+    算而不报是白丢精度；为什么保留关闭：流派选择权在用户。
+    出处必须落到 ruleset 里，报告要能回答"这条规矩是用户定的还是程序定的"。
+    """
+    explicit = "true_solar_time" in ((payload or {}).get("options") or {})
+    if explicit:
+        bi.options["true_solar_time_source"] = "explicit"
+        return
+    place = bi.birthplace or {}
+    lon = place.get("longitude")
+    if isinstance(lon, (int, float)) and -180.0 <= float(lon) <= 180.0:
+        bi.options["true_solar_time"] = True
+        bi.options["true_solar_time_source"] = "auto"
+    else:
+        bi.options["true_solar_time_source"] = "off"
+
+
+def corrected_datetime(bi: BirthInput, dt: datetime) -> tuple[datetime, dict]:
+    """把钟表时间换算成真太阳时；未启用时原样返回并带 `applied: False`。
+
+    共用这一处换算，才能保证两个体系拿到的是**同一个时刻**——
+    各写一遍迟早会漂，而漂的后果是两边结论互相矛盾。
+    """
+    if not bi.options.get("true_solar_time"):
+        return dt, {"applied": False, "corrected_datetime": dt.strftime("%Y-%m-%d %H:%M:%S")}
+    place = bi.birthplace or {}
+    lon = place.get("longitude")
+    if lon is None:
+        raise ChartInputError([{
+            "field": "birthplace.longitude",
+            "message": "启用真太阳时校正时，必须提供出生地经度",
+            "hint": "给出生城市即可，或关闭 true_solar_time",
+        }])
+    return cal.to_true_solar_time(dt, float(lon), float(bi.options.get("tz_offset_hours", 8.0)))
+
+
+def solar_time_warning(detail: dict, civil: datetime, corrected: datetime, *,
+                       affected_field: str = "时柱", note: str | None = None) -> str | None:
+    """把校正量写成人话，让用户能自己判断"这 11 分钟会不会改变时辰"。
+
+    `affected_field` 由体系传入：八字改的是**时柱**，紫微改的是**命宫**。
+    写死"时柱"会让紫微的告警说一句它没有的概念。
+    """
+    if not detail.get("applied"):
+        return None
+    total = detail.get("total_correction_minutes") or 0.0
+    sign = "提前" if total < 0 else "推后"
+    text = (
+        f"真太阳时已校正：钟表时间 {civil:%H:%M} → 真太阳时 {corrected:%H:%M}"
+        f"（经度差 {detail.get('longitude_correction_minutes', 0):+.1f} 分，"
+        f"均时差 {detail.get('equation_of_time_minutes', 0):+.1f} 分，"
+        f"整体{sign} {abs(total):.1f} 分钟）。"
+    )
+    if civil.date() != corrected.date():
+        text += "跨日校正：日柱按校正后的日期计算。"
+    if (civil.hour + 1) // 2 % 12 != (corrected.hour + 1) // 2 % 12:
+        before = BRANCHES[(civil.hour + 1) // 2 % 12]
+        after = BRANCHES[(corrected.hour + 1) // 2 % 12]
+        text += f"时辰由{before}时变为{after}时：{affected_field}不同，凡依赖{affected_field}的结论以校正后为准。"
+        if note:
+            text += note
+    return text
+
+
+def normalize(payload: dict) -> BirthInput:
+    """把外部 payload 转成 BirthInput；信息不足时抛 ChartInputError（= 阻断排盘）。"""
+    problems: list[dict] = []
+    warnings: list[str] = []
+
+    if not isinstance(payload, dict):
+        raise ChartInputError([{"field": "payload", "message": "payload 必须是对象", "hint": None}])
+
+    options = dict(DEFAULT_OPTIONS)
+    options.update(payload.get("options") or {})
+    if options["late_zi_rule"] not in LATE_ZI_RULES:
+        _need(problems, "options.late_zi_rule", "late_zi_rule 仅支持 same_day / next_day",
+              "默认 same_day（夜子时）")
+
+    calendar_type = (payload.get("calendar_type") or "solar").lower()
+    if calendar_type not in ("solar", "lunar"):
+        _need(problems, "calendar_type", "calendar_type 仅支持 solar / lunar", None)
+
+    birth = payload.get("birth") or {}
+    year, month, day = birth.get("year"), birth.get("month"), birth.get("day")
+    for key, val in (("year", year), ("month", month), ("day", day)):
+        if not isinstance(val, int):
+            _need(problems, f"birth.{key}", f"缺少出生{'年月日'[('year','month','day').index(key)]}", None)
+
+    gender = (payload.get("gender") or "").lower()
+    if gender not in ("male", "female"):
+        _need(problems, "gender", "缺少性别（影响大运顺逆，必需）", "男/女")
+
+    precision = (payload.get("time_precision") or "L0").upper()
+    if precision not in TIME_PRECISION:
+        _need(problems, "time_precision", f"time_precision 仅支持 {'/'.join(TIME_PRECISION)}", None)
+
+    hour, minute = birth.get("hour"), birth.get("minute")
+    hints_raw = payload.get("hour_branch_hint") or birth.get("hour_branch_hint") or []
+    if isinstance(hints_raw, str):
+        hints_raw = [hints_raw]
+    hints = [h.strip().replace("时", "") for h in hints_raw if h]
+    for h in hints:
+        if h not in BRANCHES:
+            _need(problems, "hour_branch_hint", f"非法时辰支：{h}", "子丑寅卯辰巳午未申酉戌亥")
+
+    if precision in ("L0", "L1"):
+        if hour is None:
+            _need(problems, "birth.hour", "该精度下必须提供出生小时（0-23）",
+                  "若完全不知时辰，请改用 time_precision=L3")
+        elif not (0 <= int(hour) <= 23):
+            _need(problems, "birth.hour", "小时必须在 0-23", None)
+        if minute is not None and not (0 <= int(minute) <= 59):
+            _need(problems, "birth.minute", "分钟必须在 0-59", None)
+    elif precision == "L2":
+        if not hints:
+            _need(problems, "hour_branch_hint", "模糊档位至少需要一个候选时辰",
+                  "如 ['卯','辰']")
+    # L3: 不需要 hour
+
+    if problems:
+        raise ChartInputError(problems)
+
+    is_leap = bool(birth.get("is_leap_month") or payload.get("is_leap_month") or False)
+
+    # 农历 -> 公历
+    if calendar_type == "lunar":
+        lunar_month = -abs(int(month)) if is_leap else abs(int(month))
+        try:
+            solar = Lunar.fromYmd(int(year), lunar_month, int(day)).getSolar()
+        except Exception as exc:  # 非法农历日期（如闰月不存在）
+            raise ChartInputError([{
+                "field": "birth",
+                "message": f"无法换算该农历日期：{exc}",
+                "hint": "请确认是否闰月、以及该农历日是否存在",
+            }]) from exc
+        year, month, day = solar.getYear(), solar.getMonth(), solar.getDay()
+        warnings.append(
+            f"农历{'闰' if is_leap else ''}{abs(lunar_month)}月{int(day)}日"
+            f"已换算为公历 {year}-{month:02d}-{day:02d}；后续排盘统一用公历口径。"
+        )
+
+    if precision == "L1":
+        warnings.append("时辰为推断值（time_precision=L1）：结论依赖时辰，边界附近可能翻转。")
+    if precision == "L2":
+        warnings.append(
+            "出生时辰模糊（L2）：已按候选时辰生成对照；受时辰影响的结论必须在报告中标注未定。"
+        )
+    if precision == "L3":
+        warnings.append(
+            "出生时辰未知（L3）：仅排年/月/日三柱；若实际出生于 23:00 之后，日柱可能为次日。"
+        )
+
+    return BirthInput(
+        calendar_type=calendar_type,
+        year=int(year), month=int(month), day=int(day),
+        is_leap_month=is_leap,
+        gender=gender,
+        hour=None if precision in ("L2", "L3") else int(hour),
+        minute=None if minute is None else int(minute),
+        time_precision=precision,
+        hour_branch_hint=hints,
+        birthplace=payload.get("birthplace"),
+        options=options,
+        provided_chart=payload.get("provided_chart"),
+        original_input=payload,
+        warnings=warnings,
+    )

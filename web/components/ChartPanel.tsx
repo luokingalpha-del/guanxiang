@@ -1,0 +1,64 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import AstroWheel from "@/components/AstroWheel";
+import BaziPillars from "@/components/BaziPillars";
+import ZiweiGrid from "@/components/ZiweiGrid";
+import { fetchCharts } from "@/lib/api";
+import type { AstroView, BaziView, ChartOut, ZiweiView } from "@/lib/charttypes";
+
+/**
+ * 盘面面板：点开时才去取整张盘。
+ *
+ * 为什么不塞进 SSE 的 chart 事件：一次对话可能排三张盘，把完整 JSON
+ * 塞进每一次事件既浪费带宽，也容易让人误以为那是"解读数据"。
+ */
+export default function ChartPanel({
+  kind,
+  slots,
+}: {
+  kind: string;
+  slots: Record<string, unknown> | null;
+}) {
+  const [chart, setChart] = useState<ChartOut | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    setError(null);
+    if (!slots) {
+      setError("还没有出生信息，排不出盘");
+      setLoading(false);
+      return;
+    }
+    fetchCharts(slots, [kind])
+      .then((rows) => {
+        if (alive) setChart(rows[0] ?? null);
+      })
+      .catch((err: Error) => {
+        if (alive) setError(err.message);
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [kind, slots]);
+
+  if (loading) return <p className="py-6 text-center text-xs text-ink/40">正在取盘…</p>;
+  if (error) {
+    return (
+      <p className="rounded border border-rouge/30 bg-rouge/5 px-3 py-2 text-xs text-rouge">
+        {error}
+      </p>
+    );
+  }
+  if (!chart?.view) return <p className="text-xs text-ink/40">这张盘没有可画的视图数据</p>;
+
+  if (kind === "ziwei") return <ZiweiGrid view={chart.view as ZiweiView} />;
+  if (kind === "astro") return <AstroWheel view={chart.view as AstroView} />;
+  return <BaziPillars view={chart.view as BaziView} />;
+}

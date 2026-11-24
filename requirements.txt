@@ -1,0 +1,16 @@
+# 运行时依赖（Python 3.11）
+# pyswisseph 是硬约束：AGPL-3.0，且本项目锁 Python 3.11（无 cp312 wheel）。
+pyswisseph==2.10.3.2
+# 农历/节气/干支/十神/藏干/纳音/大运：MIT。engine/bazi/engine.py 直接 import，
+# 漏掉它干净环境必崩（曾漏过一次，别再删）。
+lunar_python==1.4.9
+
+# API 层
+fastapi>=0.115,<1.0
+# api/schemas.py 直接 import pydantic（fastapi 会连带装，但直接依赖就该直接声明）
+pydantic>=2,<3
+uvicorn[standard]>=0.30,<1.0
+
+# 测试用（只在开发/CI 需要）
+httpx>=0.27,<1.0
+pytest>=8.0,<9.0

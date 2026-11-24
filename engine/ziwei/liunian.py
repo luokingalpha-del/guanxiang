@@ -1,0 +1,185 @@
+"""紫微流年盘：流年命宫、流年十二宫、流年四化、斗君、大限定位。
+
+**纯确定性计算**，不含任何 LLM 调用，也不做吉凶判断。
+
+口径声明（每条都写进 ruleset，因为流派差异真实存在）：
+- 流年按**农历正月初一**换年（与八字的立春不同，这是两家体系的固有差异，不是 bug）
+- 流年命宫 = 流年地支所在宫（太岁宫）
+- 流年十二宫以流年命宫起，命→兄→夫→子→财→疾→迁→友→官→田→福→父，逆行
+- 流年四化以**流年天干**查四化表，作用于本命星曜（星曜位置不随流年移动）
+- 斗君＝太岁宫起正月、逆数至生月，再由该宫起子时顺数至生时
+"""
+
+from __future__ import annotations
+
+from datetime import date
+
+from lunar_python import Solar
+
+from engine.common.errors import EngineUnavailableError
+from engine.ziwei.constants import MAJOR_STARS, MINOR_STARS, PALACE_NAMES, SIHUA, branch_index
+
+ENGINE_VERSION = "0.1.0"
+
+OUT_OF_SCOPE = (
+    "流曜（流昌、流曲、流魁、流钺、流禄、流羊、流陀、流马、流鸾、流喜、年解等）",
+    "流月 / 流日 / 流时盘（斗君已算出，但只作追溯用，不展开）",
+    "小限与童限",
+    "岁前十二神 / 将前十二神 / 长生十二神",
+)
+
+OUT_OF_SCOPE_CATEGORIES = (
+    "流曜",
+    "流月流日流时盘",
+    "小限与童限",
+    "流年十二神",
+)
+
+DOUJUN_RULE = "太岁宫起正月逆数至生月，再由该宫起子时顺数至生时"
+DOUJUN_NOTE = (
+    "斗君只用于定位流月起点。本版只做流年，斗君仅作追溯字段，"
+    "不参与任何流年结论。流派对斗君数法存在分歧（有文献作「顺数至生月再逆数至生时」），"
+    "本实现与 iztro 对齐并已用金样本固定。"
+)
+
+
+def _lunar_of(d: date):
+    return Solar.fromYmd(d.year, d.month, d.day).getLunar()
+
+
+def _star_index(chart: dict) -> dict[str, dict]:
+    """星曜 → 所在宫（本命星位，不随流年移动）。"""
+    index: dict[str, dict] = {}
+    for p in chart.get("palaces", []):
+        for star in p.get("major_stars", []) + p.get("minor_stars", []):
+            index.setdefault(star["name"], {
+                "palace_name": p["name"],
+                "branch": p["branch"],
+                "palace_index": p["palace_index"],
+                "heavenly_stem": p["heavenly_stem"],
+            })
+    return index
+
+
+def _daxian_of(chart: dict, nominal_age: int) -> dict | None:
+    for p in chart.get("palaces", []):
+        lo, hi = (p.get("decadal") or {}).get("range") or (None, None)
+        if lo is None:
+            continue
+        if lo <= nominal_age <= hi:
+            return {
+                "range": [lo, hi],
+                "branch": p["branch"],
+                "palace_name": p["name"],
+                "heavenly_stem": p["heavenly_stem"],
+                "palace_index": p["palace_index"],
+            }
+    return None
+
+
+def build_ziwei_liunian(chart: dict, target_date: date | None = None) -> dict:
+    """在既有本命盘上计算某一公历日期所在的流年盘。"""
+    if not chart or "palaces" not in chart or not chart.get("calendar"):
+        raise EngineUnavailableError("ziwei.liunian", "缺少紫微本命盘，无法计算流年")
+
+    target = target_date or date.today()
+    lunar = _lunar_of(target)
+    year_ganzhi = lunar.getYearInGanZhi()          # 正月初一换年
+    if len(year_ganzhi) != 2:
+        raise EngineUnavailableError("ziwei.liunian", f"流年干支异常：{year_ganzhi}")
+    year_gan, year_zhi = year_ganzhi[0], year_ganzhi[1]
+
+    by_branch = {p["branch"]: p for p in chart["palaces"]}
+    tai_sui = by_branch[year_zhi]
+    tai_sui_index = tai_sui["palace_index"]        # 寅 = 0
+
+    # 流年十二宫：以流年命宫为起点，逆排
+    palaces = []
+    for p in chart["palaces"]:
+        name = PALACE_NAMES[(tai_sui_index - p["palace_index"]) % 12]
+        palaces.append({
+            "palace_index": p["palace_index"],
+            "branch": p["branch"],
+            "heavenly_stem": p["heavenly_stem"],
+            "name": name,
+            "natal_name": p["name"],
+            "major_stars": [s["name"] for s in p.get("major_stars", [])],
+            "minor_stars": [s["name"] for s in p.get("minor_stars", [])],
+        })
+    palaces.sort(key=lambda x: x["palace_index"])
+
+    # 流年四化：以流年天干查表，落到本命星曜所在宫
+    stars = _star_index(chart)
+    sihua = {"stem": year_gan, "year_ganzhi": year_ganzhi}
+    warnings: list[str] = []
+    for hua, star in zip(("禄", "权", "科", "忌"), SIHUA[year_gan]):
+        where = stars.get(star)
+        if where is None:
+            warnings.append(f"四化星「{star}」不在本盘星曜表中（口径差异，需人工核对）")
+            sihua[hua] = {"star": star, "palace_name": None, "branch": None, "palace_index": None}
+        else:
+            sihua[hua] = {"star": star, **where}
+
+    # 斗君
+    hour_index = chart["calendar"]["hour_branch_index"]        # 子 = 0
+    month_used = chart["calendar"]["lunar"]["month_used_for_palace"]
+    doujun_index = (tai_sui_index + 1 + hour_index - month_used) % 12
+    doujun = next(p for p in chart["palaces"] if p["palace_index"] == doujun_index)
+
+    # 虚岁与大限
+    birth_lunar_year = chart["calendar"]["lunar"]["year"]
+    nominal_age = lunar.getYear() - birth_lunar_year + 1
+    daxian = _daxian_of(chart, nominal_age)
+    if daxian is None:
+        warnings.append(f"虚岁 {nominal_age} 未落在任何大限区间内（盘面区间可能不完整）")
+
+    self_check = {
+        "palace_count": len(palaces),
+        "tai_sui_matches_year_branch": tai_sui["branch"] == year_zhi,
+        "sihua_stars_all_found": all(sihua[h].get("branch") for h in ("禄", "权", "科", "忌")),
+        "doujun_within_palaces": 0 <= doujun_index < 12,
+        "daxian_found": daxian is not None,
+    }
+
+    return {
+        "chart_source": "engine",
+        "ruleset": {
+            "engine": "ziwei.liunian",
+            "engine_version": ENGINE_VERSION,
+            "year_boundary": "lunar_new_year",
+            "year_boundary_note": "流年按农历正月初一换年；八字的流年按立春换年，两者在年初可能不同",
+            "soul_palace": "流年命宫 = 流年地支所在宫（太岁宫）",
+            "palace_order": "命→兄→夫→子→财→疾→迁→友→官→田→福→父，以流年命宫起逆行",
+            "sihua_basis": "流年天干四化，作用于本命星曜位置",
+            "doujun_rule": DOUJUN_RULE,
+            "doujun_note": DOUJUN_NOTE,
+            "age_basis": "虚岁 = 流年农历年 − 出生农历年 + 1",
+            "calendar_lib": "lunar_python",
+            "out_of_scope": list(OUT_OF_SCOPE),
+        },
+        "target": {
+            "solar": target.isoformat(),
+            "lunar": lunar.toString(),
+            "lunar_year": lunar.getYear(),
+            "lunar_month": lunar.getMonth(),
+            "year_ganzhi": year_ganzhi,
+            "event": "立春" if lunar.getYearInGanZhiExact() != year_ganzhi else "",
+        },
+        "age": {"nominal": nominal_age, "daxian": daxian},
+        "tai_sui": {
+            "branch": year_zhi,
+            "palace_index": tai_sui_index,
+            "natal_palace_name": tai_sui["name"],
+            "major_stars": [s["name"] for s in tai_sui.get("major_stars", [])],
+            "minor_stars": [s["name"] for s in tai_sui.get("minor_stars", [])],
+        },
+        "palaces": palaces,
+        "sihua": sihua,
+        "doujun": {
+            "branch": doujun["branch"],
+            "palace_index": doujun_index,
+            "natal_palace_name": doujun["name"],
+        },
+        "warnings": warnings,
+        "self_check": self_check,
+    }

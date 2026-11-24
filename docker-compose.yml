@@ -1,0 +1,40 @@
+# 一键起前后端（M3）
+#
+#   docker compose up --build
+#   前端 http://127.0.0.1:3000   后端 http://127.0.0.1:8000/docs
+#
+# 说明（重要）：`NEXT_PUBLIC_API_BASE` 是构建期变量，浏览器直接访问 127.0.0.1:8000，
+# 所以 api 必须把宿主机端口暴露出来，且 CORS 要放行 127.0.0.1:3000。
+# 没有密钥时后端自动用回放写手（`/api/health` 会显示 "writer": "replay"）。
+
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: docker/api.Dockerfile
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
+      DEEPSEEK_BASE_URL_FALLBACK: ${DEEPSEEK_BASE_URL_FALLBACK:-}
+      CORS_ORIGINS: http://127.0.0.1:3000,http://localhost:3000
+    volumes:
+      - mingli-data:/data
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ..
+      dockerfile: docker/web.Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE: http://127.0.0.1:8000
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  mingli-data:

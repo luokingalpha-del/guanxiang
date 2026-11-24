@@ -1,0 +1,751 @@
+"""事实一致性校验器（需求 §8.3）。
+
+作用：在报告返回给用户**之前**，用程序确认报告里的盘面数据没有漂移。
+
+三件事：
+1. 锚点可解析：[八字.日主.强弱=身弱] 必须能在 chart_json 里找到对应字段且取值一致。
+2. 实体不越界：报告里出现的每个干支/纳音/牌名，都必须在 chart_json 里出现过。
+3. 命中率统计：锚点命中率 <100% 视为事实漂移，触发重写。
+
+v1 已知范围限制（诚实声明，不做假承诺）：
+- 只校验 60 甲子、纳音、牌名、锚点取值；**不**校验十神词频（模型可合法讨论大运十神，
+  而 JSON 未展开该层，强制校验会产生大量误报）。留待 MVP-3 与紫薇金样本一起做。
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass, field
+
+GANZHI_RE = re.compile(r"([甲乙丙丁戊己庚辛壬癸])([子丑寅卯辰巳午未申酉戌亥])")
+# 允许值里带一层方括号（模型常写成 `=['水', '木']`），否则锚点会被截断成假锚点
+ANCHOR_RE = re.compile(
+    r"\[(八字|紫微|星盘|占星|塔罗|KB)\.([^\]\n]*(?:\[[^\]\n]*\][^\]\n]*)*)\]"
+)
+
+NAYIN_NAMES = (
+    "海中金", "炉中火", "大林木", "路旁土", "剑锋金", "山头火", "涧下水", "城头土",
+    "白蜡金", "杨柳木", "泉中水", "屋上土", "霹雳火", "松柏木", "长流水", "沙中金",
+    "山下火", "平地木", "壁上土", "金箔金", "覆灯火", "天河水", "大驿土", "钗钏金",
+    "桑柘木", "大溪水", "沙中土", "天上火", "石榴木", "大海水",
+)
+
+BAZI_ALIASES = {
+    "日主.天干": ["pillars", "day", "gan"],
+    "日主.五行": ["pillars", "day", "day_master_wuxing"],
+    "日主.强弱": ["day_master_strength", "verdict"],
+    "日主.评分": ["day_master_strength", "score"],
+    # 扶抑的两条合计值真实模型天天引用（"帮扶 1.05、耗泄 -5.15"），
+    # 盘里本来就有，只是别名表漏了——漏了就等于判它编造。
+    "日主.支持合计": ["day_master_strength", "support_total"],
+    "日主.耗泄合计": ["day_master_strength", "drain_total"],
+    "年柱.干支": ["pillars", "year", "ganzhi"],
+    "月柱.干支": ["pillars", "month", "ganzhi"],
+    "日柱.干支": ["pillars", "day", "ganzhi"],
+    "时柱.干支": ["pillars", "time", "ganzhi"],
+    "月令.地支": ["pillars", "month", "zhi"],
+    "月令.藏干": ["pillars", "month", "hide_gan"],
+    "格局.选定": ["pattern", "selected"],
+    "格局.分歧": ["pattern", "disputed"],
+    "格局.disputed": ["pattern", "disputed"],
+    "喜用.喜": ["yongshen", "favorable"],
+    "喜用.忌": ["yongshen", "unfavorable"],
+    "喜用.分歧": ["yongshen", "disputed"],
+    "喜用.disputed": ["yongshen", "disputed"],
+    "五行.权重": ["wuxing_balance", "weighted"],
+    # 逐元素的别名。整块 `五行.权重` 是 dict，不能当锚点值（无法核对），
+    # 但提示词曾让人这么写——模型照着写就被判编造。逐元素才是可核对的。
+    "五行.金": ["wuxing_balance", "weighted", "金"],
+    "五行.木": ["wuxing_balance", "weighted", "木"],
+    "五行.水": ["wuxing_balance", "weighted", "水"],
+    "五行.火": ["wuxing_balance", "weighted", "火"],
+    "五行.土": ["wuxing_balance", "weighted", "土"],
+    "大运.方向": ["dayun", "direction"],
+    "大运.起运": ["dayun", "start_solar"],
+    "大运.当前": ["dayun", "current", "ganzhi"],
+    # 模型会自然写成语义完整的 `大运.当前.干支`；同一个字段收两个写法，
+    # 免得它"写对了数据、写错了键"被判 path_not_found。
+    "大运.当前.干支": ["dayun", "current", "ganzhi"],
+    "大运.当前.年龄": ["dayun", "current", "start_age"],
+    "流年.干支": ["liunian", "ganzhi"],
+    "流年.关系": ["liunian", "relation_types"],
+    "流年.关系.类型": ["liunian", "relation_types"],
+    "胎元": ["extra", "taiyuan"],
+    "命宫": ["extra", "minggong"],
+    "身宫": ["extra", "shengong"],
+}
+
+TAROT_ALIASES = {
+    "SEED": ["draw", "seed"],
+    "TIME_FACTOR": ["draw", "time_factor"],
+    "牌阵": ["draw", "spread_name"],
+    "问题": ["draw", "question"],
+    "大阿卡纳.比例": ["analysis", "major_ratio"],
+    "大阿卡纳.判定": ["analysis", "major_verdict", "text"],
+    "逆位.比例": ["analysis", "reversed_ratio"],
+    "元素.分布": ["analysis", "element_count"],
+    "花色.分布": ["analysis", "suit_count"],
+    "缺席花色": ["analysis", "absent_suits"],
+}
+
+ZIWEI_ALIASES = {
+    "命宫.地支": ["core", "soul_branch"],
+    "身宫.地支": ["core", "body_branch"],
+    "五行局": ["core", "five_elements"],
+    "命主": ["core", "soul_star"],
+    "身主": ["core", "body_star"],
+    "紫微.落宫": ["core", "ziwei_branch"],
+    "天府.落宫": ["core", "tianfu_branch"],
+    "四化.禄": ["sihua", "禄"],
+    "四化.权": ["sihua", "权"],
+    "四化.科": ["sihua", "科"],
+    "四化.忌": ["sihua", "忌"],
+    "大限.方向": ["dayun", "direction"],
+    "大限.起运": ["dayun", "start_age"],
+    # 流年盘（chart 附带 liunian 时可用）
+    "流年.干支": ["liunian", "target", "year_ganzhi"],
+    "流年.命宫.地支": ["liunian", "tai_sui", "branch"],
+    "流年.命宫.本命宫位": ["liunian", "tai_sui", "natal_palace_name"],
+    "流年.命宫.主星": ["liunian", "tai_sui", "major_stars"],
+    "流年.虚岁": ["liunian", "age", "nominal"],
+    "流年.大限.宫位": ["liunian", "age", "daxian", "palace_name"],
+    "流年.大限.区间": ["liunian", "age", "daxian", "range"],
+    "流年.斗君.地支": ["liunian", "doujun", "branch"],
+    "流年.四化.禄": ["liunian", "sihua", "禄", "star"],
+    "流年.四化.权": ["liunian", "sihua", "权", "star"],
+    "流年.四化.科": ["liunian", "sihua", "科", "star"],
+    "流年.四化.忌": ["liunian", "sihua", "忌", "star"],
+    "流年.四化.禄宫": ["liunian", "sihua", "禄", "palace_name"],
+    "流年.四化.权宫": ["liunian", "sihua", "权", "palace_name"],
+    "流年.四化.科宫": ["liunian", "sihua", "科", "palace_name"],
+    "流年.四化.忌宫": ["liunian", "sihua", "忌", "palace_name"],
+}
+
+# 十二宫里可锚定的字段
+ZIWEI_PALACE_FIELDS = {
+    "主星": "major_stars",
+    "辅星": "minor_stars",
+    "宫干": "heavenly_stem",
+    "地支": "branch",
+    "大限": "decadal",
+}
+
+# 紫微 v1 未复现的杂曜：报告里出现即视为编造
+ZA_YAO_STARS = (
+    "天刑", "天姚", "红鸾", "天喜", "三台", "八座", "龙池", "凤阁", "恩光", "天贵",
+    "台辅", "封诰", "天空", "天哭", "天虚", "孤辰", "寡宿", "蜚廉", "破碎", "天使",
+    "天伤", "截路", "空亡", "旬空", "年解", "天厨", "天月", "天德", "天寿", "天福",
+    "天官", "天巫", "解神", "华盖", "咸池",
+)
+
+ASTRO_ALIASES = {
+    "上升.星座": ["angles", "上升", "sign"],
+    "上升.度数": ["angles", "上升", "deg_in_sign"],
+    "天顶.星座": ["angles", "天顶", "sign"],
+    "天顶.度数": ["angles", "天顶", "deg_in_sign"],
+    "平衡.元素.火": ["balance", "elements", "火"],
+    "平衡.元素.土": ["balance", "elements", "土"],
+    "平衡.元素.风": ["balance", "elements", "风"],
+    "平衡.元素.水": ["balance", "elements", "水"],
+    "平衡.形态.本位": ["balance", "modalities", "本位"],
+    "平衡.形态.固定": ["balance", "modalities", "固定"],
+    "平衡.形态.变动": ["balance", "modalities", "变动"],
+}
+
+ASTRO_PLANET_FIELDS = {
+    "星座": "sign",
+    "度数": "deg_in_sign",
+    "宫位": "house",
+    "尊贵": "dignity",
+}
+
+ASTRO_HOUSE_FIELDS = {
+    "宫头星座": "sign",
+    "宫头度数": "deg_in_sign",
+    "宫主星": "ruler",
+    "行星": "planets",
+}
+
+# 占星 v1 未复现对象：出现即视为编造
+ASTRO_UNSUPPORTED = (
+    "凯龙", "谷神星", "智神星", "灶神星", "婚神星",
+    "福点", "精神点", "宿命点",
+)
+
+# 次要相位：本盘只算 0/60/90/120/180
+ASTRO_MINOR_ASPECTS = (
+    "半六合", "半四分", "补十二分", "十二分相", "五分相", "七分相", "九分相",
+)
+
+# 三王星不判尊贵。注意「落在」「落土象星座」不是尊贵判定——尊贵字后面必须断句
+OUTER_DIGNITY_RE = re.compile(
+    r"(天王星|海王星|冥王星)[^\n。；，]{0,4}?(庙|旺|落|陷)"
+    r"(?![一-鿿])"
+)
+
+HOUSE_NUMBER_RE = re.compile(r"第\s*(\d{1,2})\s*宫")
+
+_POSITION_FIELD = {"牌": "card", "牌名": "card", "位": "orientation", "正逆": "orientation", "位置": "position"}
+
+MISSING = object()
+
+
+@dataclass
+class FactResult:
+    ok: bool
+    anchor_total: int = 0
+    anchor_ok: int = 0
+    hit_rate: float = 1.0
+    anchor_errors: list[dict] = field(default_factory=list)
+    unknown_entities: list[dict] = field(default_factory=list)
+    # 术语没翻成白话。**只记录、不改 ok、不触发重写**：
+    # 把风格问题塞进事实校验会让重写循环退不出来，而它本身值得被审计。
+    jargon: list[dict] = field(default_factory=list)
+
+    @property
+    def requires_rewrite(self) -> bool:
+        return (not self.ok) or self.hit_rate < 1.0
+
+    def to_dict(self) -> dict:
+        return {
+            "ok": self.ok,
+            "anchor_total": self.anchor_total,
+            "anchor_ok": self.anchor_ok,
+            "hit_rate": round(self.hit_rate, 4),
+            "anchor_errors": self.anchor_errors,
+            "unknown_entities": self.unknown_entities,
+            "jargon": self.jargon,
+            "requires_rewrite": self.requires_rewrite,
+        }
+
+
+# ---------------------------------------------------------------- 取值与比对
+
+def resolve_path(obj, path: list[str]):
+    cur = obj
+    for seg in path:
+        if isinstance(cur, dict) and seg in cur:
+            cur = cur[seg]
+        elif isinstance(cur, list) and seg.isdigit() and int(seg) < len(cur):
+            cur = cur[int(seg)]
+        else:
+            return MISSING
+    return cur
+
+
+def _resolve_alias(body: str, chart: dict, kind: str):
+    """把中文别名解析成 (path, value)。"""
+    if kind == "八字":
+        table = BAZI_ALIASES
+    elif kind == "塔罗":
+        table = TAROT_ALIASES
+    elif kind == "紫微":
+        table = ZIWEI_ALIASES
+    elif kind in ("占星", "星盘"):
+        kind = "占星"
+        table = ASTRO_ALIASES
+    else:
+        return MISSING, None
+
+    if body in table:
+        return table[body], resolve_path(chart, table[body])
+
+    # 动态别名：宫.<宫名>.<字段>
+    if kind == "紫微" and body.startswith("宫."):
+        parts = body.split(".")
+        if len(parts) == 3 and parts[2] in ZIWEI_PALACE_FIELDS:
+            name, field = parts[1], parts[2]
+            for idx, palace in enumerate(chart.get("palaces", [])):
+                if palace.get("name") != name:
+                    continue
+                key = ZIWEI_PALACE_FIELDS[field]
+                path = ["palaces", str(idx), key]
+                value = resolve_path(chart, path)
+                if value is MISSING:
+                    return path, MISSING
+                if field in ("主星", "辅星"):
+                    value = [s.get("name") for s in value]
+                elif field == "大限":
+                    value = (value or {}).get("range") if isinstance(value, dict) else value
+                return path, value
+        return MISSING, None
+
+    # 动态别名：行星.<星名>.<字段>
+    if kind == "占星" and body.startswith("行星."):
+        parts = body.split(".")
+        if len(parts) == 3 and parts[2] in ASTRO_PLANET_FIELDS:
+            field = ASTRO_PLANET_FIELDS[parts[2]]
+            for coll in ("planets", "nodes"):
+                for idx, item in enumerate(chart.get(coll) or []):
+                    if item.get("name") == parts[1]:
+                        path = [coll, str(idx), field]
+                        return path, resolve_path(chart, path)
+        return MISSING, None
+
+    # 动态别名：宫.<序号>.<字段>
+    if kind == "占星" and body.startswith("宫."):
+        parts = body.split(".")
+        if len(parts) == 3 and parts[1].isdigit():
+            idx = int(parts[1]) - 1
+            houses = chart.get("houses") or []
+            if 0 <= idx < len(houses) and parts[2] in ASTRO_HOUSE_FIELDS:
+                path = ["houses", str(idx), ASTRO_HOUSE_FIELDS[parts[2]]]
+                return path, resolve_path(chart, path)
+        return MISSING, None
+
+    # 动态别名：<柱>.纳音 / <柱>.十神 / <柱>.藏干（模型会按柱逐个引用，是正确写法）
+    if kind == "八字" and body.count(".") == 1:
+        head, sub = body.split(".", 1)
+        pillar_key = {"年柱": "year", "月柱": "month", "日柱": "day", "时柱": "time"}.get(head)
+        sub_map = {"纳音": "nayin", "地支": "zhi", "天干": "gan",
+                   "天干十神": "shishen_gan", "地支十神": "shishen_zhi",
+                   "藏干": "hide_gan", "空亡": "xunkong", "地势": "dishi"}
+        if pillar_key and sub in sub_map:
+            path = ["pillars", pillar_key, sub_map[sub]]
+            return path, resolve_path(chart, path)
+
+    # 动态别名：大运.list.<序号>.<字段>（模型按序号引用某一步大运）
+    if kind == "八字" and body.startswith("大运.list."):
+        parts = body.split(".")
+        if len(parts) == 4 and parts[2].isdigit():
+            sub = {"干支": "ganzhi", "ganzhi": "ganzhi", "起始年": "start_year",
+                   "start_year": "start_year", "结束年": "end_year",
+                   "end_year": "end_year", "年龄": "age_range"}.get(parts[3])
+            if sub:
+                path = ["dayun", "list", parts[2], sub]
+                return path, resolve_path(chart, path)
+        return MISSING, MISSING
+
+    # 动态别名：五行.权重.<元素>（模型会按元素逐个锚定，这是正确写法）
+    if kind == "八字" and body.startswith("五行.权重."):
+        elem = body.split(".", 2)[2]
+        weights = resolve_path(chart, BAZI_ALIASES["五行.权重"])
+        if isinstance(weights, dict) and elem in weights:
+            return f"五行.权重.{elem}", weights[elem]
+        return MISSING, MISSING
+
+    # 动态别名：元素.分布.<元素> / 花色.分布.<花色>（分布是 dict，不能整块锚）
+    if kind == "塔罗":
+        for head, key in (("元素.分布.", "element_count"), ("花色.分布.", "suit_count")):
+            if body.startswith(head):
+                item = body[len(head):]
+                dist = resolve_path(chart, ["analysis", key])
+                if isinstance(dist, dict) and item in dist:
+                    return f"{head}{item}", dist[item]
+                return MISSING, MISSING
+
+    # 动态别名：位置.<位置名>.牌 / .位（提示词承诺的写法，塔罗每一张牌都要能锚）
+    if kind == "塔罗" and body.startswith("位置."):
+        parts = body.split(".")
+        sub = {"牌": "card", "位": "orientation", "正逆位": "orientation",
+               "意义": "meaning"}.get(parts[-1]) if len(parts) == 3 else None
+        if sub:
+            name = parts[1]
+            for idx, item in enumerate(resolve_path(chart, ["draw", "cards"]) or []):
+                if item.get("position") != name:
+                    continue
+                path = ["draw", "cards", str(idx), sub]
+                return path, resolve_path(chart, path)
+        # 没找到这个位置：区分"位置不存在"与"字段名写错"，都要能报出来
+        return MISSING, MISSING
+
+    # 动态别名：相位.<星A>.<星B> / .类型 / .容许度（模型引用相位必须有锚点可用）
+    if kind == "占星" and body.startswith("相位."):
+        parts = body.split(".")
+        if len(parts) in (3, 4):
+            pair = {parts[1], parts[2]}
+            sub = {"类型": "type", "容许度": "orb", "相位": "type"}.get(
+                parts[3]) if len(parts) == 4 else None
+            for idx, asp in enumerate(chart.get("aspects") or []):
+                if {asp.get("a"), asp.get("b")} != pair:
+                    continue
+                if sub is None:
+                    return (["aspects", str(idx)],
+                            f"{asp.get('type')} {asp.get('orb')}°")
+                return ["aspects", str(idx), sub], asp.get(sub)
+        return MISSING, MISSING
+
+    # 动态别名：位置.<位置名>.牌 / .位
+    if kind == "塔罗" and body.startswith("位置."):
+        parts = body.split(".")
+        if len(parts) == 3 and parts[2] in _POSITION_FIELD:
+            field_name = _POSITION_FIELD[parts[2]]
+            for idx, card in enumerate(chart.get("draw", {}).get("cards", [])):
+                if card.get("position") == parts[1]:
+                    path = ["draw", "cards", str(idx), field_name]
+                    return path, resolve_path(chart, path)
+        return MISSING, None
+
+    # 兜底：允许直接写 JSON 路径（如 八字.pillars.day.ganzhi）
+    path = body.split(".")
+    return path, resolve_path(chart, path)
+
+
+def _split_expected(expected: str) -> set[str]:
+    """把 `水,木`、`['水', '木']`、`水、木` 归一成集合。
+
+    全角括号里的中文解释单独成词——模型常写 `枚举（中文解释）`，
+    正文引用的通常是中文那一半。
+    """
+    text = expected.strip()
+    inner = re.findall(r"[（(]([^）)]*)[）)]", text)
+    text = re.sub(r"[（(][^）)]*[）)]", ",", text)
+    for ch in "[]（）()'\"":
+        text = text.replace(ch, "")
+    parts = [*inner, *re.split(r"[,，、/；;]", text)]
+    return {p.strip() for p in parts if p.strip()}
+
+
+# 「没有东西」的合法表述：空列表就是空宫/无主星
+EMPTY_TOKENS = {"空", "无", "空宫", "无主星", "没有", "—", "-", "none", "null", "[]"}
+
+
+def _value_matches(actual, expected: str) -> bool:
+    expected = expected.strip()
+    if actual is MISSING:
+        return False
+    if isinstance(actual, bool):
+        return expected.lower() in (str(actual).lower(), "是" if actual else "否")
+    if isinstance(actual, (int, float)):
+        try:
+            return abs(float(actual) - float(expected)) < 1e-6
+        except ValueError:
+            return expected in str(actual)
+    if isinstance(actual, list):
+        if not actual:
+            return expected.lower() in EMPTY_TOKENS or not _split_expected(expected)
+        items = {str(x) for x in actual}
+        wanted = _split_expected(expected)
+        return wanted <= items if wanted else (not actual)
+    dumped = json.dumps(actual, ensure_ascii=False) if isinstance(actual, dict) else str(actual)
+    return expected in dumped
+
+
+# 动态别名族（用于"你写的字段不存在"时给出可用替代）
+ALIAS_PATTERNS = {
+    "astro": [
+        "行星.<星名>.星座", "行星.<星名>.度数", "行星.<星名>.宫位", "行星.<星名>.尊贵",
+        "宫.<1-12>.宫头星座", "宫.<1-12>.宫头度数", "宫.<1-12>.宫主星", "宫.<1-12>.行星",
+        "上升.星座", "天顶.星座", "平衡.元素.火", "平衡.形态.本位",
+    ],
+    "ziwei": [
+        "宫.<宫名>.主星", "宫.<宫名>.辅星", "宫.<宫名>.宫干", "宫.<宫名>.地支", "宫.<宫名>.大限",
+        "流年.干支", "流年.命宫.地支", "流年.四化.禄",
+    ],
+    "tarot": ["位置.<位置名>.牌", "位置.<位置名>.位", "牌阵", "大阿卡纳.比例"],
+    "八字": ["月柱.干支", "年柱.干支", "日柱.干支", "时柱.干支", "月令.地支",
+             "大运.方向", "大运.起运", "喜用.喜", "喜用.忌"],
+}
+
+
+def _alias_universe(kind: str) -> list[str]:
+    tables = {"八字": BAZI_ALIASES, "塔罗": TAROT_ALIASES,
+              "紫微": ZIWEI_ALIASES, "占星": ASTRO_ALIASES}
+    table = tables.get(kind, {})
+    return list(table) + ALIAS_PATTERNS.get(kind, [])
+
+
+def _suggest_alias(kind: str, key: str, limit: int = 4) -> list[str]:
+    """把"字段不存在"变成"你大概想用这个"——重写一次就能改对。"""
+    universe = _alias_universe(kind)
+    head = key.split(".")[0]
+    hits = [a for a in universe if a.startswith(key + ".")]
+    if not hits:
+        hits = [a for a in universe if a.split(".")[0] == head]
+    if not hits:
+        hits = [a for a in universe if key in a or a in key]
+    return hits[:limit]
+
+
+# ---------------------------------------------------------------- 主体
+
+def check_anchors(text: str, chart: dict) -> list[dict]:
+    """校验所有锚点；返回错误项列表（空 = 全部命中）。"""
+    errors: list[dict] = []
+    for m in ANCHOR_RE.finditer(text):
+        kind, body = m.group(1), m.group(2)
+        raw = m.group(0)
+        if kind == "KB":
+            # 知识库引用由 KBClient 校验，不在此处判定
+            continue
+
+        if "=" in body:
+            key, expected = body.split("=", 1)
+        else:
+            key, expected = body, None
+        key = key.strip()
+
+        path, actual = _resolve_alias(key, chart, kind)
+        if actual is MISSING:
+            suggestions = _suggest_alias(kind, key)
+            hint = (f"你可能想用的是：{'、'.join(suggestions)}" if suggestions
+                    else "白名单里没有这个字段，只能用 Prompt 表格里逐字列出的别名")
+            errors.append({
+                "anchor": raw, "reason": "path_not_found",
+                "detail": f"字段 {key} 不存在。{hint}",
+                "suggest": suggestions,
+            })
+            continue
+
+        if expected is not None:
+            exp = expected.strip()
+            if len(exp) > 40 or "\n" in exp:
+                errors.append({
+                    "anchor": raw, "reason": "value_too_long",
+                    "detail": f"{key} 的锚点值过长（{len(exp)} 字）。锚点值只能是短标量，"
+                              f"判断性文字要写进正文而不是锚点里",
+                })
+                continue
+            if isinstance(actual, dict):
+                errors.append({
+                    "anchor": raw, "reason": "value_shape_unsupported",
+                    "detail": f"{key} 是结构化字段，不能整体当锚点值。"
+                              f"请改为锚定单个子字段，或用逗号分隔引用其中一项",
+                })
+                continue
+            if not _value_matches(actual, expected):
+                errors.append({
+                    "anchor": raw, "reason": "value_mismatch",
+                    "detail": f"{key} 实际为 {actual!r}，报告声称 {exp!r}",
+                })
+    return errors
+
+
+def allowed_ganzhi(chart: dict) -> set[str]:
+    out: set[str] = set()
+    for key in ("year", "month", "day", "time"):
+        gz = (chart.get("pillars", {}).get(key) or {}).get("ganzhi")
+        if gz:
+            out.add(gz)
+    for d in chart.get("dayun", {}).get("list", []) or []:
+        gz = d.get("ganzhi")
+        if gz:
+            out.add(gz)
+    gz = (chart.get("liunian") or {}).get("ganzhi")
+    if gz:
+        out.add(gz)
+    for k in ("taiyuan", "minggong", "shengong"):
+        gz = (chart.get("extra") or {}).get(k)
+        if gz:
+            out.add(gz)
+    return out
+
+
+def allowed_nayin(chart: dict) -> set[str]:
+    return {
+        (chart.get("pillars", {}).get(k) or {}).get("nayin", "")
+        for k in ("year", "month", "day", "time")
+    } - {""}
+
+
+def allowed_ganzhi_ziwei(chart: dict) -> set[str]:
+    """紫微盘里合法的干支：年干支 + 十二宫干支 + 命宫干支 + 流年干支。"""
+    out: set[str] = {(chart.get("calendar") or {}).get("year_ganzhi") or ""}
+    for p in chart.get("palaces", []) or []:
+        out.add(f"{p.get('heavenly_stem')}{p.get('branch')}")
+    core = chart.get("core") or {}
+    if core.get("soul_palace_ganzhi"):
+        out.add(core["soul_palace_ganzhi"])
+    # 流年干支是程序算出来的字段，模型引用它属于合法引用
+    liunian = chart.get("liunian") or {}
+    out.add((liunian.get("target") or {}).get("year_ganzhi") or "")
+    out.add((liunian.get("tai_sui") or {}).get("year_ganzhi") or "")
+    return {g for g in out if isinstance(g, str) and len(g) == 2}
+
+
+def _star_alternation() -> str:
+    from engine.ziwei.constants import MAJOR_STARS, MINOR_STARS
+    names = sorted(set(MAJOR_STARS) | set(MINOR_STARS), key=len, reverse=True)
+    return "|".join(names)
+
+
+# 星曜亮度（庙旺得地利益陷、平陷）：紫微 v1 未复现，报告里出现即视为编造
+BRIGHTNESS_RE = re.compile(
+    rf"({_star_alternation()})[^\n。；，]{{0,4}}?(庙|旺|得地|利益|平陷|陷)"
+)
+
+
+def _tarot_vocabulary() -> set[str]:
+    try:
+        from engine.tarot.vendor import tarot_draw as draw
+        return set(draw.CARDS)
+    except Exception:  # pragma: no cover
+        return set()
+
+
+def _at_disclaimer(text: str, term: str) -> bool:
+    """这个词的每一次出现，是否都落在"本盘没有这项"的说明里。
+
+    紫微提示词自己列出「天刑、天姚、红鸾…」作为不许提的杂曜，模型于是写
+    「本盘未复现杂曜（天刑、天姚…）」——它**在声明没有**，却被判成使用了它们。
+    声明不该被当成主张；但只要有一处是当主张写的，就仍然要拦。
+    """
+    from engine.reading.lexicon import is_disclaimed
+
+    idx = text.find(term)
+    if idx < 0:
+        return False
+    while idx >= 0:
+        if not is_disclaimed(text, idx):
+            return False
+        idx = text.find(term, idx + len(term))
+    return True
+
+
+def _is_calendar_idiom(text: str, idx: int) -> bool:
+    """`六十甲子` / `60 甲子` 是描述历法口径的惯用语，不是"盘面上的某个干支"。
+
+    真实模型会在盘面说明里写「日柱：儒略日连续 60 甲子」——这句话在讲日柱怎么算，
+    并没有断言本次盘面里存在甲子。按字面匹配会把它判成编造干支，
+    然后整份报告被降级成裸盘面。
+    """
+    window = text[max(0, idx - 6):idx]
+    return bool(re.search(r"(六十|60)\s*$", window))
+
+
+def check_entities(text: str, chart: dict, kind: str,
+                   *, extra_ganzhi: set[str] | None = None) -> list[dict]:
+    """报告中的盘面实体必须存在于 chart_json。
+
+    `extra_ganzhi`：融合报告里会同时出现多个体系的干支（例如紫微的宫位干支），
+    对八字/紫微的干支白名单做并集，避免把兄弟体系的正牌干支误判为编造。
+    """
+    unknown: list[dict] = []
+    extra = extra_ganzhi or set()
+    # kind 允许中英文两种写法：流水线传 bazi/tarot/ziwei，锚点前缀是中文
+    kind = {"bazi": "bazi", "八字": "bazi", "tarot": "tarot", "塔罗": "tarot",
+            "ziwei": "ziwei", "紫微": "ziwei", "astro": "astro", "星盘": "astro",
+            "占星": "astro"}.get(kind, kind)
+
+    if kind == "bazi":
+        allowed_gz = allowed_ganzhi(chart) | extra
+        for m in GANZHI_RE.finditer(text):
+            gz = m.group(0)
+            if gz in allowed_gz or _is_calendar_idiom(text, m.start()):
+                continue
+            unknown.append({
+                "type": "ganzhi", "value": gz,
+                "detail": "该干支未出现在本命盘/大运/流年中",
+            })
+        allowed_ny = allowed_nayin(chart)
+        for name in NAYIN_NAMES:
+            if name in text and name not in allowed_ny and not _at_disclaimer(text, name):
+                unknown.append({
+                    "type": "nayin", "value": name,
+                    "detail": "该纳音不属于本命盘任何一柱",
+                })
+
+    elif kind == "tarot":
+        vocab = _tarot_vocabulary()
+        allowed_cards = {c["card"] for c in chart.get("draw", {}).get("cards", [])}
+        if vocab:
+            for name in sorted(vocab, key=len, reverse=True):
+                if name in text and name not in allowed_cards and not _at_disclaimer(text, name):
+                    unknown.append({
+                        "type": "card", "value": name,
+                        "detail": "该牌未被抽出",
+                    })
+
+    elif kind == "ziwei":
+        # 1) 杂曜：v1 未复现，出现即越界
+        for name in ZA_YAO_STARS:
+            if name in text and not _at_disclaimer(text, name):
+                unknown.append({
+                    "type": "za_yao", "value": name,
+                    "detail": "该星曜属于杂曜，本盘未复现（ruleset.out_of_scope）",
+                })
+        # 2) 亮度：v1 未提供
+        for m in BRIGHTNESS_RE.finditer(text):
+            unknown.append({
+                "type": "brightness", "value": m.group(0),
+                "detail": "本盘未提供星曜亮度（庙旺利得平陷），不能引用",
+            })
+        # 3) 干支越界
+        allowed = allowed_ganzhi_ziwei(chart) | extra
+        for m in GANZHI_RE.finditer(text):
+            gz = m.group(0)
+            if gz not in allowed and not _at_disclaimer(text, gz):
+                unknown.append({
+                    "type": "ganzhi", "value": gz,
+                    "detail": "该干支不对应本盘的年干支或任何宫位",
+                })
+
+    elif kind == "astro":
+        # 1) 未复现对象：凯龙、小行星、阿拉伯点、宿命点
+        for name in ASTRO_UNSUPPORTED:
+            if name in text and not _at_disclaimer(text, name):
+                unknown.append({
+                    "type": "unsupported_object", "value": name,
+                    "detail": "该对象不在本盘数据中（ruleset.out_of_scope）",
+                })
+        # 2) 次要相位：本盘只算主要五相位
+        for name in ASTRO_MINOR_ASPECTS:
+            if name in text and not _at_disclaimer(text, name):
+                unknown.append({
+                    "type": "minor_aspect", "value": name,
+                    "detail": "本盘只计算 0/60/90/120/180 主要相位",
+                })
+        # 3) 三王星不判尊贵
+        for m in OUTER_DIGNITY_RE.finditer(text):
+            unknown.append({
+                "type": "outer_dignity", "value": m.group(0),
+                "detail": "三王星不参与传统尊贵判定，本盘未提供",
+            })
+        # 4) 宫位编号越界
+        for m in HOUSE_NUMBER_RE.finditer(text):
+            n = int(m.group(1))
+            if not 1 <= n <= 12:
+                unknown.append({
+                    "type": "house_number", "value": m.group(0),
+                    "detail": "本命盘只有 1-12 宫",
+                })
+
+    return unknown
+
+
+def fact_check(text: str, chart: dict, kind: str) -> FactResult:
+    from engine.reading.lexicon import scan as scan_lexicon
+
+    anchor_errors = check_anchors(text, chart)
+    unknown = check_entities(text, chart, kind)
+
+    # 术语表两级：FORBIDDEN（引擎没算的概念）算编造，并入 unknown_entities 强制重写；
+    # GLOSSARY（合法但看不懂的黑话）只记在 jargon 里，不改变 ok。
+    # 扫之前先去掉锚点：`[八字.日主.强弱=身弱]` 是机器语法、不是给人读的散文，
+    # 把它算成"术语没翻译"只会制造噪音。
+    lex = scan_lexicon(ANCHOR_RE.sub("", text), kind)
+    for hit in lex["forbidden"]:
+        unknown.append({
+            "type": "unsupported_concept",
+            "value": hit["term"],
+            "detail": f"{hit['reason']}——请删除，或改成本盘真实存在的字段",
+        })
+
+    total = len(ANCHOR_RE.findall(text))
+    kb_only = len(re.findall(r"\[KB\.", text))
+    total -= kb_only
+    ok_count = total - len(anchor_errors)
+    rate = 1.0 if total == 0 else ok_count / total
+
+    return FactResult(
+        ok=(not anchor_errors and not unknown and rate >= 1.0),
+        anchor_total=total,
+        anchor_ok=max(ok_count, 0),
+        hit_rate=rate,
+        anchor_errors=anchor_errors,
+        unknown_entities=unknown,
+        jargon=lex["untranslated"],
+    )
+
+
+def build_rewrite_instruction(result: FactResult) -> str:
+    parts = ["上一条输出存在**盘面事实漂移**，请只修正数据，不要改动结论方向："]
+    for err in result.anchor_errors:
+        parts.append(f"- {err['anchor']}：{err['detail']}")
+    for item in result.unknown_entities:
+        parts.append(f"- 「{item['value']}」{item['detail']}，请删除或替换为 JSON 中存在的值")
+    if result.hit_rate < 1.0:
+        parts.append(f"- 锚点命中率 {result.hit_rate:.0%}，必须做到 100%：每个论断都要能指回字段")
+    parts.append("输出结构与安全边界保持不变。")
+    return "\n".join(parts)

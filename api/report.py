@@ -1,0 +1,388 @@
+"""报告：把一次会话变成一份**可以截图发出去**的四段式报告。
+
+四段是固定的（能量总览 / 底牌 / 破局 / 金句），因为它们对应读者的四个问题：
+我这张盘是什么 → 依据在哪 → 我该做什么 → 记住哪一句。
+
+三条约束，和整套系统的口径一致：
+
+1. **只重排不改写**：总览与金句全部由程序按字段拼出来，模型一个字都不参与；
+   解读正文照抄已生成的段落，建议只收通过三要素校验的条目。没有的不补写。
+2. **每行都标来源**：总览表每一行带 `from`（bazi / ziwei / astro / tarot），
+   读者能看出"这句话出自哪个体系"，也方便以后做"结论溯源"。
+3. **金句必须带依据**：给不出字段依据的金句等于鸡汤，不许出现。
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+import json
+import re
+
+CATEGORY = {"career": "事业", "love": "感情", "money": "财运", "health": "健康",
+            "study": "学业", "social": "人际", "overall": "整体"}
+KIND_LABEL = {"bazi": "八字", "ziwei": "紫微斗数", "astro": "西方本命盘", "tarot": "塔罗",
+              "zodiac": "太阳星座"}
+
+DISCLAIMER = (
+    "> 本报告由程序排盘、模型解读生成，用于自我梳理；不构成医疗、法律、投资或"
+    "重大人生决定建议。涉及健康问题请就医，涉及财务决策请咨询持牌人士。"
+)
+
+GOLDEN_NOTE = "由程序按盘面字段生成，未经模型改写"
+
+
+# ---------------------------------------------------------------- 出生信息
+
+def _slot_lines(slots: dict) -> list[str]:
+    precision = {"L0": "分钟级", "L1": "时辰推断", "L2": "模糊", "L3": "不知时辰"}
+    parts = [f"- 出生日期：{slots.get('birth_date') or '未提供'}"]
+    if slots.get("hour") is not None:
+        parts.append(f"- 出生时刻：{slots['hour']:02d}:{slots.get('minute') or 0:02d}"
+                     f"（精度：{precision.get(slots.get('time_precision'), '未知')}）")
+    else:
+        parts.append(f"- 出生时刻：未提供（{precision.get(slots.get('time_precision'), '未知')}）")
+    gender = slots.get("gender")
+    parts.append(f"- 性别：{'男' if gender == 'male' else '女' if gender == 'female' else '未提供'}")
+    if slots.get("birthplace"):
+        parts.append(f"- 出生地：{slots['birthplace']}")
+    return parts
+
+
+# ---------------------------------------------------------------- 一、能量总览
+
+def _row(key: str, value, source: str) -> dict:
+    return {"key": key, "value": "" if value is None else str(value), "from": source}
+
+
+def _bazi_rows(chart: dict) -> list[dict]:
+    rows: list[dict] = []
+    pills = chart.get("pillars") or {}
+    labels = (("year", "年柱"), ("month", "月柱"), ("day", "日柱"), ("time", "时柱"))
+    faces = []
+    for key, label in labels:
+        ganzhi = (pills.get(key) or {}).get("ganzhi")
+        faces.append(f"{label}{ganzhi or '未排'}")
+    if faces:
+        rows.append(_row("四柱", " ".join(faces), "bazi"))
+
+    day = pills.get("day") or {}
+    strength = (chart.get("day_master_strength") or {})
+    if day.get("gan"):
+        rows.append(_row("日主", f"{day['gan']}（{day.get('gan_wuxing') or day.get('day_master_wuxing') or ''}）"
+                        f" · {strength.get('verdict') or '未判'}", "bazi"))
+
+    pattern = chart.get("pattern") or {}
+    if pattern.get("selected"):
+        flag = "（有争议候选）" if pattern.get("disputed") else ""
+        rows.append(_row("格局", f"{pattern['selected']}{flag}", "bazi"))
+
+    ys = chart.get("yongshen") or {}
+    if ys.get("favorable"):
+        rows.append(_row("喜用", "、".join(ys.get("favorable") or []), "bazi"))
+    if ys.get("unfavorable"):
+        rows.append(_row("忌", "、".join(ys.get("unfavorable") or []), "bazi"))
+
+    percent = (chart.get("wuxing_balance") or {}).get("percent") or {}
+    if percent:
+        ordered = sorted(percent.items(), key=lambda kv: kv[1], reverse=True)
+        rows.append(_row("五行占比", " · ".join(f"{k} {v}%" for k, v in ordered), "bazi"))
+    return rows
+
+
+def _ziwei_rows(chart: dict) -> list[dict]:
+    rows: list[dict] = []
+    core = chart.get("core") or {}
+    branch = core.get("soul_branch") or ""
+    stars: list[str] = []
+    for palace in chart.get("palaces") or []:
+        if palace.get("branch") == branch:
+            stars = [s.get("name", "") for s in (palace.get("major_stars") or [])]
+            break
+    if branch:
+        rows.append(_row("命宫", f"{branch}（{core.get('soul_palace_ganzhi') or '—'}）", "ziwei"))
+    if stars:
+        rows.append(_row("命宫主星", "、".join(stars), "ziwei"))
+    if core.get("five_elements"):
+        rows.append(_row("五行局", core["five_elements"], "ziwei"))
+    if core.get("body_branch"):
+        rows.append(_row("身宫", core["body_branch"], "ziwei"))
+    return rows
+
+
+def _astro_rows(chart: dict) -> list[dict]:
+    rows: list[dict] = []
+    angles = chart.get("angles") or {}
+    for name in ("上升", "天顶"):
+        item = angles.get(name) or {}
+        if item.get("sign"):
+            rows.append(_row(name, f"{item['sign']} {round(float(item.get('deg_in_sign') or 0), 2)}°", "astro"))
+    planets = {p.get("name"): p for p in (chart.get("planets") or [])}
+    for name in ("太阳", "月亮"):
+        item = planets.get(name) or {}
+        if item.get("sign"):
+            house = f" 第{item['house']}宫" if item.get("house") else ""
+            retro = "（逆行）" if item.get("retrograde") else ""
+            rows.append(_row(name, f"{item['sign']}{house}{retro}", "astro"))
+    return rows
+
+
+def _tarot_rows(chart: dict) -> list[dict]:
+    draw = chart.get("draw") or {}
+    rows: list[dict] = []
+    if draw.get("spread_name") or draw.get("spread"):
+        rows.append(_row("牌阵", draw.get("spread_name") or draw.get("spread"), "tarot"))
+    cards = []
+    for item in draw.get("cards") or []:
+        if not item.get("card"):
+            continue
+        orient = item.get("orientation") or ("逆位" if item.get("reversed") else "正位")
+        cards.append(f"{item.get('position') or '牌'}：{item['card']}{'（逆）' if orient == '逆位' else ''}")
+    if cards:
+        rows.append(_row("牌面", " · ".join(cards), "tarot"))
+    if draw.get("seed") is not None:
+        rows.append(_row("复现", f"seed {draw['seed']} · {draw.get('time_factor') or '-'}", "tarot"))
+    return rows
+
+
+_ROW_BUILDERS = {"bazi": _bazi_rows, "ziwei": _ziwei_rows, "astro": _astro_rows, "tarot": _tarot_rows}
+
+
+def overview_rows(charts: dict) -> list[dict]:
+    """按固定体系顺序出总览行，保证每次导出的排版一致。"""
+    rows: list[dict] = []
+    for kind in ("bazi", "ziwei", "astro", "tarot"):
+        chart = (charts or {}).get(kind)
+        if chart:
+            rows += _ROW_BUILDERS[kind](chart)
+    return rows
+
+
+# ---------------------------------------------------------------- 四、金句
+
+def golden_line(charts: dict) -> dict:
+    """从盘面字段拼一句可复述的话，**并且把依据一起给出来**。
+
+    模板按"信息确定性"排序：喜用神 > 日月升 > 抽到的牌。
+    一条依据都拼不出来的盘（例如只有星座），就老实返回空——不生成鸡汤。
+    """
+    charts = charts or {}
+
+    bazi = charts.get("bazi") or {}
+    ys = (bazi.get("yongshen") or {}).get("favorable") or []
+    strength = (bazi.get("day_master_strength") or {}).get("verdict")
+    if ys:
+        return {
+            "text": f"把力气用在{ '、'.join(ys) }上：这张盘缺的是往里补，不是往外顶。",
+            "basis": [f"八字.yongshen.favorable = {ys}",
+                      f"八字.day_master_strength.verdict = {strength or '未判'}"],
+            "from": "bazi",
+        }
+
+    astro = charts.get("astro") or {}
+    angles = astro.get("angles") or {}
+    planets = {p.get("name"): p for p in (astro.get("planets") or [])}
+    up = (angles.get("上升") or {}).get("sign")
+    sun = (planets.get("太阳") or {}).get("sign")
+    if up and sun:
+        return {
+            "text": f"别人先看到你的{up}，你自己更像{sun}——两者不一致时，先解释，再动手。",
+            "basis": [f"星盘.angles.上升.sign = {up}", f"星盘.planets[太阳].sign = {sun}"],
+            "from": "astro",
+        }
+
+    tarot = charts.get("tarot") or {}
+    cards = [c for c in ((tarot.get("draw") or {}).get("cards") or []) if c.get("card")]
+    if cards:
+        from engine.tarot.meanings import describe
+        first = cards[0]
+        info = describe(first["card"], first.get("orientation") or "正位")
+        keys = [k for k in info.get("keywords") or []]
+        if keys:
+            return {
+                "text": f"此刻的牌是{first['card']}{'逆' if first.get('orientation') == '逆位' else '正'}：{'、'.join(keys)}。",
+                "basis": [f"塔罗.draw.cards[0] = {first['card']}/{first.get('orientation')}",
+                          f"塔罗.meanings.keywords = {keys}"],
+                "from": "tarot",
+            }
+
+    return {"text": "", "basis": [], "from": ""}
+
+
+# ---------------------------------------------------------------- 底牌 / 破局
+
+ASK_KINDS = {"ask", "chips"}
+
+
+def _reply_kind(message: dict) -> str:
+    for event in message.get("events") or []:
+        if event.get("type") == "reply":
+            return (event.get("data") or {}).get("kind") or ""
+    return ""
+
+
+def _pair(messages: list[dict]) -> list[tuple[str, str]]:
+    """按顺序把 user 与它后面紧邻的 assistant 配对。
+
+    两条规则：
+    1. **信息收集轮不算问答**——"1990年5月20日…男，北京"是喂数据，不是提问，
+       它已经出现在「出生信息」里了，再列一次只会让报告显得啰嗦。
+    2. 末尾没有回答的提问也要出现——用户问过的句子不该从报告里消失。
+    """
+    pairs: list[tuple[str, str]] = []
+    pending: str | None = None
+    for message in messages or []:
+        role = message.get("role")
+        text = (message.get("text") or "").strip()
+        if role == "user":
+            if pending is not None:
+                pairs.append((pending, ""))
+            pending = text
+        elif role == "assistant" and pending is not None:
+            if _reply_kind(message) not in ASK_KINDS:
+                pairs.append((pending, text))
+            pending = None
+    if pending is not None:
+        pairs.append((pending, ""))
+    return pairs
+
+
+def _advice_items(suggestions: list[dict] | None) -> list[dict]:
+    out = []
+    for item in suggestions or []:
+        if not isinstance(item, dict):
+            continue
+        do = item.get("do") or ""
+        verify = item.get("verify") or ""
+        if not (do and verify):
+            continue  # 三要素不全的不进报告：宁可少一条，也不放空话
+        out.append({"when": item.get("when") or "",
+                    "do": do, "verify": verify})
+    return out
+
+
+_ADVICE_LINE_RE = re.compile(r"^\s*(?:\d+[.、)]|[-*•])\s*[\[【]")
+
+
+def _strip_advice_lines(text: str) -> str:
+    """把回答正文里的建议清单切掉——它已经在「破局」段以卡片形式出现了。
+
+    真实截图里发现的重复：正文一遍 `1. [2026-11-25 至 2026-12-08] 每天睡前记一行…`，
+    下面「破局」再来一遍同样的三条，只有排版不同。同一件事说两遍，
+    读者会以为这是两组不同的建议。
+
+    只切「编号/项目符号 + 方括号时间窗」开头的行，不碰普通句子——
+    模型有时在依据里也用 `1.`，所以必须同时要求方括号。
+    """
+    kept: list[str] = []
+    for line in (text or "").splitlines():
+        if _ADVICE_LINE_RE.match(line):
+            continue
+        kept.append(line)
+    return "\n".join(kept).strip()
+
+
+# ---------------------------------------------------------------- 组装
+
+def build_report_sections(*, session_id: str, slots: dict, charts: dict,
+                          summaries: dict[str, str], messages: list[dict],
+                          suggestions: list[dict] | None = None) -> dict:
+    """返回结构化报告：前端可以直接按段渲染，导出时再拼 Markdown。"""
+    rows = overview_rows(charts)
+    pairs = _pair(messages)
+    advice = _advice_items(suggestions)
+    line = golden_line(charts)
+
+    base: list[dict] = []
+    for kind, summary in (summaries or {}).items():
+        base.append({"type": "summary", "from": kind,
+                     "label": KIND_LABEL.get(kind, kind), "text": summary})
+    for question, answer in pairs:
+        body = answer or "（这条还没答——会话中断了）"
+        if advice:
+            body = _strip_advice_lines(body)     # 建议只在「破局」出现一次
+        base.append({"type": "qa", "from": "reading", "question": question,
+                     "answer": body})
+
+    return {
+        "meta": {
+            "session_id": session_id,
+            "generated_at": _dt.date.today().isoformat(),
+            "kinds": sorted((charts or {}).keys()),
+            "has_reading": bool(pairs),
+        },
+        "birth": _slot_lines(slots or {}),
+        "sections": [
+            {"id": "overview", "title": "能量总览", "kind": "table", "rows": rows},
+            {"id": "base", "title": "底牌", "kind": "blocks", "blocks": base},
+            {"id": "advice", "title": "破局", "kind": "list", "items": advice},
+            {"id": "line", "title": "今日金句", "kind": "quote",
+             "text": line["text"], "basis": line["basis"],
+             "from": line["from"], "note": GOLDEN_NOTE if line["text"] else ""},
+        ],
+        "appendix": {"charts": charts or {}},
+        "disclaimer": DISCLAIMER,
+    }
+
+
+def render_markdown(report: dict) -> str:
+    meta = report.get("meta") or {}
+    lines = ["# 命理分析报告", "",
+             f"- 生成时间：{meta.get('generated_at')}", f"- 会话：`{meta.get('session_id')}`", ""]
+
+    lines += ["## 出生信息", ""] + list(report.get("birth") or []) + [""]
+
+    for section in report.get("sections") or []:
+        sid = section.get("id")
+        lines += [f"## {section.get('title')}", ""]
+        if sid == "overview":
+            rows = section.get("rows") or []
+            if not rows:
+                lines += ["（尚未排盘）", ""]
+            else:
+                lines += ["| 项目 | 内容 | 出处 |", "|---|---|---|"]
+                lines += [f"| {r['key']} | {r['value']} | {KIND_LABEL.get(r['from'], r['from'])} |"
+                          for r in rows]
+                lines.append("")
+        elif sid == "base":
+            blocks = section.get("blocks") or []
+            if not blocks:
+                lines += ["（本次会话还没有解读）", ""]
+            for block in blocks:
+                if block.get("type") == "summary":
+                    lines += [f"**{block['label']}**：{block['text']}", ""]
+                else:
+                    lines += [f"**Q：{block['question']}**", "", block["answer"], ""]
+        elif sid == "advice":
+            items = section.get("items") or []
+            if not items:
+                lines += ["（本次没有通过三要素校验的建议）", ""]
+            for i, item in enumerate(items, 1):
+                when = f"**[{item['when']}]** " if item.get("when") else ""
+                lines.append(f"{i}. {when}{item['do']}（自检：{item['verify']}）")
+            lines.append("")
+        elif sid == "line":
+            if section.get("text"):
+                lines += [f"> {section['text']}", "",
+                          f"依据：{'；'.join(section.get('basis') or [])}", "",
+                          f"（{section.get('note')}）", ""]
+            else:
+                lines += ["（本盘没有可用于生成金句的字段）", ""]
+
+    charts = (report.get("appendix") or {}).get("charts") or {}
+    if charts:
+        lines += ["## 附录 · 盘面原始数据", "",
+                  "<details><summary>展开（JSON）</summary>", "",
+                  "```json", json.dumps(charts, ensure_ascii=False, indent=1)[:20000], "```",
+                  "", "</details>", ""]
+
+    lines += ["---", "", report.get("disclaimer") or DISCLAIMER, ""]
+    return "\n".join(lines)
+
+
+def build_report(*, session_id: str, slots: dict, charts: dict,
+                 summaries: dict[str, str], messages: list[dict],
+                 suggestions: list[dict] | None = None) -> str:
+    """兼容入口：直接拿 Markdown。"""
+    return render_markdown(build_report_sections(
+        session_id=session_id, slots=slots, charts=charts, summaries=summaries,
+        messages=messages, suggestions=suggestions))

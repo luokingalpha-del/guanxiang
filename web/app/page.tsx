@@ -1,0 +1,215 @@
+"use client";
+
+import { useState } from "react";
+import { BirthEntry, SignEntry, TarotEntry } from "@/components/Entries";
+import ReadingView from "@/components/ReadingView";
+import Rose from "@/components/Rose";
+import { BaguaRing, TarotFan, ZodiacWheel } from "@/components/Watermarks";
+import { useInView, usePointerParallax, useScrollParallax } from "@/components/motion";
+import type { ReadingInput, ReadingMode } from "@/lib/reading";
+
+type Stage =
+  | { name: "home" }
+  | { name: "entry"; mode: ReadingMode }
+  | { name: "reading"; input: ReadingInput };
+
+/**
+ * 入口文案分两层，各司其职：
+ * - `line`：意象句，四四对仗，和首屏「天垂象，地成文」同一口气，负责立气象；
+ * - `desc`：小字说明，负责说清"点进去会得到什么"。
+ * 只留意象会让人不知道差别，只留说明就退回成功能列表——两层都写才两全。
+ * 三句各自贴自己的体系：起盘是"三盘并起"，星座是"无时辰只观日"，塔罗是"问既出口已成阵"。
+ */
+const ENTRIES: { mode: ReadingMode; cn: string; title: string; line: string; desc: string }[] = [
+  {
+    mode: "chart",
+    cn: "一",
+    title: "生辰起盘",
+    line: "同此一辰，三盘并起。",
+    desc: "八字纪气、紫微定位、黄道量度——同一副盘，三个切面互参。",
+  },
+  {
+    mode: "zodiac",
+    cn: "二",
+    title: "星座观象",
+    line: "时辰未定，先观太阳。",
+    desc: "只取日座之象，不谈宫位与相位；先给方向，再决定要不要深排。",
+  },
+  {
+    mode: "tarot",
+    cn: "三",
+    title: "塔罗抽牌",
+    line: "一念既起，即已成阵。",
+    desc: "牌由程序抽取，seed 与时段可复现——同样的问题，同样的牌。",
+  },
+];
+
+export default function Page() {
+  const [stage, setStage] = useState<Stage>({ name: "home" });
+
+  const start = (input: ReadingInput) => setStage({ name: "reading", input });
+  const home = () => setStage({ name: "home" });
+  const entry = ENTRIES.find((item) => item.mode === (stage.name === "entry" ? stage.mode : ""));
+
+  const compassRef = usePointerParallax<HTMLDivElement>(14);
+  const compassScrollRef = useScrollParallax<HTMLDivElement>(46);
+  const fanRef = usePointerParallax<HTMLDivElement>(22);
+  const bandRef = useScrollParallax<HTMLImageElement>(18);
+  const grid = useInView<HTMLDivElement>();
+
+  return (
+    <div className="min-h-screen">
+      <div aria-hidden className="h-[3px] w-full bg-[#8f241c]" />
+
+      <header className="mx-auto w-full max-w-[1240px] px-6 py-5 sm:px-10">
+        <button onClick={home} className="seal-solid" aria-label="回到首页">观象</button>
+      </header>
+
+      {stage.name === "home" && (
+        <>
+          {/* ── 首屏 ───────────────────────────────────────────────
+              版式：标题压左下（编辑式海报的落款位），右侧留白给罗盘出血。
+              动效：逐行遮罩升起 → 朱线拉伸 → 引文淡入，全部只在进场时跑一次。 */}
+          <section className="relative overflow-hidden border-y">
+            <div aria-hidden
+                 className="pointer-events-none absolute -right-[270px] top-1/2 hidden -translate-y-1/2 lg:block">
+              <div ref={compassScrollRef}>
+                <div ref={compassRef}>
+                  <div className="compass-in">
+                    <div className="spin-slower">
+                      <Rose size={880} />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+
+            <div className="relative mx-auto flex w-full max-w-[1240px] flex-col justify-end px-6 pb-14 pt-16 sm:px-10 sm:pb-20 lg:min-h-[52vh] lg:pb-14">
+              <div className="max-w-[44rem]">
+                <h1 className="display text-[clamp(2.9rem,7.2vw,6rem)]">
+                  <span className="line"><span>盘算清楚</span></span>
+                  <span className="line"><span>再谈选择</span></span>
+                </h1>
+                <span aria-hidden className="rule-draw mt-8 block h-[3px] w-[92px] bg-[#8f241c]" />
+                {/* 这里不放功能说明。首屏要立的是气象，不是"怎么用"——
+                    怎么用下面三个入口各自写清了。这句取《易·系辞》"天垂象"的骨架，
+                    但把"见吉凶"换成"择其行"：本系统不判宿命，只给可核对的依据与可选的动作。 */}
+                <p className="fade-up mt-9 max-w-[42rem] font-serif text-[clamp(1.05rem,1.5vw,1.32rem)] leading-[2.1] tracking-[0.26em] text-ink/70">
+                  天垂象，地成文；观其象，择其行。
+                </p>
+              </div>
+            </div>
+          </section>
+
+          {/* ── 书影：宋刻本《周易》界栏（公有领域）。两端做渐隐，避免像一块贴图 ── */}
+          <div aria-hidden className="relative h-[72px] w-full overflow-hidden border-b">
+            <img ref={bandRef}
+                 src="/refs/song-page.jpg" alt=""
+                 className="h-[136%] w-full object-cover object-[50%_42%] opacity-[0.2] will-change-transform"
+                 style={{
+                   filter: "sepia(0.35) contrast(1.05)",
+                   maskImage: "linear-gradient(90deg, transparent 0%, #000 9%, #000 91%, transparent 100%)",
+                   WebkitMaskImage: "linear-gradient(90deg, transparent 0%, #000 9%, #000 91%, transparent 100%)",
+                 }} />
+            <span className="absolute inset-0 bg-paper/40" />
+          </div>
+
+          {/* ── 三条入口：进入视口后逐个落下，hover 时界栏线自左填朱 ── */}
+          <section className="relative overflow-hidden">
+            <div aria-hidden
+                 className="float-slow pointer-events-none absolute -right-24 top-1/2 hidden -translate-y-1/2 opacity-[0.10] lg:block">
+              <div ref={fanRef}>
+                <div className="fan-in">
+                  <TarotFan size={460} />
+                </div>
+              </div>
+            </div>
+            <div className="relative mx-auto w-full max-w-[1240px] px-6 pb-28 pt-10 sm:px-10 sm:pt-12">
+            <div ref={grid.ref}
+                 className={`entry-grid grid gap-y-14 sm:grid-cols-2 lg:grid-cols-3 ${grid.inView ? "in" : ""}`}>
+              {ENTRIES.map((item, index) => (
+                <button
+                  key={item.mode}
+                  onClick={() => setStage({ name: "entry", mode: item.mode })}
+                  className="entry-col group relative pt-7 text-left lg:px-10 lg:first:pl-0 lg:last:pr-0"
+                >
+                  <span aria-hidden className="entry-fill" />
+                  <span className="entry-num" aria-hidden>{item.cn}</span>
+                  <span className="entry-title">{item.title}</span>
+                  <span className="entry-line">{item.line}</span>
+                  <span className="entry-desc">{item.desc}</span>
+                  <span className="entry-go">
+                    进入
+                    <span aria-hidden className="entry-arrow">→</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+            </div>
+          </section>
+        </>
+      )}
+
+      {stage.name === "entry" && (
+        <section className="relative flex min-h-[calc(100vh-92px)] flex-col justify-center overflow-hidden">
+          {/* 水印对应体系：起盘=八卦生肖（静），星座=黄道盘（缓转） */}
+          <span aria-hidden className="pointer-events-none absolute -right-[320px] top-1/2 hidden -translate-y-1/2 opacity-[0.14] md:block">
+            {stage.mode === "chart" && <BaguaRing size={780} />}
+            {stage.mode === "zodiac" && (
+              <span className="spin-slow block">
+                <ZodiacWheel size={780} />
+              </span>
+            )}
+          </span>
+          {/* 动态光晕：缓慢明暗，比铺一层星点安静 */}
+          {stage.mode === "zodiac" && (
+            <span aria-hidden className="halo pointer-events-none absolute inset-0" />
+          )}
+
+          <div className={`relative mx-auto w-full px-6 py-12 sm:px-10 ${
+            stage.mode === "tarot" ? "max-w-[1120px]" : "max-w-3xl"
+          }`}>
+            <div className={stage.mode === "tarot"
+              ? "grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_340px]"
+              : ""}>
+              <div>
+                <button onClick={home}
+                        className="mb-6 block text-[11px] tracking-[0.2em] text-ink/35 transition-colors hover:text-[#8f241c]">
+                  ← 换一个
+                </button>
+                <h2 className="font-serif text-[2.1rem] tracking-[0.14em]">
+                  <span className="mr-3 text-[1.4rem] text-[#8f241c]">{entry?.cn}</span>
+                  {entry?.title}
+                </h2>
+
+                <div className="mt-9">
+                  {stage.mode === "chart" && <BirthEntry onSubmit={start} />}
+                  {stage.mode === "zodiac" && (
+                    <SignEntry onSubmit={start}
+                               onWantChart={() => setStage({ name: "entry", mode: "chart" })} />
+                  )}
+                  {stage.mode === "tarot" && <TarotEntry onSubmit={start} />}
+                </div>
+              </div>
+
+              {/* 塔罗：右侧一组实物牌，不做淡背景——要的就是"牌"本身 */}
+              {stage.mode === "tarot" && (
+                <div aria-hidden className="float-slow hidden justify-self-center lg:block">
+                  <TarotFan size={360} />
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {stage.name === "reading" && (
+        <div className="mx-auto w-full max-w-[1240px] px-6 sm:px-10">
+          <ReadingView input={stage.input} onReset={home} />
+        </div>
+      )}
+
+    </div>
+  );
+}

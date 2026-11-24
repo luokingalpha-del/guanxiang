@@ -1,0 +1,14 @@
+_tools/
+web/node_modules/
+web/.next/
+_ref/
+docs/
+tests/
+_tools/
+*.db
+*.db-wal
+*.db-shm
+.git/
+.pytest_cache/
+__pycache__/
+*.pyc

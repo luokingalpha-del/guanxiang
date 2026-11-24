@@ -1,0 +1,318 @@
+"""Prompt 组装：系统约束 + 结构化结果 + 输出要求。
+
+硬约束：**没有 chart_json 就不生成 Prompt**。这里不允许出现"让模型自己看一下盘"的路径。
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from engine.common.errors import EngineUnavailableError
+from engine.llm.base import Message
+
+PROMPT_DIR = Path(__file__).parent / "prompts"
+
+SYSTEM_PROMPT_FILE = {
+    "bazi": "bazi_system.md",
+    "tarot": "tarot_system.md",
+    "ziwei": "ziwei_system.md",
+    "astro": "astro_system.md",
+}
+
+READING_KINDS = ("bazi", "tarot", "ziwei", "astro")
+
+_DEFAULT_INSTRUCTION = {
+    "bazi": "请严格按模板输出解读报告。所有盘面数据只能引用上面的 JSON。",
+    "tarot": "请严格按模板输出解读报告。牌面、正逆位、比例只能引用上面的 JSON。",
+    "ziwei": "请严格按模板输出解读报告。十二宫、星曜、四化、大限只能引用上面的 JSON。",
+    "astro": "请严格按模板输出解读报告。行星星座、宫位、相位、平衡数据只能引用上面的 JSON。",
+}
+
+
+def load_prompt(name: str) -> str:
+    path = PROMPT_DIR / name
+    if not path.exists():
+        raise EngineUnavailableError("prompt", f"找不到 Prompt 文件：{name}")
+    return path.read_text(encoding="utf-8")
+
+
+# 整块结构化字段不能当锚点值（校验器会判 value_shape_unsupported），
+# 所以不写进给模型的清单里——写了等于教它违规。
+_STRUCTURED_ALIASES = {"五行.权重", "元素.分布", "花色.分布"}
+
+# 动态别名的模板：字段名随盘面变化（宫名、星名、位置名），别名表里没有字面条目。
+_DYNAMIC_TEMPLATES = {
+    "八字": ["<柱>.纳音", "<柱>.天干十神", "<柱>.藏干", "<柱>.空亡", "大运.list.<序号>.干支",
+             "五行.权重.<元素>"],
+    "紫微": ["宫.<宫名>.主星", "宫.<宫名>.辅星", "宫.<宫名>.地支", "宫.<宫名>.大限"],
+    "占星": ["行星.<星名>.星座", "行星.<星名>.宫位", "行星.<星名>.度数", "宫.<序号>.宫头星座",
+             "相位.<星A>.<星B>.类型", "相位.<星A>.<星B>.容许度"],
+    "塔罗": ["位置.<位置名>.牌", "位置.<位置名>.位", "元素.分布.<元素>", "花色.分布.<花色>"],
+}
+
+
+def anchor_alias_lines() -> str:
+    """把别名表**渲染成提示词里的一行行清单**，供模型逐字照抄。
+
+    为什么必须生成而不是手写：提示词表格与 `verify.py` 的别名表是同一个契约的两半。
+    手写就会漂——实测里模型写 `八字.流年.关系类型`（少一个点）、
+    `塔罗.位置.现在.牌`（当时这个动态别名根本不存在），每次都换回一句
+    "字段不存在"并触发整段重写。清单从真源生成，漂移就没机会发生。
+    """
+    from engine.reading import verify as V
+
+    tables = (("八字", V.BAZI_ALIASES), ("紫微", V.ZIWEI_ALIASES),
+              ("占星", V.ASTRO_ALIASES), ("塔罗", V.TAROT_ALIASES))
+    out: list[str] = ["## 锚点白名单（逐字照抄，白名单外一律不认）"]
+    for prefix, table in tables:
+        names = [name for name in table
+                 if name not in _STRUCTURED_ALIASES
+                 # 纯英文尾巴是给程序用的兼容写法（如 `格局.disputed`），
+                 # 写给模型的清单里只留中文写法，免得它两套混用。
+                 and not name.rsplit(".", 1)[-1].isascii()]
+        names += _DYNAMIC_TEMPLATES.get(prefix, [])
+        padded = [f"{prefix}.{name}" for name in names]
+        out.append(f"\n**{prefix}**（{len(padded)} 个）\n" + "　".join(padded))
+    return "\n".join(out)
+
+
+# 锚点写法：所有体系共用一份真源，避免五个 Prompt 各写一遍逐渐走形。
+# 每一条都对应真实模型跑出来的具体错误（见 docs/08-S8根治.md）。
+ANCHOR_WRITING_RULES = """
+## 锚点写法（硬约束，违反即判"事实漂移"）
+
+1. **别名必须逐字照抄白名单**，一个字都不能省：
+   ✅ `[八字.大运.方向=顺行]`　✘ `[八字.大运=顺行]`（省了子字段）
+   ✅ `[八字.喜用.喜=水,木]`　✘ `[八字.喜用=水,木]`（把喜/忌混成一个字段）
+   ✅ `[紫微.宫.官禄.主星=空宫]`　✘ `[紫微.宫.官禄.主星=[]]`
+2. **锚点值只能是短标量**，最多 40 字：不写 JSON、不写引号/方括号/花括号、不用分号串长句。
+   多个值用逗号：`[紫微.宫.命宫.主星=天机,天梁]`；数字照抄盘面（可留两位小数）。
+3. **锚点值必须在本句正文里出现**——它证明的是"这句话是从这个字段读出来的"：
+   ✅ `日主身弱[八字.日主.强弱=身弱]，承载偏紧`
+   ✘ `你很有韧性[八字.日主.强弱=身弱]`（正文没用到"身弱"，锚点只是句尾盖章）
+4. **找不到对应字段的判断句不要写**。无锚点的性格断言一律删除，或改写成有锚点的因果链。
+5. 盘面字段是空列表时按体系术语写"空宫/无主星"，不要写 `[]`、`None`、`无数据`。
+
+## 输出前自检（下列四类错误是真实跑测里出现频次最高的）
+
+1. **别名被简写**：逐条对照白名单，`八字.五行.权重.木`、`八字.大运.方向` 必须写全。
+2. **把结构化字段整体当锚点值**（如 `五行.权重={'木':1.25,...}`）：改为按元素逐个锚定。
+3. **声称空宫/无星却没查表**：盘面该宫有星就不能写 `[]`，空与不空一律以盘面为准。
+4. **提到盘面没有的对象**（杂曜如天刑/天姚、三王星尊贵、未排的行运盘）：一律不谈。
+
+另外：**不要对盘面数字做任何再计算**（百分比、分位、归一化、加总）。锚点值必须是盘面原值——
+心算过的数字即使"差不多对"，也属于编造。不知道怎么表示时，直接引用原值或干脆不引用。
+
+## 四类错误的对照
+
+下面每一条左边都是真实跑测里被判失败的写法，右边是同一句话的正确写法。
+
+**1. 别名简写**
+✘ `大运顺排[八字.大运=顺行]`
+✅ `大运顺排[八字.大运.方向=顺行]`
+✘ `喜水木[八字.喜用=水,木]`
+✅ `喜水木[八字.喜用.喜=水,木]`
+
+**2. 结构化字段整体当值**
+✘ `五行权重[八字.五行.权重={'木': 1.25, '火': 3.0}]`
+✅ `木 1.25、火 3.0[八字.五行.权重.木=1.25][八字.五行.权重.火=3.0]`
+
+**3. 自行心算**
+✘ `木占 11.5%[八字.五行.权重.木=11.5]`（11.5 是换算出来的，盘面没有这个数）
+✅ `木 1.25[八字.五行.权重.木=1.25]`
+
+**4. 提到盘面没有的对象**
+✘ `夫妻宫后天刑入[紫微.宫.夫妻.主星=太阳,巨门]`（天刑属杂曜，本盘未复现）
+✘ `水星半六合天王星`（本盘只算 0/60/90/120/180，无次要相位）
+✘ `海王星落陷`（三王星不判尊贵）
+✅ 只谈盘面列出的星曜、相位与字段
+
+**5. 建议三段式（对照）**
+✘ `建议多关注身体，注意休息。`
+✅ `本周三 22:00 前，把睡眠时长记 5 天，看是否连续两天低于 6 小时。`
+（时间窗 + 动作 + 用户自己能验证的结果，三者缺一即失败）
+
+## 术语口径（两级，不要混）
+
+**一级 · 本盘没算的概念，一个字都不能写**（写出来就是编造，会被判事实漂移并退回重写）：
+神煞类（桃花、天乙贵人、驿马、空亡、魁罡、华盖、将星、咸池、孤辰寡宿、红鸾天喜）、
+推运类（流日、流月、行运、次限、三限、太阳弧、月返、水逆、行星逆行）、
+合盘类（合盘、比较盘、组合盘、双人盘）。
+用户如果问起这些，只能回答"本盘没有这项，不能替你推断"，**不许拿别的字段凑一个结论**。
+
+**二级 · 可以提供，但必须紧跟一句白话**（只记质量提示，不退回重写）：
+十神成语（伤官见官、枭神夺食、比劫夺财、七杀攻身、食神生财、财星坏印、官印相生）、
+刑冲术语（天克地冲、伏吟、反吟、三刑）、排盘黑话（月令、用神、忌神、日主、身强身弱、藏干、纳音）、
+紫微术语（大限、三方四正、四化）、占星术语（合相、刑相、拱相、土星四分相）。
+
+写法：先给白话，再给术语；或用括号/破折号立刻解释，一句之内完成。
+✅ `表达欲强、容易和上级或伴侣起口角（伤官见官）`
+✅ `对这张盘最有帮助的是水（用神）`
+✘ `你伤官见官，今年要小心口舌`（读者不知道这是什么，等于没说）
+"""
+
+
+def load_system_prompt(name: str) -> str:
+    """系统 Prompt = 原文 + 共用锚点规则 + 从别名表生成的锚点白名单。
+
+    白名单是"生成的"，不是"手写的"：手写会漂，漂了模型就写不存在的字段，
+    然后每段都被判重写。见 `anchor_alias_lines` 的说明。
+    """
+    return load_prompt(name) + "\n" + ANCHOR_WRITING_RULES + "\n" + anchor_alias_lines()
+
+
+def prompt_view(kind: str, chart: dict) -> dict:
+    """从排盘结果里裁出给模型看的视图。
+
+    - **剔除 `normalized_input`**：里面含用户原始输入（可能带姓名等），模型不需要。
+    - 大运只给前 5 步，控制 token，同时够解读当前阶段。
+    """
+    if kind == "bazi":
+        dayun = chart.get("dayun", {}) or {}
+        return {
+            "ruleset": chart.get("ruleset"),
+            "uncertainty": chart.get("uncertainty"),
+            "calendar": chart.get("calendar"),
+            "pillars": chart.get("pillars"),
+            "wuxing_balance": chart.get("wuxing_balance"),
+            "day_master_strength": chart.get("day_master_strength"),
+            "pattern": chart.get("pattern"),
+            "yongshen": chart.get("yongshen"),
+            "dayun": {
+                "direction": dayun.get("direction"),
+                "start_solar": dayun.get("start_solar"),
+                "start_offset": dayun.get("start_offset"),
+                "list": (dayun.get("list") or [])[:5],
+            },
+            "liunian": chart.get("liunian"),
+            "extra": chart.get("extra"),
+            "warnings": chart.get("warnings"),
+        }
+
+    if kind == "tarot":
+        from engine.tarot.meanings import describe
+
+        cards = ((chart.get("draw") or {}).get("cards") or [])
+        return {
+            "ruleset": chart.get("ruleset"),
+            "reproduce": chart.get("reproduce"),
+            "draw": chart.get("draw"),
+            "analysis": chart.get("analysis"),
+            # 牌义底表：只给关键词，让模型的活变成"接线"而不是"回忆"。
+            # 缺这张表的时候，牌义全靠模型自由发挥，等于抽牌结果没被约束。
+            "meanings": [
+                describe(c.get("card"), c.get("orientation"))
+                for c in cards
+                if c.get("card")
+            ],
+            "warnings": chart.get("warnings"),
+        }
+
+    if kind == "ziwei":
+        return {
+            "ruleset": chart.get("ruleset"),
+            "uncertainty": chart.get("uncertainty"),
+            "calendar": chart.get("calendar"),
+            "core": chart.get("core"),
+            "palaces": [
+                {
+                    "branch": p.get("branch"),
+                    "name": p.get("name"),
+                    "heavenly_stem": p.get("heavenly_stem"),
+                    "is_body_palace": p.get("is_body_palace"),
+                    "is_original_palace": p.get("is_original_palace"),
+                    "major_stars": [s.get("name") for s in p.get("major_stars", [])],
+                    "minor_stars": [s.get("name") for s in p.get("minor_stars", [])],
+                    "decadal": (p.get("decadal") or {}).get("range"),
+                }
+                for p in chart.get("palaces", [])
+            ],
+            "sihua": chart.get("sihua"),
+            "liunian": chart.get("liunian"),
+            "dayun": chart.get("dayun"),
+            "warnings": chart.get("warnings"),
+        }
+
+    if kind == "astro":
+        return {
+            "ruleset": chart.get("ruleset"),
+            "uncertainty": chart.get("uncertainty"),
+            "input": chart.get("input"),
+            "angles": {
+                k: {"sign": v.get("sign"), "deg_in_sign": v.get("deg_in_sign")}
+                for k, v in (chart.get("angles") or {}).items()
+            },
+            "houses": [
+                {
+                    "index": h.get("index"),
+                    "sign": h.get("sign"),
+                    "deg_in_sign": h.get("deg_in_sign"),
+                    "ruler": h.get("ruler"),
+                    "planets": h.get("planets"),
+                }
+                for h in chart.get("houses", [])
+            ],
+            "planets": chart.get("planets"),
+            "nodes": [
+                {k: n.get(k) for k in ("name", "sign", "deg_in_sign", "house")}
+                for n in chart.get("nodes", [])
+            ],
+            "aspects": chart.get("aspects"),
+            "balance": chart.get("balance"),
+            "warnings": chart.get("warnings"),
+        }
+
+    raise EngineUnavailableError("prompt", f"不支持的解读类型：{kind}")
+
+
+def build_messages(
+    kind: str,
+    chart: dict,
+    *,
+    extra_system: str = "",
+    instruction: str | None = None,
+) -> list[Message]:
+    """组装消息。chart 为空时**直接失败**，不允许模型无盘解读。"""
+    if not chart:
+        raise EngineUnavailableError(
+            "prompt", "缺少结构化排盘结果，不能生成解读（禁止让模型自行推算）"
+        )
+    if kind not in READING_KINDS:
+        raise EngineUnavailableError("prompt", f"不支持的解读类型：{kind}")
+
+    system = load_system_prompt(SYSTEM_PROMPT_FILE[kind])
+    if extra_system:
+        system = system + "\n\n" + extra_system
+
+    view = prompt_view(kind, chart)
+    body = json.dumps(view, ensure_ascii=False, indent=2)
+    label = {"bazi": "排盘结果", "tarot": "抽牌结果",
+             "ziwei": "排盘结果", "astro": "排盘结果"}[kind]
+
+    user = (
+        f"## {label}（唯一数据源）\n"
+        f"```json\n{body}\n```\n\n"
+        f"{instruction or _DEFAULT_INSTRUCTION[kind]}"
+    )
+    return [Message("system", system), Message("user", user)]
+
+
+def build_chat_messages(
+    kind: str,
+    chart: dict,
+    history: list[Message],
+    user_text: str,
+) -> list[Message]:
+    """追问模式：系统约束 + 追问追加约束 + 盘面上下文 + 历史 + 本轮问题。"""
+    if not chart:
+        raise EngineUnavailableError("prompt", "追问会话缺少盘面结果，无法继续")
+    chat_append = load_prompt("chat_append.md")
+    sys_msg = load_system_prompt(SYSTEM_PROMPT_FILE[kind]) + "\n\n" + chat_append
+
+    view = prompt_view(kind, chart)
+    context = (
+        "## 盘面结果（唯一数据源，后续所有回答只能引用它）\n"
+        f"```json\n{json.dumps(view, ensure_ascii=False, indent=2)}\n```"
+    )
+    return [Message("system", sys_msg), Message("user", context), *history, Message("user", user_text)]

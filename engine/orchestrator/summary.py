@@ -1,0 +1,89 @@
+"""盘面摘要（一行字说明"盘真的排出来了"）。
+
+原先和状态机一起住在 `machine.py`。选择式流程不追问、不分状态，
+但"给我一句话概括这张盘"这件事两边都要用，所以独立出来。
+"""
+
+from __future__ import annotations
+
+KIND_LABEL = {"bazi": "八字", "ziwei": "紫微", "astro": "西方星盘", "tarot": "塔罗",
+              "zodiac": "太阳星座"}
+
+
+def _bazi_summary(chart: dict) -> str:
+    pills = chart.get("pillars") or {}
+    ganzhi = " ".join((pills.get(k) or {}).get("ganzhi", "")
+                      for k in ("year", "month", "day", "time")).strip()
+    verdict = (chart.get("day_master_strength") or {}).get("verdict", "")
+    cands = (chart.get("pattern") or {}).get("candidates") or []
+    pattern = cands[0].get("pattern", "") if cands else ""
+    return " · ".join(x for x in (ganzhi, verdict, pattern) if x) or "八字盘"
+
+
+def _ziwei_summary(chart: dict) -> str:
+    core = chart.get("core") or {}
+    branch = core.get("soul_branch", "")
+    stars: list[str] = []
+    for palace in chart.get("palaces") or []:
+        if palace.get("branch") == branch:
+            stars = [s.get("name", "") for s in (palace.get("major_stars") or [])]
+            break
+    parts = [f"命宫{branch}" if branch else "", "".join(stars),
+             core.get("five_elements", "")]
+    return " · ".join(x for x in parts if x) or "紫微盘"
+
+
+def _astro_summary(chart: dict) -> str:
+    angles = chart.get("angles") or {}
+    parts = []
+    up = angles.get("上升") or {}
+    mc = angles.get("天顶") or {}
+    if up:
+        parts.append(f"上升{up.get('sign', '')}{round(float(up.get('deg_in_sign', 0)), 2)}°")
+    if mc:
+        parts.append(f"天顶{mc.get('sign', '')}{round(float(mc.get('deg_in_sign', 0)), 2)}°")
+    sun = next((p for p in chart.get("planets") or [] if p.get("name") == "太阳"), None)
+    if sun:
+        parts.append(f"太阳{sun.get('sign', '')}第{sun.get('house', '')}宫")
+    return " · ".join(parts) or "星盘"
+
+
+def tarot_cards(chart: dict) -> list[dict]:
+    """把引擎的牌结构统一成前端能直接画的样子。
+
+    引擎给的是 `{position, card, orientation, is_major}`——不是 `name/reversed`。
+    这里做一次显式映射，而不是让前端去猜字段名；猜错的表现就是"牌面空白"。
+    """
+    cards = []
+    for item in (chart.get("draw") or {}).get("cards") or []:
+        orientation = item.get("orientation") or ""
+        reversed_ = orientation == "逆位" or item.get("reversed") is True
+        cards.append({
+            "position": item.get("position") or "",
+            "name": item.get("card") or item.get("name") or "",
+            "reversed": reversed_,
+            "is_major": bool(item.get("is_major")),
+        })
+    return cards
+
+
+def _tarot_summary(chart: dict) -> str:
+    draw = chart.get("draw") or {}
+    shown = "、".join(f"{c['name']}{'逆' if c['reversed'] else '正'}"
+                     for c in tarot_cards(chart) if c["name"])
+    spread = draw.get("spread_name") or draw.get("spread") or ""
+    return " · ".join(x for x in (spread, shown, f"seed {draw.get('seed')}") if x) or "塔罗"
+
+
+def _zodiac_summary(facts: dict) -> str:
+    parts = [facts.get("sign", ""),
+             f"{facts.get('element', '')}象" if facts.get("element") else "",
+             f"{facts.get('modality', '')}宫" if facts.get("modality") else "",
+             f"守护{facts['ruler']}" if facts.get("ruler") else "",
+             f"太阳区间 {facts['range']}" if facts.get("range") else ""]
+    return " · ".join(x for x in parts if x) or "太阳星座"
+
+
+SUMMARY = {"bazi": _bazi_summary, "ziwei": _ziwei_summary,
+           "astro": _astro_summary, "tarot": _tarot_summary,
+           "zodiac": _zodiac_summary}

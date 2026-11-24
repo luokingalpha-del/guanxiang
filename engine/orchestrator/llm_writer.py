@@ -1,0 +1,135 @@
+"""真模型写手：把 provider 的 token 流变成三段式回复。
+
+这是 M2 的核心替换点——`ReplayWriter` 换成它，业务代码一行不改（都走 `stream(ctx)`）。
+
+流式的三段各自提交（`docs/10` §6.1）：
+- 标记在流里被切分时由 `SegmentParser` 还原；
+- 每段结束时由编排器调 `segment_check` 验收；
+- 只有失败的那一段才重写，已提交的段落不动。
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Iterator
+
+from engine.llm.base import LLMProvider, Message
+from engine.orchestrator.segments import SegmentParser
+from engine.orchestrator.settings import MODES, pick_tier
+from engine.reading.prompt_builder import ANCHOR_WRITING_RULES, anchor_alias_lines
+
+PROMPT_PATH = Path(__file__).resolve().parent / "prompts" / "chat_system.md"
+
+# 只在提示里放"模型需要引用"的部分，不把整张盘（含自检、规则副本）塞进去
+BAZI_KEYS = ("pillars", "day_master_strength", "pattern", "yongshen", "dayun", "liunian")
+ZIWEI_KEYS = ("core", "palaces", "sihua", "dayun")
+ASTRO_KEYS = ("angles", "houses", "planets", "aspects", "balance")
+TAROT_KEYS = ("draw",)
+
+FIELDS = {"bazi": BAZI_KEYS, "ziwei": ZIWEI_KEYS, "astro": ASTRO_KEYS, "tarot": TAROT_KEYS}
+
+
+def _system_prompt() -> str:
+    """分段写手的系统提示词。
+
+    必须带**锚点白名单**：实测里模型在这里反复写不存在的字段
+    （`八字.流年.关系类型`、`塔罗.位置.现在.牌`），因为提示词只说"照抄白名单"
+    却没给白名单。清单由 `anchor_alias_lines()` 从别名表生成，不会漂。
+    """
+    base = PROMPT_PATH.read_text(encoding="utf-8")
+    return base + "\n" + ANCHOR_WRITING_RULES + "\n" + anchor_alias_lines()
+
+
+def _compact(chart: dict, kind: str) -> dict:
+    wanted = FIELDS.get(kind)
+    if not wanted:
+        return chart
+    return {k: chart[k] for k in wanted if k in chart}
+
+
+def build_payload(ctx: dict) -> dict:
+    """给模型的最小必要数据。多一个字节都是浪费，少一个字段它就只能瞎猜。"""
+    charts = ctx.get("charts") or {}
+    primary = ctx.get("kind")
+    out = {
+        "question": ctx.get("user_text", ""),
+        "today": ctx.get("today", ""),
+        "intent": ctx.get("intent") or {},
+        "primary_system": primary,
+        "secondary_systems": ctx.get("secondary") or [],
+        "charts": {kind: _compact(chart, kind) for kind, chart in charts.items()},
+        "birth": ctx.get("slots") or {},
+    }
+    if ctx.get("zodiac"):
+        out["zodiac"] = ctx["zodiac"]
+    return out
+
+
+def build_messages(ctx: dict, *, extra: str = "") -> list[Message]:
+    user = ["以下是已经算好的盘面数据（JSON），只能用这里出现过的值：",
+            "```json",
+            json.dumps(build_payload(ctx), ensure_ascii=False),
+            "```",
+            f"用户问：{ctx.get('user_text', '')}"]
+    if ctx.get("secondary"):
+        user.append("如果主体系之外还有盘，可以用一两句做交叉参考，但不要罗列。")
+    if extra:
+        user.append(extra)
+    return [Message("system", _system_prompt()), Message("user", "\n".join(user))]
+
+
+class LLMWriter:
+    """三段式流式写手。没有密钥/连不上时会抛 `EngineUnavailableError`（不静默降级）。"""
+
+    name = "llm"
+
+    def __init__(self, provider: LLMProvider):
+        self.provider = provider
+        self.last_mode = MODES["standard"]
+        # 最近一次调用的结束信息（finish_reason / reasoning_chars）。
+        # 编排器用它判断"是不是被截断了"——回放写手永远补齐三段，真模型会断在半句上。
+        self.last_meta: dict = {}
+
+    def stream(self, ctx: dict) -> Iterator[tuple[str, str]]:
+        mode = pick_tier(ctx.get("user_text", ""),
+                         action=(ctx.get("intent") or {}).get("action", ""),
+                         mode=ctx.get("mode", "pro"))
+        self.last_mode = mode
+        meta: dict = {}
+        self.last_meta = meta
+        parser = SegmentParser()
+        for chunk in self.provider.stream(build_messages(ctx),
+                                          temperature=mode.temperature,
+                                          max_tokens=mode.max_tokens,
+                                          meta=meta):
+            for seg, text in parser.feed(chunk):
+                yield seg, text
+        for seg, text in parser.flush():
+            yield seg, text
+
+    def rewrite(self, seg: str, text: str, findings: list[dict], ctx: dict) -> str:
+        """只重写这一段。返回该段的整段新文本（不含标记）。
+
+        返回空字符串表示"这次没改成"——调用方必须保留原文（`answer.py` 里 `if fixed:` 已守住）。
+        真实模型会出现"思考把预算吃光、正文为空"的改写，那种空结果绝不能当新段落。
+        """
+        why = "；".join(f["reason"] for f in findings[:3])
+        instruction = (
+            f"你刚才写的「{seg}」这一段没通过自检：{why}。\n"
+            "请只重写这一段，保持原来的信息量，修正上面的问题。"
+            "不要输出标记，不要解释，直接给出这一段正文。"
+            if seg != "advice" else
+            f"你刚才写的「建议」段没通过自检：{why}。\n"
+            "请只重写建议段，严格用「序号. [时间窗] 动作（自检：可验证结果）」的格式，"
+            "每条都要能被用户自己验证。不要输出标记，不要解释。"
+        )
+        messages = build_messages(ctx, extra=instruction)
+        messages.append(Message("assistant", text))
+        messages.append(Message("user", instruction))
+        meta: dict = {}
+        self.last_meta = meta
+        parts = [chunk for chunk in self.provider.stream(
+            messages, temperature=0.2,
+            max_tokens=max(self.last_mode.max_tokens, 2600), meta=meta)]
+        return "".join(parts).strip()

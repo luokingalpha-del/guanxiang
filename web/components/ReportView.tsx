@@ -1,0 +1,341 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import AnchoredText from "@/components/AnchoredText";
+import {
+  fetchReport,
+  pickSection,
+  sourceLabel,
+  type ReportAdviceItem,
+  type ReportBaseBlock,
+  type ReportPayload,
+  type ReportRow,
+} from "@/lib/report";
+
+/**
+ * 四段式报告的排版：总览（表）/ 底牌（段落）/ 破局（编号清单）/ 金句（引文块）。
+ *
+ * 三条硬规矩，和 `api/report.py` 的取舍保持一致：
+ * ① 空段不渲染——后端说"没有的东西不补写"，前端更不该留空气泡；
+ * ② 出处一律显示，总览每行、金句下方都标，读者自己能看出这句话出自哪套体系；
+ * ③ 只用既有 token（纸/墨/朱/金发丝线）与既有类（.label/.when/.rise/.display…），
+ *    朱色只落在小标、时间窗和引文的那根竖线上。
+ */
+export default function ReportView({ sessionId }: { sessionId: string }) {
+  const [report, setReport] = useState<ReportPayload | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setReport(null);
+    setError(null);
+    fetchReport(sessionId, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setReport(data);
+      })
+      .catch((reason: unknown) => {
+        if (controller.signal.aborted) return;     // 卸载/重试导致的取消不算失败
+        setError(reason instanceof Error ? reason.message : "请求没有完成。");
+      });
+    return () => controller.abort();
+  }, [sessionId, attempt]);
+
+  if (error) return <Unavailable detail={error} onRetry={() => setAttempt((n) => n + 1)} />;
+  if (!report) return <Loading />;
+  return <ReportBody report={report} />;
+}
+
+/* ── 三态：加载中 / 失败 / 有内容 ───────────────────────────── */
+
+function Loading() {
+  return (
+    <p className="py-24 text-[12px] tracking-[0.24em] text-ink/40">正在调取报告…</p>
+  );
+}
+
+function Unavailable({ detail, onRetry }: { detail: string; onRetry: () => void }) {
+  return (
+    <div className="mt-14 border-t rule pt-9">
+      <p className="label">取报告</p>
+      <h1 className="display mt-5 text-[1.9rem]">报告暂不可用</h1>
+      <p className="mt-5 max-w-xl text-[13.5px] leading-[2] text-ink/60">{detail}</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="mt-7 border-b border-[#8f241c]/45 pb-1 text-[11.5px] tracking-[0.26em] text-[#8f241c] transition-colors hover:border-[#8f241c]"
+      >
+        重 试
+      </button>
+    </div>
+  );
+}
+
+/** 排版主体：与取数分开，便于单独预览/服务端渲染这一段。 */
+export function ReportBody({ report }: { report: ReportPayload }) {
+  const overview = pickSection(report.sections, "overview");
+  const base = pickSection(report.sections, "base");
+  const advice = pickSection(report.sections, "advice");
+  const line = pickSection(report.sections, "line");
+
+  const rows = (overview?.rows ?? []).filter((row) => row.value.trim().length > 0);
+  const blocks = (base?.blocks ?? []).filter((block) =>
+    block.type === "qa" ? Boolean(block.question || block.answer) : Boolean(block.text.trim()));
+  const items = advice?.items ?? [];
+  const lineText = (line?.text ?? "").trim();
+  const birth = report.birth.map(splitBirthLine).filter((item) => item.value.length > 0);
+  const charts = report.appendix.charts;
+  const hasCharts = Object.keys(charts).length > 0;
+  const disclaimer = report.disclaimer.replace(/^>\s*/, "").trim();
+  const hasNothing = !rows.length && !blocks.length && !items.length && !lineText;
+
+  return (
+    <>
+      <Masthead report={report} />
+
+      {birth.length > 0 && <BirthStrip items={birth} />}
+
+      <div className="rise">
+        {rows.length > 0 && (
+          <section>
+            <SectionHead ordinal="一" title={overview?.title || "能量总览"} />
+            <OverviewTable rows={rows} />
+          </section>
+        )}
+
+        {blocks.length > 0 && (
+          <section>
+            <SectionHead ordinal="二" title={base?.title || "底牌"} />
+            <BaseBlocks blocks={blocks} />
+          </section>
+        )}
+
+        {items.length > 0 && (
+          <section>
+            <SectionHead ordinal="三" title={advice?.title || "破局"} hint="时间窗 · 动作 · 自检" />
+            <AdviceList items={items} />
+          </section>
+        )}
+
+        {lineText.length > 0 && (
+          <section>
+            <SectionHead ordinal="四" title={line?.title || "今日金句"}
+                         hint={line?.from ? sourceLabel(line.from) : ""} />
+            <GoldenLine text={lineText} basis={line?.basis ?? []} note={line?.note ?? ""} />
+          </section>
+        )}
+
+        {hasNothing && (
+          <p className="mt-16 border-t rule pt-7 text-[13px] leading-[2] text-ink/50">
+            这次会话还没有能成段的盘面内容。重新起一次盘，四段才会齐。
+          </p>
+        )}
+      </div>
+
+      {(hasCharts || disclaimer) && (
+        <footer className="mt-20 border-t rule pt-2">
+          {hasCharts && (
+            <Fold summary="附录 · 盘面原始数据">
+              <pre className="max-h-[58vh] overflow-auto border-l border-[#8a7442]/40 pl-4 font-mono text-[10.5px] leading-[1.85] text-ink/55">
+                {JSON.stringify(charts, null, 1)}
+              </pre>
+            </Fold>
+          )}
+          {disclaimer && (
+            <Fold summary="免责声明">
+              <p className="max-w-2xl text-[11.5px] leading-[2] text-ink/50">{disclaimer}</p>
+            </Fold>
+          )}
+        </footer>
+      )}
+    </>
+  );
+}
+
+/* ── 版头 ─────────────────────────────────────────────────── */
+
+function Masthead({ report }: { report: ReportPayload }) {
+  const kinds = report.meta.kinds.map(sourceLabel);
+  const meta = [
+    kinds.length > 0 ? `盘面 ${kinds.join(" · ")}` : "",
+    report.meta.session_id ? `会话 ${report.meta.session_id}` : "",
+    report.messages > 0 ? `消息 ${report.messages} 条` : "",
+  ].filter(Boolean);
+
+  return (
+    <header className="border-b rule pb-8 pt-10">
+      <p className="label">
+        四段式报告{report.meta.generated_at ? ` · ${report.meta.generated_at}` : ""}
+      </p>
+      <h1 className="display mt-5 text-[clamp(1.9rem,4.4vw,2.9rem)]">命理分析报告</h1>
+      {meta.length > 0 && (
+        <div className="mt-7 flex flex-wrap items-baseline gap-x-7 gap-y-2 text-[11px] tracking-[0.16em] text-ink/40">
+          {meta.map((item) => <span key={item}>{item}</span>)}
+        </div>
+      )}
+    </header>
+  );
+}
+
+/* 后端给的是 Markdown 列表行 `- 出生日期：1990-05-20`，这里拆成「项 / 值」两栏 */
+function splitBirthLine(line: string): { label: string; value: string } {
+  const body = line.replace(/^[-*]\s*/, "").trim();
+  const cut = body.indexOf("：");
+  if (cut < 0) return { label: "", value: body };
+  return { label: body.slice(0, cut), value: body.slice(cut + 1).trim() };
+}
+
+function BirthStrip({ items }: { items: { label: string; value: string }[] }) {
+  return (
+    <dl className="mt-9 grid gap-x-10 gap-y-2.5 sm:grid-cols-2">
+      {items.map((item, index) => (
+        <div key={`${item.label}-${index}`} className="flex items-baseline gap-3 text-[12.5px] leading-[1.9]">
+          <dt className="w-[4.6rem] shrink-0 text-ink/35">{item.label}</dt>
+          <dd className="text-ink/70">{item.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/* ── 段头：宋版书的"栏目小标 + 界栏" ───────────────────────── */
+
+function SectionHead({ ordinal, title, hint }: { ordinal: string; title: string; hint?: string }) {
+  return (
+    <div className="mt-16 flex items-baseline justify-between gap-6 border-b rule pb-3">
+      <h2 className="font-serif text-[1.3rem] font-medium tracking-[0.16em]">
+        <span className="mr-4 align-baseline text-[11px] tracking-[0.3em] text-[#8f241c]">{ordinal}</span>
+        {title}
+      </h2>
+      {hint && <span className="shrink-0 text-[10px] tracking-[0.22em] text-ink/35">{hint}</span>}
+    </div>
+  );
+}
+
+/* ── 一、能量总览：表格 ───────────────────────────────────── */
+
+function OverviewTable({ rows }: { rows: ReportRow[] }) {
+  return (
+    <table className="mt-1 w-full border-collapse text-left">
+      <thead>
+        <tr className="border-b rule">
+          <th scope="col" className="w-[5.2rem] py-2.5 pr-4 text-[9.5px] font-normal uppercase tracking-[0.26em] text-ink/40">项目</th>
+          <th scope="col" className="py-2.5 pr-4 text-[9.5px] font-normal uppercase tracking-[0.26em] text-ink/40">内容</th>
+          <th scope="col" className="w-[5rem] py-2.5 text-right text-[9.5px] font-normal uppercase tracking-[0.26em] text-ink/40">出处</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row, index) => (
+          <tr key={`${row.key}-${index}`} className="border-b rule align-top">
+            <th scope="row" className="py-2.5 pr-4 text-left font-serif text-[13px] font-normal tracking-[0.06em] text-ink/55">
+              {row.key}
+            </th>
+            <td className="break-words py-2.5 pr-4 text-[14px] leading-[1.85] text-ink/85">{row.value}</td>
+            <td className="py-2.5 text-right text-[9.5px] tracking-[0.2em] text-ink/35">
+              {sourceLabel(row.from)}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/* ── 二、底牌：正常段落 ───────────────────────────────────── */
+
+function BaseBlocks({ blocks }: { blocks: ReportBaseBlock[] }) {
+  return (
+    <div>
+      {blocks.map((block, index) => (
+        <article key={`${block.type}-${index}`} className="border-b rule py-7 last:border-b-0">
+          {block.type === "qa" ? (
+            <>
+              {block.question && (
+                <p className="font-serif text-[15px] leading-[1.85] tracking-[0.04em] text-ink/90">
+                  <span className="mr-2 text-[10px] tracking-[0.24em] text-[#8f241c]">问</span>
+                  {block.question}
+                </p>
+              )}
+              {block.answer && (
+                <p className="mt-3 whitespace-pre-wrap text-[14.5px] leading-[2] text-ink/80">
+                  <AnchoredText text={block.answer} />
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              {block.label && (
+                <p className="text-[9.5px] uppercase tracking-[0.26em] text-ink/40">{block.label}</p>
+              )}
+              <p className="mt-2.5 whitespace-pre-wrap text-[14.5px] leading-[2] text-ink/85">
+                <AnchoredText text={block.text} />
+              </p>
+            </>
+          )}
+        </article>
+      ))}
+    </div>
+  );
+}
+
+/* ── 三、破局：编号清单，三要素分行 ───────────────────────── */
+
+function AdviceList({ items }: { items: ReportAdviceItem[] }) {
+  return (
+    <ol>
+      {items.map((item, index) => (
+        <li key={index} className="grid grid-cols-[2.1rem_minmax(0,1fr)] gap-x-4 border-b rule py-7 last:border-b-0">
+          <span className="pt-1 text-[10px] tabular-nums tracking-[0.16em] text-ink/30">
+            {String(index + 1).padStart(2, "0")}
+          </span>
+          <div>
+            {item.when && (
+              <p>
+                <span className="when">{item.when}</span>
+              </p>
+            )}
+            <p className={`text-[14.5px] leading-[2] text-ink/85 ${item.when ? "mt-3" : ""}`}>
+              {item.do}
+            </p>
+            <p className="mt-2.5 text-[11.5px] leading-[1.9] text-ink/45">自检：{item.verify}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/* ── 四、今日金句：引文块 + 依据 ──────────────────────────── */
+
+function GoldenLine({ text, basis, note }: { text: string; basis: string[]; note: string }) {
+  return (
+    <figure className="fade-up mt-9 border-l-[3px] border-[#8f241c] pl-6 sm:pl-8">
+      <blockquote className="font-serif text-[clamp(1.15rem,2.4vw,1.5rem)] leading-[1.95] tracking-[0.04em] text-ink">
+        {text}
+      </blockquote>
+      <figcaption className="mt-6">
+        {basis.length > 0 && (
+          <p className="text-[10.5px] leading-[2] tracking-[0.06em] text-ink/40">
+            依据：{basis.join("；")}
+          </p>
+        )}
+        {note && <p className="mt-1.5 text-[10.5px] leading-[1.9] tracking-[0.06em] text-ink/30">{note}</p>}
+      </figcaption>
+    </figure>
+  );
+}
+
+/* ── 附录 / 免责声明：原生 details，不引第三方折叠件 ──────── */
+
+function Fold({ summary, children }: { summary: string; children: React.ReactNode }) {
+  return (
+    <details className="group border-b rule py-5">
+      <summary className="flex cursor-pointer list-none items-baseline gap-3 text-[11px] tracking-[0.22em] text-ink/45 [&::-webkit-details-marker]:hidden hover:text-[#8f241c]">
+        <span aria-hidden className="inline-block group-open:hidden">▸</span>
+        <span aria-hidden className="hidden group-open:inline-block">▾</span>
+        {summary}
+      </summary>
+      <div className="mt-4">{children}</div>
+    </details>
+  );
+}

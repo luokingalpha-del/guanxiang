@@ -1,0 +1,182 @@
+"""选择式解读：用户选一样，直接给结果（产品主路径）。
+
+和旧的对话框流程的区别只在**入口**：
+- 对话框：用户打字 → 抽槽位 → 猜意图 → 追问补信息 → 排盘 → 解读
+- 选择式：用户点选 → 槽位已完整 → 焦点已明确 → 排盘 → 解读
+
+所以这里不做意图分类、不做追问，也**永远不发 `reply/ask/chips` 事件**。
+校验、重写、建议解析全部复用 `answer.stream_answer`，两条路径不会漂移。
+
+三种入口：
+| mode | 需要的输入 | 产出 |
+|---|---|---|
+| `chart` | 出生年月日时 + 性别 + 城市 | 八字 + 紫微 + 西方本命盘 |
+| `zodiac` | 出生月日（不要时辰） | 太阳星座通用解读（明确声明不是本命盘） |
+| `tarot` | 只要一个问题 | 抽牌 + 牌面 + 解读 |
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+from dataclasses import dataclass, field
+from typing import Iterator
+
+from engine.orchestrator import events as ev
+from engine.orchestrator.answer import stream_answer
+from engine.orchestrator.settings import MODES
+from engine.orchestrator.slots import Slots
+from engine.orchestrator.summary import KIND_LABEL, SUMMARY, tarot_cards
+from engine.reading.safety import detect_crisis, pick_crisis_response
+from engine.zodiac import knowledge as zodiac
+
+MODES_SUPPORTED = ("chart", "zodiac", "tarot")
+STEP_LABEL = {"chart": "正在排盘", "zodiac": "正在识象", "tarot": "正在抽牌"}
+FOCUS_LABEL = {"overall": "整体运势", "career": "事业工作", "love": "感情关系",
+               "money": "财务收入", "study": "学习成长"}
+CHART_KINDS = ("bazi", "ziwei", "astro")
+
+
+@dataclass
+class ReadingRequest:
+    mode: str
+    slots: dict = field(default_factory=dict)
+    zodiac_sign: str | None = None
+    focus: str = "overall"
+    question: str = ""
+    spread: str = "three"
+    tier: str = "standard"
+
+
+def _focus_text(req: ReadingRequest) -> str:
+    label = FOCUS_LABEL.get(req.focus, "整体运势")
+    if req.mode == "tarot":
+        return f"围绕「{req.question or label}」抽到的牌，请解读"
+    if req.mode == "zodiac":
+        return f"{req.zodiac_sign}座，想看{label}"
+    return f"看我的{label}"
+
+
+def question_text(req: ReadingRequest) -> str:
+    """把"用户的选择"写成一句人话：报告的问答段与模型提示都用它。
+
+    选择式产品没有输入框，但报告里总得有一行"这次看的是什么"，
+    否则导出的文件只有盘面没有来由。
+    """
+    return _focus_text(req)
+
+
+def _charts_of(req: ReadingRequest, engines) -> dict:
+    """按 mode 取盘。这里不猜、不补：缺什么就抛错，由 API 层转成 422。"""
+    if req.mode != "chart":
+        return {}
+    slots = Slots(**{k: v for k, v in req.slots.items()
+                     if k in ("birth_date", "hour", "minute", "time_precision",
+                              "gender", "birthplace", "calendar_type")})
+    return {kind: engines.build(kind, slots) for kind in CHART_KINDS}
+
+
+def _description(req: ReadingRequest, charts: dict, today: _dt.date) -> dict:
+    ctx = {
+        "kind": "tarot" if req.mode == "tarot" else ("zodiac" if req.mode == "zodiac"
+                                                     else "bazi"),
+        "kind_label": KIND_LABEL.get("bazi", "命盘"),
+        "secondary": [k for k in charts if k != "bazi"],
+        "intent": {"domain": req.focus, "action": "advice", "confidence": 1.0},
+        "slots": req.slots,
+        "charts": charts,
+        "user_text": _focus_text(req),
+        "today": today.isoformat(),
+        "mode": "pro",
+        "tier": req.tier,
+    }
+    if req.mode == "zodiac":
+        ctx["kind"] = "zodiac"
+        ctx["kind_label"] = "星座"
+        ctx["zodiac"] = zodiac.facts(req.zodiac_sign or "") or {}
+    if req.mode == "tarot":
+        ctx["kind_label"] = "塔罗"
+    return ctx
+
+
+def reading(req: ReadingRequest, *, writer, engines,
+            today: _dt.date | None = None,
+            charts_out: dict | None = None) -> Iterator[ev.Event]:
+    """流式产出事件。
+
+    `charts_out` 是**出参**：把算好的盘交给调用方（API 层要落库、导出报告要完整数据），
+    免得为了持久化再排一次盘——排两次不只是浪费，还可能因为时区/日期漂移给出不同的盘。
+    """
+    today = today or _dt.date.today()
+    tier = MODES.get(req.tier) or MODES["standard"]
+
+    # 危机优先于一切：状态机删除之后，这条判断必须由新管线自己承担。
+    # 塔罗是唯一有自由文本的入口，所以在这里拦；拦下就不抽牌、不解读。
+    if req.mode == "tarot" and detect_crisis(req.question or ""):
+        yield ev.state(ev.SX, label="先停一下")
+        yield ev.reply(pick_crisis_response(), kind="crisis")
+        yield ev.done(message_id=f"crisis_{today.isoformat()}", degraded=False,
+                      writer=getattr(writer, "name", "unknown"),
+                      plan={"mode": req.mode, "focus": req.focus, "tier": tier.name,
+                            "charts": [], "suggestion_items": [], "halted": "crisis"})
+        return
+
+    yield ev.state(ev.S3, label=STEP_LABEL[req.mode])
+    charts = _charts_of(req, engines)
+    if req.mode == "tarot":
+        charts = {"tarot": engines.draw(req.question or FOCUS_LABEL.get(req.focus, ""),
+                                        req.spread)}
+    elif req.mode == "zodiac":
+        # 星座"盘"就是那张事实表：不是排盘结果，但要进 session，报告与导出才有摘要可写
+        charts = {"zodiac": zodiac.facts(req.zodiac_sign or "") or {}}
+
+    if charts_out is not None:
+        charts_out.update(charts)
+
+    for kind, chart in charts.items():
+        yield ev.chart_card(kind, SUMMARY[kind](chart), anchors=[KIND_LABEL.get(kind, kind)],
+                            payload=_card_payload(kind, chart))
+
+    if req.mode == "zodiac":
+        warning = zodiac.boundary_warning(*_month_day(req.slots))
+        if warning:
+            yield ev.reply(warning, kind="note")
+
+    yield ev.state(ev.S4)
+    ctx = _description(req, charts, today)
+    joined, degraded, items = yield from stream_answer(writer, ctx, charts=charts,
+                                                       tier=tier)
+
+    yield ev.done(message_id=f"r_{today.isoformat()}", degraded=degraded,
+                  writer=getattr(writer, "name", "unknown"),
+                  plan={"mode": req.mode, "focus": req.focus, "tier": tier.name,
+                        "charts": sorted(charts), "suggestion_items": items})
+
+
+def _card_payload(kind: str, chart: dict) -> dict | None:
+    """给前端的**最小可视化数据**：塔罗的牌面、星座的属性。
+
+    为什么不把整张盘塞进事件：事件是给"画一张卡"用的，整盘走 `/api/chart`。
+    多塞一个字节都是在浪费带宽，也会让人误以为那就是解读数据。
+    """
+    if kind == "tarot":
+        draw = chart.get("draw") or {}
+        cards = tarot_cards(chart)
+        if not cards:
+            return None
+        return {"cards": cards, "spread": draw.get("spread", ""),
+                "spread_name": draw.get("spread_name", ""),
+                "seed": draw.get("seed"), "time_factor": draw.get("time_factor", "")}
+    if kind == "zodiac":
+        return {"sign": chart.get("sign", ""), "element": chart.get("element", ""),
+                "modality": chart.get("modality", ""), "ruler": chart.get("ruler", ""),
+                "traits": list(chart.get("traits") or [])}
+    return None
+
+
+def _month_day(slots: dict) -> tuple[int, int]:
+    raw = (slots or {}).get("birth_date") or ""
+    try:
+        parsed = _dt.date.fromisoformat(str(raw)[:10])
+        return parsed.month, parsed.day
+    except ValueError:
+        return 0, 0

@@ -1,0 +1,251 @@
+/**
+ * 报告数据层：`GET /api/session/{id}/report?format=json`。
+ *
+ * 字段口径以 `api/report.py` 的 `build_report_sections` 为准，四段固定顺序：
+ * `overview`（总览表）/ `base`（底牌）/ `advice`（破局）/ `line`（金句）。
+ * 这里只做**收窄**：后端多给的字段丢掉、缺的字段降级成空值，
+ * 前端不补造字段、不改名——两边同一份口径，改口径先改后端。
+ *
+ * 收窄的必要性：报告页可以直接按 URL 打开，后端换了字段或返回了错误体时，
+ * 页面应当退化成"报告暂不可用"，而不是在 `.map()` 上整页崩掉。
+ */
+
+import { reportJsonUrl } from "@/lib/api";
+
+/* ── 类型（照抄后端字段名） ─────────────────────────────────── */
+
+export interface ReportMeta {
+  session_id: string;
+  generated_at: string;
+  /** 后端给的是 charts 的键：bazi / ziwei / astro / tarot / zodiac */
+  kinds: string[];
+  has_reading: boolean;
+}
+
+/** 总览表一行：`from` 是出处（bazi / ziwei / astro / tarot） */
+export interface ReportRow {
+  key: string;
+  value: string;
+  from: string;
+}
+
+/** 底牌：`summary` 是各体系摘要（带 label），`qa` 是一问一答 */
+export interface ReportSummaryBlock {
+  type: "summary";
+  from: string;
+  label: string;
+  text: string;
+}
+
+export interface ReportQaBlock {
+  type: "qa";
+  from: string;
+  question: string;
+  answer: string;
+}
+
+export type ReportBaseBlock = ReportSummaryBlock | ReportQaBlock;
+
+/** 破局一条：三要素（时间窗 / 动作 / 自检），`when` 允许为空 */
+export interface ReportAdviceItem {
+  when: string;
+  do: string;
+  verify: string;
+}
+
+export interface OverviewSection {
+  id: "overview";
+  title: string;
+  kind: "table";
+  rows: ReportRow[];
+}
+
+export interface BaseSection {
+  id: "base";
+  title: string;
+  kind: "blocks";
+  blocks: ReportBaseBlock[];
+}
+
+export interface AdviceSection {
+  id: "advice";
+  title: string;
+  kind: "list";
+  items: ReportAdviceItem[];
+}
+
+export interface LineSection {
+  id: "line";
+  title: string;
+  kind: "quote";
+  text: string;
+  basis: string[];
+  from: string;
+  note: string;
+}
+
+export type ReportSection = OverviewSection | BaseSection | AdviceSection | LineSection;
+
+export interface ReportPayload {
+  meta: ReportMeta;
+  /** 出生信息，后端给的是 Markdown 列表行：`- 出生日期：1990-05-20` */
+  birth: string[];
+  sections: ReportSection[];
+  /** 只用到 `charts`（盘面原始数据） */
+  appendix: { charts: Record<string, unknown> };
+  disclaimer: string;
+  markdown: string;
+  /** 后端返回的是消息条数（数字），不是消息数组 */
+  messages: number;
+}
+
+/* ── 出处标签：与后端 `KIND_LABEL` 同一套叫法 ───────────────── */
+
+export const SOURCE_LABEL: Record<string, string> = {
+  bazi: "八字",
+  ziwei: "紫微斗数",
+  astro: "西方本命盘",
+  tarot: "塔罗",
+  zodiac: "太阳星座",
+  reading: "解读",
+};
+
+export function sourceLabel(from: string): string {
+  return SOURCE_LABEL[from] ?? from;
+}
+
+/* ── 收窄 ─────────────────────────────────────────────────── */
+
+type Raw = Record<string, unknown>;
+
+function isRecord(value: unknown): value is Raw {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function str(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  return "";
+}
+
+function strList(value: unknown): string[] {
+  return Array.isArray(value) ? value.map(str).filter((item) => item.length > 0) : [];
+}
+
+function normalizeRows(value: unknown): ReportRow[] {
+  if (!Array.isArray(value)) return [];
+  const out: ReportRow[] = [];
+  for (const item of value) {
+    if (!isRecord(item)) continue;
+    const key = str(item.key);
+    if (!key) continue;
+    out.push({ key, value: str(item.value), from: str(item.from) });
+  }
+  return out;
+}
+
+function normalizeBlocks(value: unknown): ReportBaseBlock[] {
+  if (!Array.isArray(value)) return [];
+  const out: ReportBaseBlock[] = [];
+  for (const item of value) {
+    if (!isRecord(item)) continue;
+    if (item.type === "qa") {
+      out.push({ type: "qa", from: str(item.from),
+                 question: str(item.question), answer: str(item.answer) });
+    } else {
+      out.push({ type: "summary", from: str(item.from),
+                 label: str(item.label), text: str(item.text) });
+    }
+  }
+  return out;
+}
+
+function normalizeAdvice(value: unknown): ReportAdviceItem[] {
+  if (!Array.isArray(value)) return [];
+  const out: ReportAdviceItem[] = [];
+  for (const item of value) {
+    if (!isRecord(item)) continue;
+    const doText = str(item.do);
+    const verify = str(item.verify);
+    if (!doText || !verify) continue;      // 缺三要素的条目后端已滤掉，这里再兜一次
+    out.push({ when: str(item.when), do: doText, verify });
+  }
+  return out;
+}
+
+function normalizeSection(value: unknown): ReportSection | null {
+  if (!isRecord(value)) return null;
+  const title = str(value.title);
+  switch (str(value.id)) {
+    case "overview":
+      return { id: "overview", title, kind: "table", rows: normalizeRows(value.rows) };
+    case "base":
+      return { id: "base", title, kind: "blocks", blocks: normalizeBlocks(value.blocks) };
+    case "advice":
+      return { id: "advice", title, kind: "list", items: normalizeAdvice(value.items) };
+    case "line":
+      return { id: "line", title, kind: "quote", text: str(value.text),
+               basis: strList(value.basis), from: str(value.from), note: str(value.note) };
+    default:
+      return null;                        // 不认识的段直接丢，不猜它想说什么
+  }
+}
+
+/** 把接口返回的 unknown 收窄成 `ReportPayload`；连顶层都不对就返回 null。 */
+export function asReport(value: unknown): ReportPayload | null {
+  if (!isRecord(value) || !Array.isArray(value.sections)) return null;
+  const meta = isRecord(value.meta) ? value.meta : {};
+  const appendix = isRecord(value.appendix) ? value.appendix : {};
+  const charts = isRecord(appendix.charts) ? appendix.charts : {};
+  return {
+    meta: {
+      session_id: str(meta.session_id),
+      generated_at: str(meta.generated_at),
+      kinds: strList(meta.kinds),
+      has_reading: meta.has_reading === true,
+    },
+    birth: strList(value.birth),
+    sections: value.sections
+      .map(normalizeSection)
+      .filter((section): section is ReportSection => section !== null),
+    appendix: { charts },
+    disclaimer: str(value.disclaimer),
+    markdown: str(value.markdown),
+    messages: typeof value.messages === "number" ? value.messages : 0,
+  };
+}
+
+/** 按段取，返回带类型的段（缺失即 undefined，调用方决定不渲染）。 */
+export function pickSection<T extends ReportSection["id"]>(
+  sections: ReportSection[],
+  id: T,
+): Extract<ReportSection, { id: T }> | undefined {
+  return sections.find((section): section is Extract<ReportSection, { id: T }> => section.id === id);
+}
+
+/* ── 取数 ─────────────────────────────────────────────────── */
+
+/** 报告取不回来的原因，直接当文案用（不吞成"出错了"）。 */
+export class ReportUnavailable extends Error {}
+
+export async function fetchReport(sessionId: string,
+                                  signal?: AbortSignal): Promise<ReportPayload> {
+  let resp: Response;
+  try {
+    resp = await fetch(reportJsonUrl(sessionId), {
+      signal,
+      headers: { Accept: "application/json" },
+    });
+  } catch (error) {
+    if (signal?.aborted) throw error;     // 组件卸载导致的中断，交给调用方静默处理
+    throw new ReportUnavailable("连不上后端，报告没取回来。");
+  }
+
+  if (resp.status === 404) throw new ReportUnavailable("后端已经没有这个会话，换个会话或重新起一次盘。");
+  if (!resp.ok) throw new ReportUnavailable(`后端返回 ${resp.status}，报告没生成成功。`);
+
+  const raw: unknown = await resp.json();
+  const report = asReport(raw);
+  if (!report) throw new ReportUnavailable("报告结构不对，字段和前端读的对不上。");
+  return report;
+}

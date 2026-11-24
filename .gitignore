@@ -1,0 +1,27 @@
+# 忽略：本地运行时与参考副本（不进版本库）
+_tools/
+_ref/
+__pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+htmlcov/
+
+# 本地密钥
+.env
+.env.*
+!.env.example
+*.key
+
+# 前端构建产物与依赖（体积大、可再生，不进版本库）
+node_modules/
+web/.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# 本地日志与截图（_tools/ 整体已忽略，这里兜住散落在别处的同类文件）
+*.log
+.pytest_cache/
+.DS_Store
+Thumbs.db

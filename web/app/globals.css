@@ -1,0 +1,443 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ── 视觉基线 ────────────────────────────────────────────────
+   三色：纸 / 墨 / 朱，金只用于发丝线。
+   参考物是宋版书（界栏、书口、大小字悬殊、朱印压字）与当代编辑式网页（巨字首屏）。
+   结论性规则：
+     ① 字号要悬殊——标题动辄 5rem，注释可以 10px，中间层越少越好；
+     ② 线只做结构（界栏、书口、分割），不做装饰边框；
+     ③ 朱色只出现在三处：印章、栏目小标、被强调的那个词；
+     ④ 罗盘是出血背景，不是插画主体。 */
+
+:root {
+  color-scheme: light;
+  --paper: #f1e9d8;
+  --paper-2: #e8ddc7;
+  --ink: #17150f;
+  --cinnabar: #8f241c;
+  --gold: #8a7442;
+  --hairline: rgba(23, 21, 15, 0.16);
+
+  /* 字体：中文宋体优先（SimSun 排最后，它是兜底不是首选），正文用思源/苹方黑 */
+  --serif: "Songti SC", "Noto Serif SC", "Source Han Serif SC", "Source Han Serif CN",
+    "STZhongsong", "STSong", "SimSun", "Georgia", serif;
+  --sans: "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei",
+    ui-sans-serif, system-ui, sans-serif;
+  --latin: "Georgia", "Times New Roman", serif;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-feature-settings: "palt";
+  /* 纸：暖底 + 极淡纤维（横纹），不要"颗粒噪点"那种廉价质感 */
+  background-image:
+    radial-gradient(1200px 620px at 82% -10%, rgba(176, 138, 74, 0.12), transparent 60%),
+    radial-gradient(900px 520px at 4% 110%, rgba(143, 36, 28, 0.05), transparent 62%),
+    repeating-linear-gradient(0deg, rgba(23, 21, 15, 0.02) 0 1px, transparent 1px 4px);
+}
+
+/* 发丝线：全站唯一的"框" */
+.rule { border-color: var(--hairline); }
+
+/* ── 大字标题 ───────────────────────────────────────────────
+   中文巨字要三件事：真宋体（不吃合成粗）、字距略开、行距压到 1.05 左右。
+   左边距 -0.04em 是光学对齐：汉字左边缘自带侧边距，不抵消会显内缩。 */
+.display {
+  font-family: var(--serif);
+  font-weight: 500;
+  letter-spacing: 0.045em;
+  line-height: 1.06;
+  margin-left: -0.04em;
+  font-feature-settings: "palt";
+}
+
+/* 实心朱印：印章的逻辑是"朱底反白"，不是细边框 */
+.seal-solid {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--cinnabar);
+  color: #f6efe0;
+  font-family: var(--serif);
+  font-size: 15px;
+  line-height: 1;
+  letter-spacing: 0.12em;
+  padding: 7px 9px 6px;
+  border-radius: 1px;
+  box-shadow: inset 0 0 0 1px rgba(246, 239, 224, 0.35);
+  transition: transform 0.4s cubic-bezier(0.22, 0.68, 0, 1), box-shadow 0.3s ease;
+}
+.seal-solid:hover {
+  transform: translateY(-1px);
+  box-shadow: inset 0 0 0 1px rgba(246, 239, 224, 0.5), 0 8px 18px -14px rgba(23, 21, 15, 0.8);
+}
+
+/* 竖排：书口题记 */
+.vert {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  letter-spacing: 0.5em;
+}
+
+/* 章节小标：朱色短线 + 10px 大字距 */
+.label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 10px;
+  letter-spacing: 0.3em;
+  color: var(--cinnabar);
+  text-transform: uppercase;
+}
+.label::before {
+  content: "";
+  width: 18px;
+  height: 1px;
+  background: currentColor;
+  flex: none;
+}
+
+/* 界栏：宋版书的竖栏线，只作用于需要"分栏"的块 */
+.lattice {
+  position: relative;
+}
+.lattice::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 2px;
+  bottom: 2px;
+  width: 1px;
+  background: var(--hairline);
+}
+
+/* 黄道符号（♈♉♊…）：Windows 默认走 Segoe UI Emoji，会渲染成彩色方块，
+   必须显式指定符号字体并关掉 emoji 呈现，否则整页风格被几个紫块毁掉 */
+.glyph {
+  font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", serif;
+  font-variant-emoji: text;
+  line-height: 1;
+}
+
+/* SVG 里的 <text> 也走同一条规则：水印环上的符号同样不能变彩色方块 */
+svg text {
+  font-variant-emoji: text;
+}
+
+/* ── 首页入口三栏 ───────────────────────────────────────────
+   结构是一条界栏线 + 三行字。hover 时：线自左填朱、题号转朱、
+   标题右移 5px、箭头滑出 6px。动的是"线"和"位移"，不放大不发光。 */
+.entry-col {
+  position: relative;
+}
+/* 界栏是整条通栏线（宋版书一行到底），不是每栏各画一段 */
+.entry-grid { border-top: 1px solid var(--hairline); }
+.entry-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 1px;
+  width: 0;
+  background: var(--cinnabar);
+  transition: width 0.6s cubic-bezier(0.22, 0.68, 0, 1);
+}
+.entry-col:hover .entry-fill,
+.entry-col:focus-visible .entry-fill { width: 100%; }
+
+.entry-num {
+  display: block;
+  font-family: var(--serif);
+  font-size: 13px;
+  line-height: 1;
+  letter-spacing: 0.3em;
+  color: var(--gold);
+  transition: color 0.35s ease;
+}
+.entry-col:hover .entry-num { color: var(--cinnabar); }
+
+.entry-title {
+  display: block;
+  margin-top: 1.5rem;
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: 1.6rem;
+  letter-spacing: 0.055em;
+  line-height: 1.3;
+  transition: color 0.35s ease, transform 0.5s cubic-bezier(0.22, 0.68, 0, 1);
+}
+.entry-col:hover .entry-title {
+  color: var(--cinnabar);
+  transform: translateX(5px);
+}
+
+/* 意象句：和首屏副题同一口气（宋体、宽字距），是这张卡的"气象" */
+.entry-line {
+  display: block;
+  margin-top: 0.95rem;
+  max-width: 21rem;
+  font-family: var(--serif);
+  font-size: 1.06rem;
+  line-height: 1.85;
+  letter-spacing: 0.14em;
+  color: rgba(23, 21, 15, 0.82);
+  transition: color 0.35s ease;
+}
+.entry-col:hover .entry-line { color: var(--cinnabar); }
+
+/* 说明句：退到第二层，只说"点进去会得到什么"，不与意象句抢 */
+.entry-desc {
+  display: block;
+  margin-top: 0.7rem;
+  max-width: 21rem;
+  font-size: 12.5px;
+  line-height: 1.9;
+  letter-spacing: 0.01em;
+  color: rgba(23, 21, 15, 0.48);
+  transition: color 0.35s ease;
+}
+.entry-col:hover .entry-desc { color: rgba(23, 21, 15, 0.8); }
+
+.entry-go {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.55rem;
+  margin-top: 1.9rem;
+  font-size: 11px;
+  letter-spacing: 0.26em;
+  color: rgba(23, 21, 15, 0.3);
+  transition: color 0.35s ease;
+}
+.entry-col:hover .entry-go { color: var(--cinnabar); }
+.entry-arrow {
+  display: inline-block;
+  transition: transform 0.5s cubic-bezier(0.22, 0.68, 0, 1);
+}
+.entry-col:hover .entry-arrow { transform: translateX(6px); }
+
+@media (min-width: 1024px) {
+  /* 界栏：整列贯穿，与上下的通栏线接得上，才像"栏"而不像表格残片 */
+  .entry-col + .entry-col::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: var(--hairline);
+  }
+}
+
+/* 进场：三栏错开落下（只在首次进入视口时跑一次） */
+html.js-motion .entry-grid .entry-col {
+  opacity: 0;
+  transform: translateY(22px);
+  transition:
+    opacity 0.85s cubic-bezier(0.22, 0.68, 0, 1),
+    transform 0.85s cubic-bezier(0.22, 0.68, 0, 1);
+}
+html.js-motion .entry-grid.in .entry-col { opacity: 1; transform: none; }
+html.js-motion .entry-grid.in .entry-col:nth-child(2) { transition-delay: 0.1s; }
+html.js-motion .entry-grid.in .entry-col:nth-child(3) { transition-delay: 0.2s; }
+
+/* 编号：01 / 02 / 03，等宽数字 */
+.num {
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  color: var(--gold);
+}
+
+/* 时间窗小签 */
+.when {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--cinnabar);
+  border-bottom: 1px solid rgba(143, 36, 28, 0.35);
+  padding-bottom: 1px;
+  white-space: nowrap;
+}
+
+/* 分段上浮，幅度很小 */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.rise { animation: rise 0.5s cubic-bezier(0.22, 0.68, 0, 1) both; }
+
+/* ── 首屏进场 ───────────────────────────────────────────────
+   遮罩式逐行升起：每行自己一个 overflow:hidden，字从线下穿上来。
+   这是编辑类站点最常用也最耐看的一类入场，比整体淡入干净。 */
+@keyframes line-rise {
+  from { transform: translateY(110%); }
+  to { transform: translateY(0); }
+}
+.line {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.08em;
+}
+.line > span {
+  display: block;
+  will-change: transform;
+  animation: line-rise 1s cubic-bezier(0.22, 0.68, 0, 1) both;
+}
+.line:nth-child(2) > span { animation-delay: 0.11s; }
+
+/* 朱线自左拉出 */
+@keyframes rule-draw {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.rule-draw {
+  transform-origin: left center;
+  animation: rule-draw 0.75s 0.52s cubic-bezier(0.22, 0.68, 0, 1) both;
+}
+
+/* 引文淡入 */
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.fade-up { animation: fade-up 0.8s 0.72s cubic-bezier(0.22, 0.68, 0, 1) both; }
+
+/* 罗盘：先浮现，再极慢自转（320s 一圈，肉眼几乎察觉不到在动，但一直活着） */
+@keyframes compass-in {
+  from { opacity: 0; transform: scale(0.94); }
+  to { opacity: 0.17; transform: scale(1); }
+}
+.compass-in { animation: compass-in 1.4s 0.12s cubic-bezier(0.22, 0.68, 0, 1) both; }
+
+@keyframes fan-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.fan-in { animation: fan-in 1.2s 0.62s cubic-bezier(0.22, 0.68, 0, 1) both; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+.spin-slow { animation: spin 240s linear infinite; transform-origin: 50% 50%; }
+.spin-slower { animation: spin 320s linear infinite; transform-origin: 50% 50%; }
+
+@keyframes float-slow {
+  0%, 100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(-9px) rotate(1deg); }
+}
+.float-slow { animation: float-slow 11s ease-in-out infinite; }
+
+/* ── 星座卡片 ─────────────────────────────────────────────
+   卡片要有"物"的感觉：底纸、内金线、符号光晕、hover 微抬。
+   不是表格单元格，所以用 gap 隔开而不是共用边框。 */
+.zodiac-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+  padding: 22px 12px 16px;
+  border: 1px solid var(--hairline);
+  background-color: rgba(241, 233, 216, 0.72);
+  color: var(--ink);
+  transition: transform 0.25s cubic-bezier(0.22, 0.61, 0.36, 1),
+              border-color 0.25s ease,
+              box-shadow 0.25s ease,
+              background-color 0.25s ease;
+}
+.zodiac-card::after {
+  /* 内金线只在 hover / 选中时出现：常驻会让 12 张卡变"双线表格" */
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border: 1px solid rgba(138, 116, 66, 0);
+  transition: border-color 0.25s ease;
+  pointer-events: none;
+}
+.zodiac-card:hover::after { border-color: rgba(138, 116, 66, 0.35); }
+.zodiac-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(143, 36, 28, 0.45);
+  box-shadow: 0 10px 24px -18px rgba(23, 21, 15, 0.7);
+  background-color: rgba(245, 238, 224, 0.95);
+}
+.zodiac-card:hover .glyph { color: var(--cinnabar); }
+.zodiac-card .zodiac-glow {
+  position: absolute;
+  inset: -30% -10% auto -10%;
+  height: 120px;
+  background: radial-gradient(circle at 50% 0%, rgba(143, 36, 28, 0.16), transparent 68%);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+.zodiac-card:hover .zodiac-glow { opacity: 1; }
+.zodiac-card.is-active {
+  background-color: var(--cinnabar);
+  border-color: var(--cinnabar);
+  color: #f1e9d8;
+}
+.zodiac-card.is-active::after { border-color: rgba(241, 233, 216, 0.3); }
+.zodiac-card.is-active .zodiac-glow {
+  opacity: 1;
+  background: radial-gradient(circle at 50% 0%, rgba(241, 233, 216, 0.22), transparent 70%);
+}
+
+/* 迟缓光晕：星座页的"动态感"靠它，不铺星点 */
+@keyframes halo-breathe {
+  0%, 100% { opacity: 0.35; transform: scale(1); }
+  50% { opacity: 0.7; transform: scale(1.04); }
+}
+.halo {
+  background:
+    radial-gradient(620px 420px at 78% 12%, rgba(138, 116, 66, 0.16), transparent 68%),
+    radial-gradient(520px 380px at 18% 82%, rgba(143, 36, 28, 0.07), transparent 70%);
+  animation: halo-breathe 16s ease-in-out infinite;
+}
+
+/* ── 减弱动效 ─────────────────────────────────────────────
+   系统层面关掉动画时，一律直接呈现"终态"，不留半透明的中间态。 */
+@media (prefers-reduced-motion: reduce) {
+  .line > span,
+  .rule-draw,
+  .fade-up,
+  .compass-in,
+  .fan-in,
+  .rise,
+  .halo,
+  .spin-slow,
+  .spin-slower,
+  .float-slow {
+    animation: none;
+  }
+  .line > span { transform: none; }
+  .rule-draw { transform: none; }
+  .fade-up { opacity: 1; transform: none; }
+  .compass-in { opacity: 0.17; transform: none; }
+  .fan-in { opacity: 1; transform: none; }
+  html.js-motion .entry-grid .entry-col { opacity: 1; transform: none; transition: none; }
+  .zodiac-card,
+  .entry-fill,
+  .entry-arrow,
+  .entry-title,
+  .seal-solid {
+    transition: none;
+  }
+}
+/* 选中文字也带一点朱，是纸上的朱，不是浏览器默认蓝 */
+::selection {
+  background: rgba(143, 36, 28, 0.16);
+  color: var(--ink);
+}
+
+/* 键盘焦点：只在键盘操作时出现，不干扰鼠标浏览 */
+:where(button, input, textarea, a):focus-visible {
+  outline: 2px solid rgba(143, 36, 28, 0.45);
+  outline-offset: 4px;
+}

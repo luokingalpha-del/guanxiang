@@ -1,0 +1,340 @@
+"""紫微斗数确定性排盘引擎。
+
+红线：**本模块不调用任何 LLM**。命宫、五行局、安星、四化、大限全部按固定规则推演，
+输出结构化 JSON，由解读层解释。
+
+与八字的口径差异（重要，写进 ruleset）：
+- 换年用**农历正月初一**（紫微传统），而八字用**立春**。二者在立春~春节之间会分歧。
+- 命宫/身宫由**农历月 + 时支**决定，因此时辰未知（L3）或模糊（L2）**无法给出唯一盘**。
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+
+from lunar_python import Solar
+from lunar_python.util import LunarUtil
+
+from engine.common.birth import (corrected_datetime, normalize, resolve_true_solar_time,
+                                 solar_time_warning)
+from engine.common.calendar import BRANCHES
+from engine.common.errors import ChartInputError
+from engine.ziwei import constants as K
+
+ENGINE_VERSION = "0.1.0"
+
+# v1 明确不复现的字段（诚实声明，避免被误认为"已经对齐"）
+OUT_OF_SCOPE = (
+    "杂曜（天刑/天姚/红鸾/天喜/三台/八座/龙池/凤阁/恩光/天贵/台辅/封诰/"
+    "天空/天哭/天虚/孤辰/寡宿/蜚廉/破碎/天使/天伤/截路/空亡/旬空/年解等）",
+    "主星与辅星亮度（庙旺利得平不陷）",
+    "长生十二神 / 博士十二神 / 将前十二神 / 岁前十二神",
+    "流年/流月/流日/流时盘",
+    "小限、童限、斗君",
+)
+
+# 给终端用户看的类目版（降级输出用）：不逐个罗列星名，避免把"未复现"读成"盘里有"
+OUT_OF_SCOPE_CATEGORIES = (
+    "杂曜",
+    "星曜亮度",
+    "长生/博士/将前/岁前十二神",
+    "流年/流月/流日/流时盘",
+    "小限、童限、斗君",
+)
+
+
+# ---------------------------------------------------------------- 基础换算
+
+def _hour_branch_index(hour: int) -> int:
+    """0-23 小时 -> 时支索引（子=0）。23 点归子时（晚子时）。"""
+    if hour == 23:
+        return 0
+    return (hour + 1) // 2
+
+
+def _year_ganzhi(lunar_year: int) -> tuple[str, str]:
+    """农历年 -> 年干支（以农历正月初一换年，紫微口径）。"""
+    idx = (lunar_year - 4) % 60
+    return K.STEMS[idx % 10], K.ZHI[idx % 12]
+
+
+def _nayin(ganzhi: str) -> str:
+    return LunarUtil.NAYIN[ganzhi]
+
+
+def _ziwei_branch_index(ju: int, day: int) -> int:
+    """五行局 + 农历日 -> 紫微星所在支索引。
+
+    口诀实现：日数借数至能被局数整除，「借数」为偶数则顺行、奇数则逆行。
+    这条公式对 5 局 × 30 日共 150 种组合全部与 iztro 一致（见对齐测试）。
+    """
+    borrow = (-day) % ju
+    quotient = (day + borrow) // ju
+    base = 2 + quotient - 1          # 自寅宫起数
+    offset = borrow if borrow % 2 == 0 else -borrow
+    return (base + offset) % 12
+
+
+def _star_map(ziwei_idx: int) -> dict[str, int]:
+    """十四主星落宫（支索引）。"""
+    tianfu_idx = (4 - ziwei_idx) % 12     # 紫微与天府关于寅申轴对称
+    stars: dict[str, int] = {}
+    for name, off in K.ZIWEI_SERIES_OFFSET.items():
+        stars[name] = (ziwei_idx + off) % 12
+    for name, off in K.TIANFU_SERIES_OFFSET.items():
+        stars[name] = (tianfu_idx + off) % 12
+    return stars
+
+
+def _minor_map(year_gan: str, year_zhi: str, month: int, hour_idx: int) -> dict[str, int]:
+    """十四辅星落宫（支索引）。"""
+    m = month - 1
+    group = K.group_of(year_zhi)
+    huo_start, ling_start = K.HUO_LING_START[group]
+
+    lucun = K.branch_index(K.LUCUN[year_gan])
+    kui, yue = K.KUI_YUE[year_gan]
+
+    return {
+        "左辅": (K.branch_index("辰") + m) % 12,
+        "右弼": (K.branch_index("戌") - m) % 12,
+        "文昌": (K.branch_index("戌") - hour_idx) % 12,
+        "文曲": (K.branch_index("辰") + hour_idx) % 12,
+        "天魁": K.branch_index(kui),
+        "天钺": K.branch_index(yue),
+        "禄存": lucun,
+        "天马": K.branch_index(K.TIANMA[group]),
+        "擎羊": (lucun + 1) % 12,
+        "陀罗": (lucun - 1) % 12,
+        "火星": (K.branch_index(huo_start) + hour_idx) % 12,
+        "铃星": (K.branch_index(ling_start) + hour_idx) % 12,
+        "地空": (K.branch_index("亥") - hour_idx) % 12,
+        "地劫": (K.branch_index("亥") + hour_idx) % 12,
+    }
+
+
+# ---------------------------------------------------------------- 主流程
+
+def build_ziwei_chart(payload: dict) -> dict:
+    birth = normalize(payload)
+
+    if birth.time_precision in ("L2", "L3"):
+        # 紫微的命宫完全由时辰决定：没有唯一时辰就没有唯一盘。
+        # 与其给一张"大概的盘"，不如明确要求补信息。
+        raise ChartInputError([{
+            "field": "birth.hour",
+            "message": "紫微斗数的命宫由出生时辰决定，时辰模糊或未知时无法排出唯一命盘",
+            "hint": "请给出出生小时（0-23）；若完全不知，可先看八字（不受此限制）",
+        }])
+
+    # 真太阳时：和八字走同一个判定与同一次换算（engine/common/birth.py）。
+    # 紫微的命宫完全由时辰决定，所以这一步比八字更要紧——
+    # 两边口径不一致时，同一个生日会得出"八字未时、紫微午时"这种自相矛盾的结果。
+    resolve_true_solar_time(birth, payload)
+    civil = datetime(birth.year, birth.month, birth.day,
+                     birth.hour if birth.hour is not None else 0, birth.minute or 0)
+    moment, solar_detail = corrected_datetime(birth, civil)
+    hour, minute = moment.hour, moment.minute
+    if birth.hour is None:
+        hour = 0
+
+    # 晚子时：紫微传统按**次日**起盘（日柱与农历日都进一位）。
+    # 这条是实测出来的：iztro 对 timeIndex=12 的农历日比出生日大一天。
+    palace_date = moment.date() + (timedelta(days=1) if hour == 23 else timedelta(0))
+    solar = Solar.fromYmd(palace_date.year, palace_date.month, palace_date.day)
+    lunar = solar.getLunar()
+
+    lunar_year = lunar.getYear()
+    lunar_month_raw = lunar.getMonth()          # 负数表示闰月
+    lunar_day = lunar.getDay()
+    is_leap = lunar_month_raw < 0
+    lunar_month = abs(lunar_month_raw)
+
+    options = birth.options
+    leap_rule = options.get("leap_month_rule", "as_next_month")
+
+    # 闰月口径（实测为「前半月算本月、后半月算下月」）：
+    # - as_next_month：闰月 1~15 日按本月，16 日起按下月
+    # - as_same_month：一律按本月
+    month_for_palace = lunar_month
+    leap_note = None
+    if is_leap and leap_rule == "as_next_month" and lunar_day > 15:
+        month_for_palace = lunar_month % 12 + 1
+        if lunar_month == 12:
+            leap_note = (
+                "出生于闰十二月的后半段：本盘按「闰月后半月作下月」推为正月。"
+                "该边界没有金样本可校验，属低置信推断。"
+            )
+
+    year_gan, year_zhi = _year_ganzhi(lunar_year)
+    hour_idx = _hour_branch_index(hour)
+
+    # 命宫 / 身宫
+    soul_idx = (K.branch_index("寅") + (month_for_palace - 1) - hour_idx) % 12
+    body_idx = (K.branch_index("寅") + (month_for_palace - 1) + hour_idx) % 12
+    soul_zhi = K.ZHI[soul_idx]
+    body_zhi = K.ZHI[body_idx]
+
+    # 五行局：命宫纳音
+    soul_gan = K.palace_stem_index(year_gan, soul_idx)
+    nayin = _nayin(f"{soul_gan}{soul_zhi}")
+    ju_name, ju = K.WUXING_JU[nayin[-1]]
+
+    ziwei_idx = _ziwei_branch_index(ju, lunar_day)
+    majors = _star_map(ziwei_idx)
+    minors = _minor_map(year_gan, year_zhi, month_for_palace, hour_idx)
+    tianfu_idx = (4 - ziwei_idx) % 12
+
+    lu, quan, ke, ji = K.SIHUA[year_gan]
+    sihua = {"禄": lu, "权": quan, "科": ke, "忌": ji}
+    mutagen_by_star = {lu: "禄", quan: "权", ke: "科", ji: "忌"}
+
+    # 阴阳男女定大限顺逆
+    yang_year = year_gan in "甲丙戊庚壬"
+    is_male = birth.gender == "male"
+    forward = (yang_year and is_male) or (not yang_year and not is_male)
+    direction = "顺行" if forward else "逆行"
+
+    # 十二宫
+    # 来因宫：自寅宫起顺数，第一个「宫干 = 生年天干」的宫。
+    # （十二宫只有十个天干，必然有两个宫同干，取其先者。）
+    original_idx = next(
+        idx for idx in ((2 + k) % 12 for k in range(12))
+        if K.palace_stem_index(year_gan, idx) == year_gan
+    )
+
+    palaces: list[dict] = []
+    for idx in range(12):
+        zhi = K.ZHI[idx]
+        name_index = (soul_idx - idx) % 12      # 命宫起逆行
+        name = K.PALACE_NAMES[name_index]
+        stem = K.palace_stem_index(year_gan, idx)
+        palaces.append({
+            "branch": zhi,
+            "branch_index": idx,
+            "palace_index": (idx - 2) % 12,     # 0 = 寅宫（与主流排盘软件一致）
+            "name": name,
+            "heavenly_stem": stem,
+            "is_body_palace": idx == body_idx,
+            "is_original_palace": idx == original_idx,
+            "major_stars": [
+                {"name": s, "mutagen": mutagen_by_star.get(s, "")}
+                for s, pos in majors.items() if pos == idx
+            ],
+            "minor_stars": [
+                {"name": s, "mutagen": mutagen_by_star.get(s, "")}
+                for s, pos in minors.items() if pos == idx
+            ],
+            "decadal": None,
+        })
+
+    # 大限：自命宫起，起运岁数 = 五行局数，每宫 10 年
+    order = [(soul_idx + step) % 12 if forward else (soul_idx - step) % 12
+             for step in range(12)]
+    decadal_list = []
+    for step, idx in enumerate(order):
+        start = ju + step * 10
+        palace = palaces[idx]
+        palace["decadal"] = {"range": [start, start + 9]}
+        decadal_list.append({
+            "branch": palace["branch"],
+            "name": palace["name"],
+            "range": [start, start + 9],
+            "heavenly_stem": palace["heavenly_stem"],
+        })
+
+    warnings = list(birth.warnings)
+    if is_leap:
+        warnings.append(
+            f"出生于农历闰{lunar_month}月{lunar_day}日：本盘按「"
+            f"{'前半月作本月、后半月作下月' if leap_rule == 'as_next_month' else '一律作本月'}"
+            f"」口径排定（实际取{'闰月' + str(lunar_month) if month_for_palace == lunar_month else str(month_for_palace) + '月'}），"
+            f"不同流派结果会不同。"
+        )
+    if leap_note:
+        warnings.append(leap_note)
+    solar_note = solar_time_warning(
+        solar_detail, civil, moment,
+        affected_field="命宫",
+        note="紫微的命宫完全由时辰决定，全盘按校正后的时辰重排。",
+    )
+    if solar_note:
+        warnings.append(solar_note)
+    if hour == 23:
+        warnings.append(
+            "出生于 23:00 之后（晚子时）：按紫微传统以**次日**起盘，"
+            f"排盘用公历 {palace_date.year:04d}-{palace_date.month:02d}-{palace_date.day:02d}"
+            f"（农历{('闰' if is_leap else '')}{lunar_month}月{lunar_day}日）。"
+        )
+
+    ruleset = {
+        "engine": "ziwei",
+        "engine_version": ENGINE_VERSION,
+        "year_boundary": "lunar_new_year（农历正月初一换年，与八字的立春口径不同）",
+        "month_basis": "农历月（非节气月）",
+        "leap_month_rule": leap_rule,
+        "hour_system": "十二时辰；23:00 后归子时（晚子时），农历日不跳",
+        "true_solar_time": bool(birth.options.get("true_solar_time")),
+        "true_solar_time_source": str(birth.options.get("true_solar_time_source") or "explicit"),
+        "true_solar_time_note": "与八字共用同一次换算：有出生地经度时自动开启",
+        "five_elements_basis": "命宫纳音五行",
+        "palace_sequence": "命宫起，十二宫逆行",
+        "decadal_rule": "自命宫起，起运岁数=五行局数，阳男阴女顺行",
+        "mutagen_scope": "仅生年四化",
+        "alignment_target": "iztro 2.6.5（MIT，仅测试期 oracle）",
+        "out_of_scope": list(OUT_OF_SCOPE),
+    }
+
+    return {
+        "chart_source": "engine",
+        "ruleset": ruleset,
+        "uncertainty": {
+            "level": birth.time_precision,
+            "level_desc": "时辰精确" if birth.time_precision == "L0" else "时辰为推断值",
+            "missing": [],
+            "affected_conclusions": [],
+        },
+        "solar_time": solar_detail,
+        "calendar": {
+            "solar": f"{birth.year:04d}-{birth.month:02d}-{birth.day:02d}",
+            "solar_for_palace": f"{palace_date.year:04d}-{palace_date.month:02d}-{palace_date.day:02d}",
+            "lunar": {
+                "year": lunar_year,
+                "month": lunar_month,
+                "day": lunar_day,
+                "is_leap": is_leap,
+                "text": f"农历{'闰' if is_leap else ''}{lunar_month}月{lunar_day}日",
+                "month_used_for_palace": month_for_palace,
+            },
+            "year_ganzhi": f"{year_gan}{year_zhi}",
+            "hour_branch": K.ZHI[hour_idx],
+            "hour_branch_index": hour_idx,
+        },
+        "core": {
+            "soul_branch": soul_zhi,
+            "body_branch": body_zhi,
+            "soul_star": K.SOUL_STAR[soul_zhi],
+            "body_star": K.BODY_STAR[year_zhi],
+            "five_elements": ju_name,
+            "ju": ju,
+            "soul_palace_ganzhi": f"{soul_gan}{soul_zhi}",
+            "soul_palace_nayin": nayin,
+            "ziwei_branch": K.ZHI[ziwei_idx],
+            "tianfu_branch": K.ZHI[tianfu_idx],
+        },
+        "palaces": palaces,
+        "sihua": sihua,
+        "dayun": {
+            "direction": direction,
+            "start_age": ju,
+            "list": decadal_list,
+        },
+        "warnings": warnings,
+        "self_check": {
+            "year_ganzhi_from_lunar_year": f"{year_gan}{year_zhi}",
+            "lunar_year": lunar_year,
+            "hour_branch_consistent": K.ZHI[hour_idx] in BRANCHES,
+            "major_star_count": sum(len(p["major_stars"]) for p in palaces),
+            "original_palace_branch": K.ZHI[original_idx],
+        },
+    }
