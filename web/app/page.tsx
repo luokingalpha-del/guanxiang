@@ -38,9 +38,9 @@ const ENTRIES: { mode: ReadingMode; cn: string; title: string; line: string; des
   {
     mode: "tarot",
     cn: "三",
-    title: "塔罗抽牌",
-    line: "一念既起，即已成阵。",
-    desc: "牌由程序抽取，seed 与时段可复现——同样的问题，同样的牌。",
+    title: "塔罗开牌",
+    line: "一问既立，三牌列象。",
+    desc: "带一个问题入阵，过去、现在、未来各一张；正逆位与牌义逐张对照，不自由发挥。",
   },
 ];
 

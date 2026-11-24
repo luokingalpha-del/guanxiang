@@ -12,7 +12,7 @@ const KIND_LABEL: Record<string, string> = {
   bazi: "八字", ziwei: "紫微斗数", astro: "西方本命盘", tarot: "塔罗", zodiac: "太阳星座",
 };
 const MODE_TITLE: Record<string, string> = {
-  chart: "三盘合参", zodiac: "太阳星座", tarot: "塔罗抽牌",
+  chart: "三盘合参", zodiac: "太阳星座", tarot: "塔罗开牌",
 };
 const FOCUS_LABEL: Record<string, string> = {
   overall: "整体", career: "事业", love: "感情", money: "财运", study: "成长",
