@@ -52,9 +52,19 @@ class TestBaziPrompt:
         assert "反例" in text and "正例" in text
 
     def test_has_output_template_sections(self, text):
-        for section in ("## 0. 总览", "## 1. 四柱盘面", "## 6. 三条具体建议",
-                        "## 7. 待补充信息与不可用结论", "## 8. 口径与依据"):
+        for section in ("## 0. 总览", "## 1. 四柱盘面", "## 6. 四柱关系与神煞",
+                        "## 7. 三条具体建议", "## 8. 待补充信息与不可用结论",
+                        "## 9. 口径与依据"):
             assert section in text
+
+    def test_shensha_is_declared_as_corroboration_only(self, text):
+        """神煞进盘之后最容易出的错：把它当主证据。
+
+        这条不是文风要求——`shensha` 的每条口诀都只是"标记在不在"，
+        撑不起"事业一般"这种结论。契约层写死，免得以后被改回去。
+        """
+        assert "神煞是旁证，不能当主证" in text
+        assert "shensha.absent" in text
 
     def test_requires_dispute_labeling(self, text):
         assert "disputed" in text

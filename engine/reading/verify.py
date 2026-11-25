@@ -77,6 +77,15 @@ BAZI_ALIASES = {
     "身宫": ["extra", "shengong"],
 }
 
+# 神煞严格名单：这些名字几乎只出现在命理语境里，写出"算出但未命中"的就是编造。
+# 故意不含 `桃花`——它在日常中文里是"感情运"的口语说法，拦它会造成大量误报；
+# 也不含 `空亡`——旬空由 pillars[*].xunkong 提供，不走神煞表。
+SHENSHA_STRICT = (
+    "天乙贵人", "天德贵人", "月德贵人", "文昌贵人", "太极贵人", "禄神", "羊刃",
+    "魁罡", "金舆", "天医", "劫煞", "灾煞", "亡神", "孤辰", "寡宿", "将星",
+    "华盖", "驿马",
+)
+
 TAROT_ALIASES = {
     "SEED": ["draw", "seed"],
     "TIME_FACTOR": ["draw", "time_factor"],
@@ -241,6 +250,84 @@ def resolve_path(obj, path: list[str]):
     return cur
 
 
+def _rotation_variants(chars: str) -> list[str]:
+    """天干关系的等价写法：`甲己` 与 `己甲` 是同一件事，两种都收。
+
+    地支关系不走这里——它们用单字列表，由集合比较天然解决顺序问题
+    （见 `_bazi_relation` 的说明）。收等价写法不会放进任何盘上没有的东西，
+    而**误报的代价是整份报告**，所以宁可宽一点。
+    """
+    if len(chars) <= 2:
+        return [chars, chars[::-1]] if len(chars) == 2 else [chars]
+    out = []
+    for seq in (chars, chars[::-1]):
+        for i in range(len(seq)):
+            out.append(seq[i:] + seq[:i])
+    seen: list[str] = []
+    for item in out:
+        if item not in seen:
+            seen.append(item)
+    return seen
+
+
+def _bazi_relation(key: str, chart: dict):
+    """把 `关系.<类型>` 解析成可核对的值。
+
+    值的形状是踩出来的：`_split_expected` 会把"整串地支"拆成单字
+    （`午未` → {午, 未}，本来是为紫微三合设的），所以地支关系的值**必须是单字列表**，
+    否则 `[八字.关系.六合=午未]` 这种完全正确的写法会被判 value_mismatch。
+    天干关系不受这条影响（甲/己 不是地支字），按两字原样给，并给出两种顺序。
+
+    代价：同一类关系出现两对时，四支会并进一个集合，模型写"跨对"的组合（如子卯）
+    也可能通过。这是**故意选的那一边**——误报要退整份报告，漏报只丢一句话。
+    """
+    rel = chart.get("relations") or {}
+    gan = rel.get("gan") or {}
+    zhi = rel.get("zhi") or {}
+
+    def pair_variants(items) -> list[str]:
+        out: list[str] = []
+        for item in items or []:
+            for variant in _rotation_variants(str(item.get("pair") or "")):
+                if variant and variant not in out:
+                    out.append(variant)
+        return out
+
+    def branch_chars(items, want_hua: str | None = None,
+                     want_type: str | None = None) -> list[str]:
+        out: list[str] = []
+        for item in items or []:
+            if want_hua and item.get("hua") != want_hua:
+                continue
+            if want_type and item.get("type") != want_type:
+                continue
+            for char in str(item.get("group") or item.get("pair") or ""):
+                if char not in out:
+                    out.append(char)
+        return out
+
+    name, _, tail = key.partition(".")
+    if name in ("五合", "天干五合"):
+        return ["relations", "gan", "he"], pair_variants(gan.get("he"))
+    if name in ("相冲", "天干相冲"):
+        return ["relations", "gan", "chong"], pair_variants(gan.get("chong"))
+    if name == "六合":
+        return ["relations", "zhi", "liuhe"], branch_chars(zhi.get("liuhe"))
+    if name == "六冲":
+        return ["relations", "zhi", "chong"], branch_chars(zhi.get("chong"))
+    if name == "六害":
+        return ["relations", "zhi", "hai"], branch_chars(zhi.get("hai"))
+    if name == "三合":
+        return ["relations", "zhi", "sanhe"], branch_chars(zhi.get("sanhe"), want_hua=tail or None)
+    if name == "三会":
+        return ["relations", "zhi", "sanhui"], branch_chars(zhi.get("sanhui"), want_hua=tail or None)
+    if name in ("刑", "相刑"):
+        if tail in ("无恩之刑", "恃势之刑", "无礼之刑", "自刑"):
+            return ["relations", "zhi", "xing"], branch_chars(zhi.get("xing"), want_type=tail)
+        return ["relations", "zhi", "xing"], branch_chars(zhi.get("xing"))
+    return None, MISSING
+
+
 def _resolve_alias(body: str, chart: dict, kind: str):
     """把中文别名解析成 (path, value)。"""
     if kind == "八字":
@@ -257,6 +344,24 @@ def _resolve_alias(body: str, chart: dict, kind: str):
 
     if body in table:
         return table[body], resolve_path(chart, table[body])
+
+    # 动态别名：神煞.<星名> —— 该神煞落在哪几柱（`年支午`、`日柱庚辰` 之类）
+    # 用列表而不是拼串：一颗星可能同时被年支与日支两条查法命中，
+    # 拼串后模型少写一个就判不一致（误报的代价是整份报告）。
+    if kind == "八字" and body.startswith("神煞."):
+        raw = body[len("神煞."):]
+        # 同物异名：咸池就是桃花，文昌就是文昌贵人。名字不同不该判编造。
+        name = {"咸池": "桃花", "文昌": "文昌贵人"}.get(raw, raw)
+        for idx, item in enumerate((chart.get("shensha") or {}).get("list") or []):
+            if item.get("name") == name:
+                return ["shensha", "list", str(idx), "positions"], list(item.get("positions") or [])
+        return ["shensha", "list"], MISSING
+
+    # 动态别名：关系.<类型> —— 四柱间的关系。
+    # 双支关系（六合/六冲/六害/五合/相冲）值取两种书写顺序，
+    # 「子丑」「丑子」都算对；三支成局（三合/三会/相刑）取 JSON 里的固定顺序。
+    if kind == "八字" and body.startswith("关系."):
+        return _bazi_relation(body[len("关系."):], chart)
 
     # 动态别名：宫.<宫名>.<字段>
     if kind == "紫微" and body.startswith("宫."):
@@ -711,6 +816,17 @@ def check_entities(text: str, chart: dict, kind: str,
                 unknown.append({
                     "type": "nayin", "value": name,
                     "detail": "该纳音不属于本命盘任何一柱",
+                })
+        # 神煞是算出来的，所以"提到一颗算出但没命中"的星名＝编造。
+        # 只拦技术性写法、不拦日常词：`桃花` 在中文里是"感情运"的口语说法，
+        # 模型写"你的桃花偏弱"不该被判编造（误报的代价是整份报告）。
+        present = {item.get("name") for item in (chart.get("shensha") or {}).get("list") or []}
+        for name in SHENSHA_STRICT:
+            if name in text and name not in present and not _at_disclaimer(text, name):
+                unknown.append({
+                    "type": "shensha", "value": name,
+                    "detail": ("该神煞本盘算出但未命中（engine/bazi/shensha.py 的口诀表）；"
+                               "`shensha.absent` 里列着未命中的全部神煞"),
                 })
 
     elif kind == "tarot":

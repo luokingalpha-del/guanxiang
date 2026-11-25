@@ -16,6 +16,8 @@ from datetime import date, datetime, timedelta
 from lunar_python import Solar
 
 from engine.bazi import strength as st
+from engine.bazi.relations import relations
+from engine.bazi.shensha import shensha
 # 真太阳时是**八字与紫微共用**的一份判定，实现放在 engine/common/birth.py，
 # 免得两个体系各写一遍、迟早漂成两套结果。
 from engine.common.birth import (BirthInput, ChartInputError, corrected_datetime,
@@ -367,6 +369,10 @@ def build_bazi_chart(payload: dict) -> dict:
         "liunian": _liunian(int(payload.get("query_year") or datetime.now().year),
                              core["pillars"]),
         "extra": {"taiyuan": core["taiyuan"], "minggong": core["minggong"], "shengong": core["shengong"]},
+        # 关系层与神煞：只报"发生了什么"，不报"意味着什么"。
+        # 四柱固定四位置，关系是 4 选 2 的穷举；神煞按通行口诀表查，每条带 basis。
+        "relations": relations(core["pillars"]),
+        "shensha": shensha(core["pillars"]),
         "self_check": core["self_check"],
         "verification": verification,
         "warnings": warnings,

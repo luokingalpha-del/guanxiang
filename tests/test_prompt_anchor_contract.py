@@ -94,6 +94,13 @@ def _anchors_for_test(charts: dict) -> list[tuple[str, str]]:
             for pos in positions:
                 out.append((source, alias.replace("<位置名>", pos)))
             continue
+        if "<神煞名>" in alias:
+            # 只展开该盘真实命中的神煞：未命中的名字在 `shensha.absent` 里，
+            # 它们本就该被拒——拿它们做"别名能解析"的样本等于自相矛盾
+            # （未命中神煞必须被判编造，见 tests/test_lexicon.py）。
+            for item in (charts["bazi"].get("shensha") or {}).get("list") or []:
+                out.append((source, alias.replace("<神煞名>", item["name"])))
+            continue
         if "<宫名>" in alias and "<星名>" in alias:
             for name in palace_names:
                 for star in stars_of.get(name) or []:

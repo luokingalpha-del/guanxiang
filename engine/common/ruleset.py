@@ -54,6 +54,25 @@ def bazi_ruleset(late_zi_rule: str, true_solar_time: bool, tz_offset_hours: floa
         "wuxing_weighting": "v1：天干各 1.0；地支藏干本气 1.0 / 中气 0.5 / 余气 0.25；月支整体 ×1.5",
         "day_pillar_policy": "儒略日连续 60 甲子（day_index = (JDN + 49) % 60）",
         "calendar_lib": "lunar_python",
+        # 关系层与神煞：只报"发生了什么"，不报"意味着什么"
+        "relations_source": (
+            "四柱间天干五合/相冲、地支六合/三合/三会/六冲/六害/相刑；"
+            "六冲与六害按对穷举，三合三会须三支齐备，相刑只判同组出现两个以上"
+        ),
+        "relations_out_of_scope": (
+            "半合、拱合、暗合；合化成立与否；天干戊己相冲；刑的单向关系（谁刑谁）"
+        ),
+        "shensha_source": (
+            "通行口诀（《渊海子平》《三命通会》系统），共 19 颗；"
+            "每颗在 body 里写明查的是哪个字（日干/月支/年支/日支/日柱）"
+        ),
+        "shensha_note": (
+            "神煞只作旁证，不得作为某段结论的唯一依据；"
+            "阴干羊刃各派取法不一，本盘只对阳干出羊刃"
+        ),
+        "shensha_out_of_scope": (
+            "阴干羊刃；十恶大败、阴阳差错、童子煞、血刃、流霞、红艳煞；神煞的吉凶判词"
+        ),
     }
 
 

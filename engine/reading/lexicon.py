@@ -28,27 +28,24 @@ from lunar_python.util import LunarUtil
 # ---------------------------------------------------------------- 事实级：未实现
 
 # 每条都带 `kinds`：**同名不同体系的事必须分开判**。
-# 踩过的坑：`文昌`/`华盖` 在八字里是神煞（本盘没算），在紫微里却是真实辅星（本盘有）；
+# 踩过的坑：`文昌`/`华盖` 在八字里是神煞、在紫微里是真实辅星；
 # 一刀切会把紫微解读里正确的「文昌入命」判成编造。
+# 第二个坑（2026-11-25）：八字补了 19 颗神煞之后，原来那张神煞禁令表
+# 逐条变成误报源——见下方 FORBIDDEN 里的注释。
 BAZI_ONLY = ("bazi",)
 ASTRO_ONLY = ("astro",)
 ALL_KINDS = ("bazi", "ziwei", "astro", "tarot", "zodiac")
 
 FORBIDDEN: dict[str, dict] = {
-    # —— 神煞：八字 v1 未复现（只做到十神/格局/旺衰/用神/大运/流年）
-    "桃花": {"reason": "本盘未计算神煞，桃花不是本盘字段", "kinds": BAZI_ONLY},
-    "天乙贵人": {"reason": "本盘未计算神煞", "kinds": BAZI_ONLY},
-    "文昌": {"reason": "八字盘未计算神煞", "kinds": BAZI_ONLY},
-    "驿马": {"reason": "本盘未计算神煞", "kinds": BAZI_ONLY},
-    "空亡": {"reason": "本盘未推算旬空", "kinds": BAZI_ONLY},
-    "魁罡": {"reason": "本盘未计算神煞", "kinds": BAZI_ONLY},
-    "华盖": {"reason": "八字盘未计算神煞", "kinds": BAZI_ONLY},
-    "将星": {"reason": "本盘未计算神煞", "kinds": BAZI_ONLY},
-    "咸池": {"reason": "本盘未计算神煞", "kinds": BAZI_ONLY},
-    "孤辰": {"reason": "本盘未计算神煞", "kinds": BAZI_ONLY},
-    "寡宿": {"reason": "本盘未计算神煞", "kinds": BAZI_ONLY},
-    "红鸾": {"reason": "本盘未计算神煞", "kinds": BAZI_ONLY},
-    "天喜": {"reason": "本盘未计算神煞", "kinds": BAZI_ONLY},
+    # —— 神煞：八字 v2 起已按通行口诀排了 19 颗（engine/bazi/shensha.py）。
+    # **不要再往这里加神煞名**——那会把"模型正确引用本盘神煞"判成编造，
+    # 每一份正常报告都会被退回重写。神煞是否真在盘上，由
+    # verify.check_entities 拿盘面数据逐颗核对（那里只拦"算出但未命中"的）。
+    # 仍留在 FORBIDDEN 的只有八字侧确实没有的：红鸾/天喜是紫微系星曜。
+    "红鸾": {"reason": "八字侧不排红鸾（紫微佐星，本盘八字无此字段）",
+             "kinds": BAZI_ONLY},
+    "天喜": {"reason": "八字侧不排天喜（紫微佐星，本盘八字无此字段）",
+             "kinds": BAZI_ONLY},
     # —— 推运：占星侧显式 out_of_scope，八字侧只有按年流年
     "流日": {"reason": "本盘只到流年，没有流日", "kinds": BAZI_ONLY},
     "流月": {"reason": "本盘只到流年，没有流月", "kinds": BAZI_ONLY},
@@ -65,9 +62,9 @@ FORBIDDEN: dict[str, dict] = {
 }
 
 # 允许的例外：这些词本身不是神煞主张，而是用户问题里的原话/结构词
+# （八字 v2 起神煞已排，这里只剩"未计算旬空"那类历史措辞的容忍，不再影响判定）
 FORBIDDEN_EXCEPTIONS: tuple[str, ...] = (
     "无空亡", "不含空亡", "未计算空亡", "未推算空亡",
-    "没有桃花", "桃花不是", "不判断桃花",
 )
 
 # 引号/括号内是"引用"，不是主张：用户问"我是不是桃花旺"，模型复述问题不算编造
