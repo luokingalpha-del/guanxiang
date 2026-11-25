@@ -124,6 +124,7 @@
 | 项目 | 许可证 | 说明 |
 |---|---|---|
 | `FANzR-arch/Numerologist_skills` | **无许可证文件**（默认保留所有权利） | 仅借鉴「先追问后输出 / 口径声明 / self_check / 免责声明」等方法论，**未复制任何代码** |
+| `iztro`（SylarLong/iztro）→ 38 杂曜与长生/博士十二神的**安星口径** | MIT | 读其 `lib/star/{adjectiveStar,decorativeStar,location}.js` 确认口径，**Python 实现全部自写**（`engine/ziwei/extras.py`，口诀以注释形式写在源码里）。未复制代码、未复制注释文本；用 BaziQA 的 116 例真实盘 + 自建 195 例金样本逐宫核对（1392/1392、2340/2340）。若这段实现被判定为衍生作品，MIT 条款要求署名——来源已在此登记 |
 
 ## 仅测试期使用（不进运行时、不分发）
 | 项目 | 版本 | 许可证 | 用途 | 说明 |

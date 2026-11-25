@@ -105,9 +105,10 @@ class TestZiweiAnchors:
 
 
 class TestZiweiEntities:
-    def test_za_yao_is_fabrication(self, ziwei_chart):
-        unknown = check_entities("命宫还有红鸾与天姚同宫", ziwei_chart, "ziwei")
-        assert {u["value"] for u in unknown} == {"红鸾", "天姚"}
+    def test_uncast_star_is_fabrication(self, ziwei_chart):
+        """38 杂曜 v2 起在盘上；现在"编造"的只剩本盘确实不排的那几颗。"""
+        unknown = check_entities("命宫还有龙德与劫杀同宫", ziwei_chart, "ziwei")
+        assert {u["value"] for u in unknown} == {"龙德", "劫杀"}
         assert all(u["type"] == "za_yao" for u in unknown)
 
     def test_brightness_is_fabrication(self, ziwei_chart):
@@ -161,11 +162,11 @@ class TestZiweiPipeline:
         assert "亮度.天机=陷" not in outcome.text, "错档位的锚点必须被处理掉"
         assert any(a.get("anchor_errors") for a in outcome.attempts), "锚点错误必须留痕"
 
-    def test_za_yao_sentence_is_dropped(self, ziwei_chart, clean_ziwei_report):
-        bad = clean_ziwei_report + "\n命宫三方见红鸾，婚姻早成。"
+    def test_uncast_star_sentence_is_dropped(self, ziwei_chart, clean_ziwei_report):
+        bad = clean_ziwei_report + "\n命宫三方见龙德，婚姻早成。"
         outcome = build_reading("ziwei", ziwei_chart, FakeProvider([bad]))
         assert outcome.degraded is False
-        assert "红鸾" not in outcome.text
+        assert "龙德" not in outcome.text
         assert "已被删除" in outcome.text
 
     def test_drifted_soul_branch_rewritten(self, ziwei_chart, clean_ziwei_report):
@@ -198,18 +199,18 @@ class TestZiweiRenderFallback:
 
     def test_unsupported_star_never_reaches_the_reader(self, ziwei_chart, clean_ziwei_report):
         """不变量：交付文本里不出现本盘没有的星曜（删句或降级都行，出现就不行）。"""
-        bad = clean_ziwei_report + "\n命宫有天刑。"
+        bad = clean_ziwei_report + "\n命宫有龙德。"
         outcome = build_reading("ziwei", ziwei_chart, FakeProvider([bad]))
-        assert "天刑" not in outcome.text
+        assert "龙德" not in outcome.text
         assert outcome.degraded is False
         assert "已被删除" in outcome.text
 
 
 class TestZiweiChat:
-    def test_chat_rejects_za_yao(self, ziwei_chart):
+    def test_chat_rejects_uncast_star(self, ziwei_chart):
         clean = "命宫主星为天机与天梁[紫微.宫.命宫.主星=天机,天梁]。"
-        session = ChatSession("ziwei", ziwei_chart, FakeProvider(["命宫还有天哭。", clean]))
+        session = ChatSession("ziwei", ziwei_chart, FakeProvider(["命宫还有龙德。", clean]))
         events = list(session.ask("命宫怎么样"))
         assert events[-1].corrected is True
-        assert "天哭" not in events[-1].text
+        assert "龙德" not in events[-1].text
         assert events[-1].text == clean

@@ -20,25 +20,24 @@ from engine.common.birth import (corrected_datetime, normalize, resolve_true_sol
 from engine.common.calendar import BRANCHES
 from engine.common.errors import ChartInputError
 from engine.ziwei import constants as K
+from engine.ziwei import extras
 
 ENGINE_VERSION = "0.1.0"
 
 # v1 明确不复现的字段（诚实声明，避免被误认为"已经对齐"）
 OUT_OF_SCOPE = (
-    "杂曜（天刑/天姚/红鸾/天喜/三台/八座/龙池/凤阁/恩光/天贵/台辅/封诰/"
-    "天空/天哭/天虚/孤辰/寡宿/蜚廉/破碎/天使/天伤/截路/空亡/旬空/年解等）",
+    "中州派独有的杂曜 龙德/截空/劫杀/大耗（本盘走 iztro default 口径，只排通行派 38 杂曜）",
     "辅星中 左辅/右弼/天魁/天钺/禄存/天马/地空/地劫 的亮度（iztro 2.6.5 无此数据）",
     "擎羊在寅巳申亥、陀罗在卯午酉子 的亮度（原始数据该宫无值）",
-    "长生十二神 / 博士十二神 / 将前十二神 / 岁前十二神",
+    "将前十二神 / 岁前十二神（属流年盘，本盘只到本命与大限）",
     "流年/流月/流日/流时盘",
     "小限、童限、斗君",
 )
 
 # 给终端用户看的类目版（降级输出用）：不逐个罗列星名，避免把"未复现"读成"盘里有"
 OUT_OF_SCOPE_CATEGORIES = (
-    "杂曜",
     "部分辅星亮度",
-    "长生/博士/将前/岁前十二神",
+    "中州派杂曜与将前/岁前十二神",
     "流年/流月/流日/流时盘",
     "小限、童限、斗君",
 )
@@ -212,13 +211,30 @@ def build_ziwei_chart(payload: dict) -> dict:
     minors = _minor_map(year_gan, year_zhi, month_for_palace, hour_idx)
     tianfu_idx = (4 - ziwei_idx) % 12
 
+    # 杂曜与十二神：只算落宫，不参与四化（杂曜不化）
+    adjectives = extras.adjective_stars(
+        year_gan=year_gan,
+        year_zhi=year_zhi,
+        month_for_palace=month_for_palace,
+        lunar_day=lunar_day,
+        hour_idx=hour_idx,
+        soul_idx=soul_idx,
+        body_idx=body_idx,
+        zuo_idx=minors["左辅"],
+        you_idx=minors["右弼"],
+        chang_idx=minors["文昌"],
+        qu_idx=minors["文曲"],
+    )
+    yang_year = year_gan in "甲丙戊庚壬"
+    is_male = birth.gender == "male"
+    changsheng = extras.changsheng12(ju=ju, year_yang=yang_year, is_male=is_male)
+    boshi = extras.boshi12(lu_idx=minors["禄存"], year_yang=yang_year, is_male=is_male)
+
     lu, quan, ke, ji = K.SIHUA[year_gan]
     sihua = {"禄": lu, "权": quan, "科": ke, "忌": ji}
     mutagen_by_star = {lu: "禄", quan: "权", ke: "科", ji: "忌"}
 
-    # 阴阳男女定大限顺逆
-    yang_year = year_gan in "甲丙戊庚壬"
-    is_male = birth.gender == "male"
+    # 阴阳男女定大限顺逆（与长生/博士十二神同一判据：阳男阴女顺行）
     forward = (yang_year and is_male) or (not yang_year and not is_male)
     direction = "顺行" if forward else "逆行"
 
@@ -254,6 +270,11 @@ def build_ziwei_chart(payload: dict) -> dict:
                  "brightness": K.brightness_of(s, zhi)}
                 for s, pos in minors.items() if pos == idx
             ],
+            "adjective_stars": [
+                {"name": s} for s, pos in adjectives.items() if pos == idx
+            ],
+            "changsheng": changsheng.get(idx),
+            "boshi": boshi.get(idx),
             "decadal": None,
         })
 
@@ -314,7 +335,17 @@ def build_ziwei_chart(payload: dict) -> dict:
         "five_elements_basis": "命宫纳音五行",
         "palace_sequence": "命宫起，十二宫逆行",
         "decadal_rule": "自命宫起，起运岁数=五行局数，阳男阴女顺行",
-        "mutagen_scope": "仅生年四化",
+        "adjective_stars_source": (
+            "engine/ziwei/extras.py 自写实现，口径对齐 iztro 2.6.5 的 default 算法；"
+            "已用 BaziQA（MIT）的 116 例真实盘逐宫核对 1392/1392"
+        ),
+        "adjective_stars_scope": (
+            "38 杂曜（年系/月系/日系/时系）+ 每宫一颗长生十二神与博士十二神；"
+            "中州派独有的龙德/截空/劫杀/大耗 本盘不排"
+        ),
+        "changsheng_12_rule": "五行局定长生起点（水二/土五在申、木三在亥、金四在巳、火六在寅），阳男阴女顺行",
+        "boshi_12_rule": "禄存起博士，阳男阴女顺行",
+        "mutagen_scope": "仅生年四化；杂曜不参与四化",
         "alignment_target": "iztro 2.6.5（MIT，仅测试期 oracle）",
         "out_of_scope": list(OUT_OF_SCOPE),
         # 亮度口径：这三行是"说清楚"而非"免责"。用户拿别家排盘一对照必然有差，

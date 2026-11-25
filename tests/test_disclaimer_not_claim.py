@@ -1,9 +1,11 @@
 """实体校验的"声明 ≠ 主张"：本盘没有的东西被**列出来说明**，不算用了它。
 
-真实故障（紫微实跑）：提示词第 6 行自己列着
-「杂曜（天刑、天姚、红鸾、天喜、三台…）本盘未复现，一律不许提」，
-模型于是回一句「本盘未复现杂曜（天刑、天姚…）」——
-校验器把每个星名都判成"编造星曜"，整篇被降级。
+真实故障（紫微 v1 实跑）：提示词自己列着「杂曜（天刑、天姚…）本盘未复现，一律不许提」，
+模型于是回一句「本盘未复现杂曜（天刑、天姚…）」——校验器把每个星名都判成"编造星曜"。
+
+v2 起 38 杂曜已全部排定（`engine/ziwei/extras.py`），本盘"没有的"只剩中州派独有的
+龙德/截空/劫杀与将前/岁前十二神。因此下面的样本改用这几颗——用天刑来测会变成空转
+（它现在是真的在盘上），测不出东西。
 """
 
 from __future__ import annotations
@@ -20,10 +22,7 @@ PAYLOAD = {
                    "tz_offset_minutes": 480},
 }
 
-DISCLAIMER = (
-    "（本盘未复现杂曜与亮度：天刑、天姚、红鸾、天喜、三台、八座、龙池、凤阁、"
-    "恩光、天贵等一律不谈。）"
-)
+DISCLAIMER = "（中州派杂曜与将前十二神本盘不排：龙德、截空、劫杀、攀鞍等一律不谈。）"
 
 
 @pytest.fixture(scope="module")
@@ -45,14 +44,24 @@ class TestZiweiZaYao:
         found = check_entities(DISCLAIMER, ziwei_chart, "ziwei")
         assert found == [], f"声明被当成主张：{[f['value'] for f in found]}"
 
-    def test_using_one_as_evidence_is_still_a_violation(self, ziwei_chart):
-        found = check_entities("命宫有天刑，说明你性子烈。", ziwei_chart, "ziwei")
-        assert [f["value"] for f in found] == ["天刑"]
+    def test_using_an_uncast_star_as_evidence_is_still_a_violation(self, ziwei_chart):
+        found = check_entities("命宫有龙德，说明你性子烈。", ziwei_chart, "ziwei")
+        assert [f["value"] for f in found] == ["龙德"]
 
     def test_disclaimer_does_not_cover_a_later_assertion(self, ziwei_chart):
-        text = DISCLAIMER + "\n不过天刑入命仍是硬证据。"
+        text = DISCLAIMER + "\n不过龙德入命仍是硬证据。"
         found = check_entities(text, ziwei_chart, "ziwei")
-        assert "天刑" in [f["value"] for f in found]
+        assert "龙德" in [f["value"] for f in found]
+
+    def test_a_computed_za_yao_is_no_longer_flagged(self, ziwei_chart):
+        """38 杂曜 v2 起在盘上，提到它不再是"编造"。
+
+        位置对不对由锚点负责（`tests/test_ziwei_extras.py` 与
+        `tests/test_prompt_anchor_contract.py` 里各有一组），这里只锁
+        "实体层不再一刀切拒绝"这一条，否则每份正常紫微报告都会被退回重写。
+        """
+        found = check_entities("命宫有天刑，说明你性子烈。", ziwei_chart, "ziwei")
+        assert [f["value"] for f in found] == []
 
 
 class TestBaziSide:

@@ -130,19 +130,21 @@ ZIWEI_PALACE_FIELDS = {
     "宫干": "heavenly_stem",
     "地支": "branch",
     "大限": "decadal",
+    # 38 杂曜（engine/ziwei/extras.py）与每宫一颗的长生/博士十二神
+    "杂曜": "adjective_stars",
+    "长生": "changsheng",
+    "博士": "boshi",
     # 三方四正（engine/ziwei/engine.py:_attach_surrounded 算出来的，不是模型推的）
     "三方": "surrounded",
     "四正": "surrounded",
     "对宫": "surrounded",
 }
 
-# 紫微 v1 未复现的杂曜：报告里出现即视为编造
-ZA_YAO_STARS = (
-    "天刑", "天姚", "红鸾", "天喜", "三台", "八座", "龙池", "凤阁", "恩光", "天贵",
-    "台辅", "封诰", "天空", "天哭", "天虚", "孤辰", "寡宿", "蜚廉", "破碎", "天使",
-    "天伤", "截路", "空亡", "旬空", "年解", "天厨", "天月", "天德", "天寿", "天福",
-    "天官", "天巫", "解神", "华盖", "咸池",
-)
+# 紫微杂曜：v2 起全部复现（38 颗，见 engine/ziwei/extras.py），报告里可以用，
+# 位置由锚点 `[紫微.宫.<宫名>.杂曜=<星名>]` 逐格核对。
+# 这里只剩"本盘确实没排"的那几颗——中州派独有的杂曜与将前/岁前十二神，
+# 出现即视为编造。
+ZA_YAO_NOT_IN_SCOPE = ("龙德", "截空", "劫杀", "将星", "攀鞍", "岁驿", "息神", "指背")
 
 ASTRO_ALIASES = {
     "上升.星座": ["angles", "上升", "sign"],
@@ -269,7 +271,7 @@ def _resolve_alias(body: str, chart: dict, kind: str):
                 value = resolve_path(chart, path)
                 if value is MISSING:
                     return path, MISSING
-                if field in ("主星", "辅星"):
+                if field in ("主星", "辅星", "杂曜"):
                     value = [s.get("name") for s in value]
                 elif field == "大限":
                     value = (value or {}).get("range") if isinstance(value, dict) else value
@@ -475,7 +477,8 @@ ALIAS_PATTERNS = {
         "上升.星座", "天顶.星座", "平衡.元素.火", "平衡.形态.本位",
     ],
     "ziwei": [
-        "宫.<宫名>.主星", "宫.<宫名>.辅星", "宫.<宫名>.宫干", "宫.<宫名>.地支", "宫.<宫名>.大限",
+        "宫.<宫名>.主星", "宫.<宫名>.辅星", "宫.<宫名>.杂曜", "宫.<宫名>.宫干",
+        "宫.<宫名>.地支", "宫.<宫名>.大限", "宫.<宫名>.长生", "宫.<宫名>.博士",
         "宫.<宫名>.三方", "宫.<宫名>.四正", "宫.<宫名>.对宫",
         "宫.<宫名>.亮度.<星名>",
         "流年.干支", "流年.命宫.地支", "流年.四化.禄",
@@ -722,12 +725,14 @@ def check_entities(text: str, chart: dict, kind: str,
                     })
 
     elif kind == "ziwei":
-        # 1) 杂曜：v1 未复现，出现即越界
-        for name in ZA_YAO_STARS:
+        # 1) 本盘确实没排的星曜（中州派杂曜、将前/岁前十二神）：出现即越界。
+        #    38 杂曜已由 engine/ziwei/extras.py 排定，位置改用锚点逐格核对，
+        #    不再一刀切拒绝——否则模型只要提到红鸾/天喜，整份报告就被判编造。
+        for name in ZA_YAO_NOT_IN_SCOPE:
             if name in text and not _at_disclaimer(text, name):
                 unknown.append({
                     "type": "za_yao", "value": name,
-                    "detail": "该星曜属于杂曜，本盘未复现（ruleset.out_of_scope）",
+                    "detail": "该星曜本盘不排（ruleset.out_of_scope）",
                 })
         # 2) 亮度：本盘只对部分星曜算出亮度，没算的不许给
         known = _brightness_by_star(chart)
