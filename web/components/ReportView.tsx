@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import AnchoredText from "@/components/AnchoredText";
+import { PRIVACY_NOTE } from "@/lib/reading";
 import {
   fetchReport,
   pickSection,
@@ -146,6 +147,14 @@ export function ReportBody({ report }: { report: ReportPayload }) {
               <p className="max-w-2xl text-[11.5px] leading-[2] text-ink/50">{disclaimer}</p>
             </Fold>
           )}
+          {/* 出站数据：报告生成后仍要让用户能回看"发出去的是什么" */}
+          <Fold summary="这份报告的数据去了哪里">
+            <p className="max-w-2xl text-[11.5px] leading-[2] text-ink/50">{PRIVACY_NOTE}</p>
+            <p className="mt-2 max-w-2xl text-[11.5px] leading-[2] text-ink/40">
+              具体字段清单与取舍见 <code className="text-ink/55">docs/17-出站数据清单.md</code>；
+              可用 <code className="text-ink/55">python _tools/audit_outbound.py</code> 复核。
+            </p>
+          </Fold>
         </footer>
       )}
     </>

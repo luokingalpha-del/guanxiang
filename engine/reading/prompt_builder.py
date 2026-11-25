@@ -10,6 +10,7 @@ from pathlib import Path
 
 from engine.common.errors import EngineUnavailableError
 from engine.llm.base import Message
+from engine.reading.privacy import calendar_view, _solar_time_field, warnings_view
 
 PROMPT_DIR = Path(__file__).parent / "prompts"
 
@@ -216,13 +217,16 @@ def prompt_view(kind: str, chart: dict) -> dict:
             "yongshen": chart.get("yongshen"),
             "dayun": {
                 "direction": dayun.get("direction"),
-                "start_solar": dayun.get("start_solar"),
+                # 起运时刻的时分**原样继承出生时刻**（起运 = 出生 + 偏移），
+                # 所以发全时间等于把校正后的出生时分再漏一次。解读只用到年月与起运岁数。
+                "start_solar": (dayun.get("start_solar") or "")[:10],
                 "start_offset": dayun.get("start_offset"),
                 "list": (dayun.get("list") or [])[:5],
             },
             "liunian": chart.get("liunian"),
             "extra": chart.get("extra"),
-            "warnings": chart.get("warnings"),
+            **_solar_time_field(chart),
+            "warnings": warnings_view(chart),
         }
 
     if kind == "tarot":
@@ -252,7 +256,12 @@ def prompt_view(kind: str, chart: dict) -> dict:
         return {
             "ruleset": chart.get("ruleset"),
             "uncertainty": chart.get("uncertainty"),
-            "calendar": chart.get("calendar"),
+            # 只发排盘真正用到的历法字段：农历三要素、年干支、时支。
+            # 丢掉的是 `solar`（公历日期）与 `solar_for_palace`（内部换日标记）——
+            # 紫微的十二宫由 农历月 + 时支 定，公历日期不参与任何一条规则，
+            # 唯一的用处是让模型能把用户公历生日复述一遍，而报告头那行是程序生成的。
+            # 注意：这不是匿名化——农历日期与时支本身就等于生辰，见 docs/17。
+            "calendar": calendar_view(chart.get("calendar")),
             "core": chart.get("core"),
             "palaces": [
                 {
@@ -278,14 +287,19 @@ def prompt_view(kind: str, chart: dict) -> dict:
             "sihua": chart.get("sihua"),
             "liunian": chart.get("liunian"),
             "dayun": chart.get("dayun"),
-            "warnings": chart.get("warnings"),
+            **_solar_time_field(chart),
+            "warnings": warnings_view(chart),
         }
 
     if kind == "astro":
         return {
             "ruleset": chart.get("ruleset"),
             "uncertainty": chart.get("uncertainty"),
-            "input": chart.get("input"),
+            # 刻意**不发** chart["input"]：那一块是出生日期/时刻/UTC/经纬度/**出生地名字**/性别。
+            # 盘面（angles/houses/planets/aspects）已经是这些输入的全部推导结果，
+            # 提示词与锚点表都不引用 input（verify.py 里没有任何 input 别名），
+            # 报告头「出生」一行由 api/routes/report.py 从会话槽位生成，不靠模型抄写。
+            # 发给第三方模型服务商只会多泄露一项身份信息，没有解读收益。
             "angles": {
                 k: {"sign": v.get("sign"), "deg_in_sign": v.get("deg_in_sign")}
                 for k, v in (chart.get("angles") or {}).items()

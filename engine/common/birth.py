@@ -98,6 +98,9 @@ def corrected_datetime(bi: BirthInput, dt: datetime) -> tuple[datetime, dict]:
     return cal.to_true_solar_time(dt, float(lon), float(bi.options.get("tz_offset_hours", 8.0)))
 
 
+SOLAR_TIME_WARNING_PREFIX = "真太阳时已校正"
+
+
 def solar_time_warning(detail: dict, civil: datetime, corrected: datetime, *,
                        affected_field: str = "时柱", note: str | None = None) -> str | None:
     """把校正量写成人话，让用户能自己判断"这 11 分钟会不会改变时辰"。
@@ -110,7 +113,7 @@ def solar_time_warning(detail: dict, civil: datetime, corrected: datetime, *,
     total = detail.get("total_correction_minutes") or 0.0
     sign = "提前" if total < 0 else "推后"
     text = (
-        f"真太阳时已校正：钟表时间 {civil:%H:%M} → 真太阳时 {corrected:%H:%M}"
+        f"{SOLAR_TIME_WARNING_PREFIX}：钟表时间 {civil:%H:%M} → 真太阳时 {corrected:%H:%M}"
         f"（经度差 {detail.get('longitude_correction_minutes', 0):+.1f} 分，"
         f"均时差 {detail.get('equation_of_time_minutes', 0):+.1f} 分，"
         f"整体{sign} {abs(total):.1f} 分钟）。"
@@ -124,6 +127,33 @@ def solar_time_warning(detail: dict, civil: datetime, corrected: datetime, *,
         if note:
             text += note
     return text
+
+
+def solar_time_facts(detail: dict, civil: datetime, corrected: datetime, *,
+                     affected_field: str = "时柱") -> dict:
+    """同一份校正量的**结构化**版本，给模型用。
+
+    上面那句人话是给用户看的：里面有两个绝对时刻（钟表 14:30 → 真太阳 14:19），
+    那是分钟级的出生时刻。模型不需要它——时柱/命宫已经按校正后的结果算好了，
+    它只需要知道"做了校正、往哪个方向偏了多少、有没有跨时辰"。
+    所以发给模型的是这一份，绝对时刻留在本机与用户可见的报告里。
+    """
+    before = BRANCHES[(civil.hour + 1) // 2 % 12]
+    after = BRANCHES[(corrected.hour + 1) // 2 % 12]
+    total = detail.get("total_correction_minutes") or 0.0
+    return {
+        "applied": bool(detail.get("applied")),
+        "affected_field": affected_field,
+        "total_correction_minutes": round(total, 1),
+        "direction": "提前" if total < 0 else "推后",
+        "longitude_correction_minutes": detail.get("longitude_correction_minutes"),
+        "equation_of_time_minutes": detail.get("equation_of_time_minutes"),
+        "branch_before": before,
+        "branch_after": after,
+        "changed_branch": before != after,
+        "changed_day": civil.date() != corrected.date(),
+        "accuracy_note": detail.get("accuracy_note"),
+    }
 
 
 def normalize(payload: dict) -> BirthInput:

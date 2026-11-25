@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  FOCUS_OPTIONS, TAROT_QUESTIONS_URL,
+  FOCUS_OPTIONS, PRIVACY_NOTE, TAROT_QUESTIONS_URL,
   type Focus, type ReadingInput, type TarotQuestions, type TierOption,
 } from "@/lib/reading";
 
@@ -70,20 +70,27 @@ function Submit({ disabled, onClick, children, tone = "cinnabar" }: {
   tone?: "cinnabar" | "ink";
 }) {
   return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className={`w-full py-3.5 text-[13px] tracking-[0.42em] text-[#f1e9d8] transition-all ${
-        disabled
-          ? "cursor-not-allowed bg-[#17150f]/10 text-[#17150f]/30"
-          : tone === "cinnabar"
-            ? "bg-[#8f241c] hover:bg-[#7c1d16]"
-            : "bg-[#17150f] hover:bg-[#2a271f]"
-      }`}
-    >
-      {children}
-    </button>
+    <div>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={onClick}
+        className={`w-full py-3.5 text-[13px] tracking-[0.42em] text-[#f1e9d8] transition-all ${
+          disabled
+            ? "cursor-not-allowed bg-[#17150f]/10 text-[#17150f]/30"
+            : tone === "cinnabar"
+              ? "bg-[#8f241c] hover:bg-[#7c1d16]"
+              : "bg-[#17150f] hover:bg-[#2a271f]"
+        }`}
+      >
+        {children}
+      </button>
+      {/* 按下之前就该知道什么会被发出去，而不是藏在免责声明里。
+          字号/对比度按"读得清"调：看不清的告知等于没告知（ink/35 时截图里几乎空白）。 */}
+      <p className="mt-3 text-[11px] leading-[1.9] tracking-[0.05em] text-ink/55">
+        {PRIVACY_NOTE}
+      </p>
+    </div>
   );
 }
 

@@ -19,7 +19,8 @@ from engine.bazi import strength as st
 # 真太阳时是**八字与紫微共用**的一份判定，实现放在 engine/common/birth.py，
 # 免得两个体系各写一遍、迟早漂成两套结果。
 from engine.common.birth import (BirthInput, ChartInputError, corrected_datetime,
-                                 normalize, resolve_true_solar_time, solar_time_warning)
+                                 normalize, resolve_true_solar_time, solar_time_facts,
+                                 solar_time_warning)
 from engine.common import calendar as cal
 from engine.common.ruleset import LATE_ZI_RULES, bazi_ruleset
 
@@ -327,13 +328,13 @@ def build_bazi_chart(payload: dict) -> dict:
         warnings.append(
             "【自检未通过】日柱与儒略日独立复算不一致，本结果不可用于正式解读。"
         )
-    solar_note = solar_time_warning(
-        core["solar_time"],
-        datetime.strptime(core["civil_datetime"], "%Y-%m-%d %H:%M"),
-        datetime.strptime(core["solar_time"]["corrected_datetime"], "%Y-%m-%d %H:%M:%S"),
-    )
+    _civil = datetime.strptime(core["civil_datetime"], "%Y-%m-%d %H:%M")
+    _corrected = datetime.strptime(core["solar_time"]["corrected_datetime"], "%Y-%m-%d %H:%M:%S")
+    solar_note = solar_time_warning(core["solar_time"], _civil, _corrected)
     if solar_note:
         warnings.append(solar_note)
+    # 结构化版本：给模型，绝对时刻不外发（见 engine/common/birth.py:solar_time_facts）
+    core["solar_time"].update(solar_time_facts(core["solar_time"], _civil, _corrected))
 
     verification = _verify_provided(bi.provided_chart, core["pillars"])
 

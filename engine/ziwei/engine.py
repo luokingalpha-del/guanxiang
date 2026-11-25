@@ -16,7 +16,7 @@ from lunar_python import Solar
 from lunar_python.util import LunarUtil
 
 from engine.common.birth import (corrected_datetime, normalize, resolve_true_solar_time,
-                                 solar_time_warning)
+                                 solar_time_facts, solar_time_warning)
 from engine.common.calendar import BRANCHES
 from engine.common.errors import ChartInputError
 from engine.ziwei import constants as K
@@ -291,6 +291,9 @@ def build_ziwei_chart(payload: dict) -> dict:
     )
     if solar_note:
         warnings.append(solar_note)
+    # 结构化版本给模型：绝对时刻（钟表→真太阳）只留在 warnings 里给用户看
+    solar_detail.update(solar_time_facts(solar_detail, civil, moment,
+                                         affected_field="命宫"))
     if hour == 23:
         warnings.append(
             "出生于 23:00 之后（晚子时）：按紫微传统以**次日**起盘，"

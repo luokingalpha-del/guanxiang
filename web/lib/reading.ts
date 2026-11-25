@@ -15,6 +15,15 @@ export const FOCUS_OPTIONS: { value: Focus; label: string }[] = [
 export const READING_URL = `${API_BASE}/api/reading`;
 export const TAROT_QUESTIONS_URL = `${API_BASE}/api/tarot/questions`;
 
+/**
+ * 出站数据的如实说明：排盘是确定性的，解读要经过模型服务商。
+ *
+ * 不写"匿名"——四柱与农历本身就是生辰的等价写法（docs/17）。
+ * 只写能核的事实：什么在本地、什么会发出去、发出去之后无法收回。
+ */
+export const PRIVACY_NOTE =
+  "排盘由本地引擎完成；生成解读时，盘面会发送给模型服务商。四柱与农历本身即生辰，做不到匿名。";
+
 /** 塔罗问题卡：文案与"更深一层抽几张"都由后端给（engine/tarot/questions.py）。 */
 export interface QuestionCard {
   id: string;
