@@ -89,6 +89,9 @@ class ReadingIn(BaseModel):
                                   description="chart: 生辰+性别+城市；zodiac: 只需 birth_date")
     zodiac_sign: str | None = Field(default=None, description="不填则按 birth_date 推断")
     focus: Literal["overall", "career", "love", "money", "study"] = "overall"
-    question: str = Field(default="", max_length=200, description="tarot 必填")
-    spread: Literal["single", "three", "diamond", "moon", "horseshoe", "celtic"] = "three"
+    question: str = Field(default="", max_length=200,
+                          description="tarot 自由输入的问题；用问题卡时可留空，由 card_id 决定")
+    card_id: str | None = Field(
+        default=None,
+        description="tarot 问题卡的 id。给了就以卡片文案为问题，并按其深度决定牌阵")
     tier: Literal["quick", "standard", "deep"] = "standard"

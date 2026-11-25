@@ -24,6 +24,7 @@ from engine.orchestrator.oneshot import (MODES_SUPPORTED, ReadingRequest, questi
                                          reading)
 from engine.common.errors import ChartInputError, describe
 from engine.orchestrator.slots import Slots, city_coords
+from engine.tarot.questions import get_card, spread_for
 from engine.zodiac import knowledge as zodiac
 
 router = APIRouter(tags=["reading"])
@@ -66,8 +67,22 @@ def create_reading(req: ReadingIn) -> StreamingResponse:
             req.zodiac_sign = zodiac.sign_of(month, day) if month else None
         if not zodiac.facts(req.zodiac_sign or ""):
             raise HTTPException(status_code=422, detail="星座没认出来，请直接选一个")
-    if req.mode == "tarot" and not (req.question or "").strip():
-        raise HTTPException(status_code=422, detail="抽牌前先写下一个具体问题")
+
+    # 塔罗：问题与牌阵都在服务端定，前端不给牌阵。
+    # 牌阵由「档位 + 问题卡」唯一决定（engine/tarot/questions.py:spread_for）；
+    # 让前端或模型决定，同一张卡两次抽牌就会抽到不同张数。
+    question = (req.question or "").strip()
+    spread = "three"
+    if req.mode == "tarot":
+        card = get_card(req.card_id)
+        if req.card_id and card is None:
+            raise HTTPException(status_code=422,
+                                detail=f"问题卡不存在：{req.card_id}，请重新选一张")
+        if card is not None:
+            question = card.text + (f"（补充：{question}）" if question else "")
+        if not question:
+            raise HTTPException(status_code=422, detail="先选一张问题卡，或写下一个具体问题")
+        spread = spread_for(req.tier, card)
 
     store = get_store()
     # 每次都新建会话：选择式入口没有"续聊"，复用 id 会让历史互相覆盖
@@ -76,7 +91,7 @@ def create_reading(req: ReadingIn) -> StreamingResponse:
 
     request = ReadingRequest(mode=req.mode, slots=req.slots,
                              zodiac_sign=req.zodiac_sign, focus=req.focus,
-                             question=req.question, spread=req.spread,
+                             question=question, spread=spread,
                              tier=req.tier)
 
     def stream():
@@ -99,15 +114,21 @@ def create_reading(req: ReadingIn) -> StreamingResponse:
                    + json.dumps(describe(exc), ensure_ascii=False)
                    + "\n\n")
         finally:
-            _persist(store, session, req, collected, text, plan, charts)
+            _persist(store, session, req, question, spread, collected, text, plan, charts)
 
     return StreamingResponse(stream(), media_type="text/event-stream",
                              headers={**SSE_HEADERS, "X-Session-Id": session.id})
 
 
-def _persist(store, session, req: ReadingIn, collected: list[ev.Event], text: str,
+def _persist(store, session, req: ReadingIn, question: str, spread: str,
+             collected: list[ev.Event], text: str,
              plan: dict, charts: dict) -> None:
-    """落库。失败不影响已经发给用户的内容，只记日志。"""
+    """落库。失败不影响已经发给用户的内容，只记日志。
+
+    `question`/`spread` 是**解析后**的值（问题卡文案、按档位选出的牌阵），
+    不是请求里那两个字段：用卡片时 req.question 可能为空，落空会让历史记录
+    和导出的报告只剩时间与牌面。
+    """
     try:
         session.state = ev.S5
         session.slots = Slots(**{k: v for k, v in req.slots.items() if k in SLOT_FIELDS})
@@ -117,7 +138,7 @@ def _persist(store, session, req: ReadingIn, collected: list[ev.Event], text: st
         store.save_session(session)
         store.append_message(session.id, "user", question_text(
             ReadingRequest(mode=req.mode, slots=req.slots, zodiac_sign=req.zodiac_sign,
-                           focus=req.focus, question=req.question)),
+                           focus=req.focus, question=question)),
             events=[{"type": "choice", "data": {"mode": req.mode, "focus": req.focus}}])
         store.append_message(session.id, "assistant", text,
                              events=[e.to_dict() for e in collected

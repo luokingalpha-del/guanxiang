@@ -1,7 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { FOCUS_OPTIONS, type Focus, type ReadingInput } from "@/lib/reading";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  FOCUS_OPTIONS, TAROT_QUESTIONS_URL,
+  type Focus, type ReadingInput, type TarotQuestions, type TierOption,
+} from "@/lib/reading";
 
 /* 符号取 Unicode 黄道十二宫标准符号；元素与宫位类型与 engine/zodiac/knowledge.py 同一口径 */
 const SIGNS: { name: string; glyph: string; range: string; element: string; modality: string }[] = [
@@ -20,6 +23,13 @@ const SIGNS: { name: string; glyph: string; range: string; element: string; moda
 ];
 const CITIES = ["北京", "上海", "广州", "深圳", "杭州", "成都", "武汉", "西安",
                 "南京", "重庆", "天津", "苏州", "长沙", "青岛", "沈阳"];
+
+/** 问题卡取不到时的兜底档位：只影响标签，牌阵仍由后端定（前端不决定抽几张）。 */
+const TIER_FALLBACK: TierOption[] = [
+  { value: "quick", label: "单张 · 直给", note: "一张牌，看此刻最紧的那件事" },
+  { value: "standard", label: "三张 · 过去现在未来", note: "时间线，看趋势怎么走到现在" },
+  { value: "deep", label: "更深一层", note: "按问题自动换牌阵，张数更多" },
+];
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -245,44 +255,132 @@ export function SignEntry({
   );
 }
 
-/** 入口三：塔罗 → 抽牌 */
+/** 入口三：塔罗 → 选一张问题卡 + 一档深度，然后抽牌 */
 export function TarotEntry({ onSubmit, initial }: {
   onSubmit: (input: ReadingInput) => void;
   initial?: ReadingInput;
 }) {
-  const [question, setQuestion] = useState(initial?.question ?? "");
-  const [spread, setSpread] = useState(initial?.spread ?? "three");
+  const [tier, setTier] = useState<"quick" | "standard" | "deep">(initial?.tier ?? "standard");
   const [focus, setFocus] = useState<Focus>(initial?.focus ?? "overall");
+  const [cardId, setCardId] = useState<string | null>(initial?.card_id ?? null);
+  const [note, setNote] = useState(initial?.question ?? "");
+  const [data, setData] = useState<TarotQuestions | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const noteRef = useRef<HTMLTextAreaElement | null>(null);
+
+  // 问题卡由后端给（engine/tarot/questions.py）：前端不复制文案，也不复制"抽几张"的表。
+  useEffect(() => {
+    let alive = true;
+    fetch(TAROT_QUESTIONS_URL)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((d: TarotQuestions) => { if (alive) setData(d); })
+      .catch(() => { if (alive) setLoadFailed(true); });
+    return () => { alive = false; };
+  }, []);
+
+  const cards = useMemo(
+    () => (data?.cards ?? []).filter((c) => c.focus === focus),
+    [data, focus],
+  );
+  const tiers = data?.tiers ?? TIER_FALLBACK;
+  const canSubmit = cardId !== null || note.trim().length > 0;
 
   return (
     <div className="space-y-8">
-      <Field label="你的问题">
+      {/* 主题必须在卡片之前：它决定下面出现哪三张卡，放在下面等于让人先看再改 */}
+      <div>
+        <span className="mb-3 block text-[11px] tracking-[0.24em] text-ink/45">看哪个方向</span>
+        <FocusRow value={focus} onChange={(f) => { setFocus(f); setCardId(null); }} />
+      </div>
+
+      <div>
+        <span className="mb-3 block text-[11px] tracking-[0.24em] text-ink/45">你在问什么</span>
+        <div className="grid gap-2.5 sm:grid-cols-3">
+          {cards.map((card) => {
+            const on = cardId === card.id;
+            return (
+              <button
+                key={card.id}
+                type="button"
+                onClick={() => setCardId(card.id)}
+                className={`border px-3.5 py-3 text-left transition-colors ${
+                  on
+                    ? "border-[#8f241c] bg-[#8f241c]/[0.05]"
+                    : "border-[#8a7442]/35 hover:border-[#8a7442]/70"
+                }`}
+              >
+                <span className={`block font-serif text-[14.5px] leading-[1.55] tracking-[0.04em] ${
+                  on ? "text-[#8f241c]" : "text-ink/85"
+                }`}>
+                  {card.text}
+                </span>
+                <span className="mt-1 block text-[10px] leading-[1.6] tracking-[0.06em] text-ink/40">
+                  {card.hint}
+                </span>
+              </button>
+            );
+          })}
+          {cards.length === 0 && !loadFailed && (
+            <p className="text-[12px] tracking-[0.08em] text-ink/40">正在取问题卡…</p>
+          )}
+          {loadFailed && (
+            <p className="text-[12px] leading-[1.8] tracking-[0.06em] text-ink/45">
+              问题卡没取到（后端未连上）。可以直接在下面写你的问题。
+            </p>
+          )}
+        </div>
+        <div className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-2">
+          <span className="text-[11.5px] tracking-[0.06em] text-ink/40">
+            没有合适的？
+          </span>
+          <button
+            type="button"
+            onClick={() => { setCardId(null); noteRef.current?.focus(); }}
+            className={`border-b pb-0.5 text-[12px] tracking-[0.1em] ${
+              cardId === null ? "border-[#8f241c] text-[#8f241c]" : "border-transparent text-ink/50 hover:text-ink/80"
+            }`}
+          >
+            自己写一个
+          </button>
+        </div>
+      </div>
+
+      <Field label={cardId ? "想补充一句？（可留空）" : "你的问题"}>
         <textarea
-          value={question}
-          onChange={(e) => setQuestion(e.target.value)}
-          rows={3}
-          placeholder="要不要接下这个新项目？"
-          className="w-full resize-none bg-transparent text-[16px] leading-[1.9] outline-none placeholder:text-ink/25"
+          ref={noteRef}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          rows={2}
+          placeholder={cardId ? "比如时间、对象、已经发生的关键一件事" : "要不要接下这个新项目？"}
+          className="w-full resize-none bg-transparent text-[15.5px] leading-[1.9] outline-none placeholder:text-ink/25"
         />
       </Field>
 
-      <div className="flex flex-wrap items-baseline gap-x-8 gap-y-3">
-        {[["single", "单张 · 直给"], ["three", "三张 · 过去现在未来"]].map(([value, label]) => (
-          <button key={value} type="button" onClick={() => setSpread(value)}
-                  className={`border-b pb-1 text-[13.5px] tracking-[0.14em] transition-colors ${
-                    spread === value
-                      ? "border-[#8f241c] text-[#8f241c]"
-                      : "border-transparent text-ink/45 hover:text-ink/80"
-                  }`}>
-            {label}
-          </button>
-        ))}
+      <div>
+        <span className="mb-3 block text-[11px] tracking-[0.24em] text-ink/45">看多深</span>
+        <div className="flex flex-wrap items-baseline gap-x-8 gap-y-3">
+          {tiers.map((item) => (
+            <button key={item.value} type="button" onClick={() => setTier(item.value)}
+                    title={item.note}
+                    className={`border-b pb-1 text-[13.5px] tracking-[0.14em] transition-colors ${
+                      tier === item.value
+                        ? "border-[#8f241c] text-[#8f241c]"
+                        : "border-transparent text-ink/45 hover:text-ink/80"
+                    }`}>
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <p className="mt-2.5 text-[11px] leading-[1.7] tracking-[0.05em] text-ink/35">
+          {tiers.find((t) => t.value === tier)?.note ?? ""}
+        </p>
       </div>
 
-      <FocusRow value={focus} onChange={setFocus} />
-
-      <Submit tone="ink" disabled={!question.trim()}
-              onClick={() => onSubmit({ mode: "tarot", focus, question, spread })}>
+      <Submit tone="ink" disabled={!canSubmit}
+              onClick={() => onSubmit({
+                mode: "tarot", focus, tier,
+                card_id: cardId, question: note.trim(),
+              })}>
         洗 牌 · 抽 牌
       </Submit>
     </div>

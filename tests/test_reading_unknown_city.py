@@ -1,4 +1,4 @@
-"""出生地查不到时，错误必须是**可行动**的，而不是伪装成"可以重试"。
+﻿"""出生地查不到时，错误必须是**可行动**的，而不是伪装成"可以重试"。
 
 背景（实测）：`engine/orchestrator/replay.py` 原先抛裸 `LookupError`，
 `api/routes/reading.py` 的兜底把它包成
@@ -84,7 +84,7 @@ class TestUnknownPlaceOnReading:
 class TestOtherModesUnaffected:
     def test_tarot_needs_no_place(self, client):
         resp = client.post("/api/reading", json={
-            "mode": "tarot", "question": "今年适合换工作吗", "spread": "three"})
+            "mode": "tarot", "question": "今年适合换工作吗"})
         assert resp.status_code == 200
 
     def test_zodiac_needs_no_place(self, client):

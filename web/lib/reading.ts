@@ -13,6 +13,34 @@ export const FOCUS_OPTIONS: { value: Focus; label: string }[] = [
 ];
 
 export const READING_URL = `${API_BASE}/api/reading`;
+export const TAROT_QUESTIONS_URL = `${API_BASE}/api/tarot/questions`;
+
+/** 塔罗问题卡：文案与"更深一层抽几张"都由后端给（engine/tarot/questions.py）。 */
+export interface QuestionCard {
+  id: string;
+  text: string;
+  focus: Focus;
+  deep_spread: string;
+  hint: string;
+}
+
+export interface TierOption {
+  value: "quick" | "standard" | "deep";
+  label: string;
+  note: string;
+}
+
+export interface TarotQuestions {
+  cards: QuestionCard[];
+  tiers: TierOption[];
+  focus_order: Focus[];
+  focus_label: Record<Focus, string>;
+}
+
+export const SPREAD_LABEL: Record<string, string> = {
+  single: "单张", three: "三张", diamond: "五牌", moon: "月亮四张",
+  horseshoe: "马蹄七张", celtic: "凯尔特十字",
+};
 
 /** 关注点的中文名。结果页的方向切换与历史记录共用一份，避免两处措辞不一致。 */
 export const FOCUS_LABEL: Record<Focus, string> = {
@@ -26,7 +54,9 @@ export function subtitle(input: ReadingInput): string {
   if (input.mode === "tarot") {
     const question = (input.question ?? "").trim();
     if (question) parts.push(question.length > 26 ? `${question.slice(0, 26)}…` : question);
-    parts.push(input.spread === "single" ? "单张" : "三张");
+    // 牌阵不再由用户选，但结果副标题要写实际抽了几张——六种牌阵都得有名字，
+    // 否则"更深一层"抽了十张，副标题还写"三张"。
+    if (input.spread) parts.push(SPREAD_LABEL[input.spread] ?? input.spread);
   } else if (input.mode === "zodiac") {
     if (input.zodiac_sign) parts.push(`${input.zodiac_sign}座`);
   } else {
@@ -47,6 +77,8 @@ export interface ReadingInput {
   zodiac_sign?: string | null;
   focus: Focus;
   question?: string;
+  /** 塔罗问题卡 id：给了就以卡片文案为问题，牌阵由后端按 tier 决定 */
+  card_id?: string | null;
   spread?: string;
   tier?: "quick" | "standard" | "deep";
 }
@@ -57,7 +89,8 @@ export interface ReadingChart {
   anchors?: string[];
   /** 塔罗：牌面；星座：属性。只在需要画图时出现，完整盘面走 /api/chart */
   payload?: {
-    cards?: { position?: string; name: string; reversed: boolean; is_major?: boolean }[];
+    cards?: { position?: string; name: string; reversed: boolean;
+              is_major?: boolean; asks?: string }[];
     spread?: string;
     spread_name?: string;
     seed?: number;

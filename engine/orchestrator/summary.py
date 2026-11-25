@@ -61,16 +61,22 @@ def tarot_cards(chart: dict) -> list[dict]:
 
     引擎给的是 `{position, card, orientation, is_major}`——不是 `name/reversed`。
     这里做一次显式映射，而不是让前端去猜字段名；猜错的表现就是"牌面空白"。
+
+    `asks` 顺带带上：位置语义是引擎算好的确定知识（`engine/tarot/spreads.py`），
+    前端把"这一位在问什么"直接写在牌下面，用户才看得出「交叉」不是"对方的想法"。
     """
+    asks = {p.get("name"): p.get("asks") for p in chart.get("positions") or []}
     cards = []
     for item in (chart.get("draw") or {}).get("cards") or []:
         orientation = item.get("orientation") or ""
         reversed_ = orientation == "逆位" or item.get("reversed") is True
+        position = item.get("position") or ""
         cards.append({
-            "position": item.get("position") or "",
+            "position": position,
             "name": item.get("card") or item.get("name") or "",
             "reversed": reversed_,
             "is_major": bool(item.get("is_major")),
+            "asks": asks.get(position) or "",
         })
     return cards
 

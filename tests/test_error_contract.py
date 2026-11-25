@@ -1,4 +1,4 @@
-"""错误契约：所有对外错误只带五个键，且**能照着做**。
+﻿"""错误契约：所有对外错误只带五个键，且**能照着做**。
 
 背景：这一层原先有三种说法——
 `api/main.py` 有 `chart_input_error` / `engine_unavailable` / `internal` 三个 handler，
@@ -180,7 +180,7 @@ class TestSseContract:
         boom(EngineUnavailableError("llm", "模型服务响应超时", code="llm_timeout",
                                     retryable=True))
         events = _parse_sse(client.post("/api/reading", json={
-            "mode": "tarot", "question": "今年适合换工作吗", "spread": "three"}).text)
+            "mode": "tarot", "question": "今年适合换工作吗"}).text)
         errors = [e["data"] for e in events if e["type"] == "error"]
         assert errors, "流里应当有 error 事件"
         assert_contract(errors[0])
@@ -190,7 +190,7 @@ class TestSseContract:
     def test_unexpected_inside_stream_is_not_raw(self, client, boom):
         boom(RuntimeError("字段对不上"))
         events = _parse_sse(client.post("/api/reading", json={
-            "mode": "tarot", "question": "我该换工作吗", "spread": "three"}).text)
+            "mode": "tarot", "question": "我该换工作吗"}).text)
         errors = [e["data"] for e in events if e["type"] == "error"]
         assert errors
         assert_contract(errors[0])

@@ -415,6 +415,21 @@ export default function ReadingView({
                   </div>
                 )}
 
+                {chart.kind === "tarot" && (chart.payload?.cards ?? []).some((c) => c.asks) && (
+                  <dl className="mt-4 space-y-1 pl-0 sm:pl-28">
+                    <span className="block text-[9.5px] tracking-[0.24em] text-ink/35">
+                      这一位在问什么
+                    </span>
+                    {(chart.payload?.cards ?? []).filter((c) => c.asks).map((card, i) => (
+                      <div key={`ask-${card.position}-${i}`}
+                           className="flex gap-3 text-[10.5px] leading-[1.7] tracking-[0.05em]">
+                        <dt className="w-16 shrink-0 text-[#8f241c]/65">{card.position}</dt>
+                        <dd className="flex-1 text-ink/50">{card.asks}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+
                 {chart.payload?.traits && chart.payload.traits.length > 0 && (
                   <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 pl-0 sm:pl-28">
                     {chart.payload.traits.map((trait) => (

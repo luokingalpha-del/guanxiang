@@ -13,7 +13,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from api.routes import chart, draw, reading, report, session
+from api.routes import chart, draw, questions, reading, report, session
 from engine.common.errors import (ChartInputError, EngineUnavailableError,
                                   describe, error_payload)
 
@@ -42,6 +42,7 @@ def create_app() -> FastAPI:
     app.include_router(draw.router, prefix="/api")
     app.include_router(reading.router, prefix="/api")
     app.include_router(report.router, prefix="/api")
+    app.include_router(questions.router, prefix="/api")
 
     @app.get("/api/health")
     def health() -> dict:
