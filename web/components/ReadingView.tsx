@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import AnchoredText from "@/components/AnchoredText";
 import ChartPanel from "@/components/ChartPanel";
 import { reportUrl } from "@/lib/api";
-import { READING_URL, type ReadingChart, type ReadingInput, type Suggestion } from "@/lib/reading";
+import { remember } from "@/lib/history";
+import { FOCUS_LABEL, READING_URL, subtitle, type ReadingChart, type ReadingInput,
+         type Suggestion } from "@/lib/reading";
 import { streamChat, type ErrorPayload } from "@/lib/sse";
 
 const SEG_LABEL: Record<string, string> = { verdict: "结论", reason: "依据", advice: "建议" };
@@ -13,9 +15,6 @@ const KIND_LABEL: Record<string, string> = {
 };
 const MODE_TITLE: Record<string, string> = {
   chart: "三盘合参", zodiac: "太阳星座", tarot: "塔罗开牌",
-};
-const FOCUS_LABEL: Record<string, string> = {
-  overall: "整体", career: "事业", love: "感情", money: "财运", study: "成长",
 };
 
 type Segment = { seg: string; text: string; status?: string; why?: string };
@@ -103,6 +102,8 @@ export default function ReadingView({
   const [elapsed, setElapsed] = useState(0);
   const startedAt = useRef(Date.now());
   const started = useRef(false);
+  // 流式回调里读不到最新的 state，所以会话 id 另外存一份 ref
+  const sessionRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (finished) return;
@@ -113,7 +114,10 @@ export default function ReadingView({
 
   const run = useCallback((body: ReadingInput, signal?: AbortSignal) => streamChat(READING_URL, body, {
     signal,
-    onMeta: (headers) => setSessionId(headers.get("x-session-id")),
+    onMeta: (headers) => {
+      sessionRef.current = headers.get("x-session-id");
+      setSessionId(sessionRef.current);
+    },
     onEvent: (event) => {
       const data = event.data ?? {};
       switch (event.type) {
@@ -169,6 +173,8 @@ export default function ReadingView({
           setState("已成盘");
           setFinished(true);
           setPhase("done");
+          // 成篇才记进历史：失败/中断的那些没有报告可回看
+          if (sessionRef.current) remember(sessionRef.current, body);
           break;
         case "error":
           // 流里的错误已经是契约形状（code/field/retryable/message/hint）
@@ -536,25 +542,4 @@ function compactDraw(chart: ReadingChart): string {
     || "";
   const time = chart.payload?.time_factor ? ` · ${chart.payload.time_factor}` : "";
   return `${spread} · seed ${chart.payload?.seed}${time}`;
-}
-
-function subtitle(input: ReadingInput): string {
-  const slots = (input.slots ?? {}) as Record<string, unknown>;
-  const parts: string[] = [];
-  if (input.mode === "tarot") {
-    const question = (input.question ?? "").trim();
-    if (question) parts.push(question.length > 26 ? `${question.slice(0, 26)}…` : question);
-    parts.push(input.spread === "single" ? "单张" : "三张");
-  } else if (input.mode === "zodiac") {
-    if (input.zodiac_sign) parts.push(`${input.zodiac_sign}座`);
-  } else {
-    if (slots.birth_date) parts.push(String(slots.birth_date));
-    if (slots.hour !== null && slots.hour !== undefined) {
-      parts.push(`${String(slots.hour).padStart(2, "0")}:${String(slots.minute ?? 0).padStart(2, "0")}`);
-    } else {
-      parts.push("时辰未知");
-    }
-  }
-  parts.push(FOCUS_LABEL[input.focus] ?? "整体");
-  return parts.join(" · ");
 }

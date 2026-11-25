@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BirthEntry, SignEntry, TarotEntry } from "@/components/Entries";
 import ReadingView from "@/components/ReadingView";
 import Rose from "@/components/Rose";
 import { BaguaRing, TarotFan, ZodiacWheel } from "@/components/Watermarks";
 import { useInView, usePointerParallax, useScrollParallax } from "@/components/motion";
+import { clearHistory, loadHistory, whenLabel, type HistoryItem } from "@/lib/history";
 import type { ReadingInput, ReadingMode } from "@/lib/reading";
 
 type Stage =
@@ -47,6 +48,12 @@ const ENTRIES: { mode: ReadingMode; cn: string; title: string; line: string; des
 
 export default function Page() {
   const [stage, setStage] = useState<Stage>({ name: "home" });
+  const [history, setHistory] = useState<HistoryItem[]>([]);
+
+  // 回到首页时重读一遍：刚做完的那次解读要立刻出现在列表里
+  useEffect(() => {
+    if (stage.name === "home") setHistory(loadHistory());
+  }, [stage]);
 
   const start = (input: ReadingInput) => setStage({ name: "reading", input });
   const home = () => setStage({ name: "home" });
@@ -152,6 +159,45 @@ export default function Page() {
             </div>
             </div>
           </section>
+
+          {/* ── 最近的记录：只在本机浏览器里，用来翻回上次那张盘 ── */}
+          {history.length > 0 && (
+            <section className="relative border-t rule">
+              <div className="mx-auto w-full max-w-[1240px] px-6 py-14 sm:px-10">
+                <div className="mb-6 flex flex-wrap items-baseline justify-between gap-3">
+                  <p className="label">最近的记录</p>
+                  <button onClick={() => { clearHistory(); setHistory([]); }}
+                          className="text-[11px] tracking-[0.18em] text-ink/30 hover:text-[#8f241c]">
+                    清空
+                  </button>
+                </div>
+                <ul className="border-t rule">
+                  {history.map((item) => (
+                    <li key={item.sessionId}
+                        className="grid grid-cols-[auto_1fr_auto] items-baseline gap-x-6 border-b rule py-4">
+                      <span className="num text-[11px] text-ink/35">{whenLabel(item.at)}</span>
+                      <span className="text-[13.5px] leading-relaxed text-ink/80">
+                        {item.label}
+                      </span>
+                      <span className="flex shrink-0 items-baseline gap-x-5 text-[11px] tracking-[0.16em]">
+                        <a href={`/session/${item.sessionId}/report`} target="_blank" rel="noreferrer"
+                           className="text-[#8f241c]/80 hover:text-[#8f241c]">
+                          看报告
+                        </a>
+                        <button onClick={() => start(item.input)}
+                                className="text-ink/35 hover:text-[#8f241c]">
+                          再看一次
+                        </button>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-4 text-[11px] leading-relaxed text-ink/30">
+                  记录只存在这台设备的浏览器里，换设备或清缓存就没了；生辰不会因此上传到别处。
+                </p>
+              </div>
+            </section>
+          )}
         </>
       )}
 
