@@ -137,6 +137,26 @@ ANCHOR_WRITING_RULES = """
 ✅ `本周三 22:00 前，把睡眠时长记 5 天，看是否连续两天低于 6 小时。`
 （时间窗 + 动作 + 用户自己能验证的结果，三者缺一即失败）
 
+## 知识库条目（`knowledge` 字段）怎么用
+
+`knowledge` 是这个盘命中的传统读法，每条带 `id` / `claim` / `counter` / `evidence` / `strength`。
+它是**别人已经写好的解释**，你的活是接线，不是重写。
+
+✘ `你七杀坐命，一生多灾[KB.zw.qisha.ming]`（把断语改写成宿命结论）
+✘ `[KB.七杀在命宫]`（id 必须逐字复制 `knowledge[].id`，写中文标题算编造）
+✅ `行动力先于方案，冲突场合占便宜[citation:KB.zw.qisha.ming]`（照 claim 大意，锚 id）
+
+三条硬规矩：
+
+1. **id 只能从 `knowledge[].id` 里复制。** 校验器会把不存在的 id 判成编造引用并退回重写。
+2. **`counter` 是这条读法的失效条件，不许省略。** 你至少要在同一段里带出它的适用边界；
+   如果盘面事实正好落在 counter 描述的情形里，这条读法就不能用。
+3. **`strength=旁证` 的条目不能单独支撑一段结论**，必须与十神/主星/宫位事实一起出现。
+   知识库是「传统这么看」，不是「你的盘证明了」——措辞上不要混。
+4. **不许写卷次页码。** `evidence.book` 只到书名，因为本盘一条原文都没核过。
+   写「《紫微斗数全书》卷三」这种定位会被判出处造假并整段重写。
+   要表达不确定就用「传统读法认为」「这一系里通常讲」。
+
 ## 术语口径（两级，不要混）
 
 **一级 · 本盘没算的概念，一个字都不能写**（写出来就是编造，会被判事实漂移并退回重写）：
@@ -235,6 +255,8 @@ def prompt_view(kind: str, chart: dict) -> dict:
             # 否则它会把一颗桃花当成婚姻结论的唯一依据。
             "relations": chart.get("relations"),
             "shensha": chart.get("shensha"),
+            # 知识库：命中条目的读法、依据、反例。模型接线，不回忆。
+            "knowledge": chart.get("knowledge"),
             **_solar_time_field(chart),
             "warnings": warnings_view(chart),
         }
@@ -303,6 +325,8 @@ def prompt_view(kind: str, chart: dict) -> dict:
             "sihua": chart.get("sihua"),
             "liunian": chart.get("liunian"),
             "dayun": chart.get("dayun"),
+            # 知识库：命中条目的读法、依据、反例。模型接线，不回忆。
+            "knowledge": chart.get("knowledge"),
             **_solar_time_field(chart),
             "warnings": warnings_view(chart),
         }

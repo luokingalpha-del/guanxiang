@@ -46,8 +46,18 @@ class TestAnchorResolution:
         assert check_anchors("[八字.格局.选定]", bazi_chart) == []
         assert check_anchors("[八字.格局.不存在]", bazi_chart) != []
 
-    def test_kb_anchor_is_not_judged_here(self, bazi_chart):
-        assert check_anchors("[KB.滴天髓#卷一]", bazi_chart) == []
+    def test_kb_anchor_must_point_to_a_matched_rule(self, bazi_chart):
+        """知识库引用现在有闸门了。
+
+        以前 `[KB.xxx]` 一律放行（注释写着"由 KBClient 校验"，而 KBClient 并不校验锚点），
+        结果等于：模型可以随便编一个书名当依据，锚点总数还会把它从命中率里扣掉——
+        编造引用不但不被罚，反而把分母也变小了。
+        """
+        matched = [item["id"] for item in bazi_chart.get("knowledge") or []]
+        assert matched, "这张盘应当至少命中一条知识库条目"
+        assert check_anchors(f"[KB.{matched[0]}]", bazi_chart) == []
+        errors = check_anchors("[KB.滴天髓#卷一]", bazi_chart)
+        assert errors and errors[0]["reason"] == "kb_not_matched"
 
     def test_generic_json_path_fallback(self, bazi_chart):
         assert check_anchors("[八字.pillars.day.ganzhi=乙酉]", bazi_chart) == []

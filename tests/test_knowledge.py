@@ -1,0 +1,200 @@
+"""知识库条目的守门测试。
+
+守的不是"内容对不对"（那需要原书，见 docs/22），而是这四件能机器判的事：
+
+1. **形状合规**：每条都有 claim / counter / citation，且依据分档合法。
+2. **不许假装核过原文**：`verified` 全为 False，`book` 里不许出现卷次页码。
+   这不是偷懒——写得出"某书某卷"却核不到，才是真正的编造。
+3. **谓词不是死代码**：每个 `when` 的宫名/星名/十神/神煞/关系类型都必须在真实取值域里。
+   本项目已经因为"表键取不到值"静默丢过一层数据（三合系神煞），所以这条必须机器查。
+4. **每条都能被真实盘命中**：跑一张 1152 盘的网格，任何一条从未命中就是死条目。
+   第一版就是靠这条抓出「天魁天钺同宫」——那两颗星永远相差六位，永远不可能同宫。
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from engine import knowledge
+from engine.bazi.shensha import SHENSHA_NAMES
+from engine.knowledge.match import PredicateError, holds
+from engine.knowledge.schema import LEVELS, STRENGTHS
+from engine.reading.prompt_builder import prompt_view
+from engine.reading.verify import check_anchors
+from engine.ziwei import constants as ZK
+from engine.ziwei.extras import ADJECTIVE_NAMES
+
+SHISHEN = {"比肩", "劫财", "食神", "伤官", "正财", "偏财",
+           "正官", "七杀", "正印", "偏印", "日主"}
+PILLARS = {"year", "month", "day", "time", "年", "月", "日", "时"}
+RELATION_KINDS = {"六合", "三合", "三会", "六冲", "六害", "刑", "五合", "天干相冲"}
+
+ZIWEI_STARS = set(ZK.MAJOR_STARS) | set(ZK.MINOR_STARS) | set(ADJECTIVE_NAMES)
+
+
+def _rules():
+    return knowledge.rules_for("ziwei") + knowledge.rules_for("bazi")
+
+
+class TestSchema:
+    def test_every_rule_is_complete(self):
+        for rule in _rules():
+            assert rule.claim and rule.claim.endswith("。"), rule.id
+            assert len(rule.counter) >= 8, f"{rule.id} 的反例太短，等于没有反例"
+            assert rule.citation.text, rule.id
+            assert rule.strength in STRENGTHS, rule.id
+            assert rule.citation.level in LEVELS, rule.id
+            assert rule.when, f"{rule.id} 没有条件，会天天命中"
+
+    def test_ids_are_unique_and_namespaced(self):
+        ids = [rule.id for rule in _rules()]
+        assert len(ids) == len(set(ids))
+        for rule in _rules():
+            assert rule.id.startswith("zw.") or rule.id.startswith("bz."), rule.id
+            assert rule.system in ("ziwei", "bazi")
+
+    def test_nobody_claims_to_have_verified_the_source(self):
+        """依据栏的诚实性：一条都不许标 verified。
+
+        这条会挡住"某人顺手把 verified 改成 True"——一旦标了 True，
+        报告就有资格说"典籍原文如此"，而本轮没有任何一条核过影印。
+        """
+        for rule in _rules():
+            assert rule.citation.verified is False, f"{rule.id} 声称核过原文"
+            for token in ("卷", "页", "第"):
+                assert token not in rule.citation.book, \
+                    f"{rule.id} 的书名带了卷次页码：{rule.citation.book}"
+
+    def test_claims_do_not_promise_fate(self):
+        """断语里不许出现宿命式表述（与提示词的巴纳姆禁令一致）。"""
+        banned = ("注定", "一定", "必然", "逃不掉", "无法改变", "肯定会", "一生")
+        for rule in _rules():
+            for word in banned:
+                assert word not in rule.claim, f"{rule.id} 用了宿命式表述：{word}"
+
+    def test_evidence_levels_are_declared(self):
+        stats = knowledge.stats()
+        assert stats["ziwei"]["total"] >= 20
+        assert stats["bazi"]["total"] >= 15
+        # 口诀档只给"表就是由这句推出来的"那些条目
+        assert stats["bazi"]["by_level"].get("口诀", 0) >= 5
+
+
+class TestPredicates:
+    def test_every_predicate_is_wellformed(self):
+        for rule in _rules():
+            for pred in rule.when:
+                name = pred[0]
+                if name == "宫有星":
+                    assert len(pred) == 3, rule.id
+                    assert pred[1] in ZK.PALACE_NAMES, f"{rule.id} 宫名写错：{pred[1]}"
+                    assert pred[2] in ZIWEI_STARS, f"{rule.id} 星名写错：{pred[2]}"
+                elif name == "宫无主星":
+                    assert len(pred) == 2 and pred[1] in ZK.PALACE_NAMES, rule.id
+                elif name in ("十神干", "十神支"):
+                    assert len(pred) == 3, rule.id
+                    assert pred[1] in PILLARS, f"{rule.id} 柱名写错：{pred[1]}"
+                    assert pred[2] in SHISHEN, f"{rule.id} 十神写错：{pred[2]}"
+                elif name == "神煞":
+                    assert len(pred) == 2, rule.id
+                    assert pred[1] in SHENSHA_NAMES, f"{rule.id} 神煞名写错：{pred[1]}"
+                elif name == "关系":
+                    assert len(pred) == 2 and pred[1] in RELATION_KINDS, rule.id
+                elif name in ("三合五行", "三会五行"):
+                    assert len(pred) == 2 and pred[1] in "金木水火土", rule.id
+                else:
+                    raise AssertionError(f"{rule.id} 用了未知谓词：{name}")
+
+    def test_unknown_predicate_raises_instead_of_silently_missing(self):
+        """谓词写错必须炸，不许静默返回 False——静默失败是本项目的老毛病。"""
+        with pytest.raises(PredicateError):
+            holds({}, "ziwei", ("宫里有星", "命宫", "七杀"))
+
+    def test_unknown_star_raises(self):
+        with pytest.raises(PredicateError):
+            holds({"palaces": [{"name": "命宫", "major_stars": []}], "pillars": {}},
+                  "ziwei", ("宫没有星", "命宫"))
+
+
+class TestStarFacts:
+    def test_tiankui_and_tianyue_are_never_in_the_same_palace(self):
+        """天魁/天钺永远相差六位，所以"魁钺同宫"是不可能的。
+
+        第一版知识库里有一条 `天魁+天钺同守命宫`——那是照教科书写出来的臆造结构，
+        覆盖测试立刻判它死条目。这条断言把结论钉住。
+        """
+        for gan in ZK.STEMS:
+            kui = ZK.TIANKUI[gan] if hasattr(ZK, "TIANKUI") else None
+            if kui is None:
+                pytest.skip("常量表未导出，见 engine/ziwei/extras.py")
+            yue = ZK.TIANYUE[gan]
+            gap = (ZK.ZHI.index(yue) - ZK.ZHI.index(kui)) % 12
+            assert gap == 6, f"{gan} 年魁钺不相对：{kui}/{yue}"
+
+
+def _coverage_hits() -> dict:
+    """跑一张 1152 盘的网格，统计每条规则被命中多少次。
+
+    网格必须覆盖全部 12 个时辰序号与至少 2 个年份——原因见
+    `_tools/probe_kb_coverage.py` 顶部的说明（月系星只按生月安，
+    只有固定时辰才进得了命宫；单一年份会把三合类条目压成零命中）。
+    """
+    from engine.bazi.engine import build_bazi_chart
+    from engine.ziwei.engine import build_ziwei_chart
+
+    out = {"ziwei": {}, "bazi": {}}
+    for year in (1988, 1990):
+        for month in range(1, 13):
+            for day in (3, 17):
+                for hour in range(0, 24, 2):
+                    for gender in ("male", "female"):
+                        payload = {"calendar_type": "solar",
+                                   "birth": {"year": year, "month": month,
+                                             "day": day, "hour": hour,
+                                             "minute": 0},
+                                   "gender": gender, "time_precision": "L0"}
+                        for kind, chart in (
+                            ("ziwei", build_ziwei_chart(dict(payload))),
+                            ("bazi", build_bazi_chart(dict(payload))),
+                        ):
+                            for hit in chart["knowledge"]:
+                                out[kind][hit["id"]] = out[kind].get(hit["id"], 0) + 1
+    return out
+
+
+@pytest.mark.slow
+def test_no_dead_rule():
+    """任何一条从未命中就是死条目。"""
+    hits = _coverage_hits()
+    dead = []
+    for kind in ("ziwei", "bazi"):
+        for rule in knowledge.rules_for(kind):
+            if not hits[kind].get(rule.id):
+                dead.append(f"{kind}:{rule.id}")
+    assert not dead, ("这些条目在 1152 张真实盘里从未命中（条件写错或结构不存在）：\n"
+                      + "\n".join(dead))
+
+
+class TestIntegration:
+    def test_chart_carries_knowledge(self, ziwei_chart, bazi_chart):
+        assert isinstance(ziwei_chart.get("knowledge"), list)
+        assert isinstance(bazi_chart.get("knowledge"), list)
+
+    def test_prompt_view_carries_knowledge(self, ziwei_chart, bazi_chart):
+        assert prompt_view("ziwei", ziwei_chart)["knowledge"]
+        assert prompt_view("bazi", bazi_chart)["knowledge"]
+
+    def test_matched_id_is_citable(self, ziwei_chart):
+        hit = ziwei_chart["knowledge"][0]
+        assert check_anchors(f"这句话有据[KB.{hit['id']}]。", ziwei_chart) == []
+
+    def test_unmatched_id_is_rejected(self, ziwei_chart):
+        errors = check_anchors("这句话有据[KB.zw.qisha.ming]", ziwei_chart)
+        if any(item["id"] == "zw.qisha.ming" for item in ziwei_chart["knowledge"]):
+            pytest.skip("这张盘命宫正好是七杀，换个不命中的条目才能测")
+        assert errors and errors[0]["reason"] == "kb_not_matched"
+
+    def test_hit_shape_is_complete(self, bazi_chart):
+        for hit in bazi_chart["knowledge"]:
+            for key in ("id", "claim", "counter", "evidence", "strength", "topic", "when"):
+                assert key in hit, (hit.get("id"), key)

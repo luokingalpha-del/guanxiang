@@ -21,6 +21,7 @@ from engine.common.calendar import BRANCHES
 from engine.common.errors import ChartInputError
 from engine.ziwei import constants as K
 from engine.ziwei import extras
+from engine import knowledge
 
 ENGINE_VERSION = "0.1.0"
 
@@ -346,6 +347,14 @@ def build_ziwei_chart(payload: dict) -> dict:
         "changsheng_12_rule": "五行局定长生起点（水二/土五在申、木三在亥、金四在巳、火六在寅），阳男阴女顺行",
         "boshi_12_rule": "禄存起博士，阳男阴女顺行",
         "mutagen_scope": "仅生年四化；杂曜不参与四化",
+        "knowledge_source": (
+            "engine/knowledge/rules_ziwei.py：条件由代码对盘求值，模型只接线；"
+            "依据分「口诀」「通行说法」「本工具推演」三档"
+        ),
+        "knowledge_note": (
+            "全部条目的 citation.verified 为 false：本轮未核过任何原书影印，"
+            "因此报告不许把知识库说成「典籍原文」；每条断语附 counter（失效条件）"
+        ),
         "alignment_target": "iztro 2.6.5（MIT，仅测试期 oracle）",
         "out_of_scope": list(OUT_OF_SCOPE),
         # 亮度口径：这三行是"说清楚"而非"免责"。用户拿别家排盘一对照必然有差，
@@ -361,7 +370,7 @@ def build_ziwei_chart(payload: dict) -> dict:
         ),
     }
 
-    return {
+    result = {
         "chart_source": "engine",
         "ruleset": ruleset,
         "uncertainty": {
@@ -414,3 +423,6 @@ def build_ziwei_chart(payload: dict) -> dict:
             "original_palace_branch": K.ZHI[original_idx],
         },
     }
+    # 知识库条目：条件由代码对上面这份盘求值（星落在哪一宫是事实，不由模型判断）。
+    result["knowledge"] = knowledge.match("ziwei", result)
+    return result

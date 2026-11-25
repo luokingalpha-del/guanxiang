@@ -18,6 +18,7 @@ from lunar_python import Solar
 from engine.bazi import strength as st
 from engine.bazi.relations import relations
 from engine.bazi.shensha import shensha
+from engine import knowledge
 # 真太阳时是**八字与紫微共用**的一份判定，实现放在 engine/common/birth.py，
 # 免得两个体系各写一遍、迟早漂成两套结果。
 from engine.common.birth import (BirthInput, ChartInputError, corrected_datetime,
@@ -377,6 +378,9 @@ def build_bazi_chart(payload: dict) -> dict:
         "verification": verification,
         "warnings": warnings,
     }
+    # 知识库条目：条件由代码对上面这份盘求值，不由模型判断。
+    # 放在最后算，因为它读的是 result 里的结构（pillars / shensha / relations）。
+    result["knowledge"] = knowledge.match("bazi", result)
     return result
 
 

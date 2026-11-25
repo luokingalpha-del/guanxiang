@@ -202,6 +202,14 @@ OUTER_DIGNITY_RE = re.compile(
 
 HOUSE_NUMBER_RE = re.compile(r"第\s*(\d{1,2})\s*宫")
 
+# 出处定位：本盘从不提供卷次页码（未核校原文），所以这类精确定位只能是编的。
+# 「卷」后面必须跟中文数字或阿拉伯数字，避免误伤「卷起来」「卷面」这类词。
+BOOK_VOLUME_RE = re.compile(
+    r"《[^》\n]{1,24}》\s*[卷篇]\s*[一二三四五六七八九十百零〇\d]"
+    r"|[卷篇]\s*[一二三四五六七八九十百零〇\d]+\s*[·、]?\s*[^\n。；，]{0,6}(?:云|曰|载|所载)"
+)
+PAGE_RE = re.compile(r"第\s*\d{1,4}\s*页|p\.\s?\d{1,4}")
+
 _POSITION_FIELD = {"牌": "card", "牌名": "card", "位": "orientation", "正逆": "orientation", "位置": "position"}
 
 MISSING = object()
@@ -629,6 +637,12 @@ def _suggest_alias(kind: str, key: str, limit: int = 4) -> list[str]:
 
 # ---------------------------------------------------------------- 主体
 
+def knowledge_ids(chart: dict) -> dict[str, dict]:
+    """本盘命中的知识库条目：id → 条目。报告只能引用这里面的 id。"""
+    return {item.get("id"): item for item in chart.get("knowledge") or []
+            if isinstance(item, dict) and item.get("id")}
+
+
 def check_anchors(text: str, chart: dict) -> list[dict]:
     """校验所有锚点；返回错误项列表（空 = 全部命中）。"""
     errors: list[dict] = []
@@ -636,7 +650,17 @@ def check_anchors(text: str, chart: dict) -> list[dict]:
         kind, body = m.group(1), m.group(2)
         raw = m.group(0)
         if kind == "KB":
-            # 知识库引用由 KBClient 校验，不在此处判定
+            # 知识库引用必须指向本盘真实命中的条目。
+            # 这一条以前是空着的（注释写着"由 KBClient 校验"），等于没有闸门：
+            # 模型写 `[KB.随便什么]` 也会被当成合法引用，锚点总数还会把它扣掉不算错。
+            known = knowledge_ids(chart)
+            if body.strip() not in known:
+                errors.append({
+                    "anchor": raw,
+                    "reason": "kb_not_matched",
+                    "detail": (f"知识库条目 {body.strip()!r} 未在本盘命中；"
+                               "可用条目见 prompt_view 的 knowledge[].id"),
+                })
             continue
 
         if "=" in body:
@@ -904,11 +928,34 @@ def check_entities(text: str, chart: dict, kind: str,
     return unknown
 
 
+def check_citation_locality(text: str) -> list[dict]:
+    """拦"某书某卷"式的出处造假。
+
+    本项目的知识库只给到书名与依据档，**从不给卷次页码**——因为卷次一条都没核过
+    （见 docs/22）。所以报告里一旦出现 `《…》卷三` `第 128 页` 这种定位信息，
+    它只可能来自模型的想象，而不可能来自本盘数据。
+
+    这条闸门很窄：只管"精确定位"，不禁书名，也不禁"传统上认为"这类措辞。
+    窄是故意的——宽一层的禁法会把正常表述一起判死，那等于让检查器替模型写报告。
+    """
+    out: list[dict] = []
+    for pattern in (BOOK_VOLUME_RE, PAGE_RE):
+        for m in pattern.finditer(text):
+            out.append({
+                "type": "fabricated_citation",
+                "value": m.group(0),
+                "detail": ("本盘知识库不提供卷次页码（未核校原文），"
+                           "这个定位信息是编造的；请删掉定位，只保留书名或改用「传统读法」措辞"),
+            })
+    return out
+
+
 def fact_check(text: str, chart: dict, kind: str) -> FactResult:
     from engine.reading.lexicon import scan as scan_lexicon
 
     anchor_errors = check_anchors(text, chart)
     unknown = check_entities(text, chart, kind)
+    unknown.extend(check_citation_locality(ANCHOR_RE.sub("", text)))
 
     # 术语表两级：FORBIDDEN（引擎没算的概念）算编造，并入 unknown_entities 强制重写；
     # GLOSSARY（合法但看不懂的黑话）只记在 jargon 里，不改变 ok。

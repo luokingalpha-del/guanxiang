@@ -53,6 +53,24 @@ export interface ReportAdviceItem {
   verify: string;
 }
 
+/**
+ * 知识库条目（正文里 `[KB.<id>]` 指向它）。
+ *
+ * 为什么前端要解析它：锚点渲染成小字「补」以后，读者看到的只有一个字；
+ * 悬停若只显示 `zw.qisha.ming` 这种机器 id，等于解释了等于没解释。
+ * 这里收窄出「读法 + 依据档 + 失效条件」，悬停时三样一起给。
+ * 依据档一律标注「未核校原文」——前端不许把后端没说清的事说得更确定。
+ */
+export interface KnowledgeNote {
+  id: string;
+  claim: string;
+  /** 这条读法的失效条件：与 claim 同权重，不许丢 */
+  counter: string;
+  level: string;
+  book: string;
+  strength: string;
+}
+
 export interface OverviewSection {
   id: "overview";
   title: string;
@@ -169,6 +187,37 @@ function normalizeAdvice(value: unknown): ReportAdviceItem[] {
     const verify = str(item.verify);
     if (!doText || !verify) continue;      // 缺三要素的条目后端已滤掉，这里再兜一次
     out.push({ when: str(item.when), do: doText, verify });
+  }
+  return out;
+}
+
+/**
+ * 从 `appendix.charts` 里抽出知识库索引：id → 条目。
+ *
+ * 盘面原始数据本来就跟着报告一起下发（appendix），所以这一步不需要后端改接口；
+ * 缺字段就跳过该条，不补造——找不到的 id 悬停时会退化成只显示 id，
+ * 而正文里那些 id 早已被后端校验过（未命中的锚点会被判编造并重写），
+ * 所以「查不到」只可能是接口降级，不是内容造假。
+ */
+export function knowledgeIndex(charts: Record<string, unknown> | undefined): Record<string, KnowledgeNote> {
+  const out: Record<string, KnowledgeNote> = {};
+  for (const chart of Object.values(charts ?? {})) {
+    if (!isRecord(chart) || !Array.isArray(chart.knowledge)) continue;
+    for (const item of chart.knowledge) {
+      if (!isRecord(item)) continue;
+      const id = str(item.id);
+      const claim = str(item.claim);
+      if (!id || !claim) continue;
+      const evidence = isRecord(item.evidence) ? item.evidence : {};
+      out[id] = {
+        id,
+        claim,
+        counter: str(item.counter),
+        level: str(evidence.level),
+        book: str(evidence.book),
+        strength: str(item.strength),
+      };
+    }
   }
   return out;
 }

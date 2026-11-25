@@ -73,6 +73,15 @@ def bazi_ruleset(late_zi_rule: str, true_solar_time: bool, tz_offset_hours: floa
         "shensha_out_of_scope": (
             "阴干羊刃；十恶大败、阴阳差错、童子煞、血刃、流霞、红艳煞；神煞的吉凶判词"
         ),
+        # 知识库：命中的传统读法。分档写明，不美化。
+        "knowledge_source": (
+            "engine/knowledge/rules_bazi.py：条件由代码对盘求值，模型只接线；"
+            "依据分「口诀」「通行说法」「本工具推演」三档"
+        ),
+        "knowledge_note": (
+            "全部条目的 citation.verified 为 false：本轮未核过任何原书影印，"
+            "因此报告不许把知识库说成「典籍原文」；每条断语附 counter（失效条件），不写反例即不合格"
+        ),
     }
 
 

@@ -5,10 +5,12 @@ import AnchoredText from "@/components/AnchoredText";
 import { PRIVACY_NOTE } from "@/lib/reading";
 import {
   fetchReport,
+  knowledgeIndex,
   pickSection,
   sourceLabel,
   type ReportAdviceItem,
   type ReportBaseBlock,
+  type KnowledgeNote,
   type ReportPayload,
   type ReportRow,
 } from "@/lib/report";
@@ -86,6 +88,9 @@ export function ReportBody({ report }: { report: ReportPayload }) {
   const lineText = (line?.text ?? "").trim();
   const birth = report.birth.map(splitBirthLine).filter((item) => item.value.length > 0);
   const charts = report.appendix.charts;
+  // 知识库索引：正文里的 `[KB.<id>]` 靠它显示读法与失效条件。
+  // 后端已校验过锚点 id 必须真实命中，所以这里查不到只可能是接口降级。
+  const knowledge = knowledgeIndex(charts);
   const hasCharts = Object.keys(charts).length > 0;
   const disclaimer = report.disclaimer.replace(/^>\s*/, "").trim();
   const hasNothing = !rows.length && !blocks.length && !items.length && !lineText;
@@ -107,7 +112,7 @@ export function ReportBody({ report }: { report: ReportPayload }) {
         {blocks.length > 0 && (
           <section>
             <SectionHead ordinal="二" title={base?.title || "底牌"} />
-            <BaseBlocks blocks={blocks} />
+            <BaseBlocks blocks={blocks} knowledge={knowledge} />
           </section>
         )}
 
@@ -252,7 +257,10 @@ function OverviewTable({ rows }: { rows: ReportRow[] }) {
 
 /* ── 二、底牌：正常段落 ───────────────────────────────────── */
 
-function BaseBlocks({ blocks }: { blocks: ReportBaseBlock[] }) {
+function BaseBlocks({ blocks, knowledge }: {
+  blocks: ReportBaseBlock[];
+  knowledge: Record<string, KnowledgeNote>;
+}) {
   return (
     <div>
       {blocks.map((block, index) => (
@@ -267,7 +275,7 @@ function BaseBlocks({ blocks }: { blocks: ReportBaseBlock[] }) {
               )}
               {block.answer && (
                 <p className="mt-3 whitespace-pre-wrap text-[14.5px] leading-[2] text-ink/80">
-                  <AnchoredText text={block.answer} />
+                  <AnchoredText text={block.answer} knowledge={knowledge} />
                 </p>
               )}
             </>
@@ -277,7 +285,7 @@ function BaseBlocks({ blocks }: { blocks: ReportBaseBlock[] }) {
                 <p className="text-[9.5px] uppercase tracking-[0.26em] text-ink/40">{block.label}</p>
               )}
               <p className="mt-2.5 whitespace-pre-wrap text-[14.5px] leading-[2] text-ink/85">
-                <AnchoredText text={block.text} />
+                <AnchoredText text={block.text} knowledge={knowledge} />
               </p>
             </>
           )}
