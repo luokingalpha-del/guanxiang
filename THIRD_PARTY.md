@@ -66,6 +66,16 @@
 
 > MIT 要求保留版权声明。上游 `SKILL.md` 与版权信息随代码保存于 `engine/tarot/vendor/UPSTREAM_SKILL.md`。
 
+## 随仓库分发的数据
+
+| 数据 | 来源 | 许可证 | 落盘位置 | 说明 |
+|---|---|---|---|---|
+| 城市坐标（2304 条，中国大陆 + 港澳台） | [GeoNames](https://www.geonames.org/) `cities15000` | **CC BY 4.0** | `engine/data/cities.json` | 由 `scripts/gen_cities.py` 生成；每条保留 `geonameid`，可在 `geonames.org/<id>` 逐条核对；文件名与来源见 JSON 的 `source` 字段 |
+
+> **CC BY 4.0 要求署名**：任何对外发布（报告页、文档、宣传）如需展示城市数据来源，须写明「城市坐标数据来自 GeoNames（CC BY 4.0）」。
+> 只收录 `country_code ∈ {CN, HK, MO, TW}` 的居民点，**全是 UTC+8 且无夏令时**，因此时区偏移可以钉死为 +480。
+> 一旦要收录海外城市，必须改用 IANA 时区 + 按出生日期判定夏令时，不能沿用固定偏移（见 `scripts/gen_cities.py` 的 `TZ_OFFSETS` 注释）。
+
 ## 仅借鉴方法论、**未复用代码**
 
 | 项目 | 许可证 | 说明 |

@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException
 from api.deps import get_engines
 from api.schemas import ChartOut, ChartRequest
 from api.viewmodel import view_for
+from engine.common.errors import ChartInputError
 from engine.orchestrator.slots import Slots
 from engine.orchestrator.summary import SUMMARY
 
@@ -30,8 +31,19 @@ def build_charts(req: ChartRequest) -> list[ChartOut]:
     for kind in req.kinds:
         try:
             chart = get_engines().build(kind, slots)
-        except LookupError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except ChartInputError as exc:
+            # 出生地查不到坐标属于「输入不足」，不是引擎故障：422 + 一句能照着做的话。
+            # 消息里同时保留「坐标」与「经纬度」两个词——前者是代码口径，后者是用户语言。
+            raise HTTPException(status_code=422, detail=_detail_of(exc)) from exc
         out.append(ChartOut(kind=kind, summary=SUMMARY[kind](chart), chart=chart,
                             view=view_for(kind, chart)))
     return out
+
+
+def _detail_of(exc: ChartInputError) -> str:
+    parts = []
+    for problem in exc.problems:
+        text = problem.get("message", "")
+        hint = problem.get("hint")
+        parts.append(f"{text}（{hint}）" if hint else text)
+    return "；".join(parts) or str(exc)

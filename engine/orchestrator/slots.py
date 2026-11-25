@@ -7,7 +7,10 @@ M1 时期这些长在 `extract.py` 里，和"从自由文本里抠槽位"的正�
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
+from functools import lru_cache
+from pathlib import Path
 
 
 @dataclass
@@ -63,12 +66,67 @@ CITY_COORDS: dict[str, tuple[float, float]] = {
 }
 
 
+# 全国城市表（GeoNames，CC BY 4.0）。由 scripts/gen_cities.py 生成，含 geonameid 可回查。
+# 为什么不写进源码：3000 条经纬度手敲等于编造数据，既不可核对也不可更新。
+_CITIES_PATH = Path(__file__).resolve().parent.parent / "data" / "cities.json"
+
+# 地名后缀：用户会写「北京市」「香港特别行政区」，查表时要能落到「北京」「香港」
+_PLACE_SUFFIXES = ("特别行政区", "特別行政區", "自治州", "地区", "市", "县", "區", "区")
+
+
+@lru_cache(maxsize=1)
+def _city_index() -> dict[str, dict]:
+    """别名 → 城市条目。数据缺失时返回空表（不抛异常，让上游走"查不到"分支）。"""
+    if not _CITIES_PATH.exists():
+        return {}
+    payload = json.loads(_CITIES_PATH.read_text(encoding="utf-8"))
+    index: dict[str, dict] = {}
+    # 生成时已按人口降序：同名地先到先得，大城优先
+    for city in payload.get("cities", []):
+        for alias in city.get("aliases", []):
+            for key in _place_keys(alias):
+                index.setdefault(key, city)
+    return index
+
+
+def _place_keys(raw: str) -> list[str]:
+    """一个地名能对上的所有写法：原样、去后缀、小写（英文）。"""
+    text = (raw or "").strip()
+    if not text:
+        return []
+    keys = [text]
+    stripped = text
+    for suffix in _PLACE_SUFFIXES:
+        if stripped.endswith(suffix) and len(stripped) > len(suffix):
+            stripped = stripped[: -len(suffix)]
+            keys.append(stripped)
+            break
+    lower = text.lower()
+    if lower not in keys:
+        keys.append(lower)
+    return keys
+
+
 def city_coords(name: str | None) -> dict | None:
-    """城市名 → 星盘需要的出生地结构；查不到返回 None（由调用方决定降级）。"""
+    """城市名 → 星盘需要的出生地结构；查不到返回 None（由调用方决定降级）。
+
+    先查 39 城已验证表（实测校准过，坐标不随数据源变动），再查 GeoNames 全国表。
+    """
     if not name:
         return None
-    coords = CITY_COORDS.get(name.strip())
-    if not coords:
+    keys = _place_keys(name)
+    if not keys:
         return None
-    return {"name": name, "latitude": coords[0], "longitude": coords[1],
-            "tz_offset_minutes": 480}
+    for key in keys:
+        coords = CITY_COORDS.get(key)
+        if coords:
+            return {"name": key, "latitude": coords[0], "longitude": coords[1],
+                    "tz_offset_minutes": 480}
+    index = _city_index()
+    for key in keys:
+        city = index.get(key)
+        if city:
+            return {"name": city["name"], "latitude": city["lat"],
+                    "longitude": city["lon"],
+                    "tz_offset_minutes": 480}
+    return None

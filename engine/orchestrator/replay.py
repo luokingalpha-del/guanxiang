@@ -173,7 +173,15 @@ class RealEngines:
         if kind == "astro":
             place = city_coords(slots.birthplace)
             if place is None:
-                raise LookupError(f"出生地「{slots.birthplace}」还查不到坐标")
+                # 星盘必须要经纬度（engine/astro/engine.py：没有出生地就没有上升点与宫位），
+                # 所以这里不能"少给一盘"糊过去，也不能抛裸 LookupError 让界面显示成
+                # 「生成中断（LookupError），可以重试」——重试永远不可能成功，缺的是数据。
+                from engine.common.errors import ChartInputError
+                raise ChartInputError([{
+                    "field": "birthplace",
+                    "message": f"出生地「{slots.birthplace or '（未填）'}」查不到可用坐标（经纬度）",
+                    "hint": "换一个城市名试试",
+                }])
             body = self.payload(slots)
             return build_astro_chart({**body, "birthplace": place})
         raise AssertionError(f"不可直接构建：{kind}")

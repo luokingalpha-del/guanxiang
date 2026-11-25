@@ -25,3 +25,8 @@ next-env.d.ts
 .pytest_cache/
 .DS_Store
 Thumbs.db
+
+# 运行时数据库（含真实出生信息，绝不入库）
+app.db*
+*.db-shm
+*.db-wal
