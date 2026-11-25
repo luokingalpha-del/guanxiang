@@ -11,6 +11,7 @@ from collections import Counter
 from engine.reading.prompt_builder import prompt_view
 from engine.tarot.engine import build_tarot_draw
 from engine.tarot.meanings import MEANINGS, coverage, describe
+from engine.tarot.taxonomy import COURT_RANKS, MAJOR_NUMBER
 from engine.tarot.vendor import tarot_draw as draw
 
 
@@ -29,12 +30,22 @@ class TestCoverage:
         majors = [c for c in draw.CARDS if c in draw.MAJORS]
         for card in majors:
             assert MEANINGS[card]["arcana"] == "大阿卡纳"
-            assert MEANINGS[card]["number"] == draw.MAJORS.index(card) + 1
+            # 韦特原编号 0–21：愚者=0、世界=21。此前这里断言的是 index+1（1–22），
+            # 与 analysis 的 0 基口径矛盾，见 engine/tarot/taxonomy.py 的说明。
+            assert MEANINGS[card]["number"] == MAJOR_NUMBER[card]
             assert MEANINGS[card]["element"] == draw.ELEMENTS[card]
+        assert MEANINGS["愚者"]["number"] == 0
+        assert MEANINGS["世界"]["number"] == 21
         for card, item in MEANINGS.items():
-            if item["arcana"] == "小阿卡纳":
-                assert item["suit"] in draw.SUITS
-                assert 1 <= item["number"] <= 14
+            if item["arcana"] != "小阿卡纳":
+                continue
+            assert item["suit"] in draw.SUITS
+            if item.get("court"):
+                # 宫廷牌没有数序：带 court、不带 number
+                assert "number" not in item, card
+                assert item["court"] in COURT_RANKS
+            else:
+                assert 1 <= item["number"] <= 10, card
 
 
 class TestKeywords:

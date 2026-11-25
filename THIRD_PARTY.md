@@ -63,8 +63,18 @@
 | 项目 | 许可证 | 复用形式 | 校验方式 |
 |---|---|---|---|
 | `daman-ovo-0404/tarot-skill` → `scripts/draw.py` | MIT | **逐字节原样复制**到 `engine/tarot/vendor/tarot_draw.py` | `tests/test_tarot.py::test_vendored_draw_py_is_byte_identical_to_upstream` 用 sha256 锁定（`b2fb21ab…a8ae38d`） |
+| `daman-ovo-0404/tarot-skill` → `references/card-relations.md` | MIT | **仅方法论借鉴**：A3 元素相性（火风互助/水土互助/火水相克/风土僵化/火土需落地/水风情绪化）写入 `engine/tarot/analysis.py:ELEMENT_AFFINITY`，措辞与理由为本项目自写 | `tests/test_tarot_elements.py::TestElementAffinityTable` 锁六组覆盖与 code；来源与限度写入 `ruleset.element_affinity` |
 
 > MIT 要求保留版权声明。上游 `SKILL.md` 与版权信息随代码保存于 `engine/tarot/vendor/UPSTREAM_SKILL.md`。
+
+## 明确不采纳（评估过、有记录）
+
+| 项目 | 许可证 | 为什么不采纳 |
+|---|---|---|
+| `look-fate/tarot-lab` | MIT（仓库自署） | 牌义 `TarotDB/cards.json` 每张的 `detail` 直链 `labyrinthos.co`，`description` 是该站文案的译文 —— 上传者的 MIT 无法覆盖这部分内容；README 自述"图片资源版权归原作者所有"，图像不可再分发；`spreads_db.json` 只有牌阵名 + 营销描述，**没有位置语义**，解决不了我们的缺口 |
+| `Sylviali-Maker/lingxi-tarot` | **无许可证文件** | 默认保留所有权利，代码与模型产物均不可复制 |
+| `circle-hotaru/tarot-master` | **无许可证文件** | 22 张大牌、`Math.random()` 无 seed、牌义全靠模型记忆，与本项目"计算与解读分离"相反；只借"洗牌中"两拍等待文案这一个交互细节 |
+| `tarot-web` / `Tarocard` / `tarot-divination-app` | 未核实 | 小型 Web UI，与本项目架构无交集；本次因 GitHub API 限流未取源码，不做结论性评价 |
 
 ## 随仓库分发的数据
 

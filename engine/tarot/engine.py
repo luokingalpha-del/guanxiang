@@ -5,6 +5,7 @@ from __future__ import annotations
 from engine.common.errors import ChartInputError, EngineUnavailableError
 from engine.common.ruleset import tarot_ruleset
 from engine.tarot.analysis import analyze
+from engine.tarot.spreads import positions_for
 
 try:  # 脚本不可用时必须显式失败，而不是降级为模型推算
     from engine.tarot.vendor import tarot_draw as draw
@@ -73,6 +74,9 @@ def build_tarot_draw(payload: dict) -> dict:
             "how": "重跑需同时提供 seed + time_factor + spread + question，否则结果不同",
         },
         "draw": result,
+        # 位置语义：这一位在问什么、最常见的读偏。牌阵名在上游抽牌表里，
+        # 语义在这里补齐（导入时逐字核对，不会与上游走形）。
+        "positions": positions_for(spread),
         "analysis": analysis,
         "warnings": [] if payload.get("time_factor") else [
             "未显式指定 time_factor，脚本按**当前时刻**分档（morning/afternoon/night）；"

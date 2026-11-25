@@ -24,6 +24,7 @@
 
 from __future__ import annotations
 
+from engine.tarot.taxonomy import card_number, court_rank
 from engine.tarot.vendor import tarot_draw as draw
 
 # ---------------------------------------------------------------- 大阿卡纳
@@ -126,15 +127,21 @@ def _build() -> dict[str, dict]:
         assert name in draw.MAJORS, f"大阿卡纳牌名与抽牌表不一致：{name}"
         table[name] = {"upright": up, "reversed": rev,
                        "arcana": "大阿卡纳", "suit": None,
-                       "number": draw.MAJORS.index(name) + 1,
+                       "number": card_number(name),   # 0–21，愚者=0
                        "element": draw.ELEMENTS[name]}
     for (suit, rank), (up, rev) in _MINORS.items():
         name = f"{suit}{rank}"
         assert name in draw.MINORS, f"小阿卡纳牌名与抽牌表不一致：{name}"
-        table[name] = {"upright": up, "reversed": rev,
-                       "arcana": "小阿卡纳", "suit": suit,
-                       "number": draw.RANKS.index(rank) + 1,
-                       "element": draw.ELEMENTS[name]}
+        item = {"upright": up, "reversed": rev,
+                "arcana": "小阿卡纳", "suit": suit,
+                "element": draw.ELEMENTS[name]}
+        number = card_number(name)
+        if number is None:
+            # 宫廷牌没有数序：给 11–14 只会被读成「11 号牌」
+            item["court"] = court_rank(name)
+        else:
+            item["number"] = number
+        table[name] = item
     missing = [c for c in draw.CARDS if c not in table]
     assert not missing, f"这些牌还没有牌义：{missing}"
     return table
@@ -150,15 +157,20 @@ def describe(card: str, orientation: str) -> dict:
         return {"card": card, "orientation": orientation, "keywords": [],
                 "note": "牌义表缺失：不得自行编造牌义"}
     key = "reversed" if orientation == "逆位" else "upright"
-    return {
+    out = {
         "card": card,
         "orientation": orientation,
         "arcana": item["arcana"],
         "suit": item["suit"],
         "element": item["element"],
-        "number": item["number"],
         "keywords": list(item[key]),
     }
+    # 宫廷牌没有数序，就干脆不给 number 键：留 null 会被写成「第 null 号」
+    if "number" in item:
+        out["number"] = item["number"]
+    if "court" in item:
+        out["court"] = item["court"]
+    return out
 
 
 def coverage() -> dict:

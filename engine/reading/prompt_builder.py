@@ -233,6 +233,10 @@ def prompt_view(kind: str, chart: dict) -> dict:
             "ruleset": chart.get("ruleset"),
             "reproduce": chart.get("reproduce"),
             "draw": chart.get("draw"),
+            # 位置语义：这一位在问什么 + 最常见的读偏。
+            # 「交叉」不等于「对方的想法」、「潜力」不等于「保证成功」——这类定义
+            # 是确定知识，不该让模型凭记忆复现（见 engine/tarot/spreads.py）。
+            "positions": chart.get("positions") or [],
             "analysis": chart.get("analysis"),
             # 牌义底表：只给关键词，让模型的活变成"接线"而不是"回忆"。
             # 缺这张表的时候，牌义全靠模型自由发挥，等于抽牌结果没被约束。

@@ -352,16 +352,23 @@ def render_chart_only(kind: str, chart: dict) -> str:
     if kind == "tarot":
         draw = chart.get("draw", {})
         analysis = chart.get("analysis", {})
+        asks = {p.get("name"): p.get("asks") for p in chart.get("positions") or []}
+        watches = {p.get("name"): p.get("watch") for p in chart.get("positions") or []}
         rows = [
             f"| {c.get('position')} | {c.get('card')} | {c.get('orientation')} | "
-            f"{'是' if c.get('is_major') else '否'} |"
+            f"{'是' if c.get('is_major') else '否'} | {asks.get(c.get('position')) or '-'} |"
             for c in draw.get("cards", [])
+        ]
+        read_bias = [
+            f"  - {c.get('position')}：{watches[c.get('position')]}"
+            for c in draw.get("cards", [])
+            if watches.get(c.get("position"))
         ]
         return "\n".join([
             "# 塔罗牌阵（仅结构化结果）",
             "",
-            "| 位置 | 牌名 | 正逆位 | 大阿卡纳 |",
-            "|---|---|---|---|",
+            "| 位置 | 牌名 | 正逆位 | 大阿卡纳 | 这一位在问什么 |",
+            "|---|---|---|---|---|",
             *rows,
             "",
             f"- 牌阵：{draw.get('spread_name') or '-'}",
@@ -370,6 +377,9 @@ def render_chart_only(kind: str, chart: dict) -> str:
             f"（{analysis.get('major_verdict', {}).get('percent')}%）",
             f"- 逆位：{analysis.get('reversed_count')}/{analysis.get('card_count')}",
             f"- 元素分布：{analysis.get('element_count')}",
+            f"- 缺席花色：{analysis.get('absent_confidence') or '-'}"
+            + (f"（{analysis.get('absent_note')}）" if analysis.get("absent_note") else ""),
+            *(["- 常见读偏：", *read_bias] if read_bias else []),
         ])
 
     if kind == "ziwei":
