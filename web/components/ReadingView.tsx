@@ -37,6 +37,38 @@ function phaseAtLeast(current: Phase, target: Phase): boolean {
 }
 
 /**
+ * 写剪贴板。两条路：
+ * 1. `navigator.clipboard`——正路，但页面没有焦点时会抛 NotAllowedError；
+ * 2. 隐藏 textarea + `execCommand("copy")`——旧接口，只在前者失败时兜底。
+ * 返回 false 就如实告诉用户"复制失败"，绝不假装成功。
+ */
+async function writeClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    /* 落到下面的兜底 */
+  }
+  try {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.top = "-1000px";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(area);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * 结果页：只呈现，不问问题（产品形态是"选择+推荐"，没有输入框）。
  * 数据来自 `POST /api/reading` 的 SSE，逐段浮现。
  */
@@ -60,6 +92,11 @@ export default function ReadingView({
   const [degraded, setDegraded] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  // 换个方向再看：同一份输入换 focus 重发一次即可。
+  // 排盘实测只要 43 ms（_tools/probe_chart_speed.py），所以不为此在后端存"盘面复用"——
+  // 真正省的是用户不用回入口重填一遍生日，不是省那几十毫秒。
+  const [activeFocus, setActiveFocus] = useState<ReadingInput["focus"]>(input.focus);
+  const [copied, setCopied] = useState<string | null>(null);
   // 等待可见（4.1）：用户不知道 47 秒是慢还是卡死，所以把阶段与秒数摆出来
   const [phase, setPhase] = useState<Phase>("charts");
   const [finished, setFinished] = useState(false);
@@ -74,7 +111,7 @@ export default function ReadingView({
     return () => clearInterval(timer);
   }, [finished]);
 
-  const run = useCallback((signal?: AbortSignal) => streamChat(READING_URL, input, {
+  const run = useCallback((body: ReadingInput, signal?: AbortSignal) => streamChat(READING_URL, body, {
     signal,
     onMeta: (headers) => setSessionId(headers.get("x-session-id")),
     onEvent: (event) => {
@@ -84,7 +121,15 @@ export default function ReadingView({
           setState(data.label ?? "");
           break;
         case "chart":
-          setCharts((prev) => [...prev, data as ReadingChart]);
+          // 按 kind 覆盖而不是追加：换方向重看时盘面相同，追加会造成重复 key 与闪一下
+          setCharts((prev) => {
+            const incoming = data as ReadingChart;
+            const index = prev.findIndex((item) => item.kind === incoming.kind);
+            if (index < 0) return [...prev, incoming];
+            const next = [...prev];
+            next[index] = incoming;
+            return next;
+          });
           break;
         case "delta":
           setPhase((prev) => (prev === "charts" ? "writing" : prev));
@@ -142,30 +187,54 @@ export default function ReadingView({
       setFinished(true);
       setPhase("failed");
     },
-  }), [input]);
+  }), []);
 
   useEffect(() => {
     if (started.current) return;       // 严格模式下 effect 会跑两次，只发一次请求
     started.current = true;
     const controller = new AbortController();
-    void run(controller.signal);
+    void run(input, controller.signal);
     return () => controller.abort();
-  }, [run]);
+  }, [run, input]);
 
-  const retry = () => {
+  /** 清掉上一轮解读（盘面留着：换方向时盘是同一张） */
+  const resetReading = () => {
     setErrors([]);
     setSegments([]);
-    setCharts([]);
     setItems([]);
     setNotes([]);
     setDegraded(false);
-    setState("正在重试");
     setFinished(false);
     setPhase("charts");
     setElapsed(0);
     startedAt.current = Date.now();
-    void run();
   };
+
+  const retry = () => {
+    resetReading();
+    setState("正在重试");
+    void run({ ...input, focus: activeFocus });
+  };
+
+  const switchFocus = (focus: ReadingInput["focus"]) => {
+    if (focus === activeFocus || !finished) return;
+    setActiveFocus(focus);
+    resetReading();
+    setState("正在解读");
+    void run({ ...input, focus });
+  };
+
+  /** 复制成纯文本：贴进备忘录就能用，不带 Markdown 记号 */
+  const put = async (text: string, key: string) => {
+    const ok = await writeClipboard(text);
+    setCopied(ok ? key : "failed");
+    if (ok) setTimeout(() => setCopied((prev) => (prev === key ? null : prev)), 1800);
+  };
+  const copyOne = (item: Suggestion, index: number) =>
+    put(`${item.when}：${item.do}\n自检：${item.verify}`, `item-${index}`);
+  const copyAll = (list: Suggestion[]) =>
+    put(list.map((item, i) => `${i + 1}. ${item.when}：${item.do}\n   自检：${item.verify}`)
+            .join("\n"), "all");
 
   // 盘面出完、正文还没开始时，用户最容易以为卡死——这句话专门说清"在等了"
   const chartsOnly = charts.length > 0 && segments.length === 0 && !finished;
@@ -176,7 +245,7 @@ export default function ReadingView({
         <div>
           <p className="label">{MODE_TITLE[input.mode] ?? "解读"} · {state}</p>
           <h2 className="mt-3 font-serif text-[1.6rem] tracking-[0.18em]">
-            {subtitle(input)}
+            {subtitle({ ...input, focus: activeFocus })}
           </h2>
         </div>
         <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2 text-[11px] tracking-[0.2em]">
@@ -198,6 +267,24 @@ export default function ReadingView({
           </button>
         </div>
       </div>
+
+      {/* 换个方向再看：盘不用重排（实测 43 ms），要省的是用户回入口重填生日这件事 */}
+      {!crisis && !errors.length && (finished || segments.length > 0) && (
+        <div className="mt-6 flex flex-wrap items-baseline gap-x-6 gap-y-2 text-[11.5px] tracking-[0.18em]">
+          <span className="text-ink/30">换个方向再看</span>
+          {(Object.keys(FOCUS_LABEL) as ReadingInput["focus"][]).map((key) => (
+            <button key={key} onClick={() => switchFocus(key)}
+                    disabled={!finished}
+                    className={`border-b pb-0.5 transition-colors disabled:cursor-not-allowed ${
+                      key === activeFocus
+                        ? "border-[#8f241c] text-[#8f241c]"
+                        : "border-transparent text-ink/45 hover:text-ink/80 disabled:hover:text-ink/45"
+                    }`}>
+              {FOCUS_LABEL[key]}
+            </button>
+          ))}
+        </div>
+      )}
 
       {crisis && (
         <div className="rise mt-10 border-l-2 border-[#8f241c] bg-[#8f241c]/[0.04] px-6 py-7">
@@ -373,7 +460,15 @@ export default function ReadingView({
 
       {items.length > 0 && (
         <section className="rise mt-14">
-          <p className="label mb-1">可以做的事</p>
+          <div className="mb-1 flex flex-wrap items-baseline justify-between gap-3">
+            <p className="label">可以做的事</p>
+            {/* 建议要能带走：这两行是给"记进备忘录"的人用的 */}
+            <button onClick={() => copyAll(items)}
+                    className={`text-[11px] tracking-[0.18em] hover:text-[#8f241c] ${
+                      copied === "failed" ? "text-[#8f241c]/80" : "text-ink/35"}`}>
+              {copied === "all" ? "已复制" : copied === "failed" ? "复制失败，请手动选中" : "复制全部"}
+            </button>
+          </div>
           <ol className="border-t rule">
             {items.map((item, i) => (
               <li key={i} className="grid grid-cols-[auto_1fr] gap-x-5 border-b rule py-6">
@@ -383,9 +478,16 @@ export default function ReadingView({
                     <span className="when mr-2">{item.when}</span>
                     {item.do}
                   </p>
-                  <p className="mt-2 text-[11.5px] leading-relaxed text-ink/45">
-                    自检：{item.verify}
-                  </p>
+                  <div className="mt-2 flex flex-wrap items-baseline justify-between gap-3">
+                    <p className="text-[11.5px] leading-relaxed text-ink/45">
+                      自检：{item.verify}
+                    </p>
+                    <button onClick={() => copyOne(item, i)}
+                            className="shrink-0 text-[10.5px] tracking-[0.18em] text-ink/30 hover:text-[#8f241c]">
+                      {copied === `item-${i}` ? "已复制"
+                        : copied === "failed" ? "复制失败" : "复制"}
+                    </button>
+                  </div>
                 </div>
               </li>
             ))}
