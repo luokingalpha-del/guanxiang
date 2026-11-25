@@ -28,8 +28,16 @@ def _ziwei_summary(chart: dict) -> str:
         if palace.get("branch") == branch:
             stars = [s.get("name", "") for s in (palace.get("major_stars") or [])]
             break
+    # 流年：引擎早能算，但只在解读路径补上之后这里才有值（见 oneshot._charts_of）
+    liunian = chart.get("liunian") or {}
+    target = liunian.get("target") or {}
+    year_ganzhi = target.get("year_ganzhi") or ""
+    tai_sui = (liunian.get("tai_sui") or {}).get("branch") or ""
+    flow = f"流年{year_ganzhi}" if year_ganzhi else ""
+    if flow and tai_sui:
+        flow += f"·命宫{tai_sui}"
     parts = [f"命宫{branch}" if branch else "", "".join(stars),
-             core.get("five_elements", "")]
+             core.get("five_elements", ""), flow]
     return " · ".join(x for x in parts if x) or "紫微盘"
 
 

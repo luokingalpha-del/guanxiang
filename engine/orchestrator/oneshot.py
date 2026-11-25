@@ -28,6 +28,7 @@ from engine.orchestrator.slots import Slots
 from engine.orchestrator.summary import KIND_LABEL, SUMMARY, tarot_cards
 from engine.reading.safety import detect_crisis, pick_crisis_response
 from engine.zodiac import knowledge as zodiac
+from engine.ziwei.liunian import attach_liunian
 
 MODES_SUPPORTED = ("chart", "zodiac", "tarot")
 STEP_LABEL = {"chart": "正在排盘", "zodiac": "正在识象", "tarot": "正在抽牌"}
@@ -65,14 +66,21 @@ def question_text(req: ReadingRequest) -> str:
     return _focus_text(req)
 
 
-def _charts_of(req: ReadingRequest, engines) -> dict:
-    """按 mode 取盘。这里不猜、不补：缺什么就抛错，由 API 层转成 422。"""
+def _charts_of(req: ReadingRequest, engines, today: _dt.date | None = None) -> dict:
+    """按 mode 取盘。这里不猜、不补：缺什么就抛错，由 API 层转成 422。
+
+    紫微在这一步补流年：引擎早就算得出来（`engine/ziwei/liunian.py`），
+    但原先只有融合路径调用，用户在「三盘合参」里看不到——报告有、解读没有，
+    正是那种最容易被当成玄学忽悠的分叉。`today` 由调用方传入，测试才能冻结年份。
+    """
     if req.mode != "chart":
         return {}
     slots = Slots(**{k: v for k, v in req.slots.items()
                      if k in ("birth_date", "hour", "minute", "time_precision",
                               "gender", "birthplace", "calendar_type")})
-    return {kind: engines.build(kind, slots) for kind in CHART_KINDS}
+    charts = {kind: engines.build(kind, slots) for kind in CHART_KINDS}
+    charts["ziwei"] = attach_liunian(charts["ziwei"], today or _dt.date.today())
+    return charts
 
 
 def _description(req: ReadingRequest, charts: dict, today: _dt.date) -> dict:
@@ -121,7 +129,7 @@ def reading(req: ReadingRequest, *, writer, engines,
         return
 
     yield ev.state(ev.S3, label=STEP_LABEL[req.mode])
-    charts = _charts_of(req, engines)
+    charts = _charts_of(req, engines, today)
     if req.mode == "tarot":
         charts = {"tarot": engines.draw(req.question or FOCUS_LABEL.get(req.focus, ""),
                                         req.spread)}

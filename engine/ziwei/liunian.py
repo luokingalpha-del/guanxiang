@@ -77,6 +77,17 @@ def _daxian_of(chart: dict, nominal_age: int) -> dict | None:
     return None
 
 
+def attach_liunian(chart: dict, target_date: date | None = None) -> dict:
+    """幂等地把流年盘挂到本命盘上（已有 `liunian` 就原样返回）。
+
+    为什么要有这个函数：融合层（`ChartBundle.prepare`）与「三盘合参」的解读路径
+    都要补流年。两处各写一遍，迟早分叉成"报告里有流年、解读里没有"。
+    """
+    if not chart or chart.get("liunian"):
+        return chart
+    return {**chart, "liunian": build_ziwei_liunian(chart, target_date)}
+
+
 def build_ziwei_liunian(chart: dict, target_date: date | None = None) -> dict:
     """在既有本命盘上计算某一公历日期所在的流年盘。"""
     if not chart or "palaces" not in chart or not chart.get("calendar"):

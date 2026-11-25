@@ -512,6 +512,13 @@ export default function ReadingView({
              className="mt-5 inline-block border-b-2 border-[#8f241c] pb-1 font-serif text-[1.05rem] tracking-[0.16em] text-[#8f241c] hover:text-[#8f241c]/80">
             看四段报告 →
           </a>
+          {/* 只给"复制链接"，不叫"分享"：服务还只是在你自己机器上跑，
+              发给别人是打不开的。说清楚，比给个假按钮诚实。 */}
+          <button onClick={() => put(`${window.location.origin}/session/${sessionId}/report`, "link")}
+                  className="ml-6 text-[11px] tracking-[0.18em] text-ink/35 hover:text-[#8f241c]">
+            {copied === "link" ? "已复制"
+              : copied === "failed" ? "复制失败，请手动选中" : "复制链接"}
+          </button>
         </div>
       )}
 

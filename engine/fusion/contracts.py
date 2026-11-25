@@ -84,12 +84,9 @@ class ChartBundle:
     def prepare(self) -> "ChartBundle":
         """给紫微盘补上流年（幂等）。融合层的「当前节奏」议题依赖它。"""
         if self.ziwei and not self.ziwei.get("liunian"):
-            from engine.ziwei.liunian import build_ziwei_liunian
+            from engine.ziwei.liunian import attach_liunian
 
-            self.ziwei = {
-                **self.ziwei,
-                "liunian": build_ziwei_liunian(self.ziwei, self.target_date),
-            }
+            self.ziwei = attach_liunian(self.ziwei, self.target_date)
         return self
 
     def present(self) -> list[str]:
