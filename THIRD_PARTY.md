@@ -76,6 +76,32 @@
 | `circle-hotaru/tarot-master` | **无许可证文件** | 22 张大牌、`Math.random()` 无 seed、牌义全靠模型记忆，与本项目"计算与解读分离"相反；只借"洗牌中"两拍等待文案这一个交互细节 |
 | `tarot-web` / `Tarocard` / `tarot-divination-app` | 未核实 | 小型 Web UI，与本项目架构无交集；本次因 GitHub API 限流未取源码，不做结论性评价 |
 
+## 明令禁止引用（无许可证，2026-11-25 逐一核实）
+
+下面这批是外部术数项目里**没有 LICENSE 文件**的（默认保留所有权利）。
+它们常被中文清单/教程推荐，代码看起来也"能抄"，**但抄一行就是侵权**。
+列在这里的唯一目的：防止将来有人（包括接手的模型）从这些仓库顺手搬走
+干支表、神煞规则、牌义或提示词。
+
+| 项目 | 星数 | 核实方式 |
+|---|---|---|
+| `china-testing/bazi` | ★1,614 | 常见清单的"八字排盘底层库"首选，**但无证**，不可嵌入 |
+| `FANzR-arch/Numerologist_skills` | ★2,212 | 仅可借鉴方法论措辞，不得复制代码（见上一节） |
+| `weizeW/mingli-skills` | ★104 | 无证 |
+| `eamanc-lab/fortune-telling-skills` | ★28 | 无证 |
+| `dglijin-oss/chinese-metaphysics-skills` | ★13 | 无证 |
+| `0xfnzero/YiSphere` | ★17 | 无证 |
+| `baifengxi/TarotOracle` | ★2 | 无证（Three.js 抽牌动画也不可用） |
+| `OlegChe77/star-passport` | ★2 | 无证 |
+| `jlankellii/star-mcp` | ★3 | 无证 |
+
+可商用但**本项目不引入**的（许可证允许，只是不需要）：`hhszzzz/taibu`（根 AGPL-3.0-only，
+`packages/core` 与 `packages/mcp*` 为 MIT）、`ChiShengChen/bazaar-of-fates`（MIT）、
+`ChesterRa/mingpan`（Apache-2.0）、`jinchenma94/bazi-skill`（MIT）、
+`katelouie/arcanite`（MIT）、`Ivapol2005/tarotAI`（Apache-2.0）。
+复核命令：`python _tools/survey_licences.py`（逐个取 LICENSE 原文，不看 GitHub 的 SPDX 判断）。
+完整审查见 `docs/19-参考项目审查意见.md`。
+
 ## 随仓库分发的数据
 
 | 数据 | 来源 | 许可证 | 落盘位置 | 说明 |
