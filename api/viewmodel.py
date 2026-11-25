@@ -77,6 +77,14 @@ def _liunian_view(chart: dict) -> dict | None:
              "branch": (sihua.get(kind) or {}).get("branch") or ""}
             for kind in ("禄", "权", "科", "忌")
         ],
+        # 流曜：11 颗，只随流年干支变。dict 的插入顺序就是引擎给的固定顺序，
+        # 这里转成列表只是为了让前端直接 map，不必自己再排一次。
+        "flow_stars": [
+            {"name": name,
+             "branch": (pos or {}).get("branch", ""),
+             "palace": (pos or {}).get("natal_palace_name", "")}
+            for name, pos in (liu.get("flow_stars") or {}).items()
+        ],
         "warnings": list(liu.get("warnings") or []),
         # 口径说明跟着数据一起走：流年按农历正月初一换年，与八字立春不同。
         "note": "流年以今天为目标日，按农历正月初一换年；八字的流年按立春，年初两者可能不同。",

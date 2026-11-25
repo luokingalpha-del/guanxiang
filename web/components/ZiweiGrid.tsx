@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import KnowledgeList from "@/components/KnowledgeList";
 import type { ZiweiView } from "@/lib/charttypes";
@@ -185,6 +185,26 @@ function Liunian({ liunian }: { liunian: NonNullable<ZiweiView["liunian"]> }) {
         ))}
       </div>
 
+      {/* 流曜：11 颗，只随流年干支变。单列一行，与四化分开——
+          四化是"哪几颗星起了作用"，流曜是"哪些小星今年挪到了哪"，
+          两者的读法完全不同，混在一排会被当成同一类证据。 */}
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        <span className="text-[10px] text-ink/45">流曜</span>
+        {liunian.flow_stars.map((item) => (
+          <span
+            key={item.name}
+            className="inline-flex items-center gap-1 rounded-sm border border-ink/10 px-1.5 py-0.5 text-[10px] text-ink/70"
+            title={`${item.name} 落在${item.branch}（本命${item.palace}）`}
+          >
+            {item.name}
+            <span className="text-ink/45">
+              {item.branch}
+              {item.palace ? `·${item.palace}` : ""}
+            </span>
+          </span>
+        ))}
+      </div>
+
       {liunian.warnings.length > 0 && (
         <ul className="mt-2 space-y-0.5 text-[10px] leading-relaxed text-rouge">
           {liunian.warnings.map((text) => (
@@ -194,7 +214,7 @@ function Liunian({ liunian }: { liunian: NonNullable<ZiweiView["liunian"]> }) {
       )}
 
       <p className="mt-2 text-[10px] leading-relaxed text-ink/40">
-        {liunian.note} 流曜（流昌、流曲、流魁、流钺等）本盘不排，流月及以下不展开。
+        {liunian.note} 流曜只随流年干支变，与生年、性别、时辰无关；大限运曜与流月及以下不排。
       </p>
     </section>
   );

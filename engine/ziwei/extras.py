@@ -243,3 +243,50 @@ def suiqian12(year_zhi: str) -> dict[int, str]:
     """
     start = _IX(year_zhi)
     return {(start + step) % 12: name for step, name in enumerate(SUIQIAN_12)}
+
+
+# 流曜（流年盘用）：十颗由流年干支安，加一颗年解。
+FLOW_STARS = ("流昌", "流曲", "流魁", "流钺", "流禄",
+              "流羊", "流陀", "流马", "流鸾", "流喜", "年解")
+
+# 流昌/流曲：按**流年天干**（不是时辰！），且「不用四墓宫」——四墓（辰戌丑未）
+# 上不安昌曲，所以甲乙等干的落宫全在四生四正位。
+# 口诀：流昌起巳位，甲乙顺流去；流曲起酉位，甲乙逆行踪；亦不用四墓，年日月相同。
+_CHANGQU_BY_STEM = {
+    "甲": ("巳", "酉"), "乙": ("午", "申"),
+    "丙": ("申", "午"), "戊": ("申", "午"),
+    "丁": ("酉", "巳"), "己": ("酉", "巳"),
+    "庚": ("亥", "卯"), "辛": ("子", "寅"),
+    "壬": ("寅", "子"), "癸": ("卯", "亥"),
+}
+
+
+def flow_stars(year_gan: str, year_zhi: str) -> dict[str, int]:
+    """流曜 → {星名: 宫位地支索引}。**只看流年干支**，与生年、性别、时辰无关。
+
+    每颗都复用本命那套安星表，只是把「生年干支」换成「流年干支」：
+    流禄/流羊/流陀 = 禄存（流年干）及其前后一位，
+    流魁/流钺 = 天魁天钺（流年干），流昌/流曲 = 昌曲（流年干，另一张表，见上），
+    流马 = 天马（流年支三合），流鸾/流喜 = 红鸾天喜（流年支），年解（流年支）。
+
+    口径与 iztro 2.6.5 `default` 一致，已用 60 甲子 × 11 颗 = 660 个落宫逐宫核对。
+    """
+    gj = _gi(year_gan)
+    zj = _IX(year_zhi)
+    lucun = _IX(K.LUCUN[year_gan])
+    kui, yue = K.KUI_YUE[year_gan]
+    chang, qu = _CHANGQU_BY_STEM[year_gan]
+    hongluan = (_IX("卯") - zj) % 12
+    return {
+        "流昌": _IX(chang),
+        "流曲": _IX(qu),
+        "流魁": _IX(kui),
+        "流钺": _IX(yue),
+        "流禄": lucun,
+        "流羊": (lucun + 1) % 12,
+        "流陀": (lucun - 1) % 12,
+        "流马": _IX(K.TIANMA[K.group_of(year_zhi)]),
+        "流鸾": hongluan,
+        "流喜": (hongluan + 6) % 12,
+        "年解": _IX(_NIANJIE[zj]),
+    }

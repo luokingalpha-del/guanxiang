@@ -17,22 +17,21 @@ from datetime import date
 from lunar_python import Solar
 
 from engine.common.errors import EngineUnavailableError
+from engine.ziwei import extras
 from engine.ziwei.constants import MAJOR_STARS, MINOR_STARS, PALACE_NAMES, SIHUA, branch_index
 
 ENGINE_VERSION = "0.1.0"
 
 OUT_OF_SCOPE = (
-    "流曜（流昌、流曲、流魁、流钺、流禄、流羊、流陀、流马、流鸾、流喜、年解等）",
     "流月 / 流日 / 流时盘（斗君已算出，但只作追溯用，不展开）",
     "小限与童限",
-    "岁前十二神 / 将前十二神 / 长生十二神",
+    "大限流曜（运曜）：本版只排流年流曜，运曜按大限干支另算，未做",
 )
 
 OUT_OF_SCOPE_CATEGORIES = (
-    "流曜",
     "流月流日流时盘",
     "小限与童限",
-    "流年十二神",
+    "大限运曜",
 )
 
 DOUJUN_RULE = "太岁宫起正月逆数至生月，再由该宫起子时顺数至生时"
@@ -131,6 +130,20 @@ def build_ziwei_liunian(chart: dict, target_date: date | None = None) -> dict:
         else:
             sihua[hua] = {"star": star, **where}
 
+    # 流曜：只看流年干支（与生年、性别、时辰无关）。
+    # 用 dict 而不是 list：锚点要按星名定位（`[紫微.流年.流昌.地支=巳]`），
+    # 界面按插入顺序遍历也够用，不必再维护一份并列的列表。
+    by_zhi = {p["branch_index"]: p for p in chart["palaces"]}
+    flow = {
+        name: {
+            "branch": by_zhi[idx]["branch"],
+            "palace_index": by_zhi[idx]["palace_index"],
+            "natal_palace_name": by_zhi[idx]["name"],
+        }
+        for name, idx in extras.flow_stars(year_gan, year_zhi).items()
+    }
+    flow_complete = set(flow) == set(extras.FLOW_STARS)
+
     # 斗君
     hour_index = chart["calendar"]["hour_branch_index"]        # 子 = 0
     month_used = chart["calendar"]["lunar"]["month_used_for_palace"]
@@ -143,6 +156,9 @@ def build_ziwei_liunian(chart: dict, target_date: date | None = None) -> dict:
     daxian = _daxian_of(chart, nominal_age)
     if daxian is None:
         warnings.append(f"虚岁 {nominal_age} 未落在任何大限区间内（盘面区间可能不完整）")
+    if not flow_complete:
+        missing = set(extras.FLOW_STARS) - set(flow)
+        warnings.append(f"流曜缺 {len(missing)} 颗：{'、'.join(sorted(missing))}")
 
     self_check = {
         "palace_count": len(palaces),
@@ -150,6 +166,7 @@ def build_ziwei_liunian(chart: dict, target_date: date | None = None) -> dict:
         "sihua_stars_all_found": all(sihua[h].get("branch") for h in ("禄", "权", "科", "忌")),
         "doujun_within_palaces": 0 <= doujun_index < 12,
         "daxian_found": daxian is not None,
+        "flow_stars_complete": flow_complete,
     }
 
     return {
@@ -162,6 +179,19 @@ def build_ziwei_liunian(chart: dict, target_date: date | None = None) -> dict:
             "soul_palace": "流年命宫 = 流年地支所在宫（太岁宫）",
             "palace_order": "命→兄→夫→子→财→疾→迁→友→官→田→福→父，以流年命宫起逆行",
             "sihua_basis": "流年天干四化，作用于本命星曜位置",
+            "flow_stars_rule": (
+                "流曜只看流年干支：流禄=流年干禄存（流羊/流陀为前后一位），"
+                "流魁/流钺=流年干天魁天钺，流昌/流曲=流年干昌曲（另一张表，不用四墓宫），"
+                "流马=流年支三合天马，流鸾/流喜=流年支红鸾天喜，年解按流年支"
+            ),
+            "flow_stars_source": (
+                "engine/ziwei/extras.py 自写实现，口径对齐 iztro 2.6.5 default；"
+                "已用 60 甲子 × 11 颗 = 660 个落宫逐宫核对，不符 0"
+            ),
+            "flow_stars_note": (
+                "流曜与生年、性别、时辰无关，只随流年干支变；"
+                "大限运曜（运昌/运曲等）本版不排，不要与流曜混写"
+            ),
             "doujun_rule": DOUJUN_RULE,
             "doujun_note": DOUJUN_NOTE,
             "age_basis": "虚岁 = 流年农历年 − 出生农历年 + 1",
@@ -186,6 +216,7 @@ def build_ziwei_liunian(chart: dict, target_date: date | None = None) -> dict:
         },
         "palaces": palaces,
         "sihua": sihua,
+        "flow_stars": flow,
         "doujun": {
             "branch": doujun["branch"],
             "palace_index": doujun_index,

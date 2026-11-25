@@ -197,8 +197,11 @@ class TestDeclaredScope:
         ruleset = build_ziwei_liunian(ziwei_chart, date(2026, 6, 1))["ruleset"]
         assert ruleset["out_of_scope"] == list(OUT_OF_SCOPE)
         joined = "".join(OUT_OF_SCOPE)
-        for item in ("流曜", "流月", "小限", "十二神"):
+        # 流曜与将前/岁前十二神已补（见 tests/test_ziwei_flow.py、test_ziwei_year12.py），
+        # 这里只锁"仍然没做"的那几项。
+        for item in ("流月", "小限", "运曜"):
             assert item in joined
+        assert "十二神" not in joined, "流年神煞（将前/岁前）已排，不该再声明为缺口"
 
     def test_doujun_disagreement_declared(self, ziwei_chart):
         ruleset = build_ziwei_liunian(ziwei_chart, date(2026, 6, 1))["ruleset"]

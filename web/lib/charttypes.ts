@@ -51,6 +51,8 @@ export interface ZiweiLiunian {
   daxian: { range: number[]; label: string };
   soul: { branch: string; natal_palace: string; major: string[] };
   sihua: { kind: string; star: string; palace: string; branch: string }[];
+  /** 流曜 11 颗：只随流年干支变，与生年、性别、时辰无关 */
+  flow_stars: { name: string; branch: string; palace: string }[];
   warnings: string[];
   note: string;
 }

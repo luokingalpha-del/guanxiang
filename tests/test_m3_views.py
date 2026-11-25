@@ -72,6 +72,14 @@ class TestZiweiGrid:
         assert len({c["jiangqian"] for c in view["cells"]}) == 12
         assert len({c["suiqian"] for c in view["cells"]}) == 12
 
+    def test_flow_stars_reach_the_view(self, charts):
+        """流曜只随流年干支变，界面要能逐颗查到落宫与本命宫名。"""
+        view = ziwei_view(attach_liunian(charts["ziwei"], date(2026, 6, 1)))
+        flow = view["liunian"]["flow_stars"]
+        assert len(flow) == 11
+        assert {item["name"] for item in flow} >= {"流昌", "流曲", "流禄", "流羊", "流陀", "年解"}
+        assert all(item["branch"] and item["palace"] for item in flow)
+
     def test_liunian_is_none_until_the_chart_has_it(self, charts):
         """视图层不自己算流年：盘上没有就是 None，界面据此不画这一块。"""
         assert ziwei_view(charts["ziwei"])["liunian"] is None

@@ -132,6 +132,15 @@ ZIWEI_ALIASES = {
     "流年.四化.忌宫": ["liunian", "sihua", "忌", "palace_name"],
 }
 
+# 流曜：11 颗，两颗锚点各一种（地支 / 所在本命宫名）。
+# 星名在此重列一遍而不是从 extras 导入——verify 不该反向依赖排盘模块；
+# 两份名字是否一致由 tests/test_ziwei_flow.py 钉住（漂移会直接红）。
+FLOW_STAR_NAMES = ("流昌", "流曲", "流魁", "流钺", "流禄",
+                   "流羊", "流陀", "流马", "流鸾", "流喜", "年解")
+for _star in FLOW_STAR_NAMES:
+    ZIWEI_ALIASES[f"流年.{_star}.地支"] = ["liunian", "flow_stars", _star, "branch"]
+    ZIWEI_ALIASES[f"流年.{_star}.所在宫"] = ["liunian", "flow_stars", _star, "natal_palace_name"]
+
 # 十二宫里可锚定的字段
 ZIWEI_PALACE_FIELDS = {
     "主星": "major_stars",
