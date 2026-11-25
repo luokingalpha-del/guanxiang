@@ -139,10 +139,12 @@ ZIWEI_PALACE_FIELDS = {
     "宫干": "heavenly_stem",
     "地支": "branch",
     "大限": "decadal",
-    # 38 杂曜（engine/ziwei/extras.py）与每宫一颗的长生/博士十二神
+    # 38 杂曜（engine/ziwei/extras.py）与每宫一颗的长生/博士/将前/岁前十二神
     "杂曜": "adjective_stars",
     "长生": "changsheng",
     "博士": "boshi",
+    "将前": "jiangqian",
+    "岁前": "suiqian",
     # 三方四正（engine/ziwei/engine.py:_attach_surrounded 算出来的，不是模型推的）
     "三方": "surrounded",
     "四正": "surrounded",
@@ -151,9 +153,11 @@ ZIWEI_PALACE_FIELDS = {
 
 # 紫微杂曜：v2 起全部复现（38 颗，见 engine/ziwei/extras.py），报告里可以用，
 # 位置由锚点 `[紫微.宫.<宫名>.杂曜=<星名>]` 逐格核对。
-# 这里只剩"本盘确实没排"的那几颗——中州派独有的杂曜与将前/岁前十二神，
-# 出现即视为编造。
-ZA_YAO_NOT_IN_SCOPE = ("龙德", "截空", "劫杀", "将星", "攀鞍", "岁驿", "息神", "指背")
+#
+# v3 起将前/岁前十二神也复现了，所以这份"出现即编造"的名单只剩中州派独有的两颗：
+# 截空、劫杀。**注意别按字面把 龙德/大耗/将星/攀鞍/岁驿/息神/指背 加回来**——
+# 那几颗现在是真实字段（龙德与大耗属岁前十二神，其余属将前十二神）。
+ZA_YAO_NOT_IN_SCOPE = ("截空", "劫杀")
 
 ASTRO_ALIASES = {
     "上升.星座": ["angles", "上升", "sign"],

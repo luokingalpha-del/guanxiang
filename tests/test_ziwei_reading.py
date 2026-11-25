@@ -106,10 +106,18 @@ class TestZiweiAnchors:
 
 class TestZiweiEntities:
     def test_uncast_star_is_fabrication(self, ziwei_chart):
-        """38 杂曜 v2 起在盘上；现在"编造"的只剩本盘确实不排的那几颗。"""
-        unknown = check_entities("命宫还有龙德与劫杀同宫", ziwei_chart, "ziwei")
-        assert {u["value"] for u in unknown} == {"龙德", "劫杀"}
+        """v3 起将前/岁前十二神也排了，所以"编造"只剩中州派那两颗。
+
+        别再用「龙德」当反例——它现在是真实的岁前十二神，写出来是对的。
+        """
+        unknown = check_entities("命宫还有截空与劫杀同宫", ziwei_chart, "ziwei")
+        assert {u["value"] for u in unknown} == {"截空", "劫杀"}
         assert all(u["type"] == "za_yao" for u in unknown)
+
+    def test_year12_stars_are_no_longer_fabrication(self, ziwei_chart):
+        """龙德/大耗/将星/指背 现在是真字段；拦它们才是错的。"""
+        assert check_entities("岁前见龙德、大耗，将前见将星、指背。",
+                              ziwei_chart, "ziwei") == []
 
     def test_brightness_is_fabrication(self, ziwei_chart):
         """没有亮度数据的星（左辅）安亮度＝编造；有数据的星（紫微）不再被一刀切拦。"""
@@ -163,10 +171,10 @@ class TestZiweiPipeline:
         assert any(a.get("anchor_errors") for a in outcome.attempts), "锚点错误必须留痕"
 
     def test_uncast_star_sentence_is_dropped(self, ziwei_chart, clean_ziwei_report):
-        bad = clean_ziwei_report + "\n命宫三方见龙德，婚姻早成。"
+        bad = clean_ziwei_report + "\n命宫三方见截空，婚姻早成。"
         outcome = build_reading("ziwei", ziwei_chart, FakeProvider([bad]))
         assert outcome.degraded is False
-        assert "龙德" not in outcome.text
+        assert "截空" not in outcome.text
         assert "已被删除" in outcome.text
 
     def test_drifted_soul_branch_rewritten(self, ziwei_chart, clean_ziwei_report):
@@ -199,9 +207,9 @@ class TestZiweiRenderFallback:
 
     def test_unsupported_star_never_reaches_the_reader(self, ziwei_chart, clean_ziwei_report):
         """不变量：交付文本里不出现本盘没有的星曜（删句或降级都行，出现就不行）。"""
-        bad = clean_ziwei_report + "\n命宫有龙德。"
+        bad = clean_ziwei_report + "\n命宫有截空。"
         outcome = build_reading("ziwei", ziwei_chart, FakeProvider([bad]))
-        assert "龙德" not in outcome.text
+        assert "截空" not in outcome.text
         assert outcome.degraded is False
         assert "已被删除" in outcome.text
 
@@ -209,8 +217,8 @@ class TestZiweiRenderFallback:
 class TestZiweiChat:
     def test_chat_rejects_uncast_star(self, ziwei_chart):
         clean = "命宫主星为天机与天梁[紫微.宫.命宫.主星=天机,天梁]。"
-        session = ChatSession("ziwei", ziwei_chart, FakeProvider(["命宫还有龙德。", clean]))
+        session = ChatSession("ziwei", ziwei_chart, FakeProvider(["命宫还有截空。", clean]))
         events = list(session.ask("命宫怎么样"))
         assert events[-1].corrected is True
-        assert "龙德" not in events[-1].text
+        assert "截空" not in events[-1].text
         assert events[-1].text == clean

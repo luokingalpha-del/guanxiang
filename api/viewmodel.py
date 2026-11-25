@@ -39,6 +39,50 @@ def sanfang(branch: str) -> list[str]:
     return [BRANCH_ORDER[(start + off) % 12] for off in SANFANG_OFFSETS]
 
 
+def _liunian_view(chart: dict) -> dict | None:
+    """流年盘 → 视图。盘上没有 `liunian` 就返回 None，界面不画这一块。
+
+    为什么这一步值得做：流年命宫、流年十二宫、流年四化早就算好了，也一直在给模型看
+    （`prompt_view` 里有 `liunian`），但视图层从来没发出去——于是模型在报告里谈流年，
+    用户在盘面上找不到对应数据。这和上一批"算出来没画"是同一类缺口。
+    """
+    liu = chart.get("liunian") or {}
+    if not liu.get("target"):
+        return None
+    target = liu["target"]
+    age = liu.get("age") or {}
+    tai_sui = liu.get("tai_sui") or {}
+    sihua = liu.get("sihua") or {}
+
+    daxian = age.get("daxian") or {}
+    range_ = daxian.get("range") or []
+    daxian_label = ""
+    if range_:
+        daxian_label = f"{daxian.get('heavenly_stem', '')}{daxian.get('branch', '')}·{daxian.get('palace_name', '')}"
+
+    return {
+        "year_ganzhi": target.get("year_ganzhi", ""),
+        "solar": target.get("solar", ""),
+        "lunar": target.get("lunar", ""),
+        "nominal_age": age.get("nominal"),
+        "daxian": {"range": list(range_), "label": daxian_label},
+        "soul": {
+            "branch": tai_sui.get("branch", ""),
+            "natal_palace": tai_sui.get("natal_palace_name", ""),
+            "major": list(tai_sui.get("major_stars") or []),
+        },
+        "sihua": [
+            {"kind": kind, "star": (sihua.get(kind) or {}).get("star", ""),
+             "palace": (sihua.get(kind) or {}).get("palace_name") or "",
+             "branch": (sihua.get(kind) or {}).get("branch") or ""}
+            for kind in ("禄", "权", "科", "忌")
+        ],
+        "warnings": list(liu.get("warnings") or []),
+        # 口径说明跟着数据一起走：流年按农历正月初一换年，与八字立春不同。
+        "note": "流年以今天为目标日，按农历正月初一换年；八字的流年按立春，年初两者可能不同。",
+    }
+
+
 def ziwei_view(chart: dict) -> dict:
     core = chart.get("core") or {}
     sihua = chart.get("sihua") or {}
@@ -69,6 +113,9 @@ def ziwei_view(chart: dict) -> dict:
                           if isinstance(s, dict) and s.get("name")],
             "changsheng": palace.get("changsheng") or "",
             "boshi": palace.get("boshi") or "",
+            # 将前/岁前十二神：只按生年支定，每宫各一颗
+            "jiangqian": palace.get("jiangqian") or "",
+            "suiqian": palace.get("suiqian") or "",
             "decadal": (palace.get("decadal") or {}).get("range") or [],
             "is_body": bool(palace.get("is_body_palace")),
             "is_soul": palace.get("name") == "命宫",
@@ -88,6 +135,8 @@ def ziwei_view(chart: dict) -> dict:
         },
         # 命中的传统读法：不是盘面事实，界面必须显式分开（见 components/KnowledgeList）。
         "knowledge": knowledge_view(chart),
+        # 流年块：盘上补了流年才发（`/api/chart` 会给紫微盘补），否则 None。
+        "liunian": _liunian_view(chart),
     }
 
 

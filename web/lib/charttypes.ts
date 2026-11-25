@@ -33,10 +33,26 @@ export interface ZiweiCell {
   changsheng: string;
   /** 博士十二神，每宫一颗 */
   boshi: string;
+  /** 将前十二神，每宫一颗（只按生年支定，与性别时辰无关） */
+  jiangqian: string;
+  /** 岁前十二神，每宫一颗（只按生年支定；大耗一体，中州派作岁破） */
+  suiqian: string;
   decadal: number[];
   is_body: boolean;
   is_soul: boolean;
   sanfang: boolean;
+}
+
+export interface ZiweiLiunian {
+  year_ganzhi: string;
+  solar: string;
+  lunar: string;
+  nominal_age: number | null;
+  daxian: { range: number[]; label: string };
+  soul: { branch: string; natal_palace: string; major: string[] };
+  sihua: { kind: string; star: string; palace: string; branch: string }[];
+  warnings: string[];
+  note: string;
 }
 
 export interface ZiweiView {
@@ -51,6 +67,8 @@ export interface ZiweiView {
     sihua: Record<string, string>;
   };
   knowledge: ChartKnowledge[];
+  /** 流年块：盘面补了流年才有（`/api/chart` 会给紫微盘补）；没有则为 null */
+  liunian: ZiweiLiunian | null;
 }
 
 export interface AstroPlanet {

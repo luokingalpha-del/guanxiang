@@ -130,7 +130,9 @@ class TestPromptVisibility:
     def test_ruleset_declares_source_and_scope(self, chart):
         ruleset = chart["ruleset"]
         assert "iztro" in ruleset["adjective_stars_source"]
+        # 「龙德」在本盘只作为岁前十二神存在；中州派把它当杂曜的那一路仍然不排。
         assert "龙德" in ruleset["adjective_stars_scope"]
         joined = " ".join(ruleset["out_of_scope"])
         assert "长生十二神" not in joined, "长生/博士已实现，不该再挂在 out_of_scope"
+        assert "将前十二神" not in joined, "将前/岁前已实现，不该再挂在 out_of_scope"
         assert "杂曜（天刑" not in joined

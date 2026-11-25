@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -16,6 +18,7 @@ from api.viewmodel import (BRANCH_GRID, astro_view, bazi_view, sanfang,
                            view_for, ziwei_view)
 from engine.orchestrator.slots import Slots
 from engine.orchestrator.replay import RealEngines
+from engine.ziwei.liunian import attach_liunian
 
 SLOTS = Slots(birth_date="1990-05-20", hour=14, minute=30,
               time_precision="L0", gender="male", birthplace="北京")
@@ -61,6 +64,29 @@ class TestZiweiGrid:
         assert view["knowledge"]
         assert all(item["id"] and item["claim"] and item["counter"]
                    for item in view["knowledge"])
+
+    def test_year12_reaches_the_view(self, charts):
+        """将前/岁前十二神：只按生年支定，每宫各一颗，必须进视图。"""
+        view = ziwei_view(charts["ziwei"])
+        assert all(c["jiangqian"] and c["suiqian"] for c in view["cells"])
+        assert len({c["jiangqian"] for c in view["cells"]}) == 12
+        assert len({c["suiqian"] for c in view["cells"]}) == 12
+
+    def test_liunian_is_none_until_the_chart_has_it(self, charts):
+        """视图层不自己算流年：盘上没有就是 None，界面据此不画这一块。"""
+        assert ziwei_view(charts["ziwei"])["liunian"] is None
+
+        view = ziwei_view(attach_liunian(charts["ziwei"], date(2026, 6, 1)))
+        liunian = view["liunian"]
+        assert liunian["solar"] == "2026-06-01"
+        assert liunian["year_ganzhi"] and liunian["nominal_age"]
+        assert liunian["soul"]["natal_palace"]
+        # 流年四化四颗都要落到具体宫位（口径差异时会进 warnings，此时 palace 为空）
+        assert len(liunian["sihua"]) == 4
+        for item in liunian["sihua"]:
+            assert item["kind"] in ("禄", "权", "科", "忌") and item["star"]
+            if not item["palace"]:
+                assert liunian["warnings"]
 
     def test_sihua_is_attached_to_stars(self, charts):
         view = ziwei_view(charts["ziwei"])

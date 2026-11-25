@@ -1,8 +1,7 @@
-"use client";
+﻿"use client";
 
 import KnowledgeList from "@/components/KnowledgeList";
 import type { ZiweiView } from "@/lib/charttypes";
-
 /** 四化配色：禄红 / 权蓝 / 科绿 / 忌黑（docs/10 §11.1 与 react-iztro 的设计语言一致） */
 const MUTAGEN_STYLE: Record<string, string> = {
   禄: "bg-[#b03a2e] text-white",
@@ -21,7 +20,7 @@ export default function ZiweiGrid({ view }: { view: ZiweiView }) {
             key={`${cell.palace}-${cell.branch}`}
             style={{ gridRow: cell.row + 1, gridColumn: cell.col + 1 }}
             className={[
-              "flex min-h-[118px] flex-col gap-1 bg-white p-1.5",
+              "flex min-h-[132px] flex-col gap-1 bg-white p-1.5",
               cell.is_soul ? "bg-accent/[0.07] ring-1 ring-inset ring-accent/50" : "",
               cell.sanfang && !cell.is_soul ? "bg-jade/[0.04]" : "",
             ].join(" ")}
@@ -70,16 +69,28 @@ export default function ZiweiGrid({ view }: { view: ZiweiView }) {
               </div>
             )}
 
-            {/* 长生十二神 / 博士十二神：每宫各一颗，传统排盘里就写在角落。
-                用发丝线隔开，避免与杂曜混成一团。 */}
-            <div className="mt-auto flex items-center justify-between gap-1 border-t border-ink/[0.07] pt-1 text-[9px] text-ink/35">
-              <span>{cell.palace}</span>
-              <span className="tracking-[0.02em]">
-                {cell.changsheng}
-                {cell.changsheng && cell.boshi ? "·" : ""}
-                {cell.boshi}
-              </span>
-              {cell.is_body && <span className="text-jade">身</span>}
+            {/* 四颗十二神：长生、博士、将前、岁前，每宫各一颗。
+                传统排盘把这一排写在角落，本盘用发丝线隔开，避免与杂曜混成一团。
+
+                **每颗都带标签，不能只按顺序拼一串。**
+                这几组同名很多：博士十二神与岁前十二神都有「小耗」「大耗」「病符」，
+                所以「临官·小耗·劫煞·小耗」这种无标签串会被读成本盘画重了。
+                拆成两行、各带二字标签，多花一行高度，换掉一个必然被误读的写法。 */}
+            <div className="mt-auto space-y-0.5 border-t border-ink/[0.07] pt-1 text-[9px] leading-[1.3] text-ink/45">
+              <div className="flex items-center justify-between gap-1">
+                <span>
+                  <span className="text-ink/30">长生</span> {cell.changsheng || "—"}
+                  <span className="mx-1 text-ink/20">·</span>
+                  <span className="text-ink/30">博士</span> {cell.boshi || "—"}
+                </span>
+                <span className="shrink-0 text-ink/60">{cell.palace}</span>
+              </div>
+              <div>
+                <span className="text-ink/30">将前</span> {cell.jiangqian || "—"}
+                <span className="mx-1 text-ink/20">·</span>
+                <span className="text-ink/30">岁前</span> {cell.suiqian || "—"}
+                {cell.is_body && <span className="ml-1 text-jade">身</span>}
+              </div>
             </div>
           </div>
         ))}
@@ -115,12 +126,77 @@ export default function ZiweiGrid({ view }: { view: ZiweiView }) {
       </div>
 
       <p className="mt-2 text-[10px] leading-relaxed text-ink/40">
-        格内：主星加粗、辅星居次、杂曜（年/月/日/时四系）更淡；最后一行右为长生十二神·博士十二神。
-        杂曜不参与四化，所以不带禄权科忌标记。
+        格内：主星加粗、辅星居次、杂曜（年/月/日/时四系）更淡；最后两行为
+        <span className="text-ink/60"> 长生 / 博士 / 将前 / 岁前 </span>
+        四颗十二神（每宫各一颗，都带标签——博士与岁前同名的「小耗·大耗·病符」不加标签会看起来像画重了）。
+        杂曜不参与四化，所以不带禄权科忌标记。将前/岁前只按生年支定，与性别、时辰无关——不是今年的流年神煞。
       </p>
+
+      {view.liunian && <Liunian liunian={view.liunian} />}
 
       <KnowledgeList items={view.knowledge} />
     </div>
+  );
+}
+
+/** 流年块：模型在报告里会谈流年，盘面上就必须查得到这些数。
+ *  放在本命十二宫之下、传统读法之上——它是"另一张盘"，不是本命的注解。 */
+function Liunian({ liunian }: { liunian: NonNullable<ZiweiView["liunian"]> }) {
+  const { daxian } = liunian;
+  return (
+    <section className="mt-4 rounded-md border border-ink/12 bg-white p-3">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span className="label mb-0">流年</span>
+        <span className="text-[13px] font-semibold tracking-wide text-ink">
+          {liunian.year_ganzhi} 年
+        </span>
+        <span className="text-[11px] text-ink/55">
+          {liunian.solar} · {liunian.lunar} · 虚岁 {liunian.nominal_age ?? "—"}
+        </span>
+        <span className="text-[11px] text-ink/45">
+          大限 {daxian.range.length ? `${daxian.range[0]}–${daxian.range[1]}（${daxian.label}）` : "未起运"}
+        </span>
+      </div>
+
+      <dl className="mt-2 grid gap-x-4 gap-y-1 text-[11px] sm:grid-cols-2">
+        <div className="flex justify-between gap-2">
+          <dt className="text-ink/45">流年命宫</dt>
+          <dd className="text-ink/80">
+            {liunian.soul.branch}（本命{liunian.soul.natal_palace}）
+            {liunian.soul.major.length ? ` · ${liunian.soul.major.join("、")}` : " · 无主星"}
+          </dd>
+        </div>
+      </dl>
+
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        <span className="text-[10px] text-ink/45">流年四化</span>
+        {liunian.sihua.map((item) => (
+          <span
+            key={item.kind}
+            className="inline-flex items-center gap-1 rounded-sm border border-ink/10 px-1.5 py-0.5 text-[10px] text-ink/70"
+            title={`流年${item.kind}：${item.star}${item.palace ? ` 在${item.palace}（${item.branch}）` : "（本盘星曜表里没有这颗）"}`}
+          >
+            <span className={`rounded-sm px-1 text-[9px] ${MUTAGEN_STYLE[item.kind] ?? "bg-ink/10"}`}>
+              {item.kind}
+            </span>
+            {item.star}
+            <span className="text-ink/45">{item.palace ? `${item.palace}` : "未落宫"}</span>
+          </span>
+        ))}
+      </div>
+
+      {liunian.warnings.length > 0 && (
+        <ul className="mt-2 space-y-0.5 text-[10px] leading-relaxed text-rouge">
+          {liunian.warnings.map((text) => (
+            <li key={text}>· {text}</li>
+          ))}
+        </ul>
+      )}
+
+      <p className="mt-2 text-[10px] leading-relaxed text-ink/40">
+        {liunian.note} 流曜（流昌、流曲、流魁、流钺等）本盘不排，流月及以下不展开。
+      </p>
+    </section>
   );
 }
 

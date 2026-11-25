@@ -30,17 +30,17 @@ OUT_OF_SCOPE = (
     "中州派独有的杂曜 龙德/截空/劫杀/大耗（本盘走 iztro default 口径，只排通行派 38 杂曜）",
     "辅星中 左辅/右弼/天魁/天钺/禄存/天马/地空/地劫 的亮度（iztro 2.6.5 无此数据）",
     "擎羊在寅巳申亥、陀罗在卯午酉子 的亮度（原始数据该宫无值）",
-    "将前十二神 / 岁前十二神（属流年盘，本盘只到本命与大限）",
-    "流年/流月/流日/流时盘",
-    "小限、童限、斗君",
+    "流曜（流昌/流曲/流魁/流钺/流禄/流羊/流陀/流马/流鸾/流喜/年解）——流年盘只到宫位与四化",
+    "流月/流日/流时盘（斗君已算出，但只作流月起点，不展开）",
+    "小限、童限",
 )
 
 # 给终端用户看的类目版（降级输出用）：不逐个罗列星名，避免把"未复现"读成"盘里有"
 OUT_OF_SCOPE_CATEGORIES = (
     "部分辅星亮度",
-    "中州派杂曜与将前/岁前十二神",
-    "流年/流月/流日/流时盘",
-    "小限、童限、斗君",
+    "中州派杂曜",
+    "流曜与流月流日流时盘",
+    "小限、童限",
 )
 
 
@@ -230,6 +230,10 @@ def build_ziwei_chart(payload: dict) -> dict:
     is_male = birth.gender == "male"
     changsheng = extras.changsheng12(ju=ju, year_yang=yang_year, is_male=is_male)
     boshi = extras.boshi12(lu_idx=minors["禄存"], year_yang=yang_year, is_male=is_male)
+    # 将前/岁前十二神：只按年支安，与性别时辰无关。
+    # 口径走 iztro default（大耗而非中州派的岁破），已用 24 例 × 12 宫逐宫对账。
+    jiangqian = extras.jiangqian12(year_zhi)
+    suiqian = extras.suiqian12(year_zhi)
 
     lu, quan, ke, ji = K.SIHUA[year_gan]
     sihua = {"禄": lu, "权": quan, "科": ke, "忌": ji}
@@ -276,6 +280,9 @@ def build_ziwei_chart(payload: dict) -> dict:
             ],
             "changsheng": changsheng.get(idx),
             "boshi": boshi.get(idx),
+            # 将前（将星起）/ 岁前（岁建起）十二神：每宫各一颗，与性别无关
+            "jiangqian": jiangqian.get(idx),
+            "suiqian": suiqian.get(idx),
             "decadal": None,
         })
 
@@ -341,11 +348,22 @@ def build_ziwei_chart(payload: dict) -> dict:
             "已用 BaziQA（MIT）的 116 例真实盘逐宫核对 1392/1392"
         ),
         "adjective_stars_scope": (
-            "38 杂曜（年系/月系/日系/时系）+ 每宫一颗长生十二神与博士十二神；"
-            "中州派独有的龙德/截空/劫杀/大耗 本盘不排"
+            "38 杂曜（年系/月系/日系/时系）+ 每宫一颗长生十二神、博士十二神、"
+            "将前十二神、岁前十二神；中州派独有的龙德/截空/劫杀/大耗 本盘不排"
         ),
         "changsheng_12_rule": "五行局定长生起点（水二/土五在申、木三在亥、金四在巳、火六在寅），阳男阴女顺行",
         "boshi_12_rule": "禄存起博士，阳男阴女顺行",
+        "jiangqian_12_rule": (
+            "年支三合局旺支起将星（寅午戌在午、申子辰在子、巳酉丑在酉、亥卯未在卯），顺行；"
+            "只按年支安，与性别时辰无关"
+        ),
+        "suiqian_12_rule": (
+            "年支起岁建，顺行；大耗一体（中州派作岁破，本盘走 iztro default 口径）"
+        ),
+        "year12_source": (
+            "engine/ziwei/extras.py 自写实现，口径对齐 iztro 2.6.5 default；"
+            "已用 24 例（覆盖 12 个年支）× 12 宫 = 288 宫逐宫核对，不符 0"
+        ),
         "mutagen_scope": "仅生年四化；杂曜不参与四化",
         "knowledge_source": (
             "engine/knowledge/rules_ziwei.py：条件由代码对盘求值，模型只接线；"

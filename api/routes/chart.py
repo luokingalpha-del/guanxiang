@@ -13,6 +13,7 @@ from api.schemas import ChartOut, ChartRequest
 from api.viewmodel import view_for
 from engine.orchestrator.slots import Slots
 from engine.orchestrator.summary import SUMMARY
+from engine.ziwei.liunian import attach_liunian
 
 router = APIRouter(tags=["chart"])
 
@@ -32,6 +33,11 @@ def build_charts(req: ChartRequest) -> list[ChartOut]:
         # 契约形状（code/field/retryable/message/hint）。早先这里自己拼 detail 字符串，
         # 于是 /api/chart 与 /api/reading 对同一件事有两种说法。
         chart = get_engines().build(kind, slots)
+        if kind == "ziwei":
+            # 紫微盘附今天的流年（幂等）。理由：流年命宫/十二宫/四化早就在算、也一直在给
+            # 模型看（prompt_view 有 liunian），但视图层从没发出去，导致"报告谈流年、
+            # 盘面查不到"。融合层（engine/fusion/contracts.py）也是在这里补的，同一份逻辑。
+            chart = attach_liunian(chart)
         out.append(ChartOut(kind=kind, summary=SUMMARY[kind](chart), chart=chart,
                             view=view_for(kind, chart)))
     return out

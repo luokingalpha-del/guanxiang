@@ -94,6 +94,21 @@ class TestChartEndpoint:
         assert "庚午" in payload[0]["chart"]["pillars"]["year"]["ganzhi"]
         assert payload[2]["chart"]["angles"]["上升"]["sign"] == "天秤"
 
+    def test_ziwei_view_carries_the_liunian_block(self, client):
+        """流年早就在算、也一直在给模型看；视图层曾长期不发，导致"报告谈流年、盘面查不到"。"""
+        resp = client.post("/api/chart", json={
+            "slots": {"birth_date": "1990-05-20", "hour": 14, "minute": 30,
+                      "time_precision": "L0", "gender": "male", "birthplace": "北京"},
+            "kinds": ["ziwei"]})
+        assert resp.status_code == 200
+        liunian = resp.json()[0]["view"]["liunian"]
+        assert liunian is not None
+        assert len(liunian["year_ganzhi"]) == 2
+        assert liunian["soul"]["branch"] and liunian["soul"]["natal_palace"]
+        assert [h["kind"] for h in liunian["sihua"]] == ["禄", "权", "科", "忌"]
+        assert all(h["star"] for h in liunian["sihua"])
+        assert "农历正月初一" in liunian["note"]
+
     def test_missing_birth_info_is_422(self, client):
         resp = client.post("/api/chart", json={"slots": {"birth_date": None}})
         assert resp.status_code == 422
