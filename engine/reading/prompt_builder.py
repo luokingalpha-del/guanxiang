@@ -162,6 +162,26 @@ def load_system_prompt(name: str) -> str:
     return load_prompt(name) + "\n" + ANCHOR_WRITING_RULES + "\n" + anchor_alias_lines()
 
 
+def _surrounded_view(palace: dict) -> dict | None:
+    """把引擎算好的三方四正压成模型要读的形状。
+
+    为什么不直接把 chart 里那份 dict 塞进提示词：它带 5 个英文键，
+    12 宫重复一遍要多吃 2352 字符（占紫微视图 33%）。这里换成
+    中文键、只留三个值，省一半，同时键名与锚点别名一致——
+    模型不必在 `trine_branches` 和 `三方` 之间做一次翻译。
+    """
+    raw = palace.get("surrounded")
+    if not isinstance(raw, dict):
+        return None
+    opposite = raw.get("opposite_name") or ""
+    branch = raw.get("opposite_branch") or ""
+    return {
+        "三方": raw.get("trine_branches", ""),
+        "四正": raw.get("four_branches", ""),
+        "对宫": f"{opposite}（{branch}）" if opposite else branch,
+    }
+
+
 def prompt_view(kind: str, chart: dict) -> dict:
     """从排盘结果里裁出给模型看的视图。
 
@@ -225,6 +245,10 @@ def prompt_view(kind: str, chart: dict) -> dict:
                     "major_stars": [s.get("name") for s in p.get("major_stars", [])],
                     "minor_stars": [s.get("name") for s in p.get("minor_stars", [])],
                     "decadal": (p.get("decadal") or {}).get("range"),
+                    # 三方四正由引擎算好（engine/ziwei/engine.py:_attach_surrounded）。
+                    # 以前模型只能自己数 ±4/±6，算错了没人能发现——这里给它事实。
+                    # 键名与锚点别名一一对应（三方/四正/对宫），省一层翻译。
+                    "surrounded": _surrounded_view(p),
                 }
                 for p in chart.get("palaces", [])
             ],

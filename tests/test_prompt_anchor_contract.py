@@ -79,12 +79,28 @@ def _anchors_for_test(charts: dict) -> list[tuple[str, str]]:
     out: list[tuple[str, str]] = []
     positions = [c["position"] for c in charts["tarot"]["draw"]["cards"]]
     analysis = charts["tarot"].get("analysis") or {}
+    palace_names = [p["name"] for p in charts["ziwei"]["palaces"]]
+    planet_names = [p["name"] for p in charts["astro"].get("planets") or []]
     for source, alias in _documented_anchors():
         if "<星A>" in alias or "<星B>" in alias:
             continue                     # 行星两两组合，由动态解析覆盖
         if "<位置名>" in alias:
             for pos in positions:
                 out.append((source, alias.replace("<位置名>", pos)))
+            continue
+        if "<宫名>" in alias:
+            # 十二宫逐个展开：只测命宫会漏掉"宫名拼错/某宫缺失"这类故障
+            for name in palace_names:
+                out.append((source, alias.replace("<宫名>", name)))
+            continue
+        if "<星名>" in alias:
+            for name in planet_names:
+                out.append((source, alias.replace("<星名>", name)))
+            continue
+        if "<1-12>" in alias:
+            # 十二宫序号逐个展开（此前只当占位符跳过，等于没测）
+            for n in range(1, 13):
+                out.append((source, alias.replace("<1-12>", str(n))))
             continue
         if "<元素>" in alias:
             for elem in analysis.get("element_count") or {}:

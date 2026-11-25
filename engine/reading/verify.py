@@ -19,6 +19,7 @@ import re
 from dataclasses import dataclass, field
 
 GANZHI_RE = re.compile(r"([甲乙丙丁戊己庚辛壬癸])([子丑寅卯辰巳午未申酉戌亥])")
+ZHI_CHARS = frozenset("子丑寅卯辰巳午未申酉戌亥")
 # 允许值里带一层方括号（模型常写成 `=['水', '木']`），否则锚点会被截断成假锚点
 ANCHOR_RE = re.compile(
     r"\[(八字|紫微|星盘|占星|塔罗|KB)\.([^\]\n]*(?:\[[^\]\n]*\][^\]\n]*)*)\]"
@@ -129,6 +130,10 @@ ZIWEI_PALACE_FIELDS = {
     "宫干": "heavenly_stem",
     "地支": "branch",
     "大限": "decadal",
+    # 三方四正（engine/ziwei/engine.py:_attach_surrounded 算出来的，不是模型推的）
+    "三方": "surrounded",
+    "四正": "surrounded",
+    "对宫": "surrounded",
 }
 
 # 紫微 v1 未复现的杂曜：报告里出现即视为编造
@@ -246,7 +251,7 @@ def _resolve_alias(body: str, chart: dict, kind: str):
         kind = "占星"
         table = ASTRO_ALIASES
     else:
-        return MISSING, None
+        return None, MISSING
 
     if body in table:
         return table[body], resolve_path(chart, table[body])
@@ -268,8 +273,21 @@ def _resolve_alias(body: str, chart: dict, kind: str):
                     value = [s.get("name") for s in value]
                 elif field == "大限":
                     value = (value or {}).get("range") if isinstance(value, dict) else value
+                elif field == "三方":
+                    # 返列表而非拼串：三合顺序写成 `寅午戌` 或 `戌寅午` 都对，
+                    # 拼串比对会把其中一种判成错（误报的代价是整份报告）
+                    value = list((value or {}).get("trine_branches", "")) if isinstance(value, dict) else value
+                elif field == "四正":
+                    value = list((value or {}).get("four_branches", "")) if isinstance(value, dict) else value
+                elif field == "对宫":
+                    # 带宫名也带地支：「迁移（辰）」——两种写法都算对，
+                    # 免得模型写地支就被误判成编造（误报的代价是整份报告）
+                    if isinstance(value, dict):
+                        name = value.get("opposite_name", "")
+                        branch = value.get("opposite_branch", "")
+                        value = f"{name}（{branch}）" if name else branch
                 return path, value
-        return MISSING, None
+        return None, MISSING
 
     # 动态别名：行星.<星名>.<字段>
     if kind == "占星" and body.startswith("行星."):
@@ -281,7 +299,7 @@ def _resolve_alias(body: str, chart: dict, kind: str):
                     if item.get("name") == parts[1]:
                         path = [coll, str(idx), field]
                         return path, resolve_path(chart, path)
-        return MISSING, None
+        return None, MISSING
 
     # 动态别名：宫.<序号>.<字段>
     if kind == "占星" and body.startswith("宫."):
@@ -292,7 +310,7 @@ def _resolve_alias(body: str, chart: dict, kind: str):
             if 0 <= idx < len(houses) and parts[2] in ASTRO_HOUSE_FIELDS:
                 path = ["houses", str(idx), ASTRO_HOUSE_FIELDS[parts[2]]]
                 return path, resolve_path(chart, path)
-        return MISSING, None
+        return None, MISSING
 
     # 动态别名：<柱>.纳音 / <柱>.十神 / <柱>.藏干（模型会按柱逐个引用，是正确写法）
     if kind == "八字" and body.count(".") == 1:
@@ -375,7 +393,7 @@ def _resolve_alias(body: str, chart: dict, kind: str):
                 if card.get("position") == parts[1]:
                     path = ["draw", "cards", str(idx), field_name]
                     return path, resolve_path(chart, path)
-        return MISSING, None
+        return None, MISSING
 
     # 兜底：允许直接写 JSON 路径（如 八字.pillars.day.ganzhi）
     path = body.split(".")
@@ -387,6 +405,10 @@ def _split_expected(expected: str) -> set[str]:
 
     全角括号里的中文解释单独成词——模型常写 `枚举（中文解释）`，
     正文引用的通常是中文那一半。
+
+    特例：**整串地支**拆成单字。三合写作 `寅午戌` 是常规写法，
+    而盘里存的是 `戌寅午`（自本宫起）。不拆就会把正确写法判成错误——
+    误报的代价是整份报告，漏报只是一句话。
     """
     text = expected.strip()
     inner = re.findall(r"[（(]([^）)]*)[）)]", text)
@@ -394,7 +416,14 @@ def _split_expected(expected: str) -> set[str]:
     for ch in "[]（）()'\"":
         text = text.replace(ch, "")
     parts = [*inner, *re.split(r"[,，、/；;]", text)]
-    return {p.strip() for p in parts if p.strip()}
+    tokens: list[str] = []
+    for part in parts:
+        token = part.strip()
+        if len(token) > 1 and all(ch in ZHI_CHARS for ch in token):
+            tokens.extend(token)
+        elif token:
+            tokens.append(token)
+    return set(tokens)
 
 
 # 「没有东西」的合法表述：空列表就是空宫/无主星
@@ -431,6 +460,7 @@ ALIAS_PATTERNS = {
     ],
     "ziwei": [
         "宫.<宫名>.主星", "宫.<宫名>.辅星", "宫.<宫名>.宫干", "宫.<宫名>.地支", "宫.<宫名>.大限",
+        "宫.<宫名>.三方", "宫.<宫名>.四正", "宫.<宫名>.对宫",
         "流年.干支", "流年.命宫.地支", "流年.四化.禄",
     ],
     "tarot": ["位置.<位置名>.牌", "位置.<位置名>.位", "牌阵", "大阿卡纳.比例"],
@@ -438,12 +468,21 @@ ALIAS_PATTERNS = {
              "大运.方向", "大运.起运", "喜用.喜", "喜用.忌"],
 }
 
+# 体系名 → ALIAS_PATTERNS 的键（西学用英文键）
+_PATTERN_KEY = {"紫微": "ziwei", "占星": "astro", "星盘": "astro",
+                "塔罗": "tarot", "八字": "八字"}
+
 
 def _alias_universe(kind: str) -> list[str]:
+    """某体系下所有可用别名（静态别名表 + 动态字段模式）。"""
     tables = {"八字": BAZI_ALIASES, "塔罗": TAROT_ALIASES,
               "紫微": ZIWEI_ALIASES, "占星": ASTRO_ALIASES}
     table = tables.get(kind, {})
-    return list(table) + ALIAS_PATTERNS.get(kind, [])
+    # ALIAS_PATTERNS 的键与体系名不一致（西学用英文键），必须归一：
+    # 不归一时紫微/占星的"替代建议"只从静态表取，动态字段
+    # （宫.<宫名>.主星 之类）永远建议不出来——写错字段名就修不回去。
+    patterns = ALIAS_PATTERNS.get(_PATTERN_KEY.get(kind, kind), [])
+    return list(table) + list(patterns)
 
 
 def _suggest_alias(kind: str, key: str, limit: int = 4) -> list[str]:
@@ -455,6 +494,11 @@ def _suggest_alias(kind: str, key: str, limit: int = 4) -> list[str]:
         hits = [a for a in universe if a.split(".")[0] == head]
     if not hits:
         hits = [a for a in universe if key in a or a in key]
+    if hits:
+        # 同一前缀下候选很多（宫.<宫名>.主星/辅星/…），按与末段的重合度排序：
+        # 写 `宫.命宫.三方四正` 时应当先建议 `宫.<宫名>.三方` / `.四正`，而不是 `.主星`
+        tail = set(key.rsplit(".", 1)[-1])
+        hits = sorted(hits, key=lambda a: -len(tail & set(a)))
     return hits[:limit]
 
 

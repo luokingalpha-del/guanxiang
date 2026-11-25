@@ -393,6 +393,16 @@ def render_chart_only(kind: str, chart: dict) -> str:
             "|---|---|---|---|---|---|",
             *rows,
             "",
+            "三方四正（定义：三方＝三合三宫、含本宫；四正＝三方＋对宫）",
+            "",
+            "| 宫位 | 三方 | 四正 | 对宫 |",
+            "|---|---|---|---|",
+            *[f"| {p.get('name')} | {(p.get('surrounded') or {}).get('trine_branches', '-')} "
+              f"| {(p.get('surrounded') or {}).get('four_branches', '-')} "
+              f"| {(p.get('surrounded') or {}).get('opposite_name', '-')}"
+              f"（{(p.get('surrounded') or {}).get('opposite_branch', '-')}） |"
+              for p in chart.get("palaces", [])],
+            "",
             f"- 口径：{ruleset.get('year_boundary', '-')} / {ruleset.get('month_basis', '-')} / "
             f"{_true_solar_text(chart)}",
             f"- 本盘未复现：{'；'.join(_ziwei_out_of_scope()) or '-'}",

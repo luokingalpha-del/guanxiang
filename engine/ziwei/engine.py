@@ -115,6 +115,32 @@ def _minor_map(year_gan: str, year_zhi: str, month: int, hour_idx: int) -> dict[
 
 # ---------------------------------------------------------------- 主流程
 
+def _attach_surrounded(palaces: list[dict]) -> None:
+    """给每个宫位补三方四正（就地写入 `surrounded`）。
+
+    术语不许含糊——定义错了就是把事实说错：
+    - **三方**：三合三宫，**含本宫**（命宫在戌 → 寅午戌）
+    - **四正**：三方 ＋ 对宫（→ 寅午戌辰，共四宫）
+
+    为什么要在引擎里算：提示词一直在邀请模型谈"三方四正"
+    （`engine/reading/prompt_builder.py:147`），但盘里从来没有这个字段，
+    模型说什么都无从对账。算出来之后它才是 Fact，而不是模型的自由发挥。
+    """
+    by_index = {p["palace_index"]: p for p in palaces}
+    for palace in palaces:
+        i = palace["palace_index"]
+        trine = [by_index[(i + off) % 12] for off in (0, 4, 8)]     # 三合三宫
+        opposite = by_index[(i + 6) % 12]                            # 对宫
+        four = (*trine, opposite)
+        palace["surrounded"] = {
+            "trine_branches": "".join(q["branch"] for q in trine),
+            "four_branches": "".join(q["branch"] for q in four),
+            "four_names": "、".join(q["name"] for q in four),
+            "opposite_branch": opposite["branch"],
+            "opposite_name": opposite["name"],
+        }
+
+
 def build_ziwei_chart(payload: dict) -> dict:
     birth = normalize(payload)
 
@@ -242,6 +268,8 @@ def build_ziwei_chart(payload: dict) -> dict:
             "range": [start, start + 9],
             "heavenly_stem": palace["heavenly_stem"],
         })
+
+    _attach_surrounded(palaces)
 
     warnings = list(birth.warnings)
     if is_leap:
