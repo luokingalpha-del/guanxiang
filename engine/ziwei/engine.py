@@ -27,7 +27,8 @@ ENGINE_VERSION = "0.1.0"
 OUT_OF_SCOPE = (
     "杂曜（天刑/天姚/红鸾/天喜/三台/八座/龙池/凤阁/恩光/天贵/台辅/封诰/"
     "天空/天哭/天虚/孤辰/寡宿/蜚廉/破碎/天使/天伤/截路/空亡/旬空/年解等）",
-    "主星与辅星亮度（庙旺利得平不陷）",
+    "辅星中 左辅/右弼/天魁/天钺/禄存/天马/地空/地劫 的亮度（iztro 2.6.5 无此数据）",
+    "擎羊在寅巳申亥、陀罗在卯午酉子 的亮度（原始数据该宫无值）",
     "长生十二神 / 博士十二神 / 将前十二神 / 岁前十二神",
     "流年/流月/流日/流时盘",
     "小限、童限、斗君",
@@ -36,7 +37,7 @@ OUT_OF_SCOPE = (
 # 给终端用户看的类目版（降级输出用）：不逐个罗列星名，避免把"未复现"读成"盘里有"
 OUT_OF_SCOPE_CATEGORIES = (
     "杂曜",
-    "星曜亮度",
+    "部分辅星亮度",
     "长生/博士/将前/岁前十二神",
     "流年/流月/流日/流时盘",
     "小限、童限、斗君",
@@ -244,11 +245,13 @@ def build_ziwei_chart(payload: dict) -> dict:
             "is_body_palace": idx == body_idx,
             "is_original_palace": idx == original_idx,
             "major_stars": [
-                {"name": s, "mutagen": mutagen_by_star.get(s, "")}
+                {"name": s, "mutagen": mutagen_by_star.get(s, ""),
+                 "brightness": K.brightness_of(s, zhi)}
                 for s, pos in majors.items() if pos == idx
             ],
             "minor_stars": [
-                {"name": s, "mutagen": mutagen_by_star.get(s, "")}
+                {"name": s, "mutagen": mutagen_by_star.get(s, ""),
+                 "brightness": K.brightness_of(s, zhi)}
                 for s, pos in minors.items() if pos == idx
             ],
             "decadal": None,
@@ -311,6 +314,17 @@ def build_ziwei_chart(payload: dict) -> dict:
         "mutagen_scope": "仅生年四化",
         "alignment_target": "iztro 2.6.5（MIT，仅测试期 oracle）",
         "out_of_scope": list(OUT_OF_SCOPE),
+        # 亮度口径：这三行是"说清楚"而非"免责"。用户拿别家排盘一对照必然有差，
+        # 差异该读成"流派不同"，不该读成"你们算错了"。
+        "brightness_scale": "七档：庙 > 旺 > 得 > 利 > 平 > 不 > 陷",
+        "brightness_source": "iztro 2.6.5（MIT）lib/data/stars.js",
+        "brightness_note": (
+            "亮度取值随流派而异，本盘采用 iztro 那一套，"
+            "只代表与它一致、不代表唯一正确。"
+            "覆盖：14 主星 + 文昌/文曲/火星/铃星/擎羊/陀罗；"
+            "左辅/右弼/天魁/天钺/禄存/天马/地空/地劫 本盘不评亮度；"
+            "擎羊在寅巳申亥、陀罗在卯午酉子 原始数据无值，本盘亦不评。"
+        ),
     }
 
     return {

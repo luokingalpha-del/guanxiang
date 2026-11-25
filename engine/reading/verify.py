@@ -287,6 +287,22 @@ def _resolve_alias(body: str, chart: dict, kind: str):
                         branch = value.get("opposite_branch", "")
                         value = f"{name}（{branch}）" if name else branch
                 return path, value
+
+        # 动态别名：宫.<宫名>.亮度.<星名> —— 该星在该宫的亮度
+        if len(parts) == 4 and parts[2] == "亮度":
+            palace_name, star_name = parts[1], parts[3]
+            for idx, palace in enumerate(chart.get("palaces", [])):
+                if palace.get("name") != palace_name:
+                    continue
+                stars = (palace.get("major_stars") or []) + (palace.get("minor_stars") or [])
+                for star in stars:
+                    if star.get("name") != star_name:
+                        continue
+                    path = ["palaces", str(idx), "brightness", star_name]
+                    # 没有值就返回「不评」而不是编一个档位：
+                    # 模型写 `=不评` 是对的，写 `=庙` 会被判不一致
+                    return path, (star.get("brightness") or "不评")
+                return ["palaces", str(idx)], MISSING
         return None, MISSING
 
     # 动态别名：行星.<星名>.<字段>
@@ -461,6 +477,7 @@ ALIAS_PATTERNS = {
     "ziwei": [
         "宫.<宫名>.主星", "宫.<宫名>.辅星", "宫.<宫名>.宫干", "宫.<宫名>.地支", "宫.<宫名>.大限",
         "宫.<宫名>.三方", "宫.<宫名>.四正", "宫.<宫名>.对宫",
+        "宫.<宫名>.亮度.<星名>",
         "流年.干支", "流年.命宫.地支", "流年.四化.禄",
     ],
     "tarot": ["位置.<位置名>.牌", "位置.<位置名>.位", "牌阵", "大阿卡纳.比例"],
@@ -604,10 +621,23 @@ def _star_alternation() -> str:
     return "|".join(names)
 
 
-# 星曜亮度（庙旺得地利益陷、平陷）：紫微 v1 未复现，报告里出现即视为编造
+# 星曜亮度：2026-07-20 起本盘**部分**星曜有亮度（14 主星 + 文昌文曲火星铃星擎羊陀罗，
+# 见 engine/ziwei/constants.py:BRIGHTNESS）。所以这里不再是"一律视为编造"，
+# 而是"本盘没给这颗星亮度时视为编造"——见 check_entities 里的数据驱动判定。
 BRIGHTNESS_RE = re.compile(
-    rf"({_star_alternation()})[^\n。；，]{{0,4}}?(庙|旺|得地|利益|平陷|陷)"
+    rf"({_star_alternation()})[^\n。；，]{{0,3}}?(庙|旺|得地|利益|平陷|落陷|入庙|陷)"
 )
+
+
+def _brightness_by_star(chart: dict) -> dict[str, list[str]]:
+    """本盘每颗星能查到的亮度值（可能全为空串）。"""
+    out: dict[str, list[str]] = {}
+    for palace in chart.get("palaces") or []:
+        stars = (palace.get("major_stars") or []) + (palace.get("minor_stars") or [])
+        for star in stars:
+            if isinstance(star, dict) and star.get("name"):
+                out.setdefault(star["name"], []).append(star.get("brightness") or "")
+    return out
 
 
 def _tarot_vocabulary() -> set[str]:
@@ -699,11 +729,16 @@ def check_entities(text: str, chart: dict, kind: str,
                     "type": "za_yao", "value": name,
                     "detail": "该星曜属于杂曜，本盘未复现（ruleset.out_of_scope）",
                 })
-        # 2) 亮度：v1 未提供
+        # 2) 亮度：本盘只对部分星曜算出亮度，没算的不许给
+        known = _brightness_by_star(chart)
         for m in BRIGHTNESS_RE.finditer(text):
+            star = m.group(1)
+            if any(known.get(star) or []):
+                continue                 # 该星本盘有亮度值，具体宫位由锚点逐格核对
             unknown.append({
                 "type": "brightness", "value": m.group(0),
-                "detail": "本盘未提供星曜亮度（庙旺利得平陷），不能引用",
+                "detail": ("该星在本盘没有亮度数据（ruleset.brightness_note："
+                           "八颗辅星，以及擎羊在寅巳申亥/陀罗在卯午酉子，本盘不评）"),
             })
         # 3) 干支越界
         allowed = allowed_ganzhi_ziwei(chart) | extra

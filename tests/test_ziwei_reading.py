@@ -23,8 +23,11 @@ class TestZiweiPrompt:
         assert "不能编造" in text
         assert "杂曜" in text
 
-    def test_forbids_brightness(self, text):
-        assert "不能谈星曜亮度" in text
+    def test_brightness_is_copied_not_invented(self, text):
+        """亮度：盘里给出的可以照抄；盘里没给的（八颗辅星等）一个词都不许安。"""
+        assert "不能谈星曜亮度" not in text, "旧的全盘禁令已与亮度表冲突，必须改掉"
+        assert "亮度" in text
+        assert "亮度词" in text or "不许安" in text
         for word in ("庙", "旺", "陷"):
             assert word in text
 
@@ -108,8 +111,10 @@ class TestZiweiEntities:
         assert all(u["type"] == "za_yao" for u in unknown)
 
     def test_brightness_is_fabrication(self, ziwei_chart):
-        unknown = check_entities("紫微在亥为庙旺", ziwei_chart, "ziwei")
+        """没有亮度数据的星（左辅）安亮度＝编造；有数据的星（紫微）不再被一刀切拦。"""
+        unknown = check_entities("左辅在亥落陷", ziwei_chart, "ziwei")
         assert any(u["type"] == "brightness" for u in unknown)
+        assert check_entities("紫微在亥为旺", ziwei_chart, "ziwei") == []
 
     def test_unknown_ganzhi_caught(self, ziwei_chart):
         unknown = check_entities("你出生在甲子月", ziwei_chart, "ziwei")
@@ -140,14 +145,21 @@ class TestZiweiPipeline:
         assert outcome.text == clean_ziwei_report
 
     def test_brightness_sentence_is_dropped(self, ziwei_chart, clean_ziwei_report):
-        """星曜亮度本盘未复现：删那一句，别把整篇紫微报告作废。"""
-        bad = clean_ziwei_report + "\n紫微在亥为庙，主星天机天梁皆为旺。"
+        """本盘不评亮度的星（左辅）：删那一句，别把整篇紫微报告作废。"""
+        bad = clean_ziwei_report + "\n左辅在亥落陷，助力有限。"
         outcome = build_reading("ziwei", ziwei_chart, FakeProvider([bad]))
         assert outcome.degraded is False
-        assert "为庙" not in outcome.text
+        assert "落陷" not in outcome.text
         assert clean_ziwei_report.strip() in outcome.text
         assert "已被删除" in outcome.text
         assert any(a["unknown_entities"] for a in outcome.attempts), "越界必须留痕"
+
+    def test_wrong_brightness_anchor_is_caught(self, ziwei_chart, clean_ziwei_report):
+        """有亮度数据的星写错档位 → 锚点判不一致（不能再靠"亮度即编造"这条大扫把）。"""
+        bad = clean_ziwei_report + "\n命宫天机落陷[紫微.宫.命宫.亮度.天机=陷]"
+        outcome = build_reading("ziwei", ziwei_chart, FakeProvider([bad]))
+        assert "亮度.天机=陷" not in outcome.text, "错档位的锚点必须被处理掉"
+        assert any(a.get("anchor_errors") for a in outcome.attempts), "锚点错误必须留痕"
 
     def test_za_yao_sentence_is_dropped(self, ziwei_chart, clean_ziwei_report):
         bad = clean_ziwei_report + "\n命宫三方见红鸾，婚姻早成。"

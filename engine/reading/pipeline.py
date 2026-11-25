@@ -291,9 +291,21 @@ def _audit(pass_no: int, safety: SafetyResult, facts: FactResult | None,
         "fact_ok": None if facts is None else facts.ok,
         "fact_hit_rate": None if facts is None else round(facts.hit_rate, 4),
         "unknown_entities": [] if facts is None else [u["value"] for u in facts.unknown_entities],
+        # 只记"哪个锚点、因为什么"就够复盘；不记整段正文（正文可能很长且含生辰）
+        "anchor_errors": [] if facts is None else [
+            {"anchor": e.get("anchor"), "reason": e.get("reason")}
+            for e in facts.anchor_errors
+        ],
         "finish_reason": ending.get("finish_reason"),
         "reasoning_chars": ending.get("reasoning_chars"),
     }
+
+
+def _star_label(star: dict) -> str:
+    """降级文案里的星星写法：`太阳(旺)`；本盘不评亮度的星只写名字，不编档位。"""
+    name = star.get("name", "")
+    value = star.get("brightness") or ""
+    return f"{name}({value})" if value else name
 
 
 def render_chart_only(kind: str, chart: dict) -> str:
@@ -367,8 +379,8 @@ def render_chart_only(kind: str, chart: dict) -> str:
         ruleset = chart.get("ruleset", {})
         rows = []
         for p in chart.get("palaces", []):
-            majors = "、".join(s.get("name", "") for s in p.get("major_stars", [])) or "-"
-            minors = "、".join(s.get("name", "") for s in p.get("minor_stars", [])) or "-"
+            majors = "、".join(_star_label(s) for s in p.get("major_stars", [])) or "-"
+            minors = "、".join(_star_label(s) for s in p.get("minor_stars", [])) or "-"
             rng = (p.get("decadal") or {}).get("range") or ["-", "-"]
             mark = " ◎" if p.get("is_body_palace") else ""
             rows.append(
@@ -405,6 +417,8 @@ def render_chart_only(kind: str, chart: dict) -> str:
             "",
             f"- 口径：{ruleset.get('year_boundary', '-')} / {ruleset.get('month_basis', '-')} / "
             f"{_true_solar_text(chart)}",
+            f"- 亮度：{ruleset.get('brightness_scale', '-')}；来源 "
+            f"{ruleset.get('brightness_source', '-')}（随流派而异，只代表与它一致）",
             f"- 本盘未复现：{'；'.join(_ziwei_out_of_scope()) or '-'}",
         ]
         liunian = chart.get("liunian")

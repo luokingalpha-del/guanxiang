@@ -80,6 +80,12 @@ def _anchors_for_test(charts: dict) -> list[tuple[str, str]]:
     positions = [c["position"] for c in charts["tarot"]["draw"]["cards"]]
     analysis = charts["tarot"].get("analysis") or {}
     palace_names = [p["name"] for p in charts["ziwei"]["palaces"]]
+    # 宫名 → 该宫的星名（用于展开 `宫.<宫名>.亮度.<星名>`：
+    # <星名> 只能取该宫真实存在的星，否则测的是"不存在的星"）
+    stars_of = {
+        p["name"]: [s["name"] for s in (p.get("major_stars") or []) + (p.get("minor_stars") or [])]
+        for p in charts["ziwei"]["palaces"]
+    }
     planet_names = [p["name"] for p in charts["astro"].get("planets") or []]
     for source, alias in _documented_anchors():
         if "<星A>" in alias or "<星B>" in alias:
@@ -87,6 +93,11 @@ def _anchors_for_test(charts: dict) -> list[tuple[str, str]]:
         if "<位置名>" in alias:
             for pos in positions:
                 out.append((source, alias.replace("<位置名>", pos)))
+            continue
+        if "<宫名>" in alias and "<星名>" in alias:
+            for name in palace_names:
+                for star in stars_of.get(name) or []:
+                    out.append((source, alias.replace("<宫名>", name).replace("<星名>", star)))
             continue
         if "<宫名>" in alias:
             # 十二宫逐个展开：只测命宫会漏掉"宫名拼错/某宫缺失"这类故障

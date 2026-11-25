@@ -182,6 +182,21 @@ def _surrounded_view(palace: dict) -> dict | None:
     }
 
 
+def _brightness_map(palace: dict) -> dict:
+    """该宫星曜的亮度：{星名: 庙/旺/得/利/平/不/陷}。
+
+    只收有值的。没有值的星不进表——"缺"本身就是信息，
+    比塞一个编出来的"平"安全得多。
+    """
+    out: dict[str, str] = {}
+    for star in (palace.get("major_stars") or []) + (palace.get("minor_stars") or []):
+        name = star.get("name")
+        value = star.get("brightness")
+        if name and value:
+            out[name] = value
+    return out
+
+
 def prompt_view(kind: str, chart: dict) -> dict:
     """从排盘结果里裁出给模型看的视图。
 
@@ -244,6 +259,10 @@ def prompt_view(kind: str, chart: dict) -> dict:
                     "is_original_palace": p.get("is_original_palace"),
                     "major_stars": [s.get("name") for s in p.get("major_stars", [])],
                     "minor_stars": [s.get("name") for s in p.get("minor_stars", [])],
+                    # 亮度单独成一张小表：星名 → 亮度。没有值的星不出现
+                    # （八颗辅星本盘不评，擎羊/陀罗部分宫位无值），
+                    # 模型看到"不在表里"就知道不能给这颗星安亮度。
+                    "brightness": _brightness_map(p),
                     "decadal": (p.get("decadal") or {}).get("range"),
                     # 三方四正由引擎算好（engine/ziwei/engine.py:_attach_surrounded）。
                     # 以前模型只能自己数 ±4/±6，算错了没人能发现——这里给它事实。

@@ -71,6 +71,13 @@
 | 数据 | 来源 | 许可证 | 落盘位置 | 说明 |
 |---|---|---|---|---|
 | 城市坐标（2304 条，中国大陆 + 港澳台） | [GeoNames](https://www.geonames.org/) `cities15000` | **CC BY 4.0** | `engine/data/cities.json` | 由 `scripts/gen_cities.py` 生成；每条保留 `geonameid`，可在 `geonames.org/<id>` 逐条核对；文件名与来源见 JSON 的 `source` 字段 |
+| 星曜亮度表（20 颗星 × 12 宫，七档） | `iztro` 2.6.5 `lib/data/stars.js` | MIT | `engine/ziwei/constants.py:BRIGHTNESS` | 由 `_tools/gen_brightness_table.mjs` 从 iztro 数据文件抽取（见下方"仅测试期使用"）；**这是 MIT 数据的再分发，须保留来源说明** |
+
+> **亮度表是 iztro 数据的再分发**：`Brightness` 表逐格来自 iztro 2.6.5（MIT）。
+> 保留 MIT 署名要求：数据来源与抽取脚本已写进 `constants.py` 的注释与本文档。
+> **口径不等于正确**：`ruleset.brightness_source` 只声明"与 iztro 一致"，不声明"唯一正确"；
+> 八颗辅星（左辅/右弼/天魁/天钺/禄存/天马/地空/地劫）与擎羊/陀罗的部分宫位无数据，本盘**不评**，
+> 不补、不猜。
 
 > **CC BY 4.0 要求署名**：任何对外发布（报告页、文档、宣传）如需展示城市数据来源，须写明「城市坐标数据来自 GeoNames（CC BY 4.0）」。
 > 只收录 `country_code ∈ {CN, HK, MO, TW}` 的居民点，**全是 UTC+8 且无夏令时**，因此时区偏移可以钉死为 +480。
@@ -87,8 +94,10 @@
 |---|---|---|---|---|
 | `iztro`（SylarLong/iztro） | 2.6.5 | MIT | 紫微斗数 **金样本生成器**（Node 侧） | 用作对齐校验的 oracle；Python 运行时只依赖其产出的 JSON fixture，不依赖该包本身 |
 
-> 金样本与定位表已固化为 `tests/fixtures/*.json`；生成脚本在 `_tools/iztro-oracle/`（不入版本库）。
+> 金样本与定位表已固化为 `tests/fixtures/*.json`；生成脚本在 `_tools/iztro-oracle/`（**2026-07-20 起已入版本库**——
+> 之前整目录被 `.gitignore` 忽略，导致"可复现对齐"实际无法复现，见 `docs/14-iztro对照与借鉴.md` §5）。
 > 若未来要重新生成，需 `npm i iztro@2.6.5`，且仅在测试环境运行。
+> 亮度表的抽取脚本 `_tools/gen_brightness_table.mjs` 亦已入版本库。
 
 ## 本仓库自身许可证
 
