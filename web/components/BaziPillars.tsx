@@ -1,6 +1,7 @@
 "use client";
 
-import type { BaziView } from "@/lib/charttypes";
+import KnowledgeList from "@/components/KnowledgeList";
+import type { BaziRelation, BaziView } from "@/lib/charttypes";
 
 /** 五行配色：木青 / 火赤 / 土黄 / 金白 / 水玄 */
 const WUXING: Record<string, string> = {
@@ -9,6 +10,14 @@ const WUXING: Record<string, string> = {
   土: "text-[#8c6b2f]",
   金: "text-[#7a7a7a]",
   水: "text-[#2f5d8c]",
+};
+
+/** 关系名与颜色：冲用朱色（对抗）、刑害用金（摩擦）、其余中性 */
+const RELATION_TONE: Record<string, string> = {
+  六冲: "text-rouge border-rouge/35",
+  天干相冲: "text-rouge border-rouge/35",
+  刑: "text-accent border-accent/40",
+  六害: "text-accent border-accent/40",
 };
 
 export default function BaziPillars({ view }: { view: BaziView }) {
@@ -44,6 +53,9 @@ export default function BaziPillars({ view }: { view: BaziView }) {
         {view.dayun_direction && <span>大运：{view.dayun_direction}</span>}
       </div>
 
+      <Relations items={view.relations} />
+      <Shensha shensha={view.shensha} />
+
       {view.dayun.length > 0 && (
         <div className="flex gap-1 overflow-x-auto pb-1">
           {view.dayun.map((step, i) => (
@@ -55,6 +67,108 @@ export default function BaziPillars({ view }: { view: BaziView }) {
           ))}
         </div>
       )}
+
+      {/* 传统读法放最末：它是解释，不是盘面数据，位置上就该跟在盘面之后。
+          放中间会让读者以为"四柱关系"和它是一类东西。 */}
+      <KnowledgeList items={view.knowledge} />
     </div>
+  );
+}
+
+/**
+ * 四柱关系：天干一组、地支一组。
+ *
+ * 为什么按「天干/地支」而不是按「合/冲/刑」分组：用户看的是"我这四根柱子之间
+ * 发生了什么"，按柱别分组才对得上上面的四柱表；按关系类型分组会让人来回找柱子。
+ * 每条显示「哪两柱（或哪三支）· 什么关系」，悬停给整句人话。
+ */
+function Relations({ items }: { items: BaziRelation[] }) {
+  if (!items || items.length === 0) {
+    return (
+      <p className="text-[11px] text-ink/40">
+        四柱之间没有合冲刑害——这本身是结构信息，不是"没算"。
+      </p>
+    );
+  }
+  const gan = items.filter((item) => item.group === "天干");
+  const zhi = items.filter((item) => item.group === "地支");
+  return (
+    <section className="border-t rule pt-3">
+      <p className="label">四柱关系</p>
+      <div className="mt-2 space-y-2">
+        {[
+          { title: "天干", list: gan },
+          { title: "地支", list: zhi },
+        ].map(({ title, list }) =>
+          list.length === 0 ? null : (
+            <div key={title} className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[10px] tracking-[0.2em] text-ink/35">{title}</span>
+              {list.map((item, index) => (
+                <span
+                  key={`${item.kind}-${index}`}
+                  title={item.text}
+                  className={`cursor-help rounded-sm border px-1.5 py-0.5 text-[11px] ${
+                    RELATION_TONE[item.kind] ?? "border-ink/15 text-ink/70"
+                  }`}
+                >
+                  {item.at.map((slot) => `${slot.label}${slot.char}`).join("·")}
+                  <span className="ml-1 text-ink/45">{item.kind_label || item.kind}</span>
+                  {item.hua && <span className="ml-1 text-[10px] text-ink/40">化{item.hua}</span>}
+                </span>
+              ))}
+            </div>
+          ),
+        )}
+      </div>
+      <p className="mt-2 text-[10px] leading-relaxed text-ink/40">
+        只报「有这条关系」，不判化气成不成立——化气要看月令时序，本盘不硬判。
+      </p>
+    </section>
+  );
+}
+
+/**
+ * 神煞：命中逐颗列出，悬停给依据口径（查的是哪个字、落在哪柱）。
+ *
+ * 未命中的 11 颗放进折叠里：它们证明"这盘查过、没中"，
+ * 但摊开占版面反而会让读者以为那是命中的星。
+ */
+function Shensha({ shensha }: { shensha: BaziView["shensha"] }) {
+  const hits = shensha?.hits ?? [];
+  const absent = shensha?.absent ?? [];
+  return (
+    <section className="border-t rule pt-3">
+      <p className="label">神煞</p>
+      {hits.length === 0 ? (
+        <p className="mt-2 text-[11px] text-ink/45">
+          本盘神煞一颗未中（十九颗都查过，见下方清单）。
+        </p>
+      ) : (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {hits.map((star) => (
+            <span
+              key={star.name}
+              title={[star.basis, star.source, star.confidence].filter(Boolean).join(" · ")}
+              className="cursor-help rounded-sm border border-ink/15 bg-white px-1.5 py-0.5 text-[11px] text-ink/75"
+            >
+              {star.name}
+            </span>
+          ))}
+        </div>
+      )}
+      {absent.length > 0 && (
+        <details className="mt-2">
+          <summary className="cursor-pointer text-[10px] text-ink/40">
+            已查未中 {absent.length} 颗
+          </summary>
+          <p className="mt-1 text-[10px] leading-relaxed text-ink/35">
+            {absent.join("、")}
+          </p>
+        </details>
+      )}
+      {shensha?.note && (
+        <p className="mt-2 text-[10px] leading-relaxed text-ink/40">{shensha.note}</p>
+      )}
+    </section>
   );
 }

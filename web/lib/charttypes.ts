@@ -4,6 +4,21 @@ export interface ZiweiStar {
   mutagen: string; // 禄 / 权 / 科 / 忌 / ""
 }
 
+/**
+ * 知识库条目（传统读法）。**不是盘面数据**——界面必须与星曜分开画，
+ * 否则读者会把"这一系通常这么看"当成"这张盘算出了这个"。
+ */
+export interface ChartKnowledge {
+  id: string;
+  claim: string;
+  /** 这条读法的失效条件；与 claim 同权重，不许省略 */
+  counter: string;
+  strength: string;  // 主证 / 旁证
+  topic: string;
+  level: string;     // 口诀 / 通行说法 / 本工具推演
+  book: string;
+}
+
 export interface ZiweiCell {
   row: number;
   col: number;
@@ -12,6 +27,12 @@ export interface ZiweiCell {
   branch: string;
   major: ZiweiStar[];
   minor: ZiweiStar[];
+  /** 38 杂曜（年/月/日/时四系），不参与四化 */
+  adjective: string[];
+  /** 长生十二神，每宫一颗 */
+  changsheng: string;
+  /** 博士十二神，每宫一颗 */
+  boshi: string;
   decadal: number[];
   is_body: boolean;
   is_soul: boolean;
@@ -29,6 +50,7 @@ export interface ZiweiView {
     tianfu_branch: string;
     sihua: Record<string, string>;
   };
+  knowledge: ChartKnowledge[];
 }
 
 export interface AstroPlanet {
@@ -59,6 +81,33 @@ export interface BaziPillar {
   nayin: string;
 }
 
+/** 四柱之间的一条关系（天干五合/相冲，地支六合/三合/三会/六冲/六害/刑） */
+export interface BaziRelation {
+  group: "天干" | "地支" | string;
+  kind: string;          // he / chong / liuhe / sanhe / sanhui / hai / xing（配色用）
+  kind_label: string;    // 五合 / 相冲 / 六合 / 三会…（显示用，由后端给，前端不自建术语表）
+  /** 落在哪几柱：`[{pillar, label, char}]` */
+  at: { pillar: string; label: string; char: string }[];
+  pair: string[];
+  group_members: string[];
+  hua: string;
+  text: string;
+}
+
+/** 神煞：命中的逐颗列出，未命中的只给名单（证明"查过没中"） */
+export interface BaziShensha {
+  hits: {
+    name: string;
+    basis: string;
+    at: { pillar?: string; label?: string; char?: string }[] | unknown;
+    positions: unknown[];
+    source: string;
+    confidence: string;
+  }[];
+  absent: string[];
+  note: string;
+}
+
 export interface BaziView {
   pillars: BaziPillar[];
   missing_hour: boolean;
@@ -67,6 +116,9 @@ export interface BaziView {
   yongshen: Record<string, unknown>;
   dayun: { ganzhi: string; start_age: number | null; range: number[] }[];
   dayun_direction: string;
+  relations: BaziRelation[];
+  shensha: BaziShensha;
+  knowledge: ChartKnowledge[];
 }
 
 export interface ChartOut {

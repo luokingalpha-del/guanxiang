@@ -49,6 +49,19 @@ class TestZiweiGrid:
         soul = next(c for c in view["cells"] if c["is_soul"])
         assert [s["name"] for s in soul["major"]] == ["天机", "天梁"]
 
+    def test_adjective_stars_and_twelve_gods_reach_the_view(self, charts):
+        """38 杂曜与长生/博士十二神算了很久但一直没画出来——
+        "用户看不见的深度等于没有深度"。这里钉住它们确实进了视图。"""
+        view = ziwei_view(charts["ziwei"])
+        assert any(c["adjective"] for c in view["cells"]), "十二宫一颗杂曜都没有不可能"
+        assert all(c["changsheng"] and c["boshi"] for c in view["cells"])
+
+    def test_ziwei_knowledge_reaches_the_view(self, charts):
+        view = ziwei_view(charts["ziwei"])
+        assert view["knowledge"]
+        assert all(item["id"] and item["claim"] and item["counter"]
+                   for item in view["knowledge"])
+
     def test_sihua_is_attached_to_stars(self, charts):
         view = ziwei_view(charts["ziwei"])
         tagged = {s["name"]: s["mutagen"] for c in view["cells"]
@@ -97,6 +110,43 @@ class TestBaziView:
         assert [p["label"] for p in view["pillars"]] == ["年柱", "月柱", "日柱", "时柱"]
         assert view["pillars"][0]["ganzhi"] == "庚午"
         assert view["missing_hour"] is False
+
+    def test_strength_and_pattern_are_actually_filled(self, charts):
+        """这两个字段曾经一直是空串：视图层读的是 `level` / `name`，引擎给的是
+        `verdict` / `selected`。`.get(..., "")` 不报错，界面就静默少了两行——
+        数据在、视图在、就是不显示。断言"非空"才能挡住这类键名漂移。
+        """
+        view = bazi_view(charts["bazi"])
+        assert view["strength"] == charts["bazi"]["day_master_strength"]["verdict"] == "身弱"
+        assert view["pattern"] == charts["bazi"]["pattern"]["selected"] == "伤官格"
+
+    def test_relations_are_flattened_with_a_readable_label(self, charts):
+        view = bazi_view(charts["bazi"])
+        assert view["relations"], "这张盘有四柱关系，不该是空列表"
+        for item in view["relations"]:
+            assert item["group"] in ("天干", "地支")
+            assert item["kind_label"], "界面要显示中文关系名，不能只给 he/chong 这类键"
+            assert item["at"] and item["text"]
+
+    def test_shensha_separates_hits_from_checked_but_absent(self, charts):
+        view = bazi_view(charts["bazi"])
+        shensha = view["shensha"]
+        assert shensha["hits"] and all(h["name"] and h["basis"] for h in shensha["hits"])
+        # 未命中的也要发出来：它证明"查过没中"，界面折叠显示
+        assert shensha["absent"] and not set(shensha["absent"]) & {
+            h["name"] for h in shensha["hits"]}
+
+    def test_shensha_note_is_reader_facing(self, charts):
+        """引擎那份 note 是给模型看的（点名 JSON 字段 `basis`），搬到界面上就是机器语法。"""
+        note = bazi_view(charts["bazi"])["shensha"]["note"]
+        assert note and "`" not in note and "basis" not in note
+
+    def test_knowledge_reaches_the_view(self, charts):
+        view = bazi_view(charts["bazi"])
+        assert view["knowledge"], "八字这盘应至少命中一条知识库条目"
+        for item in view["knowledge"]:
+            assert item["id"] and item["claim"] and item["counter"] and item["level"]
+            assert item["book"], "依据只到书名，但书名不能空"
 
     def test_hour_missing_degrades_honestly(self, charts):
         """不知时辰时只出三柱，并显式标记——不是画一根空柱。"""

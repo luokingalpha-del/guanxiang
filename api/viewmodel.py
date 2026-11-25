@@ -62,6 +62,13 @@ def ziwei_view(chart: dict) -> dict:
             "branch": branch,
             "major": major,
             "minor": minor,
+            # 38 杂曜与长生/博士十二神：本盘都已安星（engine/ziwei/extras.py），
+            # 但一直没画出来——用户看不见的深度等于没有深度。
+            # 杂曜不参与四化，所以只给名字，不给 mutagen。
+            "adjective": [s.get("name", "") for s in palace.get("adjective_stars") or []
+                          if isinstance(s, dict) and s.get("name")],
+            "changsheng": palace.get("changsheng") or "",
+            "boshi": palace.get("boshi") or "",
             "decadal": (palace.get("decadal") or {}).get("range") or [],
             "is_body": bool(palace.get("is_body_palace")),
             "is_soul": palace.get("name") == "命宫",
@@ -79,6 +86,8 @@ def ziwei_view(chart: dict) -> dict:
             "tianfu_branch": core.get("tianfu_branch", ""),
             "sihua": sihua,
         },
+        # 命中的传统读法：不是盘面事实，界面必须显式分开（见 components/KnowledgeList）。
+        "knowledge": knowledge_view(chart),
     }
 
 
@@ -104,6 +113,82 @@ def astro_view(chart: dict) -> dict:
 
 
 PILLAR_LABELS = (("year", "年柱"), ("month", "月柱"), ("day", "日柱"), ("time", "时柱"))
+
+
+def knowledge_view(chart: dict) -> list[dict]:
+    """知识库条目 → 视图。只挑界面要用的字段，条数与盘面命中一致（未命中不发）。"""
+    out = []
+    for item in chart.get("knowledge") or []:
+        if not isinstance(item, dict) or not item.get("id"):
+            continue
+        evidence = item.get("evidence") or {}
+        out.append({
+            "id": item["id"],
+            "claim": item.get("claim", ""),
+            "counter": item.get("counter", ""),
+            "strength": item.get("strength", ""),
+            "topic": item.get("topic", ""),
+            "level": evidence.get("level", ""),
+            "book": evidence.get("book", ""),
+        })
+    return out
+
+
+def _relations_view(chart: dict) -> list[dict]:
+    """四柱关系拍平成一列：每条带「天干/地支」大类，界面按大类分组画。
+
+    为什么不分成 gan/zhi 两个嵌套对象：界面上它们只是两组同样样式的标签，
+    多一层嵌套会让前端多写一层 map，而这个视图层的职责是"能直接画"。
+
+    这里把中文关系名（`kind_label`）也一并给出：关系名是术语，不是样式，
+    前端自己维护一份「he→五合」的映射表迟早会和引擎的表漂移。
+    """
+    rel = chart.get("relations") or {}
+    out: list[dict] = []
+    for group, label in (("gan", "天干"), ("zhi", "地支")):
+        for kind, items in (rel.get(group) or {}).items():
+            for item in items or []:
+                if not isinstance(item, dict):
+                    continue
+                out.append({
+                    "group": label,
+                    "kind": kind,
+                    "kind_label": item.get("type", ""),
+                    "at": item.get("at", ""),
+                    "pair": item.get("pair") or [],
+                    "group_members": item.get("group") or [],
+                    "hua": item.get("hua") or "",
+                    "text": item.get("text", ""),
+                })
+    return out
+
+
+def _shensha_view(chart: dict) -> dict:
+    """神煞：命中的逐颗列出（带依据口径），未命中的只报数量与名单。
+
+    未命中的名字也要发：他们证明"这盘查过这颗星、没中"，
+    界面把它折叠起来，既不占版面，也不让读者以为漏查。
+    """
+    data = chart.get("shensha") or {}
+    hits = []
+    for item in data.get("list") or []:
+        if not isinstance(item, dict) or not item.get("name"):
+            continue
+        hits.append({
+            "name": item["name"],
+            "basis": item.get("basis", ""),
+            "at": item.get("at", ""),
+            "positions": item.get("positions") or [],
+            "source": item.get("source", ""),
+            "confidence": item.get("confidence", ""),
+        })
+    absent = [name for name in data.get("absent") or [] if name]
+    # 界面文案在视图层重写：引擎那份 `note` 是写给模型看的
+    # （里面直接点名 JSON 字段 `basis`），原样搬到界面上就是机器语法。
+    note = ("十九颗神煞按通行口诀逐一查过；不同派系的查法不同，本盘不混用口径。"
+            "神煞只作旁证，不单独支撑结论。")
+    return {"hits": hits, "absent": absent,
+            "note": note if (hits or absent) else ""}
 
 
 def bazi_view(chart: dict) -> dict:
@@ -132,14 +217,23 @@ def bazi_view(chart: dict) -> dict:
     return {
         "pillars": rows,
         "missing_hour": not (pillars.get("time") or {}).get("ganzhi"),
-        "strength": (chart.get("day_master_strength") or {}).get("level", ""),
-        "pattern": (chart.get("pattern") or {}).get("name", ""),
+        # 键名必须照引擎实际字段：day_master_strength 里是 `verdict`、pattern 里是 `selected`。
+        # 这里原先写成 `level` / `name`（都不存在），`.get(..., "")` 一路静默拿到空串，
+        # 于是界面上「日主强弱」「格局」两行从来没出现过——数据在、视图在、就是不显示。
+        # 这类"取错键名"不会报错，只能靠测试钉住，见 tests/test_m3_views.py。
+        "strength": (chart.get("day_master_strength") or {}).get("verdict", ""),
+        "pattern": (chart.get("pattern") or {}).get("selected", ""),
         "yongshen": chart.get("yongshen") or {},
         "dayun": [{"ganzhi": d.get("ganzhi", ""),
                    "start_age": d.get("start_age"),
                    "range": d.get("range") or []}
                   for d in (dayun.get("list") or [])][:8],
         "dayun_direction": dayun.get("direction", ""),
+        # 关系层与神煞：都是盘面事实（算出来的），与知识库分开渲染。
+        "relations": _relations_view(chart),
+        "shensha": _shensha_view(chart),
+        # 传统读法：不是盘面事实，界面必须显式标出这一区别。
+        "knowledge": knowledge_view(chart),
     }
 
 

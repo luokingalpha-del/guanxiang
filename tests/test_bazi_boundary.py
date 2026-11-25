@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
+
 import pytest
 from lunar_python import Solar
 
@@ -23,17 +25,31 @@ def _payload(y, mo, d, h, mi, gender="male", **extra):
 
 
 def _find_lichun_minute(year: int) -> str:
-    """在 2 月 3-6 日逐分钟扫描，找出年柱切换的那一分钟（用于断言引擎口径一致）。"""
-    prev = None
-    for day in (3, 4, 5, 6):
-        for hour in range(24):
-            for minute in range(0, 60):
-                lu = Solar.fromYmdHms(year, 2, day, hour, minute, 0).getLunar()
-                gz = lu.getYearInGanZhiByLiChun()
-                if prev is not None and gz != prev:
-                    return lu.getPrevJieQi(True).getSolar().toYmdHms()
-                prev = gz
-    raise AssertionError(f"{year} 年未找到立春切换点")
+    """在 2 月 3-6 日之间二分，找出年柱切换的那一分钟（用于断言引擎口径一致）。
+
+    原来是逐分钟线性扫描（最多 5760 次 `getLunar()`，实测每个年份 18-28 秒，
+    四个参数化用例就要 75 秒以上，占全量测试一半时长）。年柱在这段窗口里只切换一次，
+    所以二分与扫描找到的是同一分钟；返回的立春时刻仍取自 `getPrevJieQi`，两者一致。
+    四个年份的结果与旧实现逐字相同（1985-02-04 05:11:47 / 1990-02-04 10:14:00 /
+    2000-02-04 20:40:24 / 2024-02-04 16:27:07）。
+    """
+    def ganzhi(dt: datetime) -> str:
+        return (Solar.fromYmdHms(dt.year, dt.month, dt.day, dt.hour, dt.minute, 0)
+                .getLunar().getYearInGanZhiByLiChun())
+
+    lo = datetime(year, 2, 3, 0, 0)
+    hi = datetime(year, 2, 6, 23, 59)
+    gz_lo = ganzhi(lo)
+    if gz_lo == ganzhi(hi):
+        raise AssertionError(f"{year} 年 2/3-2/6 窗口内年柱没有切换：{gz_lo}")
+    while (hi - lo) > timedelta(minutes=1):
+        mid = (lo + (hi - lo) / 2).replace(second=0, microsecond=0)
+        if ganzhi(mid) == gz_lo:
+            lo = mid
+        else:
+            hi = mid
+    lu = Solar.fromYmdHms(hi.year, hi.month, hi.day, hi.hour, hi.minute, 0).getLunar()
+    return lu.getPrevJieQi(True).getSolar().toYmdHms()
 
 
 @pytest.mark.parametrize("year", [1985, 1990, 2000, 2024])
