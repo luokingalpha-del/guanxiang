@@ -78,13 +78,28 @@ function Submit({ disabled, onClick, children, tone = "cinnabar" }: {
 }
 
 /** 入口一：生辰 → 八字 + 紫微 + 本命盘 */
-export function BirthEntry({ onSubmit }: { onSubmit: (input: ReadingInput) => void }) {
-  const [date, setDate] = useState("");
-  const [time, setTime] = useState("");
-  const [unknownHour, setUnknownHour] = useState(false);
-  const [gender, setGender] = useState<"male" | "female" | "">("");
-  const [city, setCity] = useState("");
-  const [focus, setFocus] = useState<Focus>("overall");
+export function BirthEntry({ onSubmit, initial }: {
+  onSubmit: (input: ReadingInput) => void;
+  /** 「改出生地」回来时带回上次填的内容：只改错的那一格，其余不用重填 */
+  initial?: ReadingInput;
+}) {
+  const seed = (initial?.slots ?? {}) as Record<string, unknown>;
+  const seedDate = typeof seed.birth_date === "string" ? seed.birth_date : "";
+  const seedHour = typeof seed.hour === "number" ? seed.hour : null;
+  const seedMinute = typeof seed.minute === "number" ? seed.minute : 0;
+  const seedUnknown = initial ? seedHour === null : false;
+  const seedTime = seedHour === null
+    ? ""
+    : `${String(seedHour).padStart(2, "0")}:${String(seedMinute).padStart(2, "0")}`;
+
+  const [date, setDate] = useState(seedDate);
+  const [time, setTime] = useState(seedTime);
+  const [unknownHour, setUnknownHour] = useState(seedUnknown);
+  const [gender, setGender] = useState<"male" | "female" | "">(
+    (seed.gender as "male" | "female" | undefined) ?? "",
+  );
+  const [city, setCity] = useState(typeof seed.birthplace === "string" ? seed.birthplace : "");
+  const [focus, setFocus] = useState<Focus>(initial?.focus ?? "overall");
 
   const ready = Boolean(date && gender && (unknownHour || time));
 
@@ -158,13 +173,17 @@ export function BirthEntry({ onSubmit }: { onSubmit: (input: ReadingInput) => vo
 export function SignEntry({
   onSubmit,
   onWantChart,
+  initial,
 }: {
   onSubmit: (input: ReadingInput) => void;
   onWantChart: () => void;
+  initial?: ReadingInput;
 }) {
-  const [sign, setSign] = useState<string | null>(null);
-  const [birthday, setBirthday] = useState("");
-  const [focus, setFocus] = useState<Focus>("overall");
+  const seed = (initial?.slots ?? {}) as Record<string, unknown>;
+  const [sign, setSign] = useState<string | null>(initial?.zodiac_sign ?? null);
+  const [birthday, setBirthday] = useState(
+    typeof seed.birth_date === "string" ? seed.birth_date : "");
+  const [focus, setFocus] = useState<Focus>(initial?.focus ?? "overall");
 
   const detected = useMemo(() => guessSign(birthday), [birthday]);
   const active = detected ?? sign;
@@ -227,10 +246,13 @@ export function SignEntry({
 }
 
 /** 入口三：塔罗 → 抽牌 */
-export function TarotEntry({ onSubmit }: { onSubmit: (input: ReadingInput) => void }) {
-  const [question, setQuestion] = useState("");
-  const [spread, setSpread] = useState("three");
-  const [focus, setFocus] = useState<Focus>("overall");
+export function TarotEntry({ onSubmit, initial }: {
+  onSubmit: (input: ReadingInput) => void;
+  initial?: ReadingInput;
+}) {
+  const [question, setQuestion] = useState(initial?.question ?? "");
+  const [spread, setSpread] = useState(initial?.spread ?? "three");
+  const [focus, setFocus] = useState<Focus>(initial?.focus ?? "overall");
 
   return (
     <div className="space-y-8">

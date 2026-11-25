@@ -20,6 +20,22 @@ const FOCUS_LABEL: Record<string, string> = {
 
 type Segment = { seg: string; text: string; status?: string; why?: string };
 
+/** 等待阶段：盘面在算 → 解读在写 → 收尾。顺序来自后端的 state/chart/delta 事件。 */
+type Phase = "charts" | "writing" | "done" | "failed";
+
+const PROGRESS: [Phase, string][] = [
+  ["charts", "排盘"],
+  ["writing", "解读"],
+  ["done", "成篇"],
+];
+
+const PHASE_ORDER: Record<Phase, number> = { charts: 0, writing: 1, done: 2, failed: 3 };
+
+function phaseAtLeast(current: Phase, target: Phase): boolean {
+  if (current === "failed") return false;
+  return PHASE_ORDER[current] >= PHASE_ORDER[target];
+}
+
 /**
  * 结果页：只呈现，不问问题（产品形态是"选择+推荐"，没有输入框）。
  * 数据来自 `POST /api/reading` 的 SSE，逐段浮现。
@@ -27,9 +43,12 @@ type Segment = { seg: string; text: string; status?: string; why?: string };
 export default function ReadingView({
   input,
   onReset,
+  onEdit,
 }: {
   input: ReadingInput;
   onReset: () => void;
+  /** 带着已填内容回到入口（出生地写错时用） */
+  onEdit?: () => void;
 }) {
   const [charts, setCharts] = useState<ReadingChart[]>([]);
   const [segments, setSegments] = useState<Segment[]>([]);
@@ -41,7 +60,19 @@ export default function ReadingView({
   const [degraded, setDegraded] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  // 等待可见（4.1）：用户不知道 47 秒是慢还是卡死，所以把阶段与秒数摆出来
+  const [phase, setPhase] = useState<Phase>("charts");
+  const [finished, setFinished] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const startedAt = useRef(Date.now());
   const started = useRef(false);
+
+  useEffect(() => {
+    if (finished) return;
+    const timer = setInterval(
+      () => setElapsed(Math.round((Date.now() - startedAt.current) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, [finished]);
 
   const run = useCallback((signal?: AbortSignal) => streamChat(READING_URL, input, {
     signal,
@@ -56,6 +87,7 @@ export default function ReadingView({
           setCharts((prev) => [...prev, data as ReadingChart]);
           break;
         case "delta":
+          setPhase((prev) => (prev === "charts" ? "writing" : prev));
           setSegments((prev) => {
             const index = prev.findIndex((item) => item.seg === data.seg);
             if (index < 0) return [...prev, { seg: data.seg, text: data.text }];
@@ -90,11 +122,15 @@ export default function ReadingView({
         case "done":
           setDegraded(!!data.degraded);
           setState("已成盘");
+          setFinished(true);
+          setPhase("done");
           break;
         case "error":
           // 流里的错误已经是契约形状（code/field/retryable/message/hint）
           setErrors((prev) => [...prev, data as ErrorPayload]);
           setState("失败了");
+          setFinished(true);
+          setPhase("failed");
           break;
         default:
           break;
@@ -103,6 +139,8 @@ export default function ReadingView({
     onError: (error) => {
       setErrors((prev) => [...prev, error]);
       setState("失败了");
+      setFinished(true);
+      setPhase("failed");
     },
   }), [input]);
 
@@ -122,10 +160,15 @@ export default function ReadingView({
     setNotes([]);
     setDegraded(false);
     setState("正在重试");
+    setFinished(false);
+    setPhase("charts");
+    setElapsed(0);
+    startedAt.current = Date.now();
     void run();
   };
 
-  const loading = !segments.length && !errors.length && !crisis;
+  // 盘面出完、正文还没开始时，用户最容易以为卡死——这句话专门说清"在等了"
+  const chartsOnly = charts.length > 0 && segments.length === 0 && !finished;
 
   return (
     <div className="py-12">
@@ -177,14 +220,57 @@ export default function ReadingView({
           {error.hint && (
             <p className="mt-1.5 text-[12px] leading-relaxed text-ink/55">{error.hint}</p>
           )}
-          {error.retryable && (
-            <button onClick={retry}
-                    className="mt-3 border-b border-[#8f241c]/40 pb-0.5 text-[11px] tracking-[0.2em] text-[#8f241c]/85 hover:border-[#8f241c] hover:text-[#8f241c]">
-              重试一次
-            </button>
-          )}
+          <div className="mt-3 flex flex-wrap items-baseline gap-x-6 gap-y-2">
+            {/* 出生地写错不该是死路：带着日期时辰回表单，只改那一格 */}
+            {error.field === "birthplace" && onEdit && (
+              <button onClick={onEdit}
+                      className="border-b border-[#8f241c] pb-0.5 text-[11px] tracking-[0.2em] text-[#8f241c]">
+                改出生地
+              </button>
+            )}
+            {error.retryable && (
+              <button onClick={retry}
+                      className="border-b border-[#8f241c]/40 pb-0.5 text-[11px] tracking-[0.2em] text-[#8f241c]/85 hover:border-[#8f241c] hover:text-[#8f241c]">
+                重试一次
+              </button>
+            )}
+          </div>
         </div>
       ))}
+
+      {/* 等待可见（4.1）：阶段 + 秒数。47 秒的星盘如果不说话，用户会以为卡死 */}
+      {!finished && !crisis && (
+        <div className="rise mt-8 flex flex-wrap items-center gap-x-7 gap-y-3 border-l-2 border-[#8a7442]/40 pl-5 text-[11px] tracking-[0.2em] text-ink/40">
+          {PROGRESS.map(([key, label]) => (
+            <span key={key}
+                  className={phaseAtLeast(phase, key) ? "text-[#8f241c]/80" : "text-ink/25"}>
+              {phaseAtLeast(phase, key) ? "●" : "○"} {label}
+            </span>
+          ))}
+          <span className="num ml-auto tabular-nums text-ink/50">{elapsed}s</span>
+        </div>
+      )}
+
+      {phase === "charts" && charts.length === 0 && !finished && !crisis && (
+        <p className="mt-3 pl-5 text-[11.5px] leading-relaxed text-ink/45">
+          正在起盘：先把八字、紫微、星盘算出来。这一步是确定性计算，
+          同样的输入永远得到同一张盘。
+        </p>
+      )}
+
+      {chartsOnly && (
+        <p className="mt-3 pl-5 text-[11.5px] leading-relaxed text-ink/45">
+          盘面已出，正在组织解读——这段由模型写，慢一些。
+        </p>
+      )}
+
+      {!finished && elapsed >= 15 && !crisis && (
+        <p className="mt-2 pl-5 text-[11.5px] leading-relaxed text-ink/35">
+          {input.mode === "chart"
+            ? "三盘里西方星盘最慢，通常 30–50 秒；不会超过一分钟。"
+            : "还在生成，通常不会超过半分钟。"}
+        </p>
+      )}
 
       {charts.length > 0 && (
         <section className="mt-12">
@@ -307,17 +393,24 @@ export default function ReadingView({
         </section>
       )}
 
-      {loading && (
-        <div className="flex items-center gap-3 py-16 text-[12px] tracking-[0.2em] text-ink/40">
-          <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-[#8f241c]" />
-          正在推演，逐段给出…
-        </div>
-      )}
-
       {degraded && (
         <p className="mt-8 text-[11px] leading-relaxed text-ink/35">
           本次有段落没通过自检，已按原样保留并标注——宁可见瑕疵，也不给空话。
         </p>
+      )}
+
+      {/* 报告入口显性化（4.4）：原先是右上角一行小字，多数人看不见 */}
+      {sessionId && finished && !errors.length && !crisis && (
+        <div className="rise mt-14 border border-[#8a7442]/40 bg-[#fbf7ec]/50 px-7 py-6">
+          <p className="label">四段报告</p>
+          <p className="mt-3 max-w-2xl text-[13px] leading-[1.95] text-ink/65">
+            把这一盘拆成「盘面 / 结论 / 依据 / 建议」四段，标注每个数字的出处，可打印、可留档。
+          </p>
+          <a href={`/session/${sessionId}/report`} target="_blank" rel="noreferrer"
+             className="mt-5 inline-block border-b-2 border-[#8f241c] pb-1 font-serif text-[1.05rem] tracking-[0.16em] text-[#8f241c] hover:text-[#8f241c]/80">
+            看四段报告 →
+          </a>
+        </div>
       )}
 
       <p className="mt-14 border-t rule pt-5 text-[11px] leading-[1.95] text-ink/35">

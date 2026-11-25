@@ -10,7 +10,8 @@ import type { ReadingInput, ReadingMode } from "@/lib/reading";
 
 type Stage =
   | { name: "home" }
-  | { name: "entry"; mode: ReadingMode }
+  /** `initial` 用于"改出生地"：把上次填的东西带回来，不让用户重输一遍 */
+  | { name: "entry"; mode: ReadingMode; initial?: ReadingInput }
   | { name: "reading"; input: ReadingInput };
 
 /**
@@ -49,6 +50,9 @@ export default function Page() {
 
   const start = (input: ReadingInput) => setStage({ name: "reading", input });
   const home = () => setStage({ name: "home" });
+  /** 带着已填的输入回到入口页：出生地写错了才不用从头再填一遍 */
+  const edit = (input: ReadingInput) =>
+    setStage({ name: "entry", mode: input.mode, initial: input });
   const entry = ENTRIES.find((item) => item.mode === (stage.name === "entry" ? stage.mode : ""));
 
   const compassRef = usePointerParallax<HTMLDivElement>(14);
@@ -184,12 +188,16 @@ export default function Page() {
                 </h2>
 
                 <div className="mt-9">
-                  {stage.mode === "chart" && <BirthEntry onSubmit={start} />}
+                  {stage.mode === "chart" && (
+                    <BirthEntry onSubmit={start} initial={stage.initial} />
+                  )}
                   {stage.mode === "zodiac" && (
-                    <SignEntry onSubmit={start}
+                    <SignEntry onSubmit={start} initial={stage.initial}
                                onWantChart={() => setStage({ name: "entry", mode: "chart" })} />
                   )}
-                  {stage.mode === "tarot" && <TarotEntry onSubmit={start} />}
+                  {stage.mode === "tarot" && (
+                    <TarotEntry onSubmit={start} initial={stage.initial} />
+                  )}
                 </div>
               </div>
 
@@ -206,7 +214,7 @@ export default function Page() {
 
       {stage.name === "reading" && (
         <div className="mx-auto w-full max-w-[1240px] px-6 sm:px-10">
-          <ReadingView input={stage.input} onReset={home} />
+          <ReadingView input={stage.input} onReset={home} onEdit={() => edit(stage.input)} />
         </div>
       )}
 
