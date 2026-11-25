@@ -1,0 +1,9 @@
+{
+  "name": "iztro-oracle",
+  "private": true,
+  "type": "module",
+  "description": "测试期金样本生成器：iztro(MIT) 仅用于对齐校验，不进入运行时",
+  "dependencies": {
+    "iztro": "^2.6.5"
+  }
+}

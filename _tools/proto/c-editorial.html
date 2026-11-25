@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>原型 C · 玄机</title>
+<style>
+  :root{
+    --paper:#f4f1e8; --ink:#14120d; --vermilion:#8f241c; --gold:#8a7442;
+    --serif:"Songti SC","Noto Serif SC","Source Han Serif SC","Source Han Serif CN",serif;
+    --sans:"PingFang SC","Noto Sans SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    --mono:"SF Mono",ui-monospace,"Cascadia Mono","Consolas",monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--paper);color:var(--ink);font-family:var(--sans);
+    -webkit-font-smoothing:antialiased;overflow-x:hidden}
+  /* 极细的栅格底：出版物的版面感 */
+  .grid-bg{position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.5;
+    background-image:linear-gradient(90deg, rgba(20,18,13,.045) 1px, transparent 1px);
+    background-size:calc(100% / 12) 100%}
+
+  header{position:relative;z-index:3;display:flex;justify-content:space-between;align-items:baseline;
+    padding:26px 40px;border-bottom:1px solid rgba(20,18,13,.16)}
+  .brand{font-family:var(--serif);font-size:19px;letter-spacing:.34em}
+  .meta{display:flex;gap:34px;font-family:var(--mono);font-size:10px;letter-spacing:.16em;
+    color:rgba(20,18,13,.45);text-transform:uppercase}
+
+  /* 超大轮盘横穿右缘，被裁掉一半 */
+  .dial{position:absolute;right:-260px;top:40px;width:1040px;height:1040px;z-index:1;
+    border:1px solid rgba(20,18,13,.14);border-radius:50%;pointer-events:none}
+  .dial::before{content:"";position:absolute;inset:90px;border:1px solid rgba(20,18,13,.10);border-radius:50%}
+  .dial::after{content:"";position:absolute;inset:210px;border:1px dashed rgba(20,18,13,.12);border-radius:50%}
+  .dial-txt{position:absolute;inset:0;border-radius:50%;animation:spin 240s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .dial-txt b{position:absolute;font-family:var(--serif);font-size:15px;color:rgba(20,18,13,.26);
+    font-weight:400}
+
+  .hero{position:relative;z-index:2;padding:64px 40px 0;display:grid;
+    grid-template-columns:minmax(0,1fr) 300px;gap:40px;align-items:end}
+  .kicker{font-family:var(--mono);font-size:10px;letter-spacing:.34em;color:var(--vermilion);
+    text-transform:uppercase}
+  h1{margin-top:18px;font-family:var(--serif);font-weight:500;
+    font-size:clamp(4rem,9.2vw,9.4rem);line-height:.94;letter-spacing:-.01em}
+  h1 em{font-style:normal;color:var(--vermilion)}
+  .sub{margin-top:26px;font-family:var(--serif);font-size:1.02rem;letter-spacing:.3em;
+    color:rgba(20,18,13,.62)}
+  .aside{border-left:1px solid rgba(20,18,13,.16);padding-left:22px;padding-bottom:8px}
+  .aside p{font-size:12px;line-height:2;color:rgba(20,18,13,.55)}
+  .aside .k{font-family:var(--mono);font-size:9.5px;letter-spacing:.22em;color:rgba(20,18,13,.35);
+    display:block;margin-bottom:8px}
+
+  /* 入口：整幅横排，超大字序 */
+  .entries{position:relative;z-index:2;margin-top:66px;border-top:1px solid rgba(20,18,13,.2)}
+  .row{display:grid;grid-template-columns:120px 300px minmax(0,1fr) 120px;align-items:center;
+    gap:28px;padding:26px 40px;border-bottom:1px solid rgba(20,18,13,.12);cursor:pointer;
+    transition:background .4s ease}
+  .row:hover{background:rgba(255,255,255,.55)}
+  .row .idx{font-family:var(--mono);font-size:11px;letter-spacing:.2em;color:rgba(20,18,13,.35)}
+  .row:hover .idx{color:var(--vermilion)}
+  .row .t{font-family:var(--serif);font-size:clamp(1.5rem,2.2vw,2rem);letter-spacing:.06em}
+  .row .txt .line{font-family:var(--serif);font-size:1.04rem;letter-spacing:.16em;color:rgba(20,18,13,.84)}
+  .row .txt .desc{margin-top:7px;font-size:12px;line-height:1.85;color:rgba(20,18,13,.44);max-width:34rem}
+  .row .go{justify-self:end;font-family:var(--mono);font-size:10px;letter-spacing:.24em;
+    color:rgba(20,18,13,.3);transition:.35s}
+  .row:hover .go{color:var(--vermilion)}
+
+  .foot{position:relative;z-index:2;display:flex;justify-content:space-between;padding:22px 40px 40px;
+    font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:rgba(20,18,13,.34)}
+</style>
+</head>
+<body>
+<div class="grid-bg"></div>
+
+<header>
+  <span class="brand">觀象</span>
+  <div class="meta"><span>GUAN XIANG</span><span>八字 · 紫微 · 星盤 · 塔羅</span><span>MMXXVI</span></div>
+</header>
+
+<div class="dial"><div class="dial-txt" id="dialTxt"></div></div>
+
+<section class="hero">
+  <div>
+    <span class="kicker">three charts · one moment</span>
+    <h1>盘算<em>清楚</em><br>再谈选择</h1>
+    <p class="sub">天垂象，地成文；观其象，择其行。</p>
+  </div>
+  <div class="aside">
+    <span class="k">起盘方式</span>
+    <p>交出出生时间、一个星座，或一个具体问题。盘由程序算完，话由模型说清——每一句结论都能指回盘面上的一个字段。</p>
+  </div>
+</section>
+
+<section class="entries">
+  <div class="row">
+    <span class="idx">01 / SAN PAN</span>
+    <div class="t">生辰起盘</div>
+    <div class="txt">
+      <div class="line">同此一辰，三盘并起。</div>
+      <p class="desc">八字纪气、紫微定位、黄道量度——同一副盘，三个切面互参。</p>
+    </div>
+    <span class="go">进入 →</span>
+  </div>
+  <div class="row">
+    <span class="idx">02 / SUN SIGN</span>
+    <div class="t">星座观象</div>
+    <div class="txt">
+      <div class="line">时辰未定，先观太阳。</div>
+      <p class="desc">只取日座之象，不谈宫位与相位；先给方向，再决定要不要深排。</p>
+    </div>
+    <span class="go">进入 →</span>
+  </div>
+  <div class="row">
+    <span class="idx">03 / TAROT</span>
+    <div class="t">塔罗开牌</div>
+    <div class="txt">
+      <div class="line">一问既立，三牌列象。</div>
+      <p class="desc">带一个问题入阵，过去、现在、未来各一张；正逆位与牌义逐张对照，不自由发挥。</p>
+    </div>
+    <span class="go">进入 →</span>
+  </div>
+</section>
+
+<div class="foot"><span>观象 · 原型 C · 玄机</span><span>依据可核对 · 结论可回溯</span></div>
+
+<script>
+  const BRANCHES = ["子","丑","寅","卯","辰","巳","午","未","申","酉","戌","亥"];
+  const host = document.getElementById("dialTxt");
+  BRANCHES.forEach((b, i) => {
+    const a = (i / 12) * Math.PI * 2 - Math.PI / 2;
+    const el = document.createElement("b");
+    el.textContent = b;
+    el.style.left = `${50 + Math.cos(a) * 44}%`;
+    el.style.top = `${50 + Math.sin(a) * 44}%`;
+    el.style.transform = "translate(-50%,-50%)";
+    host.appendChild(el);
+  });
+</script>
+</body>
+</html>

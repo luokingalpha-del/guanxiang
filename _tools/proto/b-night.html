@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>原型 B · 夜观</title>
+<style>
+  :root{
+    --void:#070b10; --void-2:#0b1219; --line:rgba(198,164,92,.26);
+    --gold:#c6a45c; --gold-dim:rgba(198,164,92,.55);
+    --paper:#eae3d2; --muted:rgba(234,227,210,.55);
+    --serif:"Songti SC","Noto Serif SC","Source Han Serif SC","Source Han Serif CN",serif;
+    --sans:"PingFang SC","Noto Sans SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{min-height:100vh;background:
+      radial-gradient(120% 80% at 50% -10%, #16212c 0%, transparent 60%),
+      radial-gradient(90% 60% at 85% 110%, #10202a 0%, transparent 55%),
+      var(--void);
+    color:var(--paper);font-family:var(--sans);overflow-x:hidden;-webkit-font-smoothing:antialiased}
+  /* 星尘 */
+  .stars{position:fixed;inset:0;pointer-events:none;opacity:.7;
+    background-image:
+      radial-gradient(1.4px 1.4px at 12% 18%, rgba(255,255,255,.85), transparent),
+      radial-gradient(1.1px 1.1px at 78% 12%, rgba(255,255,255,.7), transparent),
+      radial-gradient(1.6px 1.6px at 62% 42%, rgba(255,255,255,.75), transparent),
+      radial-gradient(1.1px 1.1px at 28% 62%, rgba(255,255,255,.6), transparent),
+      radial-gradient(1.3px 1.3px at 88% 72%, rgba(255,255,255,.65), transparent),
+      radial-gradient(1px 1px at 44% 88%, rgba(255,255,255,.5), transparent),
+      radial-gradient(1.2px 1.2px at 8% 84%, rgba(255,255,255,.55), transparent),
+      radial-gradient(1px 1px at 92% 34%, rgba(255,255,255,.45), transparent);
+    animation:twinkle 7s ease-in-out infinite alternate}
+  @keyframes twinkle{from{opacity:.45}to{opacity:.85}}
+  .frame{position:fixed;inset:20px;border:1px solid var(--line);pointer-events:none;z-index:5}
+
+  header{position:relative;z-index:10;display:flex;justify-content:space-between;align-items:center;
+    padding:34px 56px 0}
+  .brand{display:flex;align-items:center;gap:14px}
+  .seal{width:56px;height:26px;display:grid;place-items:center;background:linear-gradient(180deg,#a6793a,#8a5f28);
+    color:#120d06;font-family:var(--serif);font-size:14px;letter-spacing:.22em;text-indent:.22em;
+    box-shadow:0 0 18px rgba(198,164,92,.35)}
+  .brand small{font-size:10px;letter-spacing:.42em;color:var(--muted)}
+  .nav{display:flex;gap:30px;font-size:10.5px;letter-spacing:.34em;color:rgba(234,227,210,.45)}
+
+  .hero{position:relative;z-index:10;display:grid;place-items:center;text-align:center;padding:56px 24px 0}
+  .ring{position:absolute;top:-30px;left:50%;transform:translateX(-50%);width:820px;height:820px;
+    pointer-events:none;opacity:.9}
+  .ring::before{content:"";position:absolute;inset:0;border-radius:50%;
+    background:conic-gradient(from 0deg, rgba(198,164,92,.42), rgba(198,164,92,0) 22%,
+      rgba(198,164,92,.22) 48%, rgba(198,164,92,0) 70%, rgba(198,164,92,.34));
+    -webkit-mask:radial-gradient(closest-side, transparent 78%, #000 79%, #000 80%, transparent 81%);
+            mask:radial-gradient(closest-side, transparent 78%, #000 79%, #000 80%, transparent 81%);
+    animation:spin 42s linear infinite;filter:drop-shadow(0 0 12px rgba(198,164,92,.5))}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .ring-2{position:absolute;top:40px;left:50%;transform:translateX(-50%);width:640px;height:640px;
+    border:1px solid rgba(198,164,92,.18);border-radius:50%;pointer-events:none;
+    box-shadow:0 0 90px rgba(120,150,180,.10) inset}
+
+  h1{position:relative;font-family:var(--serif);font-weight:500;font-size:clamp(3.2rem,6vw,5.6rem);
+    line-height:1.12;letter-spacing:.04em;
+    background:linear-gradient(180deg,#fdf8ea 0%, #e9dcbb 55%, #bfa06a 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    text-shadow:0 0 42px rgba(198,164,92,.18)}
+  h1 span{display:block}
+  .sub{position:relative;margin-top:30px;font-family:var(--serif);font-size:1.06rem;
+    letter-spacing:.34em;color:rgba(234,227,210,.72)}
+  .sub::after{content:"";display:block;width:66px;height:1px;margin:26px auto 0;
+    background:linear-gradient(90deg,transparent,var(--gold-dim),transparent)}
+
+  .entries{position:relative;z-index:10;display:grid;grid-template-columns:repeat(3,1fr);
+    gap:22px;padding:64px 56px 0;max-width:1320px;margin:0 auto}
+  .card{position:relative;padding:30px 28px 34px;border:1px solid rgba(198,164,92,.18);
+    background:linear-gradient(180deg, rgba(24,34,44,.72), rgba(10,15,20,.72));
+    backdrop-filter:blur(2px);transition:.45s cubic-bezier(.2,.7,0,1);overflow:hidden;cursor:pointer}
+  .card::after{content:"";position:absolute;inset:0;opacity:0;transition:.5s;
+    background:radial-gradient(120% 90% at 50% -20%, rgba(198,164,92,.20), transparent 60%)}
+  .card:hover{transform:translateY(-4px);border-color:rgba(198,164,92,.5);
+    box-shadow:0 18px 60px -20px rgba(198,164,92,.45)}
+  .card:hover::after{opacity:1}
+  .idx{font-family:var(--serif);font-size:11px;letter-spacing:.34em;color:var(--gold-dim)}
+  .t{margin-top:18px;font-family:var(--serif);font-size:1.62rem;letter-spacing:.08em;color:#f6efdd}
+  .line{margin-top:14px;font-family:var(--serif);font-size:1.02rem;letter-spacing:.15em;color:rgba(246,239,221,.82)}
+  .desc{margin-top:10px;font-size:12px;line-height:1.95;color:rgba(234,227,210,.42)}
+  .go{margin-top:24px;font-size:10px;letter-spacing:.34em;color:rgba(234,227,210,.32);transition:.4s}
+  .card:hover .go{color:var(--gold)}
+  .foot{position:relative;z-index:10;text-align:center;margin-top:56px;padding-bottom:44px;
+    font-size:10px;letter-spacing:.4em;color:rgba(234,227,210,.26)}
+</style>
+</head>
+<body>
+<div class="stars"></div><div class="frame"></div>
+
+<header>
+  <div class="brand"><span class="seal">觀象</span><small>NIGHT CHART</small></div>
+  <nav class="nav"><span>起盤</span><span>四柱</span><span>紫微</span><span>星盤</span><span>塔羅</span></nav>
+</header>
+
+<section class="hero">
+  <div class="ring"></div><div class="ring-2"></div>
+  <div>
+    <h1><span>盘算清楚</span><span>再谈选择</span></h1>
+    <p class="sub">天垂象，地成文；观其象，择其行。</p>
+  </div>
+</section>
+
+<section class="entries">
+  <div class="card">
+    <div class="idx">壹 · 三盤</div>
+    <div class="t">生辰起盘</div>
+    <div class="line">同此一辰，三盘并起。</div>
+    <p class="desc">八字纪气、紫微定位、黄道量度——同一副盘，三个切面互参。</p>
+    <div class="go">进入 →</div>
+  </div>
+  <div class="card">
+    <div class="idx">贰 · 日座</div>
+    <div class="t">星座观象</div>
+    <div class="line">时辰未定，先观太阳。</div>
+    <p class="desc">只取日座之象，不谈宫位与相位；先给方向，再决定要不要深排。</p>
+    <div class="go">进入 →</div>
+  </div>
+  <div class="card">
+    <div class="idx">叁 · 开牌</div>
+    <div class="t">塔罗开牌</div>
+    <div class="line">一问既立，三牌列象。</div>
+    <p class="desc">带一个问题入阵，过去、现在、未来各一张；正逆位与牌义逐张对照，不自由发挥。</p>
+    <div class="go">进入 →</div>
+  </div>
+</section>
+
+<div class="foot">观象 · 原型 B · 夜观</div>
+</body>
+</html>

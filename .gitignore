@@ -1,5 +1,23 @@
 # 忽略：本地运行时与参考副本（不进版本库）
-_tools/
+#
+# 注意（2026-07-20 修）：这里**不能**整目录写 `_tools/`。
+# 那样一来，所有"可复现检查"（浏览器自检 shoot_*.mjs、耗时实测 probe_*.py、
+# 线上验证 verify_*.py）以及金样本生成器都不在版本库里——
+# 提交信息里写"可复现"，clone 下来却跑不了，等于自欺。
+# 现在改成：忽略 _tools/ 的内容，再逐个放行自己写的小脚本。
+_tools/*
+!_tools/*.py
+!_tools/*.mjs
+# 设计原型（docs/13 里引用了这三个 HTML，属于设计证据，进库）
+!_tools/proto/
+# iztro 金样本生成器：oracle 只用于测试期生成，node_modules 不入库
+!_tools/iztro-oracle/
+_tools/iztro-oracle/*
+!_tools/iztro-oracle/*.mjs
+!_tools/iztro-oracle/*.cjs
+!_tools/iztro-oracle/package.json
+!_tools/iztro-oracle/package-lock.json
+
 _ref/
 __pycache__/
 *.pyc
@@ -20,13 +38,14 @@ out/
 *.tsbuildinfo
 next-env.d.ts
 
-# 本地日志与截图（_tools/ 整体已忽略，这里兜住散落在别处的同类文件）
+# 本地日志与产物（_tools/ 内已按白名单控制，这里兜住散落在别处的同类文件）
 *.log
-.pytest_cache/
+*.xml
 .DS_Store
 Thumbs.db
 
 # 运行时数据库（含真实出生信息，绝不入库）
 app.db*
+*.db
 *.db-shm
 *.db-wal
