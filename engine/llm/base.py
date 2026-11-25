@@ -53,7 +53,15 @@ class LLMProvider(Protocol):
 
 
 class _Retryable(Exception):
-    """可在备用通道重试的错误（网络/超时/5xx/429）。鉴权失败不在此列。"""
+    """可在备用通道重试的错误（网络/超时/5xx/429）。鉴权失败不在此列。
+
+    `code` 会被带到最终的错误契约里：切完通道仍失败时，用户看到的应该是
+    「超时」还是「连不上」，取决于最后一次失败的原因。
+    """
+
+    def __init__(self, message: str, code: str = "llm_unavailable"):
+        self.code = code
+        super().__init__(message)
 
 
 class DeepSeekProvider:
@@ -129,9 +137,11 @@ class DeepSeekProvider:
                 "llm",
                 "缺少 DEEPSEEK_API_KEY。请在环境变量中配置后再试；"
                 "在此之前可以只查看结构化排盘结果。",
+                code="llm_no_key", retryable=False,
             )
 
         last_error = ""
+        last_code = "llm_unavailable"
         for base in self.channels():
             self.channels_tried.append(base)
             try:
@@ -141,8 +151,10 @@ class DeepSeekProvider:
                 return
             except _Retryable as exc:
                 last_error = str(exc)
+                last_code = getattr(exc, "code", None) or "llm_unavailable"
                 continue
-        raise EngineUnavailableError("llm", last_error or "模型服务不可用，请稍后重试")
+        raise EngineUnavailableError("llm", last_error or "模型服务不可用，请稍后重试",
+                                     code=last_code, retryable=True)
 
     def _stream_from(
         self,
@@ -207,25 +219,35 @@ class DeepSeekProvider:
             if exc.code in (408, 409, 425, 429) or exc.code >= 500:
                 if emitted:
                     raise EngineUnavailableError(
-                        "llm", f"模型服务返回 HTTP {exc.code}（{exc.reason}），输出中断"
+                        "llm", f"模型服务返回 HTTP {exc.code}（{exc.reason}），输出中断",
+                        code="llm_interrupted", retryable=True,
                     ) from None
-                raise _Retryable(f"HTTP {exc.code}（{exc.reason}）") from None
+                raise _Retryable(f"HTTP {exc.code}（{exc.reason}）",
+                                 code="llm_unavailable") from None
             # 4xx 大多是配置问题，把网关自己给的原因带出来——
             # 否则用户只能看到"404 请检查配置"，而真正的原因可能是"模型名不在支持列表"
             detail = _error_message(exc)
             raise EngineUnavailableError(
-                "llm", f"模型服务返回 HTTP {exc.code}（{exc.reason}）{detail}，请检查密钥、模型名与地址配置"
+                "llm",
+                f"模型服务返回 HTTP {exc.code}（{exc.reason}）{detail}，请检查密钥、模型名与地址配置",
+                code="llm_config", retryable=False,
+                hint="改完密钥/模型名/地址后重启服务再试",
             ) from None
         except urllib.error.URLError as exc:
             if emitted:
                 raise EngineUnavailableError(
-                    "llm", f"与模型服务的连接中断：{exc.reason}"
+                    "llm", f"与模型服务的连接中断：{exc.reason}",
+                    code="llm_interrupted", retryable=True,
                 ) from None
-            raise _Retryable(f"无法连接模型服务：{exc.reason}") from None
+            raise _Retryable(f"无法连接模型服务：{exc.reason}",
+                             code="llm_unavailable") from None
         except TimeoutError:
             if emitted:
-                raise EngineUnavailableError("llm", "模型服务响应超时，输出中断") from None
-            raise _Retryable("模型服务响应超时") from None
+                raise EngineUnavailableError(
+                    "llm", "模型服务响应超时，输出中断",
+                    code="llm_timeout", retryable=True,
+                ) from None
+            raise _Retryable("模型服务响应超时", code="llm_timeout") from None
         finally:
             # 无论正常结束还是抛错，都把这两项交回给调用方：
             # 截断（length）必须能被上层看见，否则半份报告会被当成完整报告。

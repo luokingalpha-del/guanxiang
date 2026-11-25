@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Iterator
 
-from engine.common.errors import EngineUnavailableError
+from engine.common.errors import EngineUnavailableError, describe
 from engine.orchestrator import events as ev
 from engine.orchestrator.segment_check import check_segment, parse_suggestions, summarize
 
@@ -49,7 +49,7 @@ def stream_answer(writer, ctx: dict, *, charts: dict | None = None,
             buffers[seg] = buffers.get(seg, "") + chunk
             yield ev.delta(seg, chunk)
     except EngineUnavailableError as exc:
-        yield ev.error("llm_unavailable", str(exc)[:200], retryable=True)
+        yield ev.error(**describe(exc))
         return "", True, []
 
     if current is not None:

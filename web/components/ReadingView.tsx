@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import AnchoredText from "@/components/AnchoredText";
 import ChartPanel from "@/components/ChartPanel";
 import { reportUrl } from "@/lib/api";
 import { READING_URL, type ReadingChart, type ReadingInput, type Suggestion } from "@/lib/reading";
-import { streamChat } from "@/lib/sse";
+import { streamChat, type ErrorPayload } from "@/lib/sse";
 
 const SEG_LABEL: Record<string, string> = { verdict: "结论", reason: "依据", advice: "建议" };
 const KIND_LABEL: Record<string, string> = {
@@ -36,77 +36,94 @@ export default function ReadingView({
   const [items, setItems] = useState<Suggestion[]>([]);
   const [notes, setNotes] = useState<string[]>([]);
   const [crisis, setCrisis] = useState<string | null>(null);
-  const [errors, setErrors] = useState<string[]>([]);
+  const [errors, setErrors] = useState<ErrorPayload[]>([]);
   const [state, setState] = useState("正在起盘");
   const [degraded, setDegraded] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const started = useRef(false);
 
+  const run = useCallback((signal?: AbortSignal) => streamChat(READING_URL, input, {
+    signal,
+    onMeta: (headers) => setSessionId(headers.get("x-session-id")),
+    onEvent: (event) => {
+      const data = event.data ?? {};
+      switch (event.type) {
+        case "state":
+          setState(data.label ?? "");
+          break;
+        case "chart":
+          setCharts((prev) => [...prev, data as ReadingChart]);
+          break;
+        case "delta":
+          setSegments((prev) => {
+            const index = prev.findIndex((item) => item.seg === data.seg);
+            if (index < 0) return [...prev, { seg: data.seg, text: data.text }];
+            const next = [...prev];
+            next[index] = { ...next[index], text: next[index].text + data.text };
+            return next;
+          });
+          break;
+        case "corrected":
+          setSegments((prev) => {
+            const index = prev.findIndex((item) => item.seg === data.seg);
+            const fixed = { seg: data.seg, text: data.text, why: data.why };
+            if (index < 0) return [...prev, fixed];
+            const next = [...prev];
+            next[index] = fixed;
+            return next;
+          });
+          break;
+        case "segment":
+          setSegments((prev) => prev.map((item) =>
+            item.seg === data.seg
+              ? { ...item, status: data.status, why: data.why ?? item.why }
+              : item));
+          break;
+        case "suggest":
+          setItems(Array.isArray(data) ? data : (data.items ?? []));
+          break;
+        case "reply":
+          if (data.kind === "crisis") setCrisis(data.text);
+          else if (data.kind === "note") setNotes((prev) => [...prev, data.text]);
+          break;
+        case "done":
+          setDegraded(!!data.degraded);
+          setState("已成盘");
+          break;
+        case "error":
+          // 流里的错误已经是契约形状（code/field/retryable/message/hint）
+          setErrors((prev) => [...prev, data as ErrorPayload]);
+          setState("失败了");
+          break;
+        default:
+          break;
+      }
+    },
+    onError: (error) => {
+      setErrors((prev) => [...prev, error]);
+      setState("失败了");
+    },
+  }), [input]);
+
   useEffect(() => {
     if (started.current) return;       // 严格模式下 effect 会跑两次，只发一次请求
     started.current = true;
+    const controller = new AbortController();
+    void run(controller.signal);
+    return () => controller.abort();
+  }, [run]);
 
-    void streamChat(READING_URL, input, {
-      onMeta: (headers) => setSessionId(headers.get("x-session-id")),
-      onEvent: (event) => {
-        const data = event.data ?? {};
-        switch (event.type) {
-          case "state":
-            setState(data.label ?? "");
-            break;
-          case "chart":
-            setCharts((prev) => [...prev, data as ReadingChart]);
-            break;
-          case "delta":
-            setSegments((prev) => {
-              const index = prev.findIndex((item) => item.seg === data.seg);
-              if (index < 0) return [...prev, { seg: data.seg, text: data.text }];
-              const next = [...prev];
-              next[index] = { ...next[index], text: next[index].text + data.text };
-              return next;
-            });
-            break;
-          case "corrected":
-            setSegments((prev) => {
-              const index = prev.findIndex((item) => item.seg === data.seg);
-              const fixed = { seg: data.seg, text: data.text, why: data.why };
-              if (index < 0) return [...prev, fixed];
-              const next = [...prev];
-              next[index] = fixed;
-              return next;
-            });
-            break;
-          case "segment":
-            setSegments((prev) => prev.map((item) =>
-              item.seg === data.seg
-                ? { ...item, status: data.status, why: data.why ?? item.why }
-                : item));
-            break;
-          case "suggest":
-            setItems(Array.isArray(data) ? data : (data.items ?? []));
-            break;
-          case "reply":
-            if (data.kind === "crisis") setCrisis(data.text);
-            else if (data.kind === "note") setNotes((prev) => [...prev, data.text]);
-            break;
-          case "done":
-            setDegraded(!!data.degraded);
-            setState("已成盘");
-            break;
-          case "error":
-            setErrors((prev) => [...prev, data.message ?? "出错了"]);
-            break;
-          default:
-            break;
-        }
-      },
-      onError: (message) => {
-        setErrors((prev) => [...prev, message]);
-        setState("失败了");
-      },
-    });
-  }, [input]);
+  const retry = () => {
+    setErrors([]);
+    setSegments([]);
+    setCharts([]);
+    setItems([]);
+    setNotes([]);
+    setDegraded(false);
+    setState("正在重试");
+    void run();
+  };
 
   const loading = !segments.length && !errors.length && !crisis;
 
@@ -155,9 +172,18 @@ export default function ReadingView({
       ))}
 
       {errors.map((error, i) => (
-        <p key={i} className="mt-6 border-l-2 border-[#8f241c] pl-4 text-[13px] text-[#8f241c]">
-          {error}
-        </p>
+        <div key={i} className="mt-6 border-l-2 border-[#8f241c] pl-4">
+          <p className="text-[13px] text-[#8f241c]">{error.message}</p>
+          {error.hint && (
+            <p className="mt-1.5 text-[12px] leading-relaxed text-ink/55">{error.hint}</p>
+          )}
+          {error.retryable && (
+            <button onClick={retry}
+                    className="mt-3 border-b border-[#8f241c]/40 pb-0.5 text-[11px] tracking-[0.2em] text-[#8f241c]/85 hover:border-[#8f241c] hover:text-[#8f241c]">
+              重试一次
+            </button>
+          )}
+        </div>
       ))}
 
       {charts.length > 0 && (

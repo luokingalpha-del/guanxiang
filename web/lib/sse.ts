@@ -2,15 +2,27 @@
  * SSE 客户端：用 fetch + ReadableStream 消费 `text/event-stream`。
  *
  * 为什么不用 EventSource：它只支持 GET，而我们的 `/api/chat` 是 POST（要带会话与文本）。
+ *
+ * 错误形状统一：`event: error` 与 HTTP 非 2xx 走同一个 `ErrorPayload`，
+ * 由后端 `engine/common/errors.py:describe` 生成（code/field/retryable/message/hint）。
+ * 前端因此只有一套渲染逻辑，不必区分"流里失败的"和"根本没开流就失败的"。
  */
 export type SseEvent = { type: string; data: any };
+
+export type ErrorPayload = {
+  code: string;
+  field?: string | null;
+  retryable?: boolean;
+  message: string;
+  hint?: string | null;
+};
 
 export async function streamChat(
   url: string,
   body: unknown,
   handlers: {
     onEvent: (event: SseEvent) => void;
-    onError?: (message: string) => void;
+    onError?: (error: ErrorPayload) => void;
     onMeta?: (headers: Headers) => void;
     signal?: AbortSignal;
   },
@@ -24,19 +36,36 @@ export async function streamChat(
       signal: handlers.signal,
     });
   } catch (err) {
-    handlers.onError?.("连不上后端，确认 api 服务已启动");
+    if ((err as Error)?.name === "AbortError") return;
+    handlers.onError?.({
+      code: "network",
+      message: "连不上后端",
+      hint: "确认 api 服务已启动（默认 127.0.0.1:8000）",
+      retryable: true,
+    });
     return;
   }
 
   if (!resp.ok || !resp.body) {
-    let detail = `HTTP ${resp.status}`;
+    let payload: ErrorPayload = {
+      code: `http_${resp.status}`,
+      message: `请求未完成（HTTP ${resp.status}）`,
+      retryable: resp.status >= 500,
+    };
     try {
       const parsed = await resp.json();
-      detail = parsed.message || parsed.detail || detail;
+      payload = {
+        code: parsed.code ?? payload.code,
+        field: parsed.field ?? null,
+        retryable: parsed.retryable ?? payload.retryable,
+        // message 优先；detail 是 FastAPI 原生字段，兜底用
+        message: parsed.message ?? parsed.detail ?? payload.message,
+        hint: parsed.hint ?? null,
+      };
     } catch {
-      /* 响应不是 JSON，保留状态码 */
+      /* 响应不是 JSON，保留状态码兜底 */
     }
-    handlers.onError?.(detail);
+    handlers.onError?.(payload);
     return;
   }
 

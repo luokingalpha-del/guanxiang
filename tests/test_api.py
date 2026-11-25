@@ -103,7 +103,7 @@ class TestChartEndpoint:
             "slots": {"birth_date": "1990-05-20", "gender": "male",
                       "birthplace": "火星城"}, "kinds": ["astro"]})
         assert resp.status_code == 422
-        assert "坐标" in resp.json()["detail"]
+        assert "坐标" in resp.json()["message"]
 
 
 class TestDrawEndpoint:

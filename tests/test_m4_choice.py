@@ -191,7 +191,7 @@ class TestReadingEndpoint:
     def test_chart_mode_needs_slots(self, client):
         resp = client.post("/api/reading", json={"mode": "chart", "slots": {}})
         assert resp.status_code == 422
-        assert "不猜" in resp.json()["detail"]
+        assert "不猜" in resp.json()["message"]
 
     def test_unknown_sign_is_422(self, client):
         resp = client.post("/api/reading", json={"mode": "zodiac", "zodiac_sign": "蛇夫"})

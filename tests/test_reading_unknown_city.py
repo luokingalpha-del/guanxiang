@@ -45,7 +45,7 @@ class TestUnknownPlaceOnReading:
             "slots": {**BASE_SLOTS, "birthplace": "火星城"},
         })
         assert resp.status_code == 422
-        detail = resp.json()["detail"]
+        detail = resp.json()["message"]
         assert "火星城" in detail          # 说清是哪个地名不行
         assert "坐标" in detail            # 说清缺什么
         assert "经纬度" in detail          # 用户语言
@@ -64,7 +64,7 @@ class TestUnknownPlaceOnReading:
         resp = client.post("/api/reading", json={
             "mode": "chart", "slots": {**BASE_SLOTS, "birthplace": ""}})
         assert resp.status_code == 422
-        assert "出生地" in resp.json()["detail"]
+        assert "出生地" in resp.json()["message"]
 
     def test_no_session_created_for_bad_place(self, client):
         created: list[str] = []
@@ -98,6 +98,9 @@ class TestChartEndpointContract:
         resp = client.post("/api/chart", json={
             "slots": {**BASE_SLOTS, "birthplace": "火星城"}, "kinds": ["astro"]})
         assert resp.status_code == 422
-        detail = resp.json()["detail"]
-        assert "坐标" in detail and "换一个城市名" in detail
+        body = resp.json()
+        # 3.2 之后「说什么」和「怎么办」分成 message / hint 两个字段
+        assert "坐标" in body["message"]
+        assert "换一个城市名" in body["hint"]
+        assert body["field"] == "birthplace"
         assert "LookupError" not in resp.text

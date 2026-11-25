@@ -22,6 +22,7 @@ from api.store import get_store
 from engine.orchestrator import events as ev
 from engine.orchestrator.oneshot import (MODES_SUPPORTED, ReadingRequest, question_text,
                                          reading)
+from engine.common.errors import ChartInputError, describe
 from engine.orchestrator.slots import Slots, city_coords
 from engine.zodiac import knowledge as zodiac
 
@@ -48,17 +49,17 @@ def create_reading(req: ReadingIn) -> StreamingResponse:
                                 detail="排三盘需要出生日期与性别；缺了不猜")
         # 出生地在开流之前就要确认：西方本命盘没有经纬度就没有上升点与宫位，
         # 只能算八字紫微——那不是用户点「三盘合参」时想要的东西。
-        # 在这里拦住，用户拿到的是 422 + 一句能照着做的话，而不是流里一句
-        # 「生成中断（LookupError），可以重试」。
+        # 拦住之后由 api/main.py 的处理器转成契约（code=place_unknown, field=birthplace），
+        # 用户拿到的是一句话+一个 hint，而不是流里那句假「可以重试」。
         place = city_coords(req.slots.get("birthplace"))
         if place is None:
             city = (req.slots.get("birthplace") or "").strip()
-            raise HTTPException(
-                status_code=422,
-                detail=(f"出生地「{city}」查不到可用坐标（经纬度），换一个城市名试试"
-                        if city else
-                        "三盘合参需要出生地：西方本命盘要靠经纬度定上升与宫位"),
-            )
+            raise ChartInputError([{
+                "field": "birthplace",
+                "message": (f"出生地「{city}」查不到可用坐标（经纬度）" if city
+                            else "三盘合参需要出生地：西方本命盘要靠经纬度定上升与宫位"),
+                "hint": "换一个城市名试试" if city else "填出生城市，或选只看太阳星座",
+            }])
     if req.mode == "zodiac":
         if not req.zodiac_sign:
             month, day = _month_day(req.slots.get("birth_date"))
@@ -95,9 +96,7 @@ def create_reading(req: ReadingIn) -> StreamingResponse:
         except Exception as exc:      # noqa: BLE001 — 流已开始，只能发事件
             log.exception("reading failed")
             yield ("event: error\ndata: "
-                   + json.dumps({"code": "reading_failed",
-                                 "message": f"生成中断（{type(exc).__name__}），可以重试",
-                                 "retryable": True}, ensure_ascii=False)
+                   + json.dumps(describe(exc), ensure_ascii=False)
                    + "\n\n")
         finally:
             _persist(store, session, req, collected, text, plan, charts)

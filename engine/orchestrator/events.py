@@ -158,5 +158,9 @@ def ping() -> Event:
     return Event(PING, {})
 
 
-def error(code: str, message: str, *, retryable: bool = True) -> Event:
-    return Event(ERROR, {"code": code, "message": message, "retryable": retryable})
+def error(code: str, message: str, *, retryable: bool = True,
+          field: str | None = None, hint: str | None = None) -> Event:
+    """错误事件。形状与 HTTP 侧一致，见 `engine/common/errors.py:describe`。"""
+    data: dict = {"code": code, "field": field, "retryable": retryable,
+                  "message": message, "hint": hint}
+    return Event(ERROR, data)
