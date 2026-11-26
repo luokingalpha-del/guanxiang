@@ -384,9 +384,17 @@ def _resolve_alias(body: str, chart: dict, kind: str):
         raw = body[len("神煞."):]
         # 同物异名：咸池就是桃花，文昌就是文昌贵人。名字不同不该判编造。
         name = {"咸池": "桃花", "文昌": "文昌贵人"}.get(raw, raw)
+        # `神煞.absent` = 本盘算过但没命中的神煞清单（引擎给的是 shensha.absent）
+        if name == "absent":
+            return ["shensha", "absent"], list((chart.get("shensha") or {}).get("absent") or [])
         for idx, item in enumerate((chart.get("shensha") or {}).get("list") or []):
             if item.get("name") == name:
                 return ["shensha", "list", str(idx), "positions"], list(item.get("positions") or [])
+        # 算过但没命中：这不是"字段不存在"，而是"本盘没有"。以前这里返回 MISSING，
+        # 于是模型唯一合法的写法（也是提示词要求它写的缺口声明）反被判 path_not_found，
+        # 只能重写或删句。返回空值后 `=无` / `=空` / `=absent` 都收（docs/28）。
+        if name in ((chart.get("shensha") or {}).get("absent") or []):
+            return ["shensha", "absent"], ""
         return ["shensha", "list"], MISSING
 
     # 动态别名：关系.<类型> —— 四柱间的关系。
@@ -486,9 +494,13 @@ def _resolve_alias(body: str, chart: dict, kind: str):
     if kind == "八字" and body.startswith("大运.list."):
         parts = body.split(".")
         if len(parts) == 4 and parts[2].isdigit():
+            # `年龄` 指这一步**起运的虚岁**（JSON 里是 start_age；早期这里写成不存在的
+            # age_range，于是模型照提示词写 `.年龄` 一定 path_not_found —— 又一个
+            # "提示词承诺了别名、代码没实现"的坑，见 docs/28）。
             sub = {"干支": "ganzhi", "ganzhi": "ganzhi", "起始年": "start_year",
                    "start_year": "start_year", "结束年": "end_year",
-                   "end_year": "end_year", "年龄": "age_range"}.get(parts[3])
+                   "end_year": "end_year", "年龄": "start_age", "起始年龄": "start_age",
+                   "结束年龄": "end_age"}.get(parts[3])
             if sub:
                 step = int(parts[2])
                 if step < 1:
@@ -589,13 +601,22 @@ def _split_expected(expected: str) -> set[str]:
 
 
 # 「没有东西」的合法表述：空列表就是空宫/无主星
-EMPTY_TOKENS = {"空", "无", "空宫", "无主星", "没有", "—", "-", "none", "null", "[]"}
+EMPTY_TOKENS = {"空", "无", "空宫", "无主星", "没有", "—", "-", "none", "null", "[]",
+                # 模型真用过 `=absent`（八字的 shensha.absent 是引擎自己的键名），
+                # 写 absent 就是在说"本盘没有这一项"，收它（docs/28）。
+                "absent", "无此项", "未命中"}
 
 
 def _value_matches(actual, expected: str) -> bool:
     expected = expected.strip()
     if actual is MISSING:
         return False
+    # 空值必须能"合法地写出空"：占星的 `尊贵` 在没有庙旺落陷时就是空字符串，
+    # 模型要断言"太阳无尊贵标记"只能写 `[占星.行星.太阳.尊贵=无]`，
+    # 而以前这里落到 `str("")` 分支，`无` 不在 `""` 里 → 判成值不符 →
+    # 报告显示"写了锚点但值不对"，其实盘面就是空的（docs/28）。
+    if actual is None or (isinstance(actual, str) and not actual.strip()):
+        return expected.lower() in EMPTY_TOKENS or not expected
     if isinstance(actual, bool):
         return expected.lower() in (str(actual).lower(), "是" if actual else "否")
     if isinstance(actual, (int, float)):
@@ -803,6 +824,20 @@ def _brightness_by_star(chart: dict) -> dict[str, list[str]]:
     return out
 
 
+def _nearest_star(span: str, known: dict[str, list[str]]) -> str:
+    """一段文本里最后出现的那颗已知星——亮度词归属给离它最近的那颗。
+
+    `天马、火星陷` 的正则匹配覆盖了两颗星：天马（本盘不评亮度）+ 火星（陷）。
+    按最后出现的那颗判，才不会把一句正确的话判成编造。
+    """
+    best, best_pos = "", -1
+    for name in known:
+        pos = span.rfind(name)
+        if pos > best_pos:
+            best, best_pos = name, pos
+    return best
+
+
 def _tarot_vocabulary() -> set[str]:
     try:
         from engine.tarot.vendor import tarot_draw as draw
@@ -931,7 +966,10 @@ def check_entities(text: str, chart: dict, kind: str,
         # 2) 亮度：本盘只对部分星曜算出亮度，没算的不许给
         known = _brightness_by_star(chart)
         for m in BRIGHTNESS_RE.finditer(text):
-            star = m.group(1)
+            # 正则可能跨过一颗星：「天马、火星陷」里 天马 没有亮度、火星有。
+            # 按"句子里离亮度词最近的那颗星"归属，否则会冤枉一句正确的话（docs/28）。
+            matched = m.group(0)
+            star = _nearest_star(matched, known) or m.group(1)
             if any(known.get(star) or []):
                 continue                 # 该星本盘有亮度值，具体宫位由锚点逐格核对
             unknown.append({

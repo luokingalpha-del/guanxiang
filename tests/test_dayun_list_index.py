@@ -45,5 +45,30 @@ def test_step_zero_is_not_a_thing(bazi_chart):
 def test_shifted_step_is_still_caught(bazi_chart):
     """序号对齐之后，"把第 2 步说成第 1 步"仍然必须拦。"""
     second = bazi_chart["dayun"]["list"][1]["ganzhi"]
-    errors = check_anchors(f"- [八字.大运.list.1.干支={second}]。", bazi_chart)
+    errors = check_anchors(f"- [八字.大运.list.1.干支={second}]", bazi_chart)
     assert [e["reason"] for e in errors] == ["value_mismatch"]
+
+
+class TestAgeFieldMatchesThePrompt:
+    """提示词写了 `.年龄`，代码就必须有 `.年龄`。
+
+    `docs/27` 给提示词加了 `大运.list.<n>.干支 / .年龄` 一行，代码里 `年龄` 却映到
+    一个不存在的 `age_range`——于是模型照着提示词写 `.年龄`，必然 `path_not_found`，
+    整份八字报告降级。这类"提示词承诺了、代码没实现"的错，只有契约测试能拦住（docs/28）。
+    """
+
+    def test_age_is_the_starting_age(self, bazi_chart):
+        first = bazi_chart["dayun"]["list"][0]
+        text = (f"- 起步运{first['ganzhi']}[八字.大运.list.1.干支={first['ganzhi']}]，"
+                f"{first['start_age']} 岁起[八字.大运.list.1.年龄={first['start_age']}]。")
+        assert check_anchors(text, bazi_chart) == []
+
+    def test_wrong_age_is_caught(self, bazi_chart):
+        first = bazi_chart["dayun"]["list"][0]
+        errors = check_anchors(f"- [八字.大运.list.1.年龄={first['start_age'] + 7}]", bazi_chart)
+        assert [e["reason"] for e in errors] == ["value_mismatch"]
+
+    def test_end_age_uses_the_same_step_numbering(self, bazi_chart):
+        second = bazi_chart["dayun"]["list"][1]
+        text = f"- [八字.大运.list.2.结束年龄={second['end_age']}]"
+        assert check_anchors(text, bazi_chart) == []

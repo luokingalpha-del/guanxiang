@@ -129,7 +129,18 @@ def _echoed(token: str, body: str, key: str = "") -> bool:
         # 所以只要句子在谈这根柱子，就算用到了；值本身仍由锚点校验器核对。
         return (tok[0] in body or tok[1] in body
                 or any(w in body for w in PILLAR_WORDS))
+    if len(tok) == 2 and _same_family_pair(tok):
+        # 干干 / 支支成对：模型写的是「月干辛与日干乙相冲[八字.关系.天干相冲=辛乙]」——
+        # 两个字都在句子里，只是中间隔着"与""日干"。要求连写 `辛乙` 是判据的错，
+        # 不是模型的错（docs/28 实测：这一族误报让 bazi 每份报告都多一次重写）。
+        return tok[0] in body and tok[1] in body
     return _key_in_body(key, body)
+
+
+def _same_family_pair(tok: str) -> bool:
+    """两个天干或两个地支（`辛乙`、`午未`），不是"干支"混搭。"""
+    return len(tok) == 2 and (
+        (tok[0] in GAN and tok[1] in GAN) or (tok[0] in ZHI and tok[1] in ZHI))
 
 
 WUXING_CHARS = set("金木水火土")

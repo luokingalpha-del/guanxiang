@@ -121,6 +121,12 @@ def _categorize(module: str, raw: str, chart: dict | None, bundle=None) -> list[
             cats.append(f"entity:{e.get('type')}")
     for f in quality:
         cats.append(f"quality:{f.kind}")
+    # 安全红线也必须进统计：它同样会让报告整份降级。
+    # 漏了这一段，会出一份"降级但类别是 ok"的报表——那不是模型没问题，是尺子没量（docs/28）。
+    from engine.reading.safety import check_safety
+
+    for v in check_safety(raw).violations:
+        cats.append(f"safety:{v['id']}")
     return cats or ["ok"]
 
 

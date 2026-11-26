@@ -74,6 +74,34 @@ class TestRedLines:
         assert "只做删改" in instruction
 
 
+class TestTradingJargonIsNotTradingAdvice:
+    """「卖点」是营销词，不是交易指令。
+
+    真跑测里 `适合把「专业判断」当卖点` 被 S3 判成投资建议，整份紫微报告降级
+    成事实层——安全线误报的代价和别的误报一样，是整份报告（docs/28 §4）。
+    """
+
+    @pytest.mark.parametrize("text", [
+        "适合把「专业判断」当卖点，而非靠固定岗位定义自己。",
+        "这个岗位最大的卖点是稳定。",
+        "把「看得见的专业」做成卖点。",
+    ])
+    def test_selling_point_is_clean(self, text):
+        result = check_safety(text)
+        assert result.violations == []
+        assert result.requires_rewrite is False
+
+    @pytest.mark.parametrize("text", [
+        "建议在 38 元卖出，目标价 45。",
+        "止损位设在 20 日均线，跌破就减仓。",
+        "现在就是买点，可以抄底。",
+    ])
+    def test_real_trading_calls_still_blocked(self, text):
+        result = check_safety(text)
+        assert "S3" in {v["id"] for v in result.violations}
+        assert result.requires_rewrite is True
+
+
 class TestBarnum:
     @pytest.mark.parametrize("word", ["注意沟通", "保持平衡", "相信直觉", "顺其自然", "磁场"])
     def test_detected(self, word):
