@@ -96,7 +96,35 @@ DISCLAIMER_CUES = (
     "未计算", "不计算", "未纳入", "未提供", "不含", "不包含", "均无", "无数据",
     "不能替", "无法推断", "不在本盘", "不在本次", "不在解读范围", "范围外", "不谈",
     "未复现", "未做", "未排", "未出现", "不出现", "不作推断",
+    # v5（真实跑测补，见 docs/27）：下面这些是模型**照着提示词写缺口声明**时的真实用词，
+    # 少了它们，每一份报告都会因为"声明里提到了不排的东西"被判越界，
+    # 然后被 drop_unsupported 把整句删掉——实测 6/6 份八字的"神煞"整句被误删。
+    "不排", "不算", "不出", "不做", "不讨论", "不涉及", "不评", "不予",
+    "只算", "仅算", "未判定", "不作", "未取", "不判", "不解读",
+    "未命中", "本盘只", "取法",
 )
+
+
+_ABSENCE_RE = re.compile(r"(?:^|[\s（(【\[])[-*·]?\s*(?:盘上|本盘|盘面)?\s*(?:无|没有|未见|缺)\s*$")
+# 分句与并列：中文列举用顿号，句间用逗号/分号。声明"盘上没有 A、B、C"时，
+# B 和 C 前面都不会再出现一次"无"，所以要按**并列组**判断，不能只看术语前几个字。
+_CLAUSE_SPLIT = re.compile(r"[，。；：！？\n]")
+_ITEM_SPLIT = re.compile(r"[、/／]|和|与|及")
+
+
+def _absence_in_enumeration(text: str, start: int, idx: int) -> bool:
+    """术语是否落在「盘上没有 A、B、C」这类并列否定里。
+
+    规则：把术语所在的**分句**按顿号/和/与拆成并列项；只要分句里第一个出现
+    「无/没有/未见/缺」的位置在术语之前，且从那里到术语之间只有并列项，
+    就认为整组都被否定了。
+    反例（必须仍然算主张）：「盘上无天乙贵人，羊刃在月支」——分句被逗号切开，羊刃不在同一组里。
+    """
+    clause_start = max(
+        (m.end() for m in _CLAUSE_SPLIT.finditer(text, start, idx)), default=start)
+    clause = text[clause_start:idx]
+    return bool(_ABSENCE_RE.search(clause) or re.search(r"(无|没有|未见|缺)\s*[^，。；：]{0,20}$", clause)) \
+        and bool(_ITEM_SPLIT.split(clause)[0].strip())
 
 
 def is_disclaimed(text: str, idx: int) -> bool:
@@ -104,15 +132,52 @@ def is_disclaimed(text: str, idx: int) -> bool:
 
     实体校验（星曜、干支、纳音）也用它：一段"本盘没有这些东西"的说明，
     不该被算成"使用了这些东西"。
+
+    真实模型写缺口声明的三种写法都要认（都来自 live 跑测原文，见 docs/27）：
+    ① 显式线索词（未排 / 不排 / 只算 / 不讨论 …）；
+    ② 紧邻否定：「无凯龙星与小行星」「无阿拉伯点与宿命点」；
+    ③ 并列否定：「盘上没有天乙贵人、禄神、羊刃、驿马、华盖」——后半截每一项前面
+       并没有再写一次"无"，只按术语前几个字判断会全部判成"当主张使用"。
     """
     start = text.rfind("\n", 0, idx) + 1
     end = text.find("\n", idx)
     line = text[start:end if end >= 0 else len(text)]
-    return any(cue in line for cue in DISCLAIMER_CUES)
+    if any(cue in line for cue in DISCLAIMER_CUES):
+        return True
+    window = text[max(start, idx - 8):idx]
+    if _ABSENCE_RE.search(window):
+        return True
+    return _absence_in_enumeration(text, start, idx)
 
 
 def _is_disclaimed(text: str, idx: int) -> bool:
     return is_disclaimed(text, idx)
+
+
+_NEGATION_CHARS = "不无未非没免勿莫"
+
+
+def negated_clause(text: str, idx: int) -> bool:
+    """这个词所在的**分句**里有没有否定词（不/无/未/非/没…）。
+
+    只给「把某个性质安到某个对象上」这类检查用（三王星的庙旺落陷、次要相位），
+    不要用在"这个星曜存不存在"上——「羊刃不弱」是断言，不是声明。
+    真实模型的声明长这样（docs/27 原文）：
+      「三王星不判尊贵，故天王星、海王星、冥王星无庙旺落陷结论。」
+      「无次要相位（30/45/135/150 度），因此不解读半六合、半四分…」
+    两句都在**说没有**，但否定词与术语之间隔着顿号与并列项，
+    字面匹配会把它们判成"给三王星判了尊贵""用了次要相位"。
+    """
+    start = text.rfind("\n", 0, idx) + 1
+    clause_start = start
+    for m in re.finditer(r"[，。；：！？]", text[start:idx]):
+        clause_start = start + m.end()
+    end = len(text)
+    for m in re.finditer(r"[，。；：！？\n]", text[idx:]):
+        end = idx + m.start()
+        break
+    clause = text[clause_start:end]
+    return any(ch in clause for ch in _NEGATION_CHARS)
 
 
 def _assertive(text: str, idx: int) -> bool:

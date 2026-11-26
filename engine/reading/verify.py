@@ -187,6 +187,11 @@ ASTRO_PLANET_FIELDS = {
     "度数": "deg_in_sign",
     "宫位": "house",
     "尊贵": "dignity",
+    # v5：真实跑测里模型写「土星、天王星、海王星、冥王星四颗逆行[占星.行星.土星.逆行=true]」，
+    # 盘里**本来就有** retrograde（engine/astro/engine.py 由 swe 的 speed<0 算出），
+    # 但白名单没有这个字段，于是正确答案被判成 path_not_found，整份报告降级。
+    # 数据有、白名单没有 —— 这类误报只能靠真实跑测发现（docs/27）。
+    "逆行": "retrograde",
 }
 
 ASTRO_HOUSE_FIELDS = {
@@ -207,10 +212,16 @@ ASTRO_MINOR_ASPECTS = (
     "半六合", "半四分", "补十二分", "十二分相", "五分相", "七分相", "九分相",
 )
 
-# 三王星不判尊贵。注意「落在」「落土象星座」不是尊贵判定——尊贵字后面必须断句
+# 三王星不判尊贵。注意「落在」「落土象星座」不是尊贵判定——尊贵字后面必须断句。
+# 「独落」也不是：真实模型写「第 2 宫：冥王星独落[占星.行星.冥王星.宫位=2]」，
+# 意思是"这一宫只有它"，`落` 后面紧跟锚点方括号，字面规则会把它读成"落陷"，
+# 于是整份占星报告降级重写（docs/27 实测 1/6）。独/各/分/同 都不是尊贵判定。
 OUTER_DIGNITY_RE = re.compile(
-    r"(天王星|海王星|冥王星)[^\n。；，]{0,4}?(庙|旺|落|陷)"
-    r"(?![一-鿿])"
+    # 复合词优先：`落陷`/`庙旺` 后面跟"于…""在…"是正常说法，不该因为后接汉字就放过
+    r"(?:天王星|海王星|冥王星)[^\n。；，]{0,4}?(?<![独各分同])(?:落陷|庙旺)"
+    r"|"
+    # 单字：后面不许紧接汉字，否则「落在第 9 宫」「旺盛」都会被误读成尊贵判定
+    r"(?:天王星|海王星|冥王星)[^\n。；，]{0,4}?(?<![独各分同])(?:庙|旺|陷)(?![一-鿿])"
 )
 
 HOUSE_NUMBER_RE = re.compile(r"第\s*(\d{1,2})\s*宫")
@@ -468,6 +479,10 @@ def _resolve_alias(body: str, chart: dict, kind: str):
             return path, resolve_path(chart, path)
 
     # 动态别名：大运.list.<序号>.<字段>（模型按序号引用某一步大运）
+    # 序号按**人话**数：`list.1` = 第 1 步大运，而 JSON 的 `dayun.list` 数组是 0 基。
+    # 这个错位曾让校验器把模型**正确**的引用判成编造（r1/r3/r4 三份八字报告因此降级）：
+    # 报告写「起步运壬午[八字.大运.list.1.干支=壬午]」，校验器拿 list[1]（癸未）去比，
+    # 于是"实际为癸未"。真实跑测抓到的，见 docs/27。
     if kind == "八字" and body.startswith("大运.list."):
         parts = body.split(".")
         if len(parts) == 4 and parts[2].isdigit():
@@ -475,7 +490,10 @@ def _resolve_alias(body: str, chart: dict, kind: str):
                    "start_year": "start_year", "结束年": "end_year",
                    "end_year": "end_year", "年龄": "age_range"}.get(parts[3])
             if sub:
-                path = ["dayun", "list", parts[2], sub]
+                step = int(parts[2])
+                if step < 1:
+                    return MISSING, MISSING
+                path = ["dayun", "list", str(step - 1), sub]
                 return path, resolve_path(chart, path)
         return MISSING, MISSING
 
@@ -793,6 +811,13 @@ def _tarot_vocabulary() -> set[str]:
         return set()
 
 
+def _negated_clause(text: str, idx: int) -> bool:
+    """分句里有否定词吗（只用于"把某性质安到某对象上"的检查）。"""
+    from engine.reading.lexicon import negated_clause
+
+    return negated_clause(text, idx)
+
+
 def _at_disclaimer(text: str, term: str) -> bool:
     """这个词的每一次出现，是否都落在"本盘没有这项"的说明里。
 
@@ -823,6 +848,20 @@ def _is_calendar_idiom(text: str, idx: int) -> bool:
     return bool(re.search(r"(六十|60)\s*$", window))
 
 
+CITATION_RE = re.compile(r"\[citation:[^\]\n]*\]")
+
+
+def strip_anchors(text: str) -> str:
+    """把锚点与引用标记换成空白，只留散文。
+
+    为什么实体校验必须看"去掉锚点后的散文"：模型会**在自己的锚点里重复这个词**——
+    「盘上没有天乙贵人…等[citation:八字.神煞.天乙贵人=无]」，锚点里那句
+    `神煞.天乙贵人=无` 又出现了一次"天乙贵人"，于是这一处被判成"当主张使用"。
+    锚点是机器可读的引用，不是主张；判主张只看散文。
+    """
+    return CITATION_RE.sub(" ", ANCHOR_RE.sub(" ", text))
+
+
 def check_entities(text: str, chart: dict, kind: str,
                    *, extra_ganzhi: set[str] | None = None) -> list[dict]:
     """报告中的盘面实体必须存在于 chart_json。
@@ -832,6 +871,8 @@ def check_entities(text: str, chart: dict, kind: str,
     """
     unknown: list[dict] = []
     extra = extra_ganzhi or set()
+    # 判主张只看散文：锚点/引用里的同名串不是主张（见 strip_anchors）
+    text = strip_anchors(text)
     # kind 允许中英文两种写法：流水线传 bazi/tarot/ziwei，锚点前缀是中文
     kind = {"bazi": "bazi", "八字": "bazi", "tarot": "tarot", "塔罗": "tarot",
             "ziwei": "ziwei", "紫微": "ziwei", "astro": "astro", "星盘": "astro",
@@ -918,13 +959,16 @@ def check_entities(text: str, chart: dict, kind: str,
                 })
         # 2) 次要相位：本盘只算主要五相位
         for name in ASTRO_MINOR_ASPECTS:
-            if name in text and not _at_disclaimer(text, name):
+            if name in text and not _at_disclaimer(text, name) \
+                    and not _negated_clause(text, text.find(name)):
                 unknown.append({
                     "type": "minor_aspect", "value": name,
                     "detail": "本盘只计算 0/60/90/120/180 主要相位",
                 })
         # 3) 三王星不判尊贵
         for m in OUTER_DIGNITY_RE.finditer(text):
+            if _negated_clause(text, m.start()):
+                continue
             unknown.append({
                 "type": "outer_dignity", "value": m.group(0),
                 "detail": "三王星不参与传统尊贵判定，本盘未提供",

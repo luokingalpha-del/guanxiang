@@ -21,16 +21,22 @@ from engine.fusion.checks import (
     count_anchors,
 )
 from engine.fusion.contracts import ChartBundle, facts_markdown
-from engine.llm.base import LLMProvider, Message
+from engine.llm.base import LLMProvider, Message, collect
 from engine.reading.barnum import scan_quality
 from engine.reading.prompt_builder import load_system_prompt
 from engine.reading.safety import check_safety, detect_crisis, pick_crisis_response
 
 FUSION_PROMPT = "fusion_system.md"
 
+# 融合报告的输出预算。为什么单列一个常量而不是沿用 provider 默认的 2048：
+# 实测（DeepSeek-V4.1-Flash-1017，docs/27）2048 必然在交叉洞察表里被截断，
+# §4 统一建议 / §5 待补充 / §6 口径 三节永远写不到——然后再被判"结构缺节"降级。
+# 同一份 prompt 提到 4096 后能写完整（实测 3000–3600 tokens 收尾）。
+FUSION_MAX_TOKENS = 4096
+
 FUSION_DEGRADE_NOTICE = (
     "\n\n---\n\n"
-    "> 说明：本次融合解读未能通过安全/锚点/白名单/实体校验（连续 {attempts} 次），"
+    "> 说明：本次融合解读未能交付（连续 {attempts} 次）：{reason}。"
     "已改为**只展示事实层**（四盘结构 + 口径差异表 + 议题可用性表）。"
     "这不是排盘失败——事实层由程序生成，是准确的；只是交叉洞察部分暂不可用。"
     "你可以稍后重试，或直接查看上方盘面数据与口径差异。\n"
@@ -157,6 +163,7 @@ def build_fusion_report(
     provider: LLMProvider,
     *,
     max_attempts: int = 2,
+    max_tokens: int = FUSION_MAX_TOKENS,
 ) -> FusionOutcome:
     bundle.prepare()
     bundle.validate()
@@ -172,12 +179,20 @@ def build_fusion_report(
     facts = facts_markdown(bundle)
     messages = build_fusion_messages(bundle, facts)
     attempts: list[dict] = []
+    truncated = False
 
     for n in range(1, max_attempts + 1):
-        raw = "".join(provider.stream(messages))
+        # 必须走 `collect` 而不是 `"".join(provider.stream(...))`：
+        # 只有它会把 finish_reason 交回来，而"被 token 上限截断"和
+        # "模型自己没写完"在文本上一模一样，靠猜是猜不出来的。
+        # 实测（DeepSeek-V4.1-Flash，本节 §7）：旧代码用 provider 默认 2048，
+        # 融合报告必然在交叉洞察表格中途被切断，然后被判成"结构缺节"→ 降级成纯事实层。
+        meta: dict = {}
+        raw = collect(provider, messages, meta=meta, max_tokens=max_tokens)
         text = assemble_report(raw, facts)
         model_only = assemble_report(raw, "")
         problems = _check(text, bundle, model_only)
+        truncated = meta.get("finish_reason") == "length"
         attempts.append({
             "attempt": n,
             "safety": len(problems["safety"]),
@@ -187,7 +202,16 @@ def build_fusion_report(
             "quality_findings": len(problems["quality"]),
             "anchor_total": count_anchors(text),
             "fixed_by_facts": True,
+            "finish_reason": meta.get("finish_reason") or "",
+            "max_tokens": max_tokens,
         })
+        # 判定顺序刻意如此：**先看校验结果，再看 finish_reason**。
+        # 截断不是独立的失败，而是"校验为什么失败"的一种解释：
+        # 结构缺节 + 被截断 → 大概率是预算不够，重写时要点明并要求压缩；
+        # 内容与结构全过、只是最后多吐了一个 token 就撞上限 → 照收，
+        # 因为 §0–§6 齐、锚点全中、表格完整这些保证都已经验过了。
+        # 反过来（"只要截断就重写"）实测有代价：r5 那份 §0–§6 全齐的报告被丢掉，
+        # 用户拿到的是纯事实层——比交付一份完整的报告更糟。
         if _ok(problems):
             return FusionOutcome(
                 text=text,
@@ -197,14 +221,27 @@ def build_fusion_report(
                     "anchors": count_anchors(text),
                     "hit_rate": 1.0,
                     "insight_rows": len(re.findall(_TABLE_ROW, text)),
+                    "finish_reason": meta.get("finish_reason") or "",
                 },
+            )
+        instruction = _rewrite_instruction(problems)
+        if truncated:
+            # 截断必须单独说：模型不知道"我写到一半断了"，只告诉它"缺 §4/§5/§6"，
+            # 它下一版会接着补内容而不管篇幅，于是再次截断——实测两版都断在同一张表里。
+            instruction += (
+                f"\n\n6) 上一版因输出长度上限（max_tokens={max_tokens}）被截断，"
+                "读到的是半截表格。请务必压缩篇幅后重写：交叉洞察表**最多 4 行**，"
+                "每格不超过 40 字；单模块解读每段不超过 3 句；先保证 §0–§6 全部写完。"
             )
         messages = list(messages) + [
             Message("assistant", raw),
-            Message("user", _rewrite_instruction(problems)),
+            Message("user", instruction),
         ]
 
-    degraded = facts + FUSION_DEGRADE_NOTICE.format(attempts=max_attempts)
+    # 两次都没过：如果最后一次是"写完但被截断"，也要在降级说明里如实写清原因，
+    # 否则用户看到的永远是"未能通过校验"，而真正的原因是长度预算。
+    reason = "输出被长度上限截断" if truncated else "未通过安全/锚点/白名单/实体校验"
+    degraded = facts + FUSION_DEGRADE_NOTICE.format(attempts=max_attempts, reason=reason)
     return FusionOutcome(
         text=degraded,
         facts=facts,

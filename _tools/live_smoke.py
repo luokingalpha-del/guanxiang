@@ -225,6 +225,8 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--runs", type=int, default=1, help="跑多少轮（每轮 4 个模块）")
     parser.add_argument("--model", default="", help="覆盖 DEEPSEEK_MODEL")
+    parser.add_argument("--modules", default="",
+                        help="只跑这些模块，逗号分隔（如 fusion 或 bazi,ziwei）")
     args = parser.parse_args()
 
     api_key = os.environ.get("DEEPSEEK_API_KEY", "")
@@ -261,9 +263,15 @@ def main() -> int:
         "runs": [],
     }
 
+    chosen = [m.strip() for m in args.modules.split(",") if m.strip()] or list(MODULES)
+    unknown = [m for m in chosen if m not in MODULES]
+    if unknown:
+        print(f"未知模块 {unknown}，可选 {list(MODULES)}")
+        return 2
+
     for n in range(1, args.runs + 1):
         round_rec: dict = {}
-        for kind in MODULES:
+        for kind in chosen:
             rec = run_module(kind, charts, provider, bundle)
             if rec["raw"]:
                 (OUT_DIR / f"r{n}-{kind}.md").write_text(rec["raw"], encoding="utf-8")

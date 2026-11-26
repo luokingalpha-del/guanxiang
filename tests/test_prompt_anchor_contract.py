@@ -128,6 +128,12 @@ def _anchors_for_test(charts: dict) -> list[tuple[str, str]]:
             for suit in analysis.get("suit_count") or {}:
                 out.append((source, alias.replace("<花色>", suit)))
             continue
+        if "<n>" in alias:
+            # `大运.list.<n>` 的 n 从 1 起算（人话的第几步），所以探针取 1、2 两步。
+            # 取 0 会正好落进"0 基数组"的旧读法里，也就测不出这次的坐标修复。
+            for n in (1, 2):
+                out.append((source, alias.replace("<n>", str(n))))
+            continue
         out.append((source, alias))
     return out
 

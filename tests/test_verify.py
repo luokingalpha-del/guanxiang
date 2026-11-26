@@ -189,8 +189,18 @@ class TestAnchorsFromLiveRun:
         assert check_anchors("存在分歧[八字.喜用.分歧=true]", bazi_chart) == []
 
     def test_dayun_list_index_alias(self, bazi_chart):
-        third = bazi_chart["dayun"]["list"][3]["ganzhi"]
-        assert check_anchors(f"第 4 步{third}[八字.大运.list.3.干支={third}]", bazi_chart) == []
+        """`大运.list.<n>` 的 n 是人话的第几步（1 起算），不是 JSON 数组下标。
+
+        这条测试以前写的是 `list[3]` 配 `list.3`——**它把 bug 记成了规格**：
+        模型写「第 4 步乙酉[八字.大运.list.3.干支=乙酉]」会被判成"实际为甲申"，
+        于是三份八字报告在真实跑测里降级（docs/27）。
+        """
+        fourth = bazi_chart["dayun"]["list"][3]["ganzhi"]
+        assert check_anchors(f"第 4 步{fourth}[八字.大运.list.4.干支={fourth}]",
+                             bazi_chart) == []
+        assert check_anchors(f"第 1 步{bazi_chart['dayun']['list'][0]['ganzhi']}"
+                             f"[八字.大运.list.1.干支={bazi_chart['dayun']['list'][0]['ganzhi']}]",
+                             bazi_chart) == []
 
     def test_liunian_ganzhi_is_legal_for_ziwei(self, ziwei_chart):
         """流年干支是紫微模块自己算的字段，正文引用它不该被判成编造。"""

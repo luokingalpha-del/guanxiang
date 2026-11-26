@@ -69,3 +69,43 @@ class TestCalendarIdiom:
     def test_real_invented_ganzhi_still_caught(self, bazi_chart):
         values = [u["value"] for u in check_entities("明年甲子年大吉。", bazi_chart, "bazi")]
         assert "甲子" in values, "别的语境下仍必须拦住甲子"
+
+
+class TestOuterPlanetDignity:
+    """三王星不判庙旺落陷——但「独落」是宫位描述，不是尊贵判定。
+
+    真实跑测（docs/27）里模型写「第 2 宫：冥王星独落[占星.行星.冥王星.宫位=2]」，
+    字面规则把 `独落` 的 `落` 读成"落陷"，整份占星报告被判越界后重写。
+    """
+
+    @pytest.fixture()
+    def astro_chart(self):
+        from engine.astro.engine import build_astro_chart
+
+        return build_astro_chart({
+            "calendar_type": "solar",
+            "birth": {"year": 1990, "month": 5, "day": 20, "hour": 14, "minute": 30},
+            "gender": "male", "time_precision": "L0",
+            "birthplace": {"name": "北京", "latitude": 39.9, "longitude": 116.41,
+                           "tz_offset_minutes": 480},
+        })
+
+    @staticmethod
+    def _outer(text, chart):
+        return [u for u in check_entities(text, chart, "astro") if u["type"] == "outer_dignity"]
+
+    def test_alone_in_house_is_not_dignity(self, astro_chart):
+        text = "**第 2 宫**：冥王星独落[占星.行星.冥王星.宫位=2]。"
+        assert self._outer(text, astro_chart) == []
+
+    def test_placement_is_not_dignity(self, astro_chart):
+        text = "天王星落在水瓶座[占星.行星.天王星.星座=水瓶]。"
+        assert self._outer(text, astro_chart) == []
+
+    def test_vigorous_wan_sheng_is_not_dignity(self, astro_chart):
+        assert self._outer("天王星旺盛的行动力。", astro_chart) == []
+
+    def test_real_dignity_claims_are_still_caught(self, astro_chart):
+        for text in ("海王星入庙，主感受力强。", "冥王星落陷于天蝎座。",
+                     "冥王星庙旺，掌控欲强。"):
+            assert self._outer(text, astro_chart), f"真该拦的没拦住：{text}"

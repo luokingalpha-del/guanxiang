@@ -23,6 +23,7 @@ from api.deps import get_engines
 from engine.orchestrator.slots import Slots
 from engine.reading.prompt_builder import build_messages, prompt_view
 from engine.tarot.engine import build_tarot_draw
+from engine.ziwei.liunian import attach_liunian
 
 SLOTS = Slots(birth_date="1990-05-20", hour=14, minute=30, time_precision="L0",
               gender="male", birthplace="北京", calendar_type="solar")
@@ -51,7 +52,10 @@ def main() -> int:
     engines = get_engines()
     charts = {
         "bazi": engines.build("bazi", SLOTS),
-        "ziwei": engines.build("ziwei", SLOTS),
+        # 紫微必须走**生产同一条路**：`engine.build` 只出本命盘，
+        # 真正发出去的那份是 oneshot 里 `attach_liunian` 挂过流年（含流曜、十二神）的。
+        # 少了这一步，本文的"出站字符数"会少报 6k+ 字符，等于审计的不是真东西。
+        "ziwei": attach_liunian(engines.build("ziwei", SLOTS)),
         "astro": engines.build("astro", SLOTS),
         "tarot": build_tarot_draw({"spread": "three", "question": "要不要换工作",
                                    "seed": 424242, "time_factor": "afternoon"}),

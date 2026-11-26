@@ -13,12 +13,16 @@ class FakeProvider:
 
     name = "fake"
 
-    def __init__(self, responses: list[str], repeat_last: bool = True, chunk_size: int = 7):
+    def __init__(self, responses: list[str], repeat_last: bool = True, chunk_size: int = 7,
+                 finish_reasons: list[str] | None = None):
         if not responses:
             raise ValueError("FakeProvider 至少需要一条响应")
         self.responses = list(responses)
         self.repeat_last = repeat_last
         self.chunk_size = chunk_size
+        # 默认"模型自己写完了"。要模拟被 max_tokens 截断，按次传 "length"：
+        # 截断与"没写完"在文本上分不出来，只能靠 finish_reason，所以这里要能设。
+        self.finish_reasons = list(finish_reasons or [])
         self.calls: list[dict] = []
         self._idx = 0
 
@@ -35,8 +39,10 @@ class FakeProvider:
             "temperature": temperature,
             "max_tokens": max_tokens,
         })
+        reason = (self.finish_reasons[self._idx]
+                  if self._idx < len(self.finish_reasons) else "stop")
         if meta is not None:
-            meta.setdefault("finish_reason", "stop")
+            meta.setdefault("finish_reason", reason)
             meta.setdefault("reasoning_chars", 0)
         if self._idx < len(self.responses):
             text = self.responses[self._idx]
