@@ -161,10 +161,14 @@ def reading(req: ReadingRequest, *, writer, engines,
 
 
 def _card_payload(kind: str, chart: dict) -> dict | None:
-    """给前端的**最小可视化数据**：塔罗的牌面、星座的属性。
+    """给前端的**最小可视化数据**：塔罗的牌面、星座的属性、盘面的知识库条目。
 
     为什么不把整张盘塞进事件：事件是给"画一张卡"用的，整盘走 `/api/chart`。
     多塞一个字节都是在浪费带宽，也会让人误以为那就是解读数据。
+
+    `knowledge` 是例外，而且必须给：正文里的 `[KB.<id>]` 锚点要在**流式页面**上
+    显示读法与失效条件，否则用户看到的是一串机器 id。只带命中的几条
+    （实测 2–3 条、约 0.6–0.9 KB），不是整本规则库。
     """
     if kind == "tarot":
         draw = chart.get("draw") or {}
@@ -178,7 +182,8 @@ def _card_payload(kind: str, chart: dict) -> dict | None:
         return {"sign": chart.get("sign", ""), "element": chart.get("element", ""),
                 "modality": chart.get("modality", ""), "ruler": chart.get("ruler", ""),
                 "traits": list(chart.get("traits") or [])}
-    return None
+    knowledge = chart.get("knowledge") or []
+    return {"knowledge": knowledge} if knowledge else None
 
 
 def _month_day(slots: dict) -> tuple[int, int]:

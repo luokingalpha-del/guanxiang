@@ -96,7 +96,8 @@ export interface ReadingChart {
   kind: string;
   summary: string;
   anchors?: string[];
-  /** 塔罗：牌面；星座：属性。只在需要画图时出现，完整盘面走 /api/chart */
+  /** 塔罗：牌面；星座：属性；八字/紫微：命中的知识库条目（供 `[KB.id]` 锚点显示读法）。
+   *  只在需要画图/解释锚点时出现，完整盘面走 /api/chart */
   payload?: {
     cards?: { position?: string; name: string; reversed: boolean;
               is_major?: boolean; asks?: string }[];
@@ -109,6 +110,14 @@ export interface ReadingChart {
     modality?: string;
     ruler?: string;
     traits?: string[];
+    /** 与 `chart.knowledge` 同形；知识库索引靠它把机器 id 换成读法 */
+    knowledge?: {
+      id: string;
+      claim: string;
+      counter?: string;
+      strength?: string;
+      evidence?: { level?: string; book?: string };
+    }[];
   };
 }
 

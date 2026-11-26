@@ -1,11 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import AstroWheel from "@/components/AstroWheel";
-import BaziPillars from "@/components/BaziPillars";
-import ZiweiGrid from "@/components/ZiweiGrid";
+import ChartBody from "@/components/ChartBody";
 import { fetchCharts } from "@/lib/api";
-import type { AstroView, BaziView, ChartOut, ZiweiView } from "@/lib/charttypes";
+import type { ChartOut } from "@/lib/charttypes";
 
 /**
  * 盘面面板：点开时才去取整张盘。
@@ -58,7 +56,5 @@ export default function ChartPanel({
   }
   if (!chart?.view) return <p className="text-xs text-ink/40">这张盘没有可画的视图数据</p>;
 
-  if (kind === "ziwei") return <ZiweiGrid view={chart.view as ZiweiView} />;
-  if (kind === "astro") return <AstroWheel view={chart.view as AstroView} />;
-  return <BaziPillars view={chart.view as BaziView} />;
+  return <ChartBody kind={kind} view={chart.view} />;
 }

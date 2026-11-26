@@ -109,8 +109,9 @@ export interface ReportPayload {
   /** 出生信息，后端给的是 Markdown 列表行：`- 出生日期：1990-05-20` */
   birth: string[];
   sections: ReportSection[];
-  /** 只用到 `charts`（盘面原始数据） */
-  appendix: { charts: Record<string, unknown> };
+  /** `charts` 是盘面原始数据（审计用）；`views` 是可画版本，与 `/api/chart` 同一套视图模型。
+   *  `views` 缺省时只是不画盘，不影响正文——老会话没有它。 */
+  appendix: { charts: Record<string, unknown>; views: Record<string, unknown> };
   disclaimer: string;
   markdown: string;
   /** 后端返回的是消息条数（数字），不是消息数组 */
@@ -246,6 +247,7 @@ export function asReport(value: unknown): ReportPayload | null {
   const meta = isRecord(value.meta) ? value.meta : {};
   const appendix = isRecord(value.appendix) ? value.appendix : {};
   const charts = isRecord(appendix.charts) ? appendix.charts : {};
+  const views = isRecord(appendix.views) ? appendix.views : {};
   return {
     meta: {
       session_id: str(meta.session_id),
@@ -257,7 +259,7 @@ export function asReport(value: unknown): ReportPayload | null {
     sections: value.sections
       .map(normalizeSection)
       .filter((section): section is ReportSection => section !== null),
-    appendix: { charts },
+    appendix: { charts, views },
     disclaimer: str(value.disclaimer),
     markdown: str(value.markdown),
     messages: typeof value.messages === "number" ? value.messages : 0,

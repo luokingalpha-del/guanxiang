@@ -18,6 +18,8 @@ import datetime as _dt
 import json
 import re
 
+from api.viewmodel import view_for
+
 CATEGORY = {"career": "事业", "love": "感情", "money": "财运", "health": "健康",
             "study": "学业", "social": "人际", "overall": "整体"}
 KIND_LABEL = {"bazi": "八字", "ziwei": "紫微斗数", "astro": "西方本命盘", "tarot": "塔罗",
@@ -319,9 +321,31 @@ def build_report_sections(*, session_id: str, slots: dict, charts: dict,
              "text": line["text"], "basis": line["basis"],
              "from": line["from"], "note": GOLDEN_NOTE if line["text"] else ""},
         ],
-        "appendix": {"charts": charts or {}},
+        "appendix": {"charts": charts or {}, "views": _views_of(charts)},
         "disclaimer": DISCLAIMER,
     }
+
+
+def _views_of(charts: dict | None) -> dict[str, dict]:
+    """盘面的**可画版本**（与 `/api/chart` 同一套 `view_for`）。
+
+    为什么报告页也要视图：报告是唯一会被截图、被转发的产物，而它过去只画了四段文字，
+    盘面退化成一张 JSON 折叠——用户看到"命盘分析报告"却看不到盘。
+
+    **不重算**：视图只从会话里存下的 chart 搬运。这一点必须守住，因为会话里的紫微盘
+    是在生成当时就附好流年的（`engine/orchestrator/oneshot.py`），
+    重算会让去年生成的报告今天打开时流年变成今年的——那不是刷新，是篡改。
+    """
+    if not charts:
+        return {}
+    out: dict[str, dict] = {}
+    for kind, chart in charts.items():
+        if not chart:
+            continue
+        view = view_for(kind, chart)
+        if view:
+            out[kind] = view
+    return out
 
 
 def render_markdown(report: dict) -> str:

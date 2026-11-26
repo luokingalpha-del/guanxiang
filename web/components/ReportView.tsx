@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import AnchoredText from "@/components/AnchoredText";
+import ChartBody from "@/components/ChartBody";
 import { PRIVACY_NOTE } from "@/lib/reading";
 import {
   fetchReport,
@@ -88,12 +89,18 @@ export function ReportBody({ report }: { report: ReportPayload }) {
   const lineText = (line?.text ?? "").trim();
   const birth = report.birth.map(splitBirthLine).filter((item) => item.value.length > 0);
   const charts = report.appendix.charts;
+  // 可画版本：与 /api/chart 同一套视图模型，由后端从会话里存下的盘搬运（不重算）。
+  // 老会话没有 views，此时只少一块盘面，正文与知识库照旧。
+  const views = report.appendix.views;
   // 知识库索引：正文里的 `[KB.<id>]` 靠它显示读法与失效条件。
   // 后端已校验过锚点 id 必须真实命中，所以这里查不到只可能是接口降级。
   const knowledge = knowledgeIndex(charts);
   const hasCharts = Object.keys(charts).length > 0;
+  // 能画的盘：八字/紫微/星盘。塔罗与星座不是"盘"，其数据在解读正文里。
+  const drawn = ["bazi", "ziwei", "astro"].filter((kind) => kind in views);
   const disclaimer = report.disclaimer.replace(/^>\s*/, "").trim();
-  const hasNothing = !rows.length && !blocks.length && !items.length && !lineText;
+  const hasNothing = !rows.length && !blocks.length && !items.length && !lineText
+    && drawn.length === 0;
 
   return (
     <>
@@ -136,12 +143,31 @@ export function ReportBody({ report }: { report: ReportPayload }) {
             这次会话还没有能成段的盘面内容。重新起一次盘，四段才会齐。
           </p>
         )}
+
+        {drawn.length > 0 && (
+          <section>
+            <SectionHead ordinal="附" title="盘面" hint="与会话同时刻的排盘 · 不重算" />
+            {drawn.map((kind) => (
+              <div key={kind} className="mt-8">
+                <p className="label mb-3">{sourceLabel(kind)}</p>
+                <ChartBody kind={kind} view={views[kind]} />
+              </div>
+            ))}
+            <p className="mt-6 max-w-2xl text-[11px] leading-[2] text-ink/40">
+              盘面取自本会话生成解读时排出的那一份，不做重算——流年也不会随打开日期变。
+              紫微的流年、八字的大运都在各自盘面下方，标注了口径与缺口。
+            </p>
+          </section>
+        )}
       </div>
 
       {(hasCharts || disclaimer) && (
         <footer className="mt-20 border-t rule pt-2">
           {hasCharts && (
-            <Fold summary="附录 · 盘面原始数据">
+            <Fold summary="附录 · 盘面原始数据（审计用）">
+              <p className="mb-2 max-w-2xl text-[11px] leading-[2] text-ink/40">
+                上面的盘面是排版视图；这里保留引擎原始输出，便于核对每个字段从哪来。
+              </p>
               <pre className="max-h-[58vh] overflow-auto border-l border-[#8a7442]/40 pl-4 font-mono text-[10.5px] leading-[1.85] text-ink/55">
                 {JSON.stringify(charts, null, 1)}
               </pre>

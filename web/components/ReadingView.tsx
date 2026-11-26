@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import AnchoredText from "@/components/AnchoredText";
@@ -7,6 +7,7 @@ import { reportUrl } from "@/lib/api";
 import { remember } from "@/lib/history";
 import { FOCUS_LABEL, READING_URL, subtitle, type ReadingChart, type ReadingInput,
          type Suggestion } from "@/lib/reading";
+import { knowledgeIndex } from "@/lib/report";
 import { streamChat, type ErrorPayload } from "@/lib/sse";
 
 const SEG_LABEL: Record<string, string> = { verdict: "结论", reason: "依据", advice: "建议" };
@@ -245,6 +246,12 @@ export default function ReadingView({
   // 盘面出完、正文还没开始时，用户最容易以为卡死——这句话专门说清"在等了"
   const chartsOnly = charts.length > 0 && segments.length === 0 && !finished;
 
+  // 知识库索引：正文里的 `[KB.<id>]` 要显示成读法（带失效条件），否则用户看到一串机器 id。
+  // 条目随盘面卡一起来（`payload.knowledge`，实测 2–3 条），不额外请求。
+  const kb = knowledgeIndex(
+    Object.fromEntries(charts.map((chart) => [chart.kind, { knowledge: chart.payload?.knowledge }])),
+  );
+
   return (
     <div className="py-12">
       <div className="flex flex-wrap items-baseline justify-between gap-4 border-b rule pb-5">
@@ -465,11 +472,11 @@ export default function ReadingView({
             </p>
             {isVerdict ? (
               <p className="mt-5 max-w-3xl whitespace-pre-wrap border-l-[3px] border-[#8f241c] pl-6 font-serif text-[1.5rem] leading-[1.9] tracking-[0.02em]">
-                <AnchoredText text={item.text} />
+                <AnchoredText text={item.text} knowledge={kb} />
               </p>
             ) : (
               <p className="mt-4 max-w-3xl whitespace-pre-wrap border-l border-[#8a7442]/45 pl-5 text-[14px] leading-[2] text-ink/80">
-                <AnchoredText text={item.text} />
+                <AnchoredText text={item.text} knowledge={kb} />
               </p>
             )}
             {item.why && item.status === "warn" && (
@@ -558,3 +565,4 @@ function compactDraw(chart: ReadingChart): string {
   const time = chart.payload?.time_factor ? ` · ${chart.payload.time_factor}` : "";
   return `${spread} · seed ${chart.payload?.seed}${time}`;
 }
+
