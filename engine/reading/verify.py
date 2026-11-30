@@ -24,6 +24,9 @@ ZHI_CHARS = frozenset("子丑寅卯辰巳午未申酉戌亥")
 ANCHOR_RE = re.compile(
     r"\[(八字|紫微|星盘|占星|塔罗|KB)\.([^\]\n]*(?:\[[^\]\n]*\][^\]\n]*)*)\]"
 )
+# 锚点前缀 → 盘面模块名。段级校验与"为什么这么说"面板共用一份，避免两处各写一套。
+KIND_BY_PREFIX = {"八字": "bazi", "紫微": "ziwei", "星盘": "astro", "占星": "astro",
+                  "塔罗": "tarot"}
 
 NAYIN_NAMES = (
     "海中金", "炉中火", "大林木", "路旁土", "剑锋金", "山头火", "涧下水", "城头土",
@@ -755,6 +758,69 @@ def check_anchors(text: str, chart: dict) -> list[dict]:
                     "detail": f"{key} 实际为 {actual!r}，报告声称 {exp!r}",
                 })
     return errors
+
+
+def anchor_evidence(text: str, charts: dict | None) -> list[dict]:
+    """把一段解读里的锚点解析成**用户自己能核对**的证据行。
+
+    这是"为什么是这样说的？"的数据源：每条锚点给出「盘面字段 → 实际值 → 与正文声称是否一致」。
+    只做事后查看，不参与判定——判定在 `check_anchors`，这里不重复实现闸门逻辑，
+    免得两处判据漂移。所以：
+    - 该体系的盘不在上下文里 → `ok=None`（未核实），不是 False；
+    - 字段名写错 → `ok=False` + `actual=None`，因为确实无法核对。
+    """
+    rows: list[dict] = []
+    charts = charts or {}
+    for m in ANCHOR_RE.finditer(text or ""):
+        raw, prefix, body = m.group(0), m.group(1), m.group(2)
+        if prefix == "KB":
+            kb = body.strip()
+            hit = knowledge_ids(charts) if charts else {}
+            known = kb in hit
+            rows.append({"anchor": raw, "kind": "kb", "key": kb, "claimed": None,
+                         "actual": hit.get(kb, {}).get("claim") if known else None,
+                         "ok": known if charts else None, "reason": None})
+            continue
+
+        kind = KIND_BY_PREFIX.get(prefix)
+        chart = charts.get(kind) if kind else None
+        key, claimed = (body.split("=", 1) + [None])[:2] if "=" in body else (body, None)
+        key = key.strip()
+        row = {"anchor": raw, "kind": kind, "key": key,
+               "claimed": claimed.strip() if isinstance(claimed, str) else None,
+               "actual": None, "ok": None, "reason": None}
+        if chart is None:
+            row["reason"] = "chart_absent"
+            rows.append(row)
+            continue
+        actual = _resolve_alias(key, chart, prefix)[1]
+        if actual is MISSING:
+            row["ok"] = False
+            row["reason"] = "path_not_found"
+            rows.append(row)
+            continue
+        if isinstance(actual, dict):
+            row["ok"] = None                       # 结构化字段无法一眼核对
+            row["reason"] = "value_shape_unsupported"
+            rows.append(row)
+            continue
+        if isinstance(actual, list):
+            # 列表值正文里写成「水,木」，闸门也允许这种写法（见 _value_matches），
+            # 面板要跟闸门一致，不能因为它是 list 就判"未核实"。
+            row["actual"] = ",".join(str(x) for x in actual)
+            row["ok"] = (_value_matches(actual, row["claimed"])
+                         if row["claimed"] is not None else True)
+            if row["ok"] is False:
+                row["reason"] = "value_mismatch"
+            rows.append(row)
+            continue
+        row["actual"] = actual
+        row["ok"] = (_value_matches(actual, row["claimed"])
+                     if row["claimed"] is not None else True)
+        if row["ok"] is False:
+            row["reason"] = "value_mismatch"
+        rows.append(row)
+    return rows
 
 
 def allowed_ganzhi(chart: dict) -> set[str]:

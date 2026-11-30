@@ -248,6 +248,23 @@ def _pair(messages: list[dict]) -> list[tuple[str, str]]:
     return pairs
 
 
+def _evidence_rows(text: str, charts: dict | None) -> list[dict]:
+    """一段解读的「可核对清单」；没有锚点就返回空列表（前端据此不显示折叠）。
+
+    刻意**不**在这里做拦截：报告是生成之后才拼的，此时闸门已经判完
+    （`engine/reading/verify.py` 与段级校验）。这里只负责把结论背后的盘面值摆出来，
+    让用户自己能核对——`ok=None` 表示"盘面无法一眼核对"，不是"错了"。
+    """
+    if not text or not charts:
+        return []
+    from engine.reading.verify import anchor_evidence
+
+    try:
+        return anchor_evidence(text, charts)
+    except Exception:                      # noqa: BLE001 — 证据面板不该毁掉整份报告
+        return []
+
+
 def _advice_items(suggestions: list[dict] | None) -> list[dict]:
     out = []
     for item in suggestions or []:
@@ -303,7 +320,10 @@ def build_report_sections(*, session_id: str, slots: dict, charts: dict,
         if advice:
             body = _strip_advice_lines(body)     # 建议只在「破局」出现一次
         base.append({"type": "qa", "from": "reading", "question": question,
-                     "answer": body})
+                     "answer": body,
+                     # 「为什么是这样说的？」：每条解读自带可核对清单。
+                     # 只把盘里真有的锚点列出来，核对用 verify.anchor_evidence（与闸门同源）。
+                     "evidence": _evidence_rows(body, charts)})
 
     return {
         "meta": {

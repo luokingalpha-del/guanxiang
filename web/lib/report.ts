@@ -42,6 +42,24 @@ export interface ReportQaBlock {
   from: string;
   question: string;
   answer: string;
+  /** 「为什么是这样说的？」：这条解读引用的盘面字段与实际值（后端 verify.anchor_evidence 同源） */
+  evidence: EvidenceRow[];
+}
+
+/**
+ * 一条可核对的证据。
+ *
+ * `ok` 三态：true=正文与盘面一致 / false=不一致（后端会判编造并重写，这里只是留痕）
+ * / null=盘面无法一眼核对（该体系没排盘，或字段是结构化值）。不许把 null 显示成"错"。
+ */
+export interface EvidenceRow {
+  anchor: string;
+  kind: string;
+  key: string;
+  claimed: string | null;
+  actual: string | number | null;
+  ok: boolean | null;
+  reason: string | null;
 }
 
 export type ReportBaseBlock = ReportSummaryBlock | ReportQaBlock;
@@ -163,6 +181,28 @@ function normalizeRows(value: unknown): ReportRow[] {
   return out;
 }
 
+function normalizeEvidence(value: unknown): EvidenceRow[] {
+  if (!Array.isArray(value)) return [];
+  const out: EvidenceRow[] = [];
+  for (const item of value) {
+    if (!isRecord(item)) continue;
+    const anchor = str(item.anchor);
+    if (!anchor) continue;
+    const ok = typeof item.ok === "boolean" ? item.ok : null;
+    const actual = item.actual;
+    out.push({
+      anchor,
+      kind: str(item.kind),
+      key: str(item.key),
+      claimed: typeof item.claimed === "string" ? item.claimed : null,
+      actual: typeof actual === "string" || typeof actual === "number" ? actual : null,
+      ok,
+      reason: str(item.reason) || null,
+    });
+  }
+  return out;
+}
+
 function normalizeBlocks(value: unknown): ReportBaseBlock[] {
   if (!Array.isArray(value)) return [];
   const out: ReportBaseBlock[] = [];
@@ -170,7 +210,8 @@ function normalizeBlocks(value: unknown): ReportBaseBlock[] {
     if (!isRecord(item)) continue;
     if (item.type === "qa") {
       out.push({ type: "qa", from: str(item.from),
-                 question: str(item.question), answer: str(item.answer) });
+                 question: str(item.question), answer: str(item.answer),
+                 evidence: normalizeEvidence(item.evidence) });
     } else {
       out.push({ type: "summary", from: str(item.from),
                  label: str(item.label), text: str(item.text) });

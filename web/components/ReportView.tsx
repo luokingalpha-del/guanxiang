@@ -11,6 +11,7 @@ import {
   sourceLabel,
   type ReportAdviceItem,
   type ReportBaseBlock,
+  type EvidenceRow,
   type KnowledgeNote,
   type ReportPayload,
   type ReportRow,
@@ -304,6 +305,7 @@ function BaseBlocks({ blocks, knowledge }: {
                   <AnchoredText text={block.answer} knowledge={knowledge} />
                 </p>
               )}
+              <Evidence evidence={block.evidence} />
             </>
           ) : (
             <>
@@ -318,6 +320,61 @@ function BaseBlocks({ blocks, knowledge }: {
         </article>
       ))}
     </div>
+  );
+}
+
+/* ── 溯源：这段解读凭什么这么说 ───────────────────────────── */
+
+/**
+ * 「为什么是这样说的？」折叠块。
+ *
+ * 正文里的 `[八字.日主.强弱=身弱]` 对普通读者是一串黑话，对会看盘的人是唯一的锚。
+ * 这里把两者接起来：左边是正文声称的，右边是盘里实际存的。
+ *
+ * 三态必须分开显示（写在 tests/test_evidence_panel.py 里）：
+ * 一致 / 不一致 / 无法核对——把"无法核对"画成"错"会让用户怀疑整份报告，
+ * 而这恰恰是我们最不想给的体验。
+ */
+function Evidence({ evidence }: { evidence?: EvidenceRow[] }) {
+  if (!evidence?.length) return null;
+  const agree = evidence.filter((row) => row.ok === true).length;
+  return (
+    <details className="group mt-3">
+      <summary className="flex cursor-pointer list-none items-baseline gap-2 text-[10.5px] tracking-[0.12em] text-ink/40 hover:text-ink/70">
+        <span className="group-open:hidden">▸ 核对依据</span>
+        <span className="hidden group-open:inline">▾ 收起依据</span>
+        <span className="text-ink/30">
+          {agree}/{evidence.length} 条与盘面一致
+        </span>
+      </summary>
+      <table className="mt-2 w-full text-[11px] tabular-nums">
+        <thead>
+          <tr className="text-[9px] uppercase tracking-[0.18em] text-ink/30">
+            <th scope="col" className="py-1 text-left font-normal">正文锚点</th>
+            <th scope="col" className="py-1 text-left font-normal">盘面值</th>
+            <th scope="col" className="py-1 text-right font-normal">核对</th>
+          </tr>
+        </thead>
+        <tbody>
+          {evidence.map((row, index) => (
+            <tr key={`${row.anchor}-${index}`} className="border-t rule align-baseline">
+              <td className="py-1 pr-3 font-mono text-[10px] text-ink/60">{row.key}</td>
+              <td className="py-1 pr-3 text-ink/70">
+                {row.actual === null || row.actual === undefined
+                  ? "—"
+                  : String(row.actual)}
+              </td>
+              <td className="py-1 text-right">
+                <span className={row.ok === true ? "text-[#4a6b5c]"
+                                : row.ok === false ? "text-[#8f241c]" : "text-ink/35"}>
+                  {row.ok === true ? "一致" : row.ok === false ? "不一致" : "无法核对"}
+                </span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </details>
   );
 }
 

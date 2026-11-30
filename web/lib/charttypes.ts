@@ -86,7 +86,9 @@ export interface AstroView {
   angles: Record<string, { sign: string; deg: number; lon: number }>;
   cusps: { house: number; lon: number; sign: string }[];
   planets: AstroPlanet[];
-  aspects: { a: string; b: string; type: string; angle: number; orb: number }[];
+  /** 相位：容许度 orb 越小越紧；applying=true 表示入相（还在靠近） */
+  aspects: { a: string; b: string; type: string; angle: number; orb: number;
+             applying?: boolean; separation?: number | null }[];
 }
 
 export interface BaziPillar {

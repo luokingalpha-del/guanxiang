@@ -93,11 +93,14 @@ export default function AstroWheel({ view }: { view: AstroView }) {
           if (!a || !b) return null;
           const p1 = point(a.lon, R_ASPECT);
           const p2 = point(b.lon, R_ASPECT);
+          // 容许度越小线越实：让"精准"在图上看得见，而不是只有表格里一行数字
+          const tight = typeof aspect.orb === "number" ? Math.max(0, 1 - aspect.orb / 8) : 0.4;
           return (
             <line key={`${aspect.a}-${aspect.b}-${i}`}
                   x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y}
                   stroke={ASPECT_COLOR[aspect.type] ?? "#1b1a17"}
-                  strokeOpacity={0.45} strokeWidth={1} />
+                  strokeOpacity={0.22 + 0.5 * tight}
+                  strokeWidth={0.6 + 1.4 * tight} />
           );
         })}
 
@@ -143,6 +146,51 @@ export default function AstroWheel({ view }: { view: AstroView }) {
           </span>
         ))}
       </p>
+      <p className="text-center text-[10.5px] text-ink/35">
+        线越实＝容许度越小；入相（℞ 方向还在靠近）标在表格里。
+      </p>
+
+      <AspectTable aspects={aspects} />
     </div>
+  );
+}
+
+/**
+ * 相位表：容许度 + 入相/出相。
+ *
+ * 为什么必须有这张表：轮盘上一条线只说明"有相位"，说不清"准不准"。
+ * 占星里的判断强弱几乎全靠容许度与入相/出相——两只相隔 0.2° 的三分
+ * 与相隔 6° 的三分是两回事。这些数引擎早就算好了
+ * （`engine/astro/engine.py:105` 输出 orb / applying / separation），
+ * 以前只发到前端又丢掉，用户看到的是一张"装饰性"轮盘。
+ */
+function AspectTable({ aspects }: { aspects: AstroView["aspects"] }) {
+  if (!aspects?.length) return null;
+  return (
+    <table className="mt-1 w-full max-w-[420px] text-[11px] tabular-nums">
+      <caption className="sr-only">相位与容许度</caption>
+      <thead>
+        <tr className="text-[9.5px] uppercase tracking-[0.2em] text-ink/35">
+          <th scope="col" className="py-1 text-left font-normal">相位</th>
+          <th scope="col" className="py-1 text-right font-normal">容许度</th>
+          <th scope="col" className="py-1 text-right font-normal">走势</th>
+        </tr>
+      </thead>
+      <tbody>
+        {aspects.map((aspect, index) => (
+          <tr key={`${aspect.a}-${aspect.b}-${index}`} className="border-t rule">
+            <td className="py-1 pr-2 text-ink/75">
+              {aspect.a} {aspect.type} {aspect.b}
+            </td>
+            <td className="py-1 text-right text-ink/60">
+              {typeof aspect.orb === "number" ? `${aspect.orb.toFixed(2)}°` : "—"}
+            </td>
+            <td className="py-1 text-right text-ink/45">
+              {aspect.applying === undefined ? "—" : aspect.applying ? "入相" : "出相"}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

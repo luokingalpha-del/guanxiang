@@ -163,8 +163,12 @@ def astro_view(chart: dict) -> dict:
                      "house": p.get("house"),
                      "retrograde": bool(p.get("retrograde"))}
                     for p in chart.get("planets") or []],
+        # 相位要能"看出精准"：容许度（orb）、入相/出相、精确角距都发出去。
+        # 盘里早就算好了（engine/astro/engine.py:105），以前视图层只留了 orb。
         "aspects": [{"a": a.get("a"), "b": a.get("b"), "type": a.get("type"),
-                     "angle": a.get("exact_angle"), "orb": a.get("orb")}
+                     "angle": a.get("exact_angle"), "orb": a.get("orb"),
+                     "applying": bool(a.get("applying")),
+                     "separation": a.get("separation")}
                     for a in chart.get("aspects") or []],
     }
 
