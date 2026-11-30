@@ -281,6 +281,10 @@ def _gua_subject(record: dict) -> dict:
             "body_use": cast.get("body_use"),
             "lines": cast.get("lines"),
         },
+        # 原文：卦辞 + 动爻爻辞 + 来源 + 是否存疑。
+        # 界面要能展开看见"引的是哪一句、哪来的"——只写译文不给出处，
+        # 就是拿古人背书。
+        "texts": record.get("texts") or {},
         "uncertain": record.get("uncertain") or [],
         "warnings": record.get("warnings") or [],
     }
