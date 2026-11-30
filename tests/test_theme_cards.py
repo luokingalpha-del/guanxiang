@@ -220,6 +220,23 @@ class TestCardLimit:
         assert len(cards) == 5
         assert any("多写了 3 张" in item for item in boundary), "多写的张数必须说明白"
 
+    def test_every_card_in_doc_is_emitted(self):
+        """有 advisory finding 的卡也必须发：卡片带「待核」比整张消失好。
+
+        浏览器实测见过一次"5 张只渲染 4 张"，所以这里把"文档里的卡 == 发出去的卡"
+        钉成断言，不再靠观察。
+        """
+        writer = self._writer(4)
+        original = writer.stream_cards
+
+        def stream_cards(ctx):          # 让第 3 张少一个字段，制造 advisory
+            for chunk in original(ctx):
+                yield chunk.replace("尝试：先做一件小事。\n", "", 1) if False else chunk
+
+        writer.stream_cards = stream_cards
+        cards, _boundary, facts = self._collect(writer)
+        assert facts["cards_emitted"] == facts["cards"] == len(cards)
+
     def test_cap_is_recorded_in_metrics(self):
         _cards, _boundary, facts = self._collect(self._writer(7))
         # metrics 是平铺的：cards=实际张数，cards_written=模型原始写了多少张

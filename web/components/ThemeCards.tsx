@@ -70,18 +70,18 @@ export default function ThemeCards({
         </p>
       )}
 
-      <ol className="mt-9 space-y-9">
+      <ol className="mt-8 space-y-8">
         {cards.map((card) => (
           <CardBlock key={card.index} card={card} sessionId={sessionId} depth={depth} />
         ))}
       </ol>
 
       {boundary.length > 0 && (
-        <div className="mt-10 border-t rule pt-5">
-          <p className="mb-2 text-[11.5px] tracking-[0.14em] text-ink/40">这盘哪里不可靠</p>
+        <div className="mt-10 border-t rule pt-6">
+          <p className="mb-2.5 text-[11.5px] tracking-[0.14em] text-ink/50">这盘哪里不可靠</p>
           <ul className="space-y-1.5">
             {boundary.map((item, index) => (
-              <li key={index} className="flex gap-2 text-[12.5px] leading-[1.85] text-ink/55">
+              <li key={index} className="flex gap-2 text-[12.5px] leading-[1.9] text-ink/65">
                 <span className="text-[#8a6a2a]/70">·</span>
                 <span>{item}</span>
               </li>
@@ -102,7 +102,7 @@ function CardBlock({ card, sessionId, depth }: {
   const warn = (card.quality ?? []).length > 0 || (card.blocked ?? []).length > 0;
 
   return (
-    <li className="grid grid-cols-[auto_1fr] gap-x-5 border-b rule pb-8">
+    <li className="grid grid-cols-[auto_1fr] gap-x-5 border-b rule pb-7">
       <span className="num pt-1">{String(card.index + 1).padStart(2, "0")}</span>
       <div>
         <h3 className="font-serif text-[1.05rem] tracking-[0.06em] text-ink/85">
@@ -199,7 +199,7 @@ function Feedback({ sessionId, index, verdict, onPick }: {
     ["done", "符合我"], ["partial", "不太像"], ["think", "想深入"],
   ];
   return (
-    <span className="flex items-baseline gap-2.5">
+    <span className="flex items-baseline gap-3">
       {options.map(([key, label]) => (
         <button key={key} type="button"
                 onClick={async () => {
@@ -218,7 +218,7 @@ function Feedback({ sessionId, index, verdict, onPick }: {
                   }
                 }}
                 className={`transition-colors ${
-                  verdict === key ? "text-[#8f241c]" : "text-ink/30 hover:text-ink/60"
+                  verdict === key ? "text-[#8f241c]" : "text-ink/45 hover:text-ink/80"
                 }`}>
           {label}
         </button>

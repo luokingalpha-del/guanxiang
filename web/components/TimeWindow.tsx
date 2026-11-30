@@ -38,13 +38,13 @@ export default function TimeWindow({ charts }: { charts: ReadingChart[] }) {
       <div className="grid gap-x-8 gap-y-3 sm:grid-cols-3">
         {rows.map((row) => (
           <div key={row.label} className="border-l-2 border-ink/12 pl-4">
-            <p className="text-[11.5px] tracking-[0.1em] text-ink/40">{row.label}</p>
-            <p className="mt-1 text-[14px] text-ink/80">{row.value}</p>
-            {row.note && <p className="mt-1 text-[11.5px] leading-[1.7] text-ink/40">{row.note}</p>}
+            <p className="text-[11.5px] tracking-[0.1em] text-ink/50">{row.label}</p>
+            <p className="mt-1 text-[14px] text-ink/90">{row.value}</p>
+            {row.note && <p className="mt-1 text-[11.5px] leading-[1.7] text-ink/55">{row.note}</p>}
           </div>
         ))}
       </div>
-      <p className="mt-3 text-[11.5px] leading-[1.8] text-ink/40">
+      <p className="mt-3 text-[11.5px] leading-[1.8] text-ink/50">
         行运只说明倾向，不预示具体事件。换运年份按节气算，出生时间精度不足时前后可能差几天。
       </p>
     </section>

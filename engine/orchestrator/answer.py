@@ -80,9 +80,12 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
     # "字段还没到"的版本（模型先写标题再补内容），前端按 index 覆盖，
     # 所以重发既安全又能保证「页面看到的」与「自检量的」是同一份东西。
     for index, card in enumerate(doc.cards):
-        if sent_signature.get(index) == _signature(card):
-            continue                      # 一模一样就不重发：事件数与卡数要能对上
+        # 没发过的必须发（哪怕自检有 findings：卡片带标注比整张消失好）；
+        # 发过且一字未改的不重发——事件数与卡数要能对上。
+        if index in sent_signature and sent_signature[index] == _signature(card):
+            continue
         yield _card_event(card, index, charts, check_card)
+        sent_signature[index] = _signature(card)
     while sent_cards < len(doc.cards):          # 收尾时把最后一张补齐
         yield _card_event(doc.cards[sent_cards], sent_cards, charts, check_card)
         sent_cards += 1
@@ -95,6 +98,8 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
     facts = metrics(doc, text, charts)
     # 原始张数单独记：报告里"这次写了 8 张、展示了 5 张"要能对上
     facts["cards_written"] = len(doc.cards) + extra_cards
+    # 发出去的张数：它与 `cards` 不等就说明有卡没能渲染到页面上（实测见过一次 5/4）
+    facts["cards_emitted"] = len(sent_signature)
     degraded = not doc.cards
     if degraded:
         if text.strip():
