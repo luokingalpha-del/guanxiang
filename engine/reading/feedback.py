@@ -92,6 +92,41 @@ def summarise(history: list[dict]) -> dict:
     }
 
 
+# 「不太像」= 这条判断没说到他/她身上；「想深入」= 说中了但太浅。
+# 两者都不改盘面，只改**下一次怎么措辞/往哪写深**（与 docs/32 的边界一致）。
+CARD_VERDICT_LABEL = {"fit": "符合我", "off": "不太像", "think": "想深入"}
+
+
+def _card_titles(history: list[dict], verdicts: tuple[str, ...], limit: int = 5) -> list[str]:
+    """从历史里捞"被标记为 off / think 的卡片标题"，去重、保序、限量。
+
+    只在**有 plan.cards_doc** 的会话里找：老会话（三段式）没有卡，跳过而不是猜。
+    """
+    titles: list[str] = []
+    for session in history or []:
+        cards = ((session.get("plan") or {}).get("cards_doc") or {}).get("cards") or []
+        for raw_index, mark in (session.get("card_feedback") or {}).items():
+            if (mark or {}).get("verdict") not in verdicts:
+                continue
+            index = int(raw_index)
+            if not 0 <= index < len(cards):
+                continue
+            title = (cards[index].get("title") or "").strip()
+            if title and title not in titles:
+                titles.append(title)
+    return titles[:limit]
+
+
+def avoid_themes(history: list[dict], limit: int = 5) -> list[str]:
+    """上一轮被用户说"不太像"的主题。下一次**不要重复同样的判断角度**。"""
+    return _card_titles(history, ("off",), limit)
+
+
+def deeper_themes(history: list[dict], limit: int = 3) -> list[str]:
+    """上一轮被用户说"想深入"的主题。下一次把这张卡写得比别的更具体。"""
+    return _card_titles(history, ("think",), limit)
+
+
 def carryover(history: list[dict], order: tuple[str, ...] = FOCUS_ORDER) -> dict:
     """「承接上次」：上次那几条建议 + 你的标记 + 这次先看哪块。
 
@@ -114,8 +149,21 @@ def carryover(history: list[dict], order: tuple[str, ...] = FOCUS_ORDER) -> dict
             entry["verdict"] = mark.get("verdict") or None
             entry["note"] = mark.get("note") or None
             advice.append(entry)
+    # 上次的主题卡与各自的标记：反馈入口已经按卡记录（target='card'），
+    # 但"我上次说过哪张不像"必须能回显，否则用户点了也不知道有没有生效。
+    last_cards: list[dict] = []
+    if last:
+        for index, card in enumerate(
+                ((last.get("plan") or {}).get("cards_doc") or {}).get("cards") or []):
+            mark = (last.get("card_feedback") or {}).get(index) or {}
+            last_cards.append({"index": index, "title": card.get("title") or "",
+                               "observe": card.get("observe") or "",
+                               "verdict": mark.get("verdict") or None})
     return {
         "has_data": summary["has_data"],
+        "last_cards": last_cards,
+        "avoid_themes": _card_titles(history, ("off",)),
+        "deeper_themes": _card_titles(history, ("think",)),
         "summary": summary,
         "last_session": ({"session_id": last["session_id"], "focus": last.get("focus"),
                           "created_at": last.get("created_at")} if last else None),

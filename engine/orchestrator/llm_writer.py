@@ -67,15 +67,41 @@ def _system_prompt(kinds: Iterable[str] | None = None, *, deep: bool = False) ->
     return "\n".join(parts)
 
 
-def _cards_prompt(kinds: Iterable[str] | None = None, *, deep: bool = True) -> str:
-    """主题卡契约：底线 + 卡片规则 + 锚点白名单（+ 可选的四层，仅用于"每张卡为什么"）。
+def _calibration_block(avoid: Iterable[str] | None,
+                       deeper: Iterable[str] | None) -> str:
+    """把上一轮的「不太像 / 想深入」写进系统提示词（docs/47）。
+
+    只说两件事：哪些角度别重复、哪些主题要写更深。
+    **不许**因此改盘面数值、不许因此把张力写轻——用户标记的是"没说到我身上"，
+    不是"我不想听难听的"（docs/32 的边界在这里同样成立）。
+    """
+    avoid, deeper = list(avoid or []), list(deeper or [])
+    lines: list[str] = []
+    if avoid:
+        lines.append("上一轮这些主题被本人标记为「不太像」：" + "、".join(avoid))
+        lines.append("→ 换一个角度或换一种说法写，不要重复上一轮的判断角度；"
+                     "如果这盘确实没有别的可说，宁可少写一张卡，不要硬凑。")
+    if deeper:
+        lines.append("上一轮这些主题被标记为「想深入」：" + "、".join(deeper))
+        lines.append("→ 这些主题的场景写得更具体（什么场合、对着谁、你做了什么动作），"
+                     "字段与长度上限不变。")
+    if not lines:
+        return ""
+    return "\n\n【已知反馈】\n" + "\n".join(lines) + "\n"
+
+
+def _cards_prompt(kinds: Iterable[str] | None = None, *, deep: bool = True,
+                  avoid: Iterable[str] | None = None,
+                  deeper: Iterable[str] | None = None) -> str:
+    """主题卡契约：底线 + 卡片规则 + 锚点白名单（+ 已知反馈）。
 
     **不带三段式格式块**：卡路径输出的是 `洞察/主题/边界`，
     两套格式同时在场时模型会二选一，通常选它先看到的那个。
     """
     parts = [BASICS_PATH.read_text(encoding="utf-8"),
              CARDS_PATH.read_text(encoding="utf-8"),
-             anchor_rules(kinds), anchor_alias_lines(kinds)]
+             anchor_rules(kinds), anchor_alias_lines(kinds),
+             _calibration_block(avoid, deeper)]
     return "\n".join(parts)
 
 
@@ -186,7 +212,8 @@ class LLMWriter:
         self.last_meta = meta
         kinds = tuple((ctx.get("charts") or {}).keys())
         messages = build_messages(
-            ctx, system=_cards_prompt(kinds),
+            ctx, system=_cards_prompt(kinds, avoid=ctx.get("avoid"),
+                                      deeper=ctx.get("deeper")),
             extra=("按「主题卡」契约输出：<<<洞察>>> → <<<主题>>> 3–5 张卡 → <<<边界>>>。"
                    "不要写结论/依据/建议三段，也不要复述盘面数字。"))
         for chunk in self.provider.stream(messages, temperature=mode.temperature,

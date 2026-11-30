@@ -165,3 +165,63 @@ class TestMetrics:
     def test_metrics_on_empty_doc(self):
         stats = metrics(CardsDoc(), "", {})
         assert stats["cards"] == 0 and stats["anchors_per_card"] == 0.0
+
+
+class TestCardLimit:
+    """契约是 3–5 张。实测见过一次写到 8 张——那不是更丰富，是把一个领域拆碎说。"""
+
+    @staticmethod
+    def _writer(count: int):
+        body = "".join(
+            f"\n## 主题{i}\n观察：第 {i} 张的观察，够具体到能对号入座。\n场景：\n"
+            f"- 场景一\n- 场景二\n张力：有得有失，代价说清楚。\n"
+            f"尝试：先做一件小事。\n反思：你自己怎么看？\n依据：[八字.格局=伤官格]\n"
+            for i in range(count))
+
+        class _Writer:
+            name = "fake"
+
+            def stream_cards(self, ctx):
+                text = "<<<洞察>>>\n一句话洞察。\n\n<<<主题>>>\n" + body + "\n<<<边界>>>\n- 边界一条\n"
+                for index in range(0, len(text), 12):
+                    yield text[index:index + 12]
+
+        return _Writer()
+
+    @staticmethod
+    def _collect(writer) -> tuple[list[dict], list[str], dict]:
+        from engine.orchestrator.answer import stream_cards
+
+        cards, boundary = [], []
+        facts: dict = {}
+        # `stream_cards` 是生成器：返回值从 StopIteration 里取（done 事件由 oneshot 发）
+        generator = stream_cards(writer, {"charts": {}}, charts={})
+        while True:
+            try:
+                event = next(generator)
+            except StopIteration as stop:
+                # 返回值是 (text, degraded, facts, doc)，facts 在第 3 位
+                value = stop.value or ("", False, {}, {})
+                facts = value[2] or {}
+                break
+            if event.type == "card":
+                cards.append(event.data)
+            elif event.type == "boundary":
+                boundary = event.data.get("items") or []
+        return cards, boundary, facts
+
+    def test_three_cards_pass_through(self):
+        cards, boundary, _facts = self._collect(self._writer(3))
+        assert len(cards) == 3
+        assert not any("多写了" in item for item in boundary)
+
+    def test_eight_cards_are_capped_at_five(self):
+        cards, boundary, _facts = self._collect(self._writer(8))
+        assert len(cards) == 5
+        assert any("多写了 3 张" in item for item in boundary), "多写的张数必须说明白"
+
+    def test_cap_is_recorded_in_metrics(self):
+        _cards, _boundary, facts = self._collect(self._writer(7))
+        # metrics 是平铺的：cards=实际张数，cards_written=模型原始写了多少张
+        assert facts["cards"] == 5
+        assert facts["cards_written"] == 7

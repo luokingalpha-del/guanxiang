@@ -66,6 +66,44 @@ CREATE INDEX IF NOT EXISTS idx_feedback_client ON feedback(client, session_id);
 FEEDBACK_VERDICTS = ("done", "partial", "not_done", "fit", "off", "think")
 
 
+def _widen_feedback_unique(conn: sqlite3.Connection) -> None:
+    """把 `UNIQUE(session_id, item_index)` 放宽成三元组。
+
+    SQLite 改不了约束，只能重建表。这段只在**老库**上跑一次：
+    新库建表语句已经是三元组，`sqlite_master` 里查不到两元组就什么都不做。
+
+    为什么必须改：建议与主题卡的序号都从 0 起，两元组唯一键会让
+    "第 1 张卡不太像"和"第 1 条建议做到了"互相覆盖（docs/47）。
+    """
+    row = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='feedback'").fetchone()
+    if not row or not row["sql"] or "target" in (row["sql"] or "").split("UNIQUE", 1)[-1]:
+        return
+    conn.executescript("""
+        ALTER TABLE feedback RENAME TO feedback_old;
+        CREATE TABLE feedback (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id  TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+            client      TEXT,
+            item_index  INTEGER NOT NULL,
+            verdict     TEXT NOT NULL,
+            note        TEXT,
+            target      TEXT NOT NULL DEFAULT 'suggestion',
+            created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+            updated_at  TEXT NOT NULL DEFAULT (datetime('now')),
+            UNIQUE(session_id, item_index, target)
+        );
+        INSERT INTO feedback (id, session_id, client, item_index, verdict, note, target,
+                              created_at, updated_at)
+            SELECT id, session_id, client, item_index, verdict, note,
+                   COALESCE(target, 'suggestion'), created_at, updated_at
+              FROM feedback_old;
+        DROP TABLE feedback_old;
+        CREATE INDEX IF NOT EXISTS idx_feedback_client ON feedback(client, session_id);
+    """)
+    conn.commit()
+
+
 def _ensure_column(conn: sqlite3.Connection, table: str, column: str, decl: str) -> None:
     """给既有库补列（`CREATE TABLE IF NOT EXISTS` 不会给老表加字段）。
 
@@ -92,6 +130,7 @@ class Store:
         # 主题卡反馈（docs/46）：老库的 feedback 表没有 target 列，补上；
         # 唯一键仍是 (session_id, item_index)——同一张卡重复点只留最后一次。
         _ensure_column(self._conn, "feedback", "target", "TEXT NOT NULL DEFAULT 'suggestion'")
+        _widen_feedback_unique(self._conn)
         self._conn.commit()
 
     # ---------------------------------------------------------------- 会话
@@ -193,9 +232,11 @@ class Store:
                 (session_id, client, item_index, verdict, note, target),
             )
             self._conn.commit()
+            # 回显必须带上 target：建议与卡的序号都从 0 起，少一个条件会读到别人的行
             row = self._conn.execute(
-                "SELECT * FROM feedback WHERE session_id = ? AND item_index = ?",
-                (session_id, item_index)).fetchone()
+                """SELECT * FROM feedback
+                    WHERE session_id = ? AND item_index = ? AND target = ?""",
+                (session_id, item_index, target)).fetchone()
         return dict(row) if row else {}
 
     def feedback(self, session_id: str) -> dict[int, dict[str, Any]]:
@@ -220,16 +261,23 @@ class Store:
             out = []
             for row in rows:
                 items = self._conn.execute(
-                    "SELECT item_index, verdict, note FROM feedback WHERE session_id = ?",
+                    """SELECT item_index, verdict, note, target FROM feedback
+                       WHERE session_id = ?""",
                     (row["id"],)).fetchall()
                 out.append({
                     "session_id": row["id"],
                     "focus": row["domain"] or "overall",
                     "plan": json.loads(row["plan"]) if row["plan"] else {},
                     "created_at": row["created_at"],
+                    # 建议反馈与主题卡反馈的序号都从 0 起，**必须分开**：
+                    # 合成一个 dict 会让"第 2 张卡不太像"被读成"第 2 条建议没做"
                     "feedback": {int(i["item_index"]): {"verdict": i["verdict"],
-                                                        "note": i["note"]}
-                                 for i in items},
+                                                       "note": i["note"]}
+                                 for i in items
+                                 if (i["target"] or "suggestion") == "suggestion"},
+                    "card_feedback": {int(i["item_index"]): {"verdict": i["verdict"],
+                                                            "note": i["note"]}
+                                      for i in items if i["target"] == "card"},
                 })
         return out
 

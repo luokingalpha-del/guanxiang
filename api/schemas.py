@@ -189,6 +189,10 @@ class CarryoverOut(BaseModel):
     summary: dict[str, Any] = Field(default_factory=dict)
     last_session: dict[str, Any] | None = None
     advice: list[dict[str, Any]] = Field(default_factory=list)
+    # 主题卡（docs/47）：上次的卡 + 标记 + 这次要避开/写深的主题
+    last_cards: list[dict[str, Any]] = Field(default_factory=list)
+    avoid_themes: list[str] = Field(default_factory=list)
+    deeper_themes: list[str] = Field(default_factory=list)
     next_focus: str = "overall"
     ranking: list[dict[str, Any]] = Field(default_factory=list)
 

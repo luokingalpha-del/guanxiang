@@ -55,6 +55,7 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
                 sent_insight = len(doc.insight)
             sealed = MARK_BOUNDARY in text
             ready = len(doc.cards) if sealed else max(len(doc.cards) - 1, 0)
+            ready = min(ready, CARD_LIMIT)      # 契约上限：多写的直接不发
             while sent_cards < ready:
                 candidate = doc.cards[sent_cards]
                 # 只发**自检干净**的卡：字段还没到齐就发，界面上会先出现一张
@@ -69,6 +70,12 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
         return "", True, {}, {}
 
     doc = parse_cards(text)
+    # 契约是 3–5 张。模型偶尔写到 8 张（实测两轮里见过一次），
+    # 那不是"更丰富"，是把一个领域拆成三份说——正是"全领域覆盖"那条反模式。
+    # 只展示前 5 张，并把"多写了几张"写进边界：删的是它多写的，不是它写对的。
+    extra_cards = max(len(doc.cards) - CARD_LIMIT, 0)
+    if extra_cards:
+        doc.cards = doc.cards[:CARD_LIMIT]
     # 收尾：**用最终文档把所有卡重发一遍**。流式过程中切出来的卡可能是
     # "字段还没到"的版本（模型先写标题再补内容），前端按 index 覆盖，
     # 所以重发既安全又能保证「页面看到的」与「自检量的」是同一份东西。
@@ -79,10 +86,15 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
     while sent_cards < len(doc.cards):          # 收尾时把最后一张补齐
         yield _card_event(doc.cards[sent_cards], sent_cards, charts, check_card)
         sent_cards += 1
-    if doc.boundary:
-        yield ev.boundary(doc.boundary)
+    boundary = list(doc.boundary)
+    if extra_cards:
+        boundary.append(f"这次模型多写了 {extra_cards} 张卡，已按契约只展示前 {CARD_LIMIT} 张。")
+    if boundary:
+        yield ev.boundary(boundary)
 
     facts = metrics(doc, text, charts)
+    # 原始张数单独记：报告里"这次写了 8 张、展示了 5 张"要能对上
+    facts["cards_written"] = len(doc.cards) + extra_cards
     degraded = not doc.cards
     if degraded:
         if text.strip():
@@ -90,6 +102,10 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
         yield ev.segment(ev.SEG_REASON, status="warn",
                          why="这次没按主题卡格式输出，下面是原始文本")
     return text, degraded, facts, doc.to_dict()
+
+
+# 契约「3–5 张」的上限：一张卡是一个主题，超过五张不是更丰富，是拆碎了说
+CARD_LIMIT = 5
 
 
 def _signature(card) -> tuple:

@@ -50,6 +50,10 @@ class ReadingRequest:
     question: str = ""
     spread: str = "three"
     tier: str = "standard"
+    # 校准（docs/47）：上一轮被标记"不太像/想深入"的主题名。
+    # 只影响措辞与展开，**不影响任何盘面数值**——与 docs/32 的边界一致。
+    avoid: tuple[str, ...] = ()
+    deeper: tuple[str, ...] = ()
 
 
 def _focus_text(req: ReadingRequest) -> str:
@@ -100,6 +104,8 @@ def _description(req: ReadingRequest, charts: dict, today: _dt.date) -> dict:
         "today": today.isoformat(),
         "mode": "pro",
         "tier": req.tier,
+        "avoid": list(req.avoid),
+        "deeper": list(req.deeper),
         # 首轮解读要四层推演（依据 400–700 字）。星座/塔罗不标：
         # 太阳星座只有 1 个位置、塔罗只有牌面，凑不出四层，硬写就是编。
         "deep": req.mode == "chart",

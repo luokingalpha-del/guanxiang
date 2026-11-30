@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import AnchoredText from "@/components/AnchoredText";
 import FollowUp from "@/components/FollowUp";
 import SubjectCardView from "@/components/SubjectCard";
+import RawFolds from "@/components/RawFolds";
+import TimeWindow from "@/components/TimeWindow";
 import ThemeCards, { type Depth } from "@/components/ThemeCards";
 import ReadingOverview from "@/components/ReadingOverview";
 import StructuredReason from "@/components/StructuredReason";
@@ -509,6 +511,8 @@ export default function ReadingView({
       {subject && <SubjectCardView data={subject} />}
       {renderSegment(segmentOf("verdict"), cards.length > 0)}
       {charts.length > 0 && <ReadingOverview charts={charts} />}
+      {/* 时间维度：只放引擎算得出的（大运/流年/命宫），不编月份窗口 */}
+      {charts.some((chart) => chart.kind === "bazi") && <TimeWindow charts={charts} />}
       {cards.length > 0 ? (
         <ThemeCards insight={segmentOf("verdict")?.text ?? ""} cards={cards}
                     boundary={boundary} sessionId={sessionId}
@@ -519,6 +523,9 @@ export default function ReadingView({
           {renderSegment(segmentOf("advice"), items.length > 0)}
         </>
       )}
+      {/* 术语与原始数据：两层折叠，默认收起（给要核对的人用） */}
+      <RawFolds charts={charts} subject={subject}
+                slots={(input.slots as Record<string, unknown> | undefined) ?? null} />
 
       {items.length > 0 && (
         <section className="rise mt-14">

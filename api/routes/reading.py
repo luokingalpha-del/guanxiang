@@ -22,6 +22,7 @@ from api.store import get_store
 from engine.orchestrator import events as ev
 from engine.orchestrator.oneshot import (MODES_SUPPORTED, ReadingRequest, question_text,
                                          reading)
+from engine.reading.feedback import avoid_themes, deeper_themes
 from engine.common.errors import ChartInputError, describe
 from engine.orchestrator.slots import Slots, city_coords
 from engine.tarot.questions import get_card, spread_for
@@ -92,10 +93,16 @@ def create_reading(req: ReadingIn) -> StreamingResponse:
     session = store.create_session(client=req.client)
     store.save_session(session)
 
+    # 校准（docs/47）：把上一轮「不太像 / 想深入」的主题名带进这次生成。
+    # 读的是**同一个 client 的历史**（浏览器本地匿名 id），没历史就两个空元组；
+    # 空的时候提示词里不出现任何反馈块，等价于"没有个性化"。
+    history = store.client_history(req.client) if req.client else []
     request = ReadingRequest(mode=req.mode, slots=req.slots,
                              zodiac_sign=req.zodiac_sign, focus=req.focus,
                              question=question, spread=spread,
-                             tier=req.tier)
+                             tier=req.tier,
+                             avoid=tuple(avoid_themes(history)),
+                             deeper=tuple(deeper_themes(history)))
 
     def stream():
         collected: list[ev.Event] = []

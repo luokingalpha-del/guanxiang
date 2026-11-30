@@ -82,9 +82,13 @@ def run(focus: str = "overall") -> None:
 
     took = time.time() - started
     print(f"用时 {took:.0f}s · 状态：{' → '.join(states)}")
+    offset = subject.get("tz_offset_minutes")
+    tz_text = (f"UTC{'+' if (offset or 0) >= 0 else '-'}"
+               f"{abs(int(offset or 0)) // 60:02d}:{abs(int(offset or 0)) % 60:02d}"
+               if isinstance(offset, int) else "时区未知")
     print(f"出生确认卡：{subject.get('date')} {subject.get('hour')}:{subject.get('minute')}"
           f" · {subject.get('precision_label')} · {subject.get('house_system')}"
-          f" · 时区 {subject.get('timezone')}")
+          f" · {tz_text} · 坐标 {subject.get('latitude')},{subject.get('longitude')}")
 
     print(f"\n洞察（{len(insight)} 字）：{insight}")
 
