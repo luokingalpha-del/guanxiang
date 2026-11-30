@@ -22,14 +22,14 @@ GANZHI_RE = re.compile(r"([甲乙丙丁戊己庚辛壬癸])([子丑寅卯辰巳�
 ZHI_CHARS = frozenset("子丑寅卯辰巳午未申酉戌亥")
 # 允许值里带一层方括号（模型常写成 `=['水', '木']`），否则锚点会被截断成假锚点
 ANCHOR_RE = re.compile(
-    r"\[(八字|紫微|星盘|占星|星座|塔罗|KB)\.([^\]\n]*(?:\[[^\]\n]*\][^\]\n]*)*)\]"
+    r"\[(八字|紫微|星盘|占星|星座|塔罗|合盘|KB)\.([^\]\n]*(?:\[[^\]\n]*\][^\]\n]*)*)\]"
 )
 # 锚点前缀 → 盘面模块名。段级校验与"为什么这么说"面板共用一份，避免两处各写一套。
 KIND_BY_PREFIX = {"八字": "bazi", "紫微": "ziwei", "星盘": "astro", "占星": "astro",
-                  "星座": "zodiac", "塔罗": "tarot"}
+                  "星座": "zodiac", "塔罗": "tarot", "合盘": "synastry"}
 # 盘面模块名 → 该体系可用的锚点前缀（提示词白名单按"本会话有哪几张盘"过滤用）。
 PREFIX_BY_KIND = {"bazi": "八字", "ziwei": "紫微", "astro": "占星",
-                  "zodiac": "星座", "tarot": "塔罗"}
+                  "zodiac": "星座", "tarot": "塔罗", "synastry": "合盘"}
 
 NAYIN_NAMES = (
     "海中金", "炉中火", "大林木", "路旁土", "剑锋金", "山头火", "涧下水", "城头土",
@@ -210,6 +210,61 @@ ZODIAC_ALIASES = {
     "特质": ["traits"],
 }
 
+# 合盘模式（`synastry`）的锚点表。
+#
+# 与其它六张表的关键差别：**它描述的是"两个人"，所以每条别名都要指明是谁**。
+# 甲/乙是固定的锚点词汇，与界面上用户填的称呼无关（称呼可以是"他/她/小王"，
+# 锚点里不能——否则同一份报告换个称呼，锚点就全废了）。
+#
+# 另一半差别：这里没有"人"的盘面，只有"两盘之间"的关系。
+# 所以别名多是成对的值（甲/乙各一条）加一类关系项（日支关系、太阳相性、跨盘相位…）。
+# 凡是要写"你们合不合适"就必然落到这些行上——写不出来就是不许说（docs/36 §3）。
+SYNASTRY_ALIASES = {
+    # —— 八字：两边的日主、日支、年支与五行
+    "甲.日主": ["bazi", "day_master", "a", "day_gan"],
+    "乙.日主": ["bazi", "day_master", "b", "day_gan"],
+    "甲.日主五行": ["bazi", "day_master", "a", "day_wuxing"],
+    "乙.日主五行": ["bazi", "day_master", "b", "day_wuxing"],
+    "甲.日主强弱": ["bazi", "day_master", "a", "verdict"],
+    "乙.日主强弱": ["bazi", "day_master", "b", "verdict"],
+    "日主关系": ["bazi", "day_master", "relation", "label"],
+    "甲.日支": ["bazi", "day_branch", "a"],
+    "乙.日支": ["bazi", "day_branch", "b"],
+    "甲.年支": ["bazi", "year_branch", "a"],
+    "乙.年支": ["bazi", "year_branch", "b"],
+    "甲.喜用": ["bazi", "yongshen", "a", "favorable"],
+    "乙.喜用": ["bazi", "yongshen", "b", "favorable"],
+    "甲.忌神": ["bazi", "yongshen", "a", "unfavorable"],
+    "乙.忌神": ["bazi", "yongshen", "b", "unfavorable"],
+    "共同喜用": ["bazi", "yongshen", "shared_favorable"],
+    "甲所需乙所忌": ["bazi", "yongshen", "a_needs_what_b_avoids"],
+    "乙所需甲所忌": ["bazi", "yongshen", "b_needs_what_a_avoids"],
+    # —— 星盘：日/月的星座与元素相性、跨盘相位
+    "甲.太阳": ["astro", "sun", "a", "sign"],
+    "乙.太阳": ["astro", "sun", "b", "sign"],
+    "甲.太阳元素": ["astro", "sun", "a", "element"],
+    "乙.太阳元素": ["astro", "sun", "b", "element"],
+    "太阳相性": ["astro", "sun", "element_relation", "code"],
+    "甲.月亮": ["astro", "moon", "a", "sign"],
+    "乙.月亮": ["astro", "moon", "b", "sign"],
+    "甲.月亮元素": ["astro", "moon", "a", "element"],
+    "乙.月亮元素": ["astro", "moon", "b", "element"],
+    "月亮相性": ["astro", "moon", "element_relation", "code"],
+    "跨盘相位总数": ["astro", "cross_aspects_total"],
+    # —— 紫微：命宫与夫妻宫（互看要在动态别名里取）
+    "甲.命宫": ["ziwei", "soul", "a", "branch"],
+    "乙.命宫": ["ziwei", "soul", "b", "branch"],
+    "甲.命宫主星": ["ziwei", "soul", "a", "major_stars"],
+    "乙.命宫主星": ["ziwei", "soul", "b", "major_stars"],
+    "甲.夫妻宫": ["ziwei", "spouse", "a", "branch"],
+    "乙.夫妻宫": ["ziwei", "spouse", "b", "branch"],
+    "甲.夫妻宫主星": ["ziwei", "spouse", "a", "major_stars"],
+    "乙.夫妻宫主星": ["ziwei", "spouse", "b", "major_stars"],
+    # —— 口径本身也是可核对的事实（哪套算了、哪套没算、版本号）
+    "已算体系": ["systems_computed"],
+    "口径版本": ["ruleset", "version"],
+}
+
 ASTRO_PLANET_FIELDS = {
     "星座": "sign",
     "度数": "deg_in_sign",
@@ -388,8 +443,82 @@ def _bazi_relation(key: str, chart: dict):
     return None, MISSING
 
 
+def _synastry_alias(body: str, chart: dict):
+    """合盘的动态别名：关系型字段没法用静态路径表达，只能现取。
+
+    返回值语义与其它体系一致：`(路径, 值)`；值可以是列表（多值）、数字（计数）、
+    空列表（"这支/这一项没有"——`=无` 与 `=空` 都收，见 `_value_matches`）。
+    """
+    if body in SYNASTRY_ALIASES:
+        path = SYNASTRY_ALIASES[body]
+        return path, resolve_path(chart, path)
+
+    def relation_types(block: dict | None) -> list[str]:
+        rows = (block or {}).get("relations") or []
+        return [row.get("type", "") for row in rows if row.get("type")]
+
+    if body in ("日支关系", "年支关系"):
+        key = "day_branch" if body == "日支关系" else "year_branch"
+        return ["bazi", key, "relations"], relation_types(chart.get("bazi", {}).get(key))
+
+    if body.startswith("五行差."):
+        element = body[len("五行差."):]
+        path = ["bazi", "wuxing", "delta", element]
+        return path, resolve_path(chart, path)
+
+    if body.startswith("跨盘相位."):
+        kind_name = body[len("跨盘相位."):]
+        counts = ((chart.get("astro") or {}).get("aspect_counts") or {})
+        # 某种相位一条都没有是**事实**（"没有四分相"），返回 0 而不是 MISSING：
+        # 返回 MISSING 会把正确的话判成"字段不存在"。
+        if kind_name in ("合相", "对分", "三分", "四分", "六分"):
+            return ["astro", "aspect_counts", kind_name], counts.get(kind_name, 0)
+        return None, MISSING
+
+    # 夫妻宫 × 命宫互看：**关系与同主星必须分成两条**。
+    # 真实跑测（docs/36 §5）里模型想挂"同主星天机、天梁"，白名单里只有一条
+    # `夫妻命宫.甲`（值是两支关系），于是它拿关系锚点去挂主星值 ——
+    # 值是错的（value_mismatch），但根因是白名单少了一条，不是模型编造。
+    if body.startswith("夫妻命宫."):
+        parts = body.split(".")
+        if len(parts) not in (2, 3):
+            return None, MISSING
+        who = parts[1]
+        field = parts[2] if len(parts) == 3 else "关系"
+        pairs = (chart.get("ziwei") or {}).get("spouse_vs_soul") or []
+        index = {"甲": 0, "乙": 1}.get(who)
+        if index is None or index >= len(pairs):
+            return None, MISSING
+        pair = pairs[index]
+        base = ["ziwei", "spouse_vs_soul", str(index)]
+        if field == "关系":
+            rows = pair.get("branch_relations") or []
+            return (base + ["branch_relations"],
+                    [row.get("type", "") for row in rows if row.get("type")])
+        if field == "同主星":
+            return base + ["shared_major_stars"], list(pair.get("shared_major_stars") or [])
+        return None, MISSING
+
+    if body.startswith("四化."):
+        star = body[len("四化."):]
+        for item in (chart.get("ziwei") or {}).get("mutagens") or []:
+            if item.get("star") == star:
+                return ["ziwei", "mutagens"], item.get("mutagen")
+        # 那颗星在对方盘里没有四化 → 空值（"没有化禄"是允许说的）
+        return ["ziwei", "mutagens"], ""
+
+    if body == "未算体系":
+        names = [PREFIX_BY_KIND.get(item.get("system"), item.get("system") or "")
+                 for item in chart.get("unavailable") or []]
+        return ["unavailable"], [name for name in names if name]
+
+    return None, MISSING
+
+
 def _resolve_alias(body: str, chart: dict, kind: str):
     """把中文别名解析成 (path, value)。"""
+    if kind == "合盘":
+        return _synastry_alias(body, chart)
     if kind == "八字":
         table = BAZI_ALIASES
     elif kind == "塔罗":
@@ -692,7 +821,7 @@ def _alias_universe(kind: str) -> list[str]:
     """某体系下所有可用别名（静态别名表 + 动态字段模式）。"""
     tables = {"八字": BAZI_ALIASES, "塔罗": TAROT_ALIASES,
               "紫微": ZIWEI_ALIASES, "占星": ASTRO_ALIASES,
-              "星座": ZODIAC_ALIASES}
+              "星座": ZODIAC_ALIASES, "合盘": SYNASTRY_ALIASES}
     table = tables.get(kind, {})
     # ALIAS_PATTERNS 的键与体系名不一致（西学用英文键），必须归一：
     # 不归一时紫微/占星的"替代建议"只从静态表取，动态字段
@@ -748,7 +877,7 @@ def _alias_path(alias: str, kind: str) -> list[str]:
     """别名 → 盘面路径（静态表直查；动态模式退回空路径，由调用方过滤掉）。"""
     tables = {"八字": BAZI_ALIASES, "塔罗": TAROT_ALIASES,
               "紫微": ZIWEI_ALIASES, "占星": ASTRO_ALIASES,
-              "星座": ZODIAC_ALIASES}
+              "星座": ZODIAC_ALIASES, "合盘": SYNASTRY_ALIASES}
     return tables.get(kind, {}).get(alias) or []
 
 
@@ -760,6 +889,8 @@ _NAMESPACE_DATA = {
     "星盘": "本命盘的上升/天顶、十颗行星、十二宫、相位",
     "星座": "太阳星座事实表（星座/区间/元素/形态/守护星/特质/盲点）",
     "塔罗": "抽牌结果（牌位、正逆、牌阵、seed）",
+    "合盘": "两人盘交叉结果（日主关系、日支/年支关系、喜用重叠、跨盘相位、"
+            "命宫与夫妻宫互看、差异表）",
 }
 
 # 缺了某个体系时，告诉模型该改写成什么。

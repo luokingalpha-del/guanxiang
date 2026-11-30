@@ -18,7 +18,7 @@
 
 import type { KnowledgeNote } from "@/lib/report";
 
-const ANCHOR_RE = /\[(八字|紫微|星盘|占星|塔罗|KB)\.([^\]\n]+)\]/g;
+const ANCHOR_RE = /\[(八字|紫微|星盘|占星|塔罗|合盘|KB)\.([^\]\n]+)\]/g;
 
 const MARKS: Record<string, string> = {
   八字: "八",
@@ -26,6 +26,8 @@ const MARKS: Record<string, string> = {
   星盘: "星",
   占星: "星",
   塔罗: "塔",
+  // 合盘用「合」：这一档的出处是"两个人的盘交叉"，不是任何一个人的盘面。
+  合盘: "合",
   KB: "补",
 };
 

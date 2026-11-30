@@ -55,6 +55,10 @@ _DYNAMIC_TEMPLATES = {
              "相位.<星A>.<星B>.类型", "相位.<星A>.<星B>.容许度"],
     "星座": [],
     "塔罗": ["位置.<位置名>.牌", "位置.<位置名>.位", "元素.分布.<元素>", "花色.分布.<花色>"],
+    "合盘": ["日支关系", "年支关系", "五行差.<元素>",
+             "跨盘相位.<合相|对分|三分|四分|六分>",
+             "夫妻命宫.<甲|乙>.关系", "夫妻命宫.<甲|乙>.同主星",
+             "四化.<星名>", "未算体系"],
 }
 
 
@@ -76,7 +80,7 @@ def anchor_alias_lines(kinds: Iterable[str] | None = None) -> str:
 
     tables = (("八字", V.BAZI_ALIASES), ("紫微", V.ZIWEI_ALIASES),
               ("占星", V.ASTRO_ALIASES), ("星座", V.ZODIAC_ALIASES),
-              ("塔罗", V.TAROT_ALIASES))
+              ("塔罗", V.TAROT_ALIASES), ("合盘", V.SYNASTRY_ALIASES))
     if kinds is not None:
         allowed = {V.PREFIX_BY_KIND.get(kind, kind) for kind in kinds}
         tables = tuple((prefix, table) for prefix, table in tables
@@ -199,6 +203,27 @@ ANCHOR_WRITING_RULES = """
 """
 
 
+# 锚点规则里有一条是"合盘类概念一个字都不能写"——那是**单人盘**的口径。
+# 合盘模式下它必须松开，否则模型连自己的数据源都不能提；但只松"合盘"这一个词，
+# 婚期/择日/匹配度/合婚断语仍然禁（那是产品承诺，不是口径问题，docs/36 §3）。
+_FORBIDDEN_SYNASTRY_LINE = "合盘类（合盘、比较盘、组合盘、双人盘）。"
+_ALLOWED_SYNASTRY_LINE = (
+    "合盘类（比较盘、组合盘、双人盘）——**合盘本身已经算了**，可用 `[合盘.…]`；"
+    "但婚期、择日、匹配度/契合度分数、合婚断语（天作之合、正缘、克夫克妻、旺夫）仍然一个字都不能写。"
+)
+
+
+def anchor_rules(kinds: Iterable[str] | None = None) -> str:
+    """锚点规则按"本会话有哪套数据"改写其中的体系清单。
+
+    只改一句，不复制整份规则：两份规则文本迟早会有一份没人更新（docs/36 §5）。
+    """
+    rules = ANCHOR_WRITING_RULES
+    if kinds is not None and "synastry" in tuple(kinds):
+        rules = rules.replace(_FORBIDDEN_SYNASTRY_LINE, _ALLOWED_SYNASTRY_LINE)
+    return rules
+
+
 def load_system_prompt(name: str, kinds: Iterable[str] | None = None) -> str:
     """系统 Prompt = 原文 + 共用语气规则 + 共用锚点规则 + 从别名表生成的锚点白名单。
 
@@ -212,7 +237,7 @@ def load_system_prompt(name: str, kinds: Iterable[str] | None = None) -> str:
     提示词与闸门必须同一份口径，否则模型不知道自己在被什么标准重写（docs/31）。
     """
     return (load_prompt(name) + "\n" + load_prompt(TONE_PROMPT) + "\n"
-            + ANCHOR_WRITING_RULES + "\n" + anchor_alias_lines(kinds))
+            + anchor_rules(kinds) + "\n" + anchor_alias_lines(kinds))
 
 
 def _surrounded_view(palace: dict) -> dict | None:

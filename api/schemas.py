@@ -77,6 +77,8 @@ class SynastryIn(BaseModel):
     labels: list[str] | None = Field(
         default=None, max_length=2, description="显示用标签，默认「甲方/乙方」")
     kinds: list[Literal["bazi", "ziwei", "astro"]] = ["bazi", "astro", "ziwei"]
+    # 解读侧重：合盘不像单人盘那样有"想问什么"，只按"从哪一面对起"分流。
+    focus: Literal["overall", "bazi", "astro", "ziwei"] = "overall"
 
 
 class SynastryOut(BaseModel):

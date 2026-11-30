@@ -1,6 +1,22 @@
 "use client";
 
-import type { BranchRelation, SynastryResult } from "@/lib/synastry";
+import SynastryReading from "@/components/SynastryReading";
+import type { BranchRelation, Slots, SynastryResult } from "@/lib/synastry";
+
+/** 从结果里的双方摘要复原入参：解读接口要**服务端重算**，所以只传原始输入。 */
+function slotsOf(party: SynastryResult["parties"]["a"]): Slots {
+  const birth = party.birth ?? {};
+  const pad = (value: number | undefined) => String(value ?? 0).padStart(2, "0");
+  return {
+    birth_date: `${birth.year}-${pad(birth.month)}-${pad(birth.day)}`,
+    hour: birth.hour ?? null,
+    minute: birth.minute ?? 0,
+    time_precision: party.time_precision === "L3" ? "L3" : "L0",
+    gender: (party.gender as "male" | "female") ?? "male",
+    birthplace: party.place ?? null,
+    calendar_type: "solar",
+  };
+}
 
 /**
  * 合盘结果：只有可核对的行，没有一句话的结论。
@@ -94,6 +110,8 @@ export default function SynastryView({ result, onReset }: {
           </ul>
         </details>
       </div>
+
+      <SynastryReading a={slotsOf(a)} b={slotsOf(b)} labels={[a.label, b.label]} />
 
       {result.unavailable.length > 0 && (
         <div className="border-l-2 border-ink/20 px-5 py-3">

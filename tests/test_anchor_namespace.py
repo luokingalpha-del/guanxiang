@@ -109,7 +109,16 @@ class TestWhitelistIsScopedToTheSession:
         assert "星座." not in text
 
     def test_no_kinds_means_everything(self):
-        assert len(self._groups(anchor_alias_lines())) == 5
+        # 六套：八字/紫微/占星/星座/塔罗/合盘。合盘是 P5b 加的第六套——
+        # 它不进任何单人盘的会话，但"不知道会话里有什么"时应当列全。
+        assert len(self._groups(anchor_alias_lines())) == 6
+
+    def test_synastry_session_sees_only_the_pair_namespace(self):
+        block = anchor_alias_lines(("synastry",))
+        assert len(self._groups(block)) == 1
+        assert "合盘.日主关系" in block
+        # 单人盘的锚点在合盘里不该出现：合盘的盘面里没有"一个人的日主"这种字段
+        assert "八字.日主.强弱" not in block
 
     def test_full_system_prompt_respects_the_scope(self):
         """真实入口用的是 load_system_prompt，不是裸的 anchor_alias_lines。"""

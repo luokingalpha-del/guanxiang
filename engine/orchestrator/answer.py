@@ -89,7 +89,10 @@ def _is_fatal(findings: list[dict]) -> bool:
             return True
         if kind == "entity" or kind.startswith("safety"):
             return True
-        if kind in ("quality:hollow_verdict", "quality:generic_claim"):
+        # `quality:relation_verdict` 是合盘专属：产品承诺"不写关系结论"，
+        # 与"结论空洞"同级——不是文风问题，是把没有依据的判断说成了结论（docs/36 §4）。
+        if kind in ("quality:hollow_verdict", "quality:generic_claim",
+                    "quality:relation_verdict"):
             return True
     return False
 

@@ -25,9 +25,9 @@ from engine.reading.verify import (
 )
 
 PREFIX_TO_KIND = {"八字": "bazi", "紫微": "ziwei", "星盘": "astro", "占星": "astro",
-                  "星座": "zodiac", "塔罗": "tarot"}
+                  "星座": "zodiac", "塔罗": "tarot", "合盘": "synastry"}
 # 只抓前缀，不管值——用来判断"这段在讲哪个体系"
-ANCHOR_PREFIX_RE = re.compile(r"\[(八字|紫微|星盘|占星|星座|塔罗)\.")
+ANCHOR_PREFIX_RE = re.compile(r"\[(八字|紫微|星盘|占星|星座|塔罗|合盘)\.")
 
 SUGGESTION_RE = re.compile(
     r"^\s*(?:\d+[.、)）]|[-*])?\s*"
@@ -124,6 +124,16 @@ def _entities_of(text: str, charts: dict) -> list[dict]:
     for kind, chart in targets.items():
         if kind == "tarot":
             continue
+        if kind == "synastry":
+            # 合盘没有"一个人的盘面"，单盘的 allowed_ganzhi/星曜表都不能直接套：
+            # 只拿一张盘去核对，会把另一方正确的干支判成编造。走合盘专用的两盘合并词表。
+            from engine.reading.synastry_view import check_entities as check_synastry
+
+            try:
+                errors.extend(check_synastry(text, chart))
+            except Exception:               # noqa: BLE001
+                continue
+            continue
         try:
             errors.extend(check_entities(text, chart, kind))
         except Exception:                   # noqa: BLE001 — 实体校验不该阻断生成
@@ -205,6 +215,19 @@ def check_segment(seg: str, text: str, charts: dict | None = None,
             "reason": f"盘面没有这个对象：{err.get('value')}",
             "detail": str(err.get("detail") or ""),
         })
+
+    # 合盘专属：关系结论（匹配度/正缘/克夫/婚期…）一句都不许写。
+    # 这不是"文风"问题：视图里根本没有这些行，写了就是凭空生出一句没有依据的判断。
+    if "synastry" in (charts or {}):
+        from engine.reading.synastry_view import scan_relation_verdicts
+
+        for hit in scan_relation_verdicts(text):
+            findings.append({
+                "kind": "quality:relation_verdict",
+                "reason": f"合盘不写关系结论：「{hit['word']}」在视图里没有对应行，"
+                          "改成具体的两盘关系（哪两支、哪条相位、哪个元素）",
+                "detail": hit["snippet"],
+            })
 
     for finding in scan_barnum(text):
         findings.append({"kind": f"quality:{finding.kind}", "reason": finding.reason,

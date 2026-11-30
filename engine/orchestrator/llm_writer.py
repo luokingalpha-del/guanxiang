@@ -19,9 +19,10 @@ from engine.orchestrator.segments import SegmentParser
 from engine.orchestrator.settings import MODES, pick_tier
 from typing import Iterable
 
-from engine.reading.prompt_builder import ANCHOR_WRITING_RULES, anchor_alias_lines
+from engine.reading.prompt_builder import anchor_alias_lines, anchor_rules
 
 PROMPT_PATH = Path(__file__).resolve().parent / "prompts" / "chat_system.md"
+SYNASTRY_APPEND = Path(__file__).resolve().parent / "prompts" / "synastry_append.md"
 
 # 只在提示里放"模型需要引用"的部分，不把整张盘（含自检、规则副本）塞进去
 BAZI_KEYS = ("pillars", "day_master_strength", "pattern", "yongshen", "dayun", "liunian")
@@ -29,7 +30,10 @@ ZIWEI_KEYS = ("core", "palaces", "sihua", "dayun")
 ASTRO_KEYS = ("angles", "houses", "planets", "aspects", "balance")
 TAROT_KEYS = ("draw",)
 
+# 合盘没有"该发哪几个键"的问题：它发的是 `synastry_view.prompt_view()` 裁好的表，
+# 不是引擎原始结果——那张表里的键名与锚点白名单一一对应，模型不用做翻译。
 FIELDS = {"bazi": BAZI_KEYS, "ziwei": ZIWEI_KEYS, "astro": ASTRO_KEYS, "tarot": TAROT_KEYS}
+SYNASTRY_KEY = "synastry"
 
 
 def _system_prompt(kinds: Iterable[str] | None = None) -> str:
@@ -43,10 +47,23 @@ def _system_prompt(kinds: Iterable[str] | None = None) -> str:
     本盘没有的上升/行星（实测它就写了 `[占星.上升.星座=处女]`，docs/34）。
     """
     base = PROMPT_PATH.read_text(encoding="utf-8")
-    return base + "\n" + ANCHOR_WRITING_RULES + "\n" + anchor_alias_lines(kinds)
+    parts = [base]
+    # 合盘另有一份显式约束：它最容易被写成"你俩挺配"这类无依据的关系评价，
+    # 而单人盘的三条底线拦不住那种句子（docs/36 §3）。
+    if kinds is not None and SYNASTRY_KEY in tuple(kinds):
+        parts.append(SYNASTRY_APPEND.read_text(encoding="utf-8"))
+    parts.append(anchor_rules(kinds))
+    parts.append(anchor_alias_lines(kinds))
+    return "\n".join(parts)
 
 
 def _compact(chart: dict, kind: str) -> dict:
+    if kind == SYNASTRY_KEY:
+        # 只发裁好的视图，不发原始结果：原始结果里的 ruleset.upstream、
+        # 每条相位的 separation 等字段都不是解读材料，发过去只会诱使模型引用它们。
+        from engine.reading.synastry_view import prompt_view as synastry_prompt_view
+
+        return synastry_prompt_view(chart)
     wanted = FIELDS.get(kind)
     if not wanted:
         return chart
