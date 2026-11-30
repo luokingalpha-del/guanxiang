@@ -37,7 +37,8 @@ QUALITY_FATAL_LIMIT = 5
 # 三条同时命中（字数不够 + 没分层 + 没写分歧）在真实输出里并不罕见；
 # 若计入 5 条上限，一篇内容说得过去的解读会因为格式被降级成裸盘面——
 # 读者拿到的不是"稍微糙一点"，而是什么都没有（同一取舍见 fear_framing）。
-ADVISORY_QUALITY_KINDS = {"thin_reason", "unstructured_reason", "missing_counter"}
+ADVISORY_QUALITY_KINDS = {"thin_reason", "unstructured_reason", "missing_counter",
+                          "prose_reason", "long_bullets"}
 
 
 def _quality_is_fatal(quality: list) -> bool:

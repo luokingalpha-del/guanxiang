@@ -258,7 +258,7 @@ export default function Page() {
               <div>
                 <button onClick={home}
                         className="mb-6 block text-[11px] tracking-[0.2em] text-ink/35 transition-colors hover:text-[#8f241c]">
-                  ← 换一个
+                  ← 返回
                 </button>
                 <h2 className="font-serif text-[2.1rem] tracking-[0.14em]">
                   <span className="mr-3 text-[1.4rem] text-[#8f241c]">{entry?.cn}</span>

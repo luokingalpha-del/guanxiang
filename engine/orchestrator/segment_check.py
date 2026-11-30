@@ -204,6 +204,7 @@ def _reason_layers(text: str) -> list[str]:
             found.append(layer)
     return found
 # 注意：「互证」不能算——它是层名，写"三盘互证一致"恰恰是在抹平分歧
+_BULLET_RE = re.compile(r"^\s*(?:[-·•]|\d+[.、)])\s+(.+)$", re.MULTILINE)
 _COUNTER_WORDS = ("分歧", "不一致", "不一致处", "反证", "失效", "不成立", "另一派", "另一种取法",
                   "口径不同", "两种读法", "未算", "缺席", "存疑", "差别在于")
 THIN_REASON_CHARS = 260          # 400–700 是目标，260 是"明显没按四层写"的下限
@@ -228,6 +229,23 @@ def _reason_structure_hints(text: str) -> list[dict]:
                        f"（只认出 {len(hit)} 层：{'、'.join(hit) or '无'}）"),
             "detail": body[:60],
         })
+    bullets = _BULLET_RE.findall(body)
+    if len(bullets) < 4:
+        out.append({
+            "kind": "quality:prose_reason",
+            "reason": (f"依据段只认出 {len(bullets)} 个分点：深度版要求每层 2–4 条、"
+                       "每条以「- 」开头，一整段读起来是字墙，扫不到重点"),
+            "detail": body[:60],
+        })
+    if bullets:
+        lengths = [len(item.strip()) for item in bullets]
+        if sum(lengths) / len(lengths) > 100:
+            out.append({
+                "kind": "quality:long_bullets",
+                "reason": (f"分点平均 {round(sum(lengths) / len(lengths))} 字："
+                           "分点是为了能扫，不是把段落切成大块"),
+                "detail": f"最长 {max(lengths)} 字",
+            })
     if not any(word in body for word in _COUNTER_WORDS):
         out.append({
             "kind": "quality:missing_counter",

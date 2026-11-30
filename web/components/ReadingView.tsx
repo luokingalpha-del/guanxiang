@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import AnchoredText from "@/components/AnchoredText";
+import StructuredReason from "@/components/StructuredReason";
 import ChartPanel from "@/components/ChartPanel";
 import TarotSpread from "@/components/TarotSpread";
 import { reportUrl } from "@/lib/api";
@@ -256,6 +257,14 @@ export default function ReadingView({
 
   return (
     <div className="py-12">
+      {/* 返回上一页并**带回填过的内容**：重排一次只要几十毫秒，
+          让用户从头再填一遍生日才是真正的成本。位置与入口页的返回一致——左上角。 */}
+      {onEdit && (
+        <button onClick={onEdit}
+                className="mb-5 block text-[11px] tracking-[0.2em] text-ink/40 transition-colors hover:text-[#8f241c]">
+          ← 返回
+        </button>
+      )}
       <div className="flex flex-wrap items-baseline justify-between gap-4 border-b rule pb-5">
         <div>
           <p className="label">{MODE_TITLE[input.mode] ?? "解读"} · {state}</p>
@@ -440,20 +449,22 @@ export default function ReadingView({
             <p className="label">
               {SEG_LABEL[item.seg] ?? item.seg}
               {item.status === "warn" && (
-                <span className="text-[10px] text-ink/35">· 自检未过，原样保留</span>
+                <span title={item.why || "自检未过，正文按原样保留"}
+                      className="cursor-help text-[10px] text-ink/30">· 待核</span>
               )}
             </p>
             {isVerdict ? (
               <p className="mt-5 max-w-3xl whitespace-pre-wrap border-l-[3px] border-[#8f241c] pl-6 font-serif text-[1.5rem] leading-[1.9] tracking-[0.02em]">
                 <AnchoredText text={item.text} knowledge={kb} />
               </p>
+            ) : item.seg === "reason" ? (
+              <div className="mt-4 border-l border-[#8a7442]/45 pl-5">
+                <StructuredReason text={item.text} knowledge={kb} />
+              </div>
             ) : (
               <p className="mt-4 max-w-3xl whitespace-pre-wrap border-l border-[#8a7442]/45 pl-5 text-[14px] leading-[2] text-ink/80">
                 <AnchoredText text={item.text} knowledge={kb} />
               </p>
-            )}
-            {item.why && item.status === "warn" && (
-              <p className="mt-2 pl-5 text-[11px] text-ink/30">未通过项：{item.why}</p>
             )}
           </section>
         );
@@ -497,9 +508,7 @@ export default function ReadingView({
       )}
 
       {degraded && (
-        <p className="mt-8 text-[11px] leading-relaxed text-ink/35">
-          本次有段落没通过自检，已按原样保留并标注——宁可见瑕疵，也不给空话。
-        </p>
+        <p className="mt-8 text-[10.5px] text-ink/30">本次有段落未通过自检，正文按原样保留。</p>
       )}
 
       {/* 报告入口显性化（4.4）：原先是右上角一行小字，多数人看不见 */}

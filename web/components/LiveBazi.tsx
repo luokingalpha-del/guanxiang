@@ -88,20 +88,9 @@ export default function LiveBazi({
 
   return (
     <section className="rounded-lg border border-ink/12 bg-white/60 p-4">
-      <div className="mb-3 flex items-baseline justify-between gap-3">
-        <p className="label">四柱 · 实时</p>
-        <span className="text-[10px] text-ink/30">
-          {pending ? "排盘中…" : view ? "随填随算" : ""}
-        </span>
-      </div>
-
       {!slots && (
         <p className="text-[11.5px] leading-relaxed text-ink/40">
-          {missing.length > 0
-            ? `还差「${missing.join("」「")}」——填好就自动排出四柱。`
-            : "填好出生信息，这里自动排出四柱。"}
-          <br />
-          四柱由程序计算，不做任何推测。
+          {missing.length > 0 ? `还差「${missing.join("」「")}」` : "填好出生信息"}
         </p>
       )}
 
@@ -110,32 +99,46 @@ export default function LiveBazi({
       )}
 
       {view && (
-        <div className="space-y-3">
+        <div className={pending ? "space-y-3 opacity-55 transition-opacity" : "space-y-3 transition-opacity"}>
           <PillarGrid view={view} />
 
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[11px] text-ink/55">
-            {view.strength && <span>日主：{view.strength}</span>}
-            {view.pattern && <span>格局：{view.pattern}</span>}
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5 text-[11px] text-ink/55">
+            {view.strength && <span>{view.strength}</span>}
+            {view.pattern && <span className="text-ink/40">{view.pattern}</span>}
+            {/* 口径类信息一律压成一个可悬停的短标签：这里不是解释页，
+                读者要的是"这盘按什么算的"，一句话就够，长句会盖过盘面本身。 */}
+            {place?.resolved === false && (
+              <span title="没有出生地就没有经纬度，真太阳时未校正：钟表 06:30 与真太阳时可能差十几分钟，恰好跨在时辰边界上时时柱会变。"
+                    className="cursor-help border-b border-dashed border-ink/25 pb-px text-[10.5px] text-ink/35">
+                未校正真太阳时
+              </span>
+            )}
+            {place?.approximate && (
+              <span title="该区县没有中心点，坐标按上级驻地估算。"
+                    className="cursor-help border-b border-dashed border-ink/25 pb-px text-[10.5px] text-ink/35">
+                坐标估算
+              </span>
+            )}
+            {Boolean(place?.ambiguous) && (
+              <span title={(place?.alternatives ?? []).join("；") || "此名有多个同名地"}
+                    className="cursor-help border-b border-dashed border-[#8a7442]/50 pb-px text-[10.5px] text-[#8a6a2a]/80">
+                同名 {place?.ambiguous}
+              </span>
+            )}
+            {place?.resolved && (
+              <span className="text-[10.5px] text-ink/30">
+                {place.latitude?.toFixed(2)}, {place.longitude?.toFixed(2)}
+              </span>
+            )}
           </div>
 
-          {/* 两张"这张盘是怎么算出来的"说明，都只在真成立时才显示 */}
-          {place?.resolved === false && (
-            <p className="text-[10.5px] leading-relaxed text-ink/40">
-              未填出生地：按钟表时间排，没有真太阳时校正（可能差十几分钟，跨时辰边界时柱会变）。
+          {warnings.length > 0 && (
+            <p title={warnings.join(" / ")}
+               className="cursor-help text-[10.5px] leading-relaxed text-[#8a6a2a]/85">
+              {warnings[0].length > 22 ? `${warnings[0].slice(0, 22)}…` : warnings[0]}
+              {warnings.length > 1 ? ` +${warnings.length - 1}` : ""}
             </p>
           )}
-          {place?.resolved && (
-            <p className="text-[10.5px] leading-relaxed text-ink/40">
-              {place.label} · {place.latitude?.toFixed(4)}, {place.longitude?.toFixed(4)}
-              {place.approximate ? "（按上级驻地估算）" : ""}
-              {place.ambiguous ? `（「${place.typed}」有 ${place.ambiguous} 个同名地，按这个算）` : ""}
-            </p>
-          )}
-          {warnings.slice(0, 2).map((item) => (
-            <p key={item} className="text-[10.5px] leading-relaxed text-[#8a6a2a]">
-              {item}
-            </p>
-          ))}
         </div>
       )}
     </section>

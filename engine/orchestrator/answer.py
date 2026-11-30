@@ -70,7 +70,8 @@ def stream_answer(writer, ctx: dict, *, charts: dict | None = None,
 # 这些是**格式判断**（字数、分层、有没有写分歧），不是事实错误；
 # 用它们换一次整段重写，实测会把 1600 字的四层依据压成更短的一段——越修越薄。
 ADVISORY_KINDS = {"quality:thin_reason", "quality:unstructured_reason",
-                  "quality:missing_counter"}
+                  "quality:missing_counter", "quality:prose_reason",
+                  "quality:long_bullets"}
 
 
 def _is_advisory(finding: dict) -> bool:
@@ -122,7 +123,15 @@ def _close_segment(writer, seg: str, buffers: dict, ctx: dict, charts: dict,
     advisory = [f for f in findings if _is_advisory(f)]
     findings = [f for f in findings if not _is_advisory(f)]
 
-    if findings and budget > 0 and callable(rewriter):
+    # 深版的依据段**不进重写**，只标 warn。两条实测：
+    #   ① 1587 字四层 → 重写后约 900 字、层数掉到 2；
+    #   ② 1472 字四层（16 个分点）→ 重写后 347 字、0 层、分点全丢。
+    # 重写的接口是"整段重写"，它不知道四层契约，只能按"修掉这一句锚点"的口吻重写，
+    # 于是结构被压平。结构是这个功能存在的理由，锚点只是其中一句的瑕疵——
+    # 让界面标「待核」比偷偷换掉整段更诚实。
+    allow_rewrite = not (deep and seg == "reason")
+
+    if findings and budget > 0 and callable(rewriter) and allow_rewrite:
         try:
             fixed = rewriter(seg, text, findings, ctx)
         except EngineUnavailableError:
