@@ -7,9 +7,10 @@ import {
 } from "@/lib/reading";
 import { VERDICT_LABEL, fetchCarryover, type Carryover } from "@/lib/api";
 import { clientId } from "@/lib/client";
+import { parseBirthDate, searchPlaces, type Place } from "@/lib/places";
 
 /* 符号取 Unicode 黄道十二宫标准符号；元素与宫位类型与 engine/zodiac/knowledge.py 同一口径 */
-const SIGNS: { name: string; glyph: string; range: string; element: string; modality: string }[] = [
+export const SIGNS: { name: string; glyph: string; range: string; element: string; modality: string }[] = [
   { name: "白羊", glyph: "♈", range: "03.21–04.19", element: "火", modality: "基本" },
   { name: "金牛", glyph: "♉", range: "04.20–05.20", element: "土", modality: "固定" },
   { name: "双子", glyph: "♊", range: "05.21–06.21", element: "风", modality: "变动" },
@@ -23,9 +24,6 @@ const SIGNS: { name: string; glyph: string; range: string; element: string; moda
   { name: "水瓶", glyph: "♒", range: "01.20–02.18", element: "风", modality: "固定" },
   { name: "双鱼", glyph: "♓", range: "02.19–03.20", element: "水", modality: "变动" },
 ];
-const CITIES = ["北京", "上海", "广州", "深圳", "杭州", "成都", "武汉", "西安",
-                "南京", "重庆", "天津", "苏州", "长沙", "青岛", "沈阳"];
-
 /** 问题卡取不到时的兜底档位：只影响标签，牌阵仍由后端定（前端不决定抽几张）。 */
 const TIER_FALLBACK: TierOption[] = [
   { value: "quick", label: "单张 · 直给", note: "一张牌，看此刻最紧的那件事" },
@@ -64,13 +62,13 @@ export function birthEmpty(): BirthFieldsValue {
 }
 
 export function birthReady(v: BirthFieldsValue): boolean {
-  return Boolean(v.date && v.gender && (v.unknownHour || v.time));
+  return Boolean(parseBirthDate(v.date) && v.gender && (v.unknownHour || v.time));
 }
 
 /** 与 `/api/chart`、`/api/synastry` 同形的 slots：时辰未知 → L3，且不带小时。 */
 export function birthSlots(v: BirthFieldsValue) {
   return {
-    birth_date: v.date,
+    birth_date: parseBirthDate(v.date) ?? v.date,
     hour: v.unknownHour ? null : Number(v.time.slice(0, 2)),
     minute: v.unknownHour ? 0 : Number(v.time.slice(3, 5) || 0),
     time_precision: v.unknownHour ? "L3" : "L0",
@@ -83,17 +81,14 @@ export function birthSlots(v: BirthFieldsValue) {
 export function BirthFields({ value, onChange, idSuffix }: {
   value: BirthFieldsValue;
   onChange: (next: BirthFieldsValue) => void;
-  /** datalist 的 id 必须唯一：同一页出现两份表单时，重复 id 会让第二个城市框失去联想 */
+  /** 保留这个参数：同一页出现两份表单时，联想框需要不同的锚点（历史原因，现由组件内部处理） */
   idSuffix: string;
 }) {
   const patch = (part: Partial<BirthFieldsValue>) => onChange({ ...value, ...part });
-  const cityListId = `cities-${idSuffix}`;
   return (
     <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
       <Field label="出生日期">
-        <input type="date" value={value.date}
-               onChange={(e) => patch({ date: e.target.value })}
-               className="w-full bg-transparent text-[15px] outline-none" />
+        <DateField value={value.date} onChange={(date) => patch({ date })} />
       </Field>
       <Field label="出生时刻">
         <span className="flex items-baseline gap-3">
@@ -125,16 +120,124 @@ export function BirthFields({ value, onChange, idSuffix }: {
           ))}
         </span>
       </Field>
-      <Field label="出生城市">
-        <input list={cityListId} value={value.city}
-               onChange={(e) => patch({ city: e.target.value })}
-               placeholder="北京"
-               className="w-full bg-transparent text-[15px] outline-none placeholder:text-ink/25" />
-        <datalist id={cityListId}>
-          {CITIES.map((name) => <option key={name} value={name} />)}
-        </datalist>
+      <Field label="出生地（到县）">
+        <PlaceField value={value.city} onChange={(city) => patch({ city })} />
       </Field>
     </div>
+  );
+}
+
+/**
+ * 出生日期：手填。
+ *
+ * 不用 `<input type="date">`：桌面端填 1990 年要翻几百下日历，手机端弹成全屏滚轮。
+ * 用户手上多半有一张写着「1990年5月20日」的纸，那就该能照着敲。
+ * 解析不出来的**不猜**（日期错一天，四柱可能错一柱），就地标错并保留原文。
+ */
+function DateField({ value, onChange }: {
+  value: string;
+  onChange: (next: string) => void;
+}) {
+  const [error, setError] = useState(false);
+  const commit = () => {
+    const iso = parseBirthDate(value);
+    if (value.trim() && !iso) { setError(true); return; }
+    setError(false);
+    if (iso && iso !== value) onChange(iso);
+  };
+  return (
+    <>
+      <input type="text" inputMode="numeric" value={value} placeholder="1990-05-20"
+             onChange={(e) => { setError(false); onChange(e.target.value); }}
+             onBlur={commit}
+             className="w-full bg-transparent text-[15px] tabular-nums outline-none placeholder:text-ink/25" />
+      {error && (
+        <span className="mt-1.5 block text-[10.5px] leading-relaxed text-[#8f241c]">
+          这个日期读不出来。写成 1990-05-20、1990/5/20 或 1990年5月20日都行。
+        </span>
+      )}
+    </>
+  );
+}
+
+/**
+ * 出生地：联想 + 可以自由填写。
+ *
+ * 表在后端（5285 条，含县级驻地），前端不打第二份：两份表迟早不一致，
+ * 会出现「界面写着昆山、排盘用了另一个昆山」——这种错没人看得出来。
+ *
+ * 说清一个已知缺口：GeoNames 对少数县级市没有中文名（例如寿光、常熟只有罗马字），
+ * 那几个地方要输拼音（shouguang）才查得到。查不到不等于不能用——直接写「山东 寿光」这类
+ * 带省名的写法由后端按省筛，仍查不到时会明确报"查不到这个地名"，而不是拿最近的城市顶上。
+ */
+function PlaceField({ value, onChange }: {
+  value: string;
+  onChange: (next: string) => void;
+}) {
+  const [items, setItems] = useState<Place[]>([]);
+  const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const timer = useRef<number | null>(null);
+  const seq = useRef(0);
+
+  useEffect(() => () => {
+    if (timer.current) window.clearTimeout(timer.current);
+  }, []);
+
+  const run = (text: string) => {
+    const id = ++seq.current;
+    searchPlaces(text)
+      .then((list) => {
+        if (id !== seq.current) return;
+        setItems(list);
+        setFailed(false);
+      })
+      .catch(() => {
+        if (id !== seq.current) return;
+        setItems([]);
+        setFailed(true);
+      });
+  };
+
+  const onInput = (text: string) => {
+    onChange(text);
+    setOpen(true);
+    if (timer.current) window.clearTimeout(timer.current);
+    if (!text.trim()) { setItems([]); return; }
+    timer.current = window.setTimeout(() => run(text), 180);
+  };
+
+  return (
+    <span className="relative block">
+      <input type="text" value={value} placeholder="县/市名，如 昆山、义乌"
+             onChange={(e) => onInput(e.target.value)}
+             onFocus={() => setOpen(true)}
+             onBlur={() => window.setTimeout(() => setOpen(false), 120)}
+             className="w-full bg-transparent text-[15px] outline-none placeholder:text-ink/25" />
+      {open && (items.length > 0 || failed) && (
+        <span className="absolute left-0 right-0 top-[calc(100%+10px)] z-20 block border border-[#8a7442]/30 bg-paper shadow-[0_18px_40px_-24px_rgba(23,21,15,0.55)]">
+          {failed && (
+            <span className="block px-3 py-2 text-[11px] text-[#8f241c]">
+              地名服务没连上，可以直接手填。
+            </span>
+          )}
+          {items.map((item, index) => (
+            <button key={`${item.label}-${index}`} type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => { onChange(`${item.province} ${item.name}`.trim()); setOpen(false); }}
+                    className="flex w-full items-baseline justify-between gap-3 px-3 py-2 text-left transition-colors hover:bg-[#8f241c]/[0.06]">
+              <span className="text-[13.5px] text-ink/85">
+                <span className="mr-2 text-[10.5px] tracking-[0.1em] text-ink/40">{item.province}</span>
+                {item.name}
+              </span>
+              <span className="num shrink-0 text-[10px] text-ink/30">
+                {item.lat.toFixed(2)}, {item.lon.toFixed(2)}
+              </span>
+            </button>
+          ))}
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -304,7 +407,8 @@ export function SignEntry({
     typeof seed.birth_date === "string" ? seed.birth_date : "");
   const [focus, setFocus] = useState<Focus>(initial?.focus ?? "overall");
 
-  const detected = useMemo(() => guessSign(birthday), [birthday]);
+  // 手填的日期先解析成 ISO 再认星座：直接 new Date("1990年5月20日") 在部分浏览器返回 Invalid
+  const detected = useMemo(() => guessSign(parseBirthDate(birthday)), [birthday]);
   const active = detected ?? sign;
 
   return (
@@ -335,10 +439,13 @@ export function SignEntry({
         })}
       </div>
 
-      <div className="flex items-center gap-4 border-b pb-2">
-        <input type="date" value={birthday} aria-label="出生日期"
-               onChange={(e) => { setBirthday(e.target.value); setSign(null); }}
-               className="bg-transparent text-[14px] outline-none" />
+      <div className="flex items-baseline gap-4 border-b pb-2">
+        <span className="shrink-0 text-[11px] tracking-[0.24em] text-ink/45">出生日期</span>
+        <span className="min-w-0 flex-1">
+          <DateField value={birthday}
+                     onChange={(next) => { setBirthday(next); setSign(null); }} />
+        </span>
+        <span className="shrink-0 text-[10.5px] tracking-[0.05em] text-ink/35">填了就自动认星座</span>
       </div>
 
       <FocusRow value={focus} onChange={setFocus} />
@@ -496,12 +603,12 @@ export function TarotEntry({ onSubmit, initial }: {
   );
 }
 
-function guessSign(value: string): string | null {
-  if (!value) return null;
-  const date = new Date(value);
+function guessSign(iso: string | null): string | null {
+  if (!iso) return null;
+  const date = new Date(`${iso}T00:00:00Z`);
   if (Number.isNaN(date.getTime())) return null;
-  const month = date.getMonth() + 1;
-  const day = date.getDate();
+  const month = date.getUTCMonth() + 1;
+  const day = date.getUTCDate();
   // 与后端 engine/zodiac/knowledge.py 同一张表、同一套跨年判断（摩羯跨年）
   const ranges: [string, [number, number], [number, number]][] = [
     ["白羊", [3, 21], [4, 19]], ["金牛", [4, 20], [5, 20]], ["双子", [5, 21], [6, 21]],

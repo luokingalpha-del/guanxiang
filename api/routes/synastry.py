@@ -15,9 +15,9 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 
 from api.deps import get_engines
-from api.schemas import SynastryIn, SynastryOut
+from api.schemas import SynastryIn, SynastryOut, ZodiacSynastryIn, ZodiacSynastryOut
 from engine.orchestrator.slots import Slots
-from engine.synastry import build_synastry
+from engine.synastry import build_synastry, build_zodiac_synastry
 
 router = APIRouter(tags=["synastry"])
 
@@ -47,3 +47,23 @@ def synastry(req: SynastryIn) -> SynastryOut:
     result = build_synastry(payload_a, payload_b, labels=(labels[0], labels[1]),
                             kinds=tuple(req.kinds))
     return SynastryOut(chart_source="engine", ruleset=result["ruleset"], result=result)
+
+
+@router.post("/synastry/zodiac", response_model=ZodiacSynastryOut)
+def zodiac_synastry(req: ZodiacSynastryIn) -> ZodiacSynastryOut:
+    """星座合盘：两个太阳星座交叉。
+
+    刻意**不调模型**：能算的只有四件事（星座距离/元素/形态/阴阳），
+    它们已经在差异表里逐行可核对；再让模型把它读成三段话，
+    只会在 1/12 精度的数据上加一层没有依据的语气。
+    """
+    labels = req.labels or ["甲方", "乙方"]
+    if len(labels) != 2:
+        raise HTTPException(status_code=422, detail="labels 必须是两个标签")
+    try:
+        result = build_zodiac_synastry(req.a, req.b,
+                                       labels=(labels[0], labels[1]))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return ZodiacSynastryOut(chart_source="zodiac-table",
+                            ruleset=result["ruleset"], result=result)

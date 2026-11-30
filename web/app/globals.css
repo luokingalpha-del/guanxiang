@@ -138,6 +138,11 @@ svg text {
    标题右移 5px、箭头滑出 6px。动的是"线"和"位移"，不放大不发光。 */
 .entry-col {
   position: relative;
+  /* 三张卡内容长短不一（标题字数、说明行数都不同），不撑成一样高就会参差：
+     底部对齐靠 flex + margin-top:auto，把「进入」压到同一条基线上。 */
+  display: flex;
+  flex-direction: column;
+  height: 100%;
 }
 /* 界栏是整条通栏线（宋版书一行到底），不是每栏各画一段 */
 .entry-grid { border-top: 1px solid var(--hairline); }
@@ -207,11 +212,30 @@ svg text {
 }
 .entry-col:hover .entry-desc { color: rgba(23, 21, 15, 0.8); }
 
+.entry-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 1.1rem;
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  color: rgba(143, 36, 28, 0.62);
+}
+
+.entry-pair-dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
 .entry-go {
   display: inline-flex;
   align-items: baseline;
   gap: 0.55rem;
-  margin-top: 1.9rem;
+  /* auto：与上一条 flex 配合，让三个入口的「进入」落在同一高度 */
+  margin-top: auto;
+  padding-top: 1.9rem;
   font-size: 11px;
   letter-spacing: 0.26em;
   color: rgba(23, 21, 15, 0.3);

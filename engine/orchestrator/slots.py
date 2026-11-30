@@ -75,18 +75,57 @@ _PLACE_SUFFIXES = ("特别行政区", "特別行政區", "自治州", "地区", 
 
 
 @lru_cache(maxsize=1)
-def _city_index() -> dict[str, dict]:
-    """别名 → 城市条目。数据缺失时返回空表（不抛异常，让上游走"查不到"分支）。"""
-    if not _CITIES_PATH.exists():
-        return {}
-    payload = json.loads(_CITIES_PATH.read_text(encoding="utf-8"))
+def _catalog() -> dict:
+    """一次读盘，建三张表：行、别名索引、省×别名索引。
+
+    为什么合成一个缓存：以前这是三个各自 `lru_cache` 的函数，只清其中一个
+    （测试里换掉数据文件、或以后做热更新）会留下一层旧数据，
+    出现"刚换的数据一半生效"这种极难查的状态。现在只有一个入口，`clear_city_cache()` 清它。
+    """
+    rows: tuple[dict, ...] = ()
+    if _CITIES_PATH.exists():
+        payload = json.loads(_CITIES_PATH.read_text(encoding="utf-8"))
+        rows = tuple(payload.get("cities", []))
     index: dict[str, dict] = {}
+    province_index: dict[tuple[str, str], dict] = {}
     # 生成时已按人口降序：同名地先到先得，大城优先
-    for city in payload.get("cities", []):
+    for city in rows:
+        province = city.get("province") or ""
         for alias in city.get("aliases", []):
             for key in _place_keys(alias):
                 index.setdefault(key, city)
-    return index
+                if province:
+                    province_index.setdefault((province, key), city)
+    return {"rows": rows, "index": index, "province_index": province_index}
+
+
+def clear_city_cache() -> None:
+    """换掉城市数据文件之后必须调用；测试也用它模拟"数据缺失"。"""
+    _catalog.cache_clear()
+
+
+def _city_rows() -> tuple[dict, ...]:
+    return _catalog()["rows"]
+
+
+def _city_index() -> dict[str, dict]:
+    """别名 → 城市条目。数据缺失时返回空表（不抛异常，让上游走"查不到"分支）。"""
+    return _catalog()["index"]
+
+
+def _province_index() -> dict[tuple[str, str], dict]:
+    """(省, 别名) → 城市条目。
+
+    为什么需要它：扩到县级之后重名变多了（「朝阳」既是辽宁的市辖区、也是北京的区），
+    只按名字查会静默落到人口最多的那个。用户写了「江苏省昆山市」这种带省名的写法时，
+    必须按省筛。
+    """
+    return _catalog()["province_index"]
+
+
+def provinces() -> list[str]:
+    """数据里出现过的省名（界面做省筛选时用，不写死）。"""
+    return sorted({city.get("province") or "" for city in _city_rows()} - {""})
 
 
 def _place_keys(raw: str) -> list[str]:
@@ -105,6 +144,47 @@ def _place_keys(raw: str) -> list[str]:
     if lower not in keys:
         keys.append(lower)
     return keys
+
+
+def search_places(query: str | None, limit: int = 8) -> list[dict]:
+    """地名搜索：给界面做"填地名就联想"。
+
+    排序规则说清：先按"是否以查询词开头"，再按人口降序。
+    不做拼音/模糊匹配——猜出来的地名比让人多打两个字糟得多（填错地名 = 整盘偏）。
+    """
+    text = (query or "").strip()
+    if not text:
+        return []
+    needle = text.lower()
+    scored: list[tuple[int, int, dict]] = []
+    for city in _city_rows():
+        best = 9
+        for alias in city.get("aliases", []):
+            alias_l = alias.lower()
+            if alias_l == needle:
+                best = min(best, 0)
+            elif alias_l.startswith(needle):
+                best = min(best, 1)
+            elif needle in alias_l:
+                best = min(best, 2)
+        if best == 9:
+            continue
+        scored.append((best, -int(city.get("pop") or 0), city))
+    scored.sort(key=lambda item: (item[0], item[1], item[2].get("id", 0)))
+    out: list[dict] = []
+    for _, _, city in scored[: max(1, limit)]:
+        province = city.get("province") or ""
+        shown = city.get("zh") or city["name"]
+        out.append({
+            "label": f"{province} {shown}" if province else shown,
+            "name": shown,
+            "province": province,
+            "lat": city["lat"],
+            "lon": city["lon"],
+            "tz": city["tz"],
+            "pop": city.get("pop"),
+        })
+    return out
 
 
 def city_coords(name: str | None) -> dict | None:
@@ -127,13 +207,29 @@ def city_coords(name: str | None) -> dict | None:
         if coords:
             return {"name": key, "latitude": coords[0], "longitude": coords[1],
                     "tz": _zone_of(key)}
+    # 「江苏省昆山市」这类带省名的写法：先拆省，再按省筛，最后才退到全国索引。
+    # 不拆的话，带省名的输入会整串查不到（用户明明写得更精确，却得到"查不到"）。
+    for province in provinces():
+        if not name.startswith(province):
+            continue
+        rest = name[len(province):].lstrip("省市区县")
+        for key in _place_keys(rest):
+            city = _province_index().get((province, key))
+            if city:
+                # 显示用户自己写的那个名字，不换成"标准名"：
+                # 用户写「常熟」，界面上冒出「虞山」会以为查错了地方。
+                shown = key or city.get("zh") or city["name"]
+                return {"name": shown, "latitude": city["lat"],
+                        "longitude": city["lon"], "tz": _zone_of(city["name"]),
+                        "province": province}
     index = _city_index()
     for key in keys:
         city = index.get(key)
         if city:
-            return {"name": city["name"], "latitude": city["lat"],
+            return {"name": key, "latitude": city["lat"],
                     "longitude": city["lon"],
-                    "tz": _zone_of(city["name"])}
+                    "tz": _zone_of(city["name"]),
+                    "province": city.get("province") or ""}
     return None
 
 

@@ -93,6 +93,25 @@ class SynastryOut(BaseModel):
     result: dict[str, Any]
 
 
+class ZodiacSynastryIn(BaseModel):
+    """星座合盘：只有两个星座名，连日期都不需要（日期区间→星座是前端/后端查表的事）。"""
+    a: str
+    b: str
+    labels: list[str] | None = Field(default=None, max_length=2)
+
+
+class ZodiacSynastryOut(BaseModel):
+    chart_source: str
+    ruleset: dict
+    result: dict
+
+
+class PlacesOut(BaseModel):
+    """地名联想：给"出生地"输入框用。查不到的写法原样返回空列表，不猜。"""
+    items: list[dict]
+    source: str
+
+
 class DrawRequest(BaseModel):
     question: str = Field(min_length=1, max_length=300)
     spread: Literal["single", "three", "diamond", "moon", "horseshoe", "celtic"] = "three"

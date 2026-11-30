@@ -97,7 +97,14 @@ class TestLookup:
         assert place["tz"] == "Asia/Shanghai"
 
     def test_dataset_suffix_variant(self):
-        assert city_coords("洛阳市")["name"] == "Luoyang"
+        """带「市」的写法要能落到同一条目上。
+
+        断言写坐标写省名、不写 `name`：`name` 回显的是**用户自己写的那个写法**
+        （写「洛阳市」就显示「洛阳市」），换成罗马字反而让人以为查错了地方。
+        """
+        found = city_coords("洛阳市")
+        assert found["province"] == "河南"
+        assert found["latitude"] == pytest.approx(34.6735, abs=1e-4)
 
     def test_ascii_name_works(self):
         assert city_coords("beijing") is not None
@@ -110,9 +117,9 @@ class TestLookup:
     def test_missing_dataset_degrades_to_verified_only(self, monkeypatch):
         """数据文件缺失时不能整站崩：退回 39 城，查不到的仍返回 None。"""
         monkeypatch.setattr(slots_mod, "_CITIES_PATH", Path("不存在.json"))
-        slots_mod._city_index.cache_clear()
+        slots_mod.clear_city_cache()
         try:
             assert city_coords("北京") is not None
             assert city_coords("景德镇") is None
         finally:
-            slots_mod._city_index.cache_clear()
+            slots_mod.clear_city_cache()

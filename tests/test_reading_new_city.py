@@ -78,7 +78,9 @@ class TestNewlyCoveredCities:
                                              "kinds": ["astro"]}).json()[0]["chart"]
         assert jdz["input"]["longitude"] == pytest.approx(117.2079, abs=1e-4)
         assert jdz["input"]["latitude"] == pytest.approx(29.2947, abs=1e-4)
-        assert jdz["input"]["place"] == "Jingdezhen"
+        # 盘面里记的地名用中文（之前是 GeoNames 的罗马字 Jingdezhen）：
+        # 报告是给中文用户看的，「景德镇」比 Jingdezhen 更能让人确认是不是出生的那个地方。
+        assert jdz["input"]["place"] == "景德镇"
         # 同一时刻、相距 7 度经度：上升点必然落在不同的度数上
         assert jdz["angles"]["上升"]["deg_in_sign"] != pytest.approx(
             bj["angles"]["上升"]["deg_in_sign"], abs=1e-6)

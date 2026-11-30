@@ -4,22 +4,28 @@ import { useEffect, useState } from "react";
 import { BirthEntry, SignEntry, TarotEntry } from "@/components/Entries";
 import SynastryEntry from "@/components/SynastryEntry";
 import SynastryView from "@/components/SynastryView";
+import ZodiacSynastryEntry from "@/components/ZodiacSynastryEntry";
+import ZodiacSynastryView from "@/components/ZodiacSynastryView";
 import ReadingView from "@/components/ReadingView";
 import Rose from "@/components/Rose";
 import { BaguaRing, TarotFan, ZodiacWheel } from "@/components/Watermarks";
 import { useInView, usePointerParallax, useScrollParallax } from "@/components/motion";
 import { clearHistory, loadHistory, whenLabel, type HistoryItem } from "@/lib/history";
 import type { ReadingInput, ReadingMode } from "@/lib/reading";
-import type { SynastryResult } from "@/lib/synastry";
+import type { SynastryResult, ZodiacResult } from "@/lib/synastry";
 
 type Stage =
   | { name: "home" }
   /** `initial` 用于"改出生地"：把上次填的东西带回来，不让用户重输一遍 */
   | { name: "entry"; mode: ReadingMode; initial?: ReadingInput }
   | { name: "reading"; input: ReadingInput }
-  /** 合盘不进 `reading`：它没有会话、没有四段、没有可回看的 URL，混进同一条流程会误导 */
-  | { name: "synastry" }
-  | { name: "synastry-result"; result: SynastryResult };
+  /**
+   * 合盘不再是首页入口，而是三个模块**各自的**下级功能（pair = 双盘模式）。
+   * 结果也分两种：生辰合盘有十颗星与宫位，星座合盘只有两个太阳星座，
+   * 数据精度差一个量级，所以做成两个互不兼容的结果类型，避免模板里到处判空。
+   */
+  | { name: "synastry-result"; pair: "chart"; result: SynastryResult }
+  | { name: "synastry-result"; pair: "zodiac"; result: ZodiacResult };
 
 /**
  * 入口文案分两层，各司其职：
@@ -28,14 +34,15 @@ type Stage =
  * 只留意象会让人不知道差别，只留说明就退回成功能列表——两层都写才两全。
  * 三句各自贴自己的体系：起盘是"三盘并起"，星座是"无时辰只观日"，塔罗是"问既出口已成阵"。
  */
-const ENTRIES: { mode: ReadingMode | "synastry"; cn: string; title: string; line: string;
-                 desc: string }[] = [
+const ENTRIES: { mode: ReadingMode; cn: string; title: string; line: string;
+                 desc: string; pair?: string }[] = [
   {
     mode: "chart",
     cn: "一",
     title: "生辰起盘",
     line: "同此一辰，三盘并起。",
     desc: "八字纪气、紫微定位、黄道量度——同一副盘，三个切面互参。",
+    pair: "两个人的生辰交叉：日主与地支、跨盘相位、夫妻宫与命宫互看",
   },
   {
     mode: "zodiac",
@@ -43,6 +50,7 @@ const ENTRIES: { mode: ReadingMode | "synastry"; cn: string; title: string; line
     title: "星座观象",
     line: "时辰未定，先观太阳。",
     desc: "只取日座之象，不谈宫位与相位；先给方向，再决定要不要深排。",
+    pair: "两个太阳星座的相对位置：星座距离、元素、形态、阴阳",
   },
   {
     mode: "tarot",
@@ -51,22 +59,21 @@ const ENTRIES: { mode: ReadingMode | "synastry"; cn: string; title: string; line
     line: "一问既立，三牌列象。",
     desc: "带一个问题入阵，过去、现在、未来各一张；正逆位与牌义逐张对照，不自由发挥。",
   },
-  {
-    mode: "synastry",
-    cn: "四",
-    title: "合盘比对",
-    line: "两盘相照，各见其形。",
-    desc: "填两个人的生辰，交叉算出哪些关系成立、哪些相反；不给匹配度，也不下断语。",
-  },
 ];
 
 export default function Page() {
   const [stage, setStage] = useState<Stage>({ name: "home" });
   const [history, setHistory] = useState<HistoryItem[]>([]);
+  /** 模块内的「单人 / 合盘」档位。回首页或换模块时归位，避免带着上一档的预期填表。 */
+  const [pair, setPair] = useState(false);
 
   // 回到首页时重读一遍：刚做完的那次解读要立刻出现在列表里
   useEffect(() => {
-    if (stage.name === "home") setHistory(loadHistory());
+    if (stage.name === "home") {
+      setHistory(loadHistory());
+      setPair(false);
+    }
+    if (stage.name === "entry" && !stage.initial) setPair(false);
   }, [stage]);
 
   const start = (input: ReadingInput) => setStage({ name: "reading", input });
@@ -153,13 +160,11 @@ export default function Page() {
             </div>
             <div className="relative mx-auto w-full max-w-[1240px] px-6 pb-28 pt-10 sm:px-10 sm:pt-12">
             <div ref={grid.ref}
-                 className={`entry-grid grid gap-y-14 sm:grid-cols-2 lg:grid-cols-4 ${grid.inView ? "in" : ""}`}>
-              {ENTRIES.map((item, index) => (
+                 className={`entry-grid grid gap-y-14 sm:grid-cols-2 lg:grid-cols-3 ${grid.inView ? "in" : ""}`}>
+              {ENTRIES.map((item) => (
                 <button
                   key={item.mode}
-                  onClick={() => setStage(item.mode === "synastry"
-                    ? { name: "synastry" }
-                    : { name: "entry", mode: item.mode })}
+                  onClick={() => setStage({ name: "entry", mode: item.mode })}
                   className="entry-col group relative pt-7 text-left lg:px-10 lg:first:pl-0 lg:last:pr-0"
                 >
                   <span aria-hidden className="entry-fill" />
@@ -167,6 +172,12 @@ export default function Page() {
                   <span className="entry-title">{item.title}</span>
                   <span className="entry-line">{item.line}</span>
                   <span className="entry-desc">{item.desc}</span>
+                  {item.pair && (
+                    <span className="entry-pair">
+                      <span aria-hidden className="entry-pair-dot" />
+                      含合盘
+                    </span>
+                  )}
                   <span className="entry-go">
                     进入
                     <span aria-hidden className="entry-arrow">→</span>
@@ -248,20 +259,68 @@ export default function Page() {
                 <h2 className="font-serif text-[2.1rem] tracking-[0.14em]">
                   <span className="mr-3 text-[1.4rem] text-[#8f241c]">{entry?.cn}</span>
                   {entry?.title}
+                  {pair && <span className="ml-3 text-[0.95rem] tracking-[0.18em] text-[#8f241c]">· 合盘</span>}
                 </h2>
 
+                {/* 双人模式是**下级功能**，不是第四个入口：它复用同一个模块的算法与口径，
+                    只是把"一副盘"换成"两副盘"。所以做成模块内的一档切换。 */}
+                {(stage.mode === "chart" || stage.mode === "zodiac") && (
+                  <div className="mt-6 flex flex-wrap items-baseline gap-x-5 gap-y-2">
+                    {([false, true] as const).map((flag) => (
+                      <button key={String(flag)} type="button"
+                              onClick={() => setPair(flag)}
+                              className={`border-b pb-1 text-[12.5px] tracking-[0.18em] transition-colors ${
+                                pair === flag
+                                  ? "border-[#8f241c] text-[#8f241c]"
+                                  : "border-transparent text-ink/40 hover:text-ink/75"
+                              }`}>
+                        {flag ? "合盘 · 两个人" : "单人"}
+                      </button>
+                    ))}
+                    <span className="text-[10.5px] leading-relaxed text-ink/30">
+                      {pair ? (entry?.pair ?? "") : "一个人的盘"}
+                    </span>
+                  </div>
+                )}
+
                 <div className="mt-9">
-                  {stage.mode === "chart" && (
+                  {stage.mode === "chart" && !pair && (
                     <BirthEntry onSubmit={start} initial={stage.initial} />
                   )}
-                  {stage.mode === "zodiac" && (
+                  {stage.mode === "chart" && pair && (
+                    <SynastryEntry
+                      onDone={(result) => setStage({ name: "synastry-result", pair: "chart", result })} />
+                  )}
+                  {stage.mode === "zodiac" && !pair && (
                     <SignEntry onSubmit={start} initial={stage.initial}
                                onWantChart={() => setStage({ name: "entry", mode: "chart" })} />
+                  )}
+                  {stage.mode === "zodiac" && pair && (
+                    <ZodiacSynastryEntry
+                      onDone={(result) => setStage({ name: "synastry-result", pair: "zodiac", result })} />
                   )}
                   {stage.mode === "tarot" && (
                     <TarotEntry onSubmit={start} initial={stage.initial} />
                   )}
                 </div>
+
+                {/* 塔罗没有双盘模式，理由写在页面上而不是藏起来：
+                    一个人抽三张、另一个人也抽三张，得到的是两组独立抽牌，
+                    不是同一张牌阵的两半。硬叫"合盘"等于把两次随机数说成一副牌。 */}
+                {stage.mode === "tarot" && (
+                  <div className="mt-8 border-t rule pt-5">
+                    <p className="text-[11px] tracking-[0.2em] text-ink/35">塔罗没有合盘</p>
+                    <p className="mt-2 max-w-[42rem] text-[11.5px] leading-[1.95] text-ink/50">
+                      塔罗不是一张"盘"，它是问句落定的那一刻抽出的几张牌。两个人各抽一次，
+                      得到的是两组互不相干的抽牌——牌与牌之间没有可以交叉计算的几何关系
+                      （生辰合盘能算，是因为两支、两颗星之间有合冲、有角度）。
+                      把两次抽牌并排放在一起叫"合盘"，只是给随机数加一层语气。
+                    </p>
+                    <p className="mt-2 text-[11px] leading-[1.9] text-ink/35">
+                      想比较两个人：用「生辰起盘 → 合盘」（有盘可算），或「星座观象 → 合盘」（只有日座，但可算）。
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* 塔罗：右侧一组实物牌，不做淡背景——要的就是"牌"本身 */}
@@ -275,29 +334,17 @@ export default function Page() {
         </section>
       )}
 
-      {stage.name === "synastry" && (
-        <section className="mx-auto w-full max-w-[1080px] px-6 py-14 sm:px-10">
-          <button onClick={home}
-                  className="mb-6 block text-[11px] tracking-[0.2em] text-ink/35 transition-colors hover:text-[#8f241c]">
-            ← 换一个
-          </button>
-          <h2 className="font-serif text-[2.1rem] tracking-[0.14em]">
-            <span className="mr-3 text-[1.4rem] text-[#8f241c]">四</span>
-            合盘比对
-          </h2>
-          <p className="mt-3 max-w-[46rem] text-[12.5px] leading-[2] text-ink/45">
-            两个人的盘各自排好之后交叉计算：日主生克、地支的合冲害刑、跨盘相位、夫妻宫与命宫的互看。
-            这一页不追问"合不合适"，只把成立的关系摆出来，由你判断它对你的意义。
-          </p>
-          <div className="mt-10">
-            <SynastryEntry onDone={(result) => setStage({ name: "synastry-result", result })} />
-          </div>
-        </section>
+      {stage.name === "synastry-result" && stage.pair === "chart" && (
+        <div className="mx-auto w-full max-w-[1080px] px-6 sm:px-10">
+          <SynastryView result={stage.result}
+                        onReset={() => setStage({ name: "entry", mode: "chart" })} />
+        </div>
       )}
 
-      {stage.name === "synastry-result" && (
-        <div className="mx-auto w-full max-w-[1080px] px-6 sm:px-10">
-          <SynastryView result={stage.result} onReset={() => setStage({ name: "synastry" })} />
+      {stage.name === "synastry-result" && stage.pair === "zodiac" && (
+        <div className="mx-auto w-full max-w-[1080px] px-6 py-12 sm:px-10">
+          <ZodiacSynastryView result={stage.result}
+                              onReset={() => setStage({ name: "entry", mode: "zodiac" })} />
         </div>
       )}
 

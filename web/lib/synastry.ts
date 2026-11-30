@@ -110,3 +110,72 @@ export async function postSynastry(
   const data = await resp.json();
   return data.result as SynastryResult;
 }
+
+// ── 星座合盘（两级模块里的第二级）────────────────────────────────
+//
+// 与生辰合盘**不是同一个东西**：那边有十颗星、十二宫、跨盘相位；
+// 这里只有两个太阳星座，能说的只有星座距离、元素、形态、阴阳。
+// 类型分开写就是为了让"少算了什么"在代码里也看得见（absent 字段）。
+
+export type ZodiacParty = {
+  label: string;
+  sign: string;
+  element: string;
+  modality: string;
+  polarity: string;
+  ruler: string;
+  season: string;
+};
+
+export type ZodiacDifference = {
+  item: string;
+  a_value: string;
+  b_value: string;
+  relation: string;
+  note: string;
+};
+
+export type ZodiacResult = {
+  chart_source: string;
+  ruleset: {
+    engine: string;
+    version: string;
+    upstream: string;
+    scope: string;
+    not_computed: string[];
+    reproduce: string;
+  };
+  score: null;
+  score_absent_reason: string;
+  parties: [ZodiacParty, ZodiacParty];
+  distance: { steps: number; angle: number; separation: number; aspect: string; family: string };
+  element: { a: string; b: string; relation: string; note: string; basis: string };
+  modality: { a: string; b: string; relation: string; note: string };
+  polarity: { a: string; b: string; relation: string; note: string };
+  differences: ZodiacDifference[];
+  absent: string[];
+  warnings: string[];
+};
+
+export async function postZodiacSynastry(
+  a: string, b: string, labels: [string, string],
+): Promise<ZodiacResult> {
+  const resp = await fetch(`${API_BASE}/api/synastry/zodiac`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ a, b, labels }),
+  });
+  if (!resp.ok) throw new Error(await errorText(resp));
+  const data = (await resp.json()) as { result: ZodiacResult };
+  return data.result;
+}
+
+
+async function errorText(resp: Response): Promise<string> {
+  try {
+    const payload = await resp.json();
+    return payload.message ?? payload.detail ?? `请求未完成（HTTP ${resp.status}）`;
+  } catch {
+    return `请求未完成（HTTP ${resp.status}）`;
+  }
+}

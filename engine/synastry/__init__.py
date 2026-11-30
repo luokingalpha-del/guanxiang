@@ -13,5 +13,10 @@
 from __future__ import annotations
 
 from engine.synastry.engine import RULESET, build_synastry
+from engine.synastry.zodiac import (
+    build_zodiac_synastry,
+    summary_line as zodiac_summary_line,
+)
 
-__all__ = ["RULESET", "build_synastry"]
+__all__ = ["RULESET", "build_synastry", "build_zodiac_synastry",
+           "zodiac_summary_line"]
