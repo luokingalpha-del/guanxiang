@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import AnchoredText from "@/components/AnchoredText";
 import FollowUp from "@/components/FollowUp";
 import SubjectCardView from "@/components/SubjectCard";
+import GuaSubjectCard from "@/components/GuaSubjectCard";
+import GuaCastCard from "@/components/GuaCastCard";
 import RawFolds from "@/components/RawFolds";
 import TimeWindow from "@/components/TimeWindow";
 import ThemeCards, { type Depth } from "@/components/ThemeCards";
@@ -14,8 +16,8 @@ import TarotSpread from "@/components/TarotSpread";
 import { reportUrl } from "@/lib/api";
 import type { TarotView } from "@/lib/charttypes";
 import { remember } from "@/lib/history";
-import { FOCUS_LABEL, READING_URL, subtitle, type ReadingCard, type ReadingChart,
-         type ReadingInput, type SubjectCard as SubjectCardData,
+import { FOCUS_LABEL, READING_URL, subtitle, type GuaSubject, type ReadingCard,
+         type ReadingChart, type ReadingInput, type SubjectCard as SubjectCardData,
          type Suggestion } from "@/lib/reading";
 import { knowledgeIndex } from "@/lib/report";
 import { streamChat, type ErrorPayload } from "@/lib/sse";
@@ -23,9 +25,10 @@ import { streamChat, type ErrorPayload } from "@/lib/sse";
 const SEG_LABEL: Record<string, string> = { verdict: "结论", reason: "依据", advice: "建议" };
 const KIND_LABEL: Record<string, string> = {
   bazi: "八字", ziwei: "紫微斗数", astro: "西方本命盘", tarot: "塔罗", zodiac: "太阳星座",
+  gua: "卦象",
 };
 const MODE_TITLE: Record<string, string> = {
-  chart: "三盘合参", zodiac: "太阳星座", tarot: "塔罗开牌",
+  chart: "三盘合参", zodiac: "太阳星座", tarot: "塔罗开牌", gua: "梅花起卦",
 };
 
 type Segment = { seg: string; text: string; status?: string; why?: string };
@@ -35,6 +38,13 @@ type Phase = "charts" | "writing" | "done" | "failed";
 
 const PROGRESS: [Phase, string][] = [
   ["charts", "排盘"],
+  ["writing", "解读"],
+  ["done", "成篇"],
+];
+
+/** 卦的等待阶段不叫"排盘"：起卦是取数，不是排一张盘。 */
+const GUA_PROGRESS: [Phase, string][] = [
+  ["charts", "起卦"],
   ["writing", "解读"],
   ["done", "成篇"],
 ];
@@ -96,7 +106,10 @@ export default function ReadingView({
   // 主题卡（docs/46）：一张卡一个事件，卡片写完就渲染，不等整篇
   const [cards, setCards] = useState<ReadingCard[]>([]);
   const [boundary, setBoundary] = useState<string[]>([]);
-  const [subject, setSubject] = useState<SubjectCardData | null>(null);
+  // 确认卡有两种：出生信息卡（chart）与起卦声明卡（gua）。字段完全不同，
+  // 所以各存一份取值、各画一个组件，靠 `system` 字段区分——混在一张卡上
+  // 「起卦时间」会和「出生时间」互相冒充。
+  const [subject, setSubject] = useState<SubjectCardData | GuaSubject | null>(null);
   // 简洁 / 标准 / 专业：只改展开程度，不改内容
   const [depth, setDepth] = useState<Depth>("standard");
   const [segments, setSegments] = useState<Segment[]>([]);
@@ -104,7 +117,7 @@ export default function ReadingView({
   const [notes, setNotes] = useState<string[]>([]);
   const [crisis, setCrisis] = useState<string | null>(null);
   const [errors, setErrors] = useState<ErrorPayload[]>([]);
-  const [state, setState] = useState("正在起盘");
+  const [state, setState] = useState(input.mode === "gua" ? "正在起卦" : "正在起盘");
   const [degraded, setDegraded] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -121,6 +134,14 @@ export default function ReadingView({
   const started = useRef(false);
   // 流式回调里读不到最新的 state，所以会话 id 另外存一份 ref
   const sessionRef = useRef<string | null>(null);
+
+  // 起卦（gua）走同一套事件流，只是：盘面只有一张卦象卡、确认卡换成起卦声明、
+  // 没有"换个方向再看"（一卦一事，换个方向就等于换一卦）。
+  const guaMode = input.mode === "gua";
+  const guaSubject = subject && (subject as GuaSubject).system === "gua"
+    ? (subject as GuaSubject) : null;
+  const birthSubject = guaSubject ? null : (subject as SubjectCardData | null);
+  const progress = guaMode ? GUA_PROGRESS : PROGRESS;
 
   useEffect(() => {
     if (finished) return;
@@ -182,7 +203,7 @@ export default function ReadingView({
           setItems(Array.isArray(data) ? data : (data.items ?? []));
           break;
         case "subject":
-          setSubject(data as SubjectCardData);
+          setSubject(data as SubjectCardData | GuaSubject);
           break;
         case "card":
           // 按 index 覆盖：换方向重看时同一张卡会重发，追加会重复
@@ -205,7 +226,7 @@ export default function ReadingView({
           break;
         case "done":
           setDegraded(!!data.degraded);
-          setState("已成盘");
+          setState(input.mode === "gua" ? "已成卦" : "已成盘");
           setFinished(true);
           setPhase("done");
           // 成篇才记进历史：失败/中断的那些没有报告可回看
@@ -356,8 +377,9 @@ export default function ReadingView({
         </div>
       </div>
 
-      {/* 换个方向再看：盘不用重排（实测 43 ms），要省的是用户回入口重填生日这件事 */}
-      {!crisis && !errors.length && (finished || segments.length > 0) && (
+      {/* 换个方向再看：盘不用重排（实测 43 ms），要省的是用户回入口重填生日这件事。
+          起卦没有这一栏：「一卦一事」，换个方向就等于换一卦，不是换个看法。 */}
+      {!crisis && !errors.length && !guaMode && (finished || segments.length > 0) && (
         <div className="mt-6 flex flex-wrap items-baseline gap-x-6 gap-y-2 text-[11.5px] tracking-[0.18em]">
           <span className="text-ink/30">换个方向再看</span>
           {(Object.keys(FOCUS_LABEL) as ReadingInput["focus"][]).map((key) => (
@@ -416,7 +438,7 @@ export default function ReadingView({
       {/* 等待可见（4.1）：阶段 + 秒数。47 秒的星盘如果不说话，用户会以为卡死 */}
       {!finished && !crisis && (
         <div className="rise mt-8 flex flex-wrap items-center gap-x-7 gap-y-3 border-l-2 border-[#8a7442]/40 pl-5 text-[11px] tracking-[0.2em] text-ink/40">
-          {PROGRESS.map(([key, label]) => (
+          {progress.map(([key, label]) => (
             <span key={key}
                   className={phaseAtLeast(phase, key) ? "text-[#8f241c]/80" : "text-ink/25"}>
               {phaseAtLeast(phase, key) ? "●" : "○"} {label}
@@ -428,14 +450,17 @@ export default function ReadingView({
 
       {phase === "charts" && charts.length === 0 && !finished && !crisis && (
         <p className="mt-3 pl-5 text-[11.5px] leading-relaxed text-ink/45">
-          正在起盘：先把八字、紫微、星盘算出来。这一步是确定性计算，
-          同样的输入永远得到同一张盘。
+          {guaMode
+            ? "正在起卦：先把起卦时间、地点与农历取数算出来。这一步是确定性计算，同样的输入永远得到同一卦。"
+            : "正在起盘：先把八字、紫微、星盘算出来。这一步是确定性计算，同样的输入永远得到同一张盘。"}
         </p>
       )}
 
       {chartsOnly && (
         <p className="mt-3 pl-5 text-[11.5px] leading-relaxed text-ink/45">
-          盘面已出，正在组织解读——这段由模型写，慢一些。
+          {guaMode
+            ? "卦已起出，正在组织解读——这一段由模型写，慢一些。"
+            : "盘面已出，正在组织解读——这段由模型写，慢一些。"}
         </p>
       )}
 
@@ -449,10 +474,23 @@ export default function ReadingView({
 
       {charts.length > 0 && (
         <section className="mt-12">
-          <p className="label mb-1">盘面</p>
+          <p className="label mb-1">{guaMode ? "卦象" : "盘面"}</p>
           <div className="border-t rule">
             {charts.map((chart) => (
               <div key={chart.kind} className="border-b rule py-5">
+                {/* 卦只有一张卡：六爻图 + 本/互/变 + 体用。
+                    数据全部来自 `subject.cast`（引擎算好的），不看 payload 的扁平副本，
+                    避免同一件事有两个来源。subject 没到时先用引擎给的一行摘要。 */}
+                {chart.kind === "gua" ? (
+                  guaSubject?.cast ? (
+                    <GuaCastCard cast={guaSubject.cast} />
+                  ) : (
+                    <span className="font-mono text-[13px] leading-relaxed text-ink/85">
+                      {chart.summary}
+                    </span>
+                  )
+                ) : (
+                <>
                 <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
                   <span className="w-28 shrink-0 text-[11px] tracking-[0.24em] text-ink/45">
                     {KIND_LABEL[chart.kind] ?? chart.kind}
@@ -499,6 +537,8 @@ export default function ReadingView({
                                 slots={(input.slots ?? null) as Record<string, unknown> | null} />
                   </div>
                 )}
+                </>
+                )}
               </div>
             ))}
           </div>
@@ -508,7 +548,8 @@ export default function ReadingView({
       {/* 固定顺序：结论 → 三盘一瞥 → 依据。
           不按 SSE 到达顺序排版——盘面先到、结论后到，读者会先看到一堆数字，
           再看到"这盘说了什么"，中间缺一个把两边连起来的层。 */}
-      {subject && <SubjectCardView data={subject} />}
+      {birthSubject && <SubjectCardView data={birthSubject} />}
+      {guaSubject && <GuaSubjectCard data={guaSubject} />}
       {renderSegment(segmentOf("verdict"), cards.length > 0)}
       {charts.length > 0 && <ReadingOverview charts={charts} />}
       {/* 时间维度：只放引擎算得出的（大运/流年/命宫），不编月份窗口 */}
@@ -516,16 +557,23 @@ export default function ReadingView({
       {cards.length > 0 ? (
         <ThemeCards insight={segmentOf("verdict")?.text ?? ""} cards={cards}
                     boundary={boundary} sessionId={sessionId}
-                    depth={depth} onDepthChange={setDepth} />
+                    depth={depth} onDepthChange={setDepth}
+                    // 卦不叫"盘"：栏目名跟着体系走，不跟着组件走
+                    title={guaMode ? "这一卦最突出的" : undefined}
+                    boundaryTitle={guaMode ? "这卦哪里不可靠" : undefined} />
       ) : (
         <>
           {renderSegment(segmentOf("reason"))}
           {renderSegment(segmentOf("advice"), items.length > 0)}
         </>
       )}
-      {/* 术语与原始数据：两层折叠，默认收起（给要核对的人用） */}
-      <RawFolds charts={charts} subject={subject}
-                slots={(input.slots as Record<string, unknown> | undefined) ?? null} />
+      {/* 术语与原始数据：两层折叠，默认收起（给要核对的人用）。
+          卦这一档没有可折叠的原始数据：起卦时间/地点/取数/不确定项已经全在
+          起卦声明卡上，再摆一个空壳按钮只是留一条横线。 */}
+      {!guaMode && (
+        <RawFolds charts={charts} subject={birthSubject}
+                  slots={(input.slots as Record<string, unknown> | undefined) ?? null} />
+      )}
 
       {items.length > 0 && (
         <section className="rise mt-14">
@@ -579,7 +627,9 @@ export default function ReadingView({
         </section>
       )}
 
-      {sessionId && finished && !errors.length && !crisis && (
+      {/* 追问不发给起卦：追问问的是"这一盘还能问什么"（事业/感情/钱/身体），
+          而一卦只回答当初问的那一件事。给它一排别的问题，等于默许它换一个题目。 */}
+      {sessionId && finished && !errors.length && !crisis && !guaMode && (
         <FollowUp sessionId={sessionId} charts={charts} />
       )}
 
@@ -592,7 +642,8 @@ export default function ReadingView({
         <div className="rise mt-14 border border-[#8a7442]/40 bg-[#fbf7ec]/50 px-7 py-6">
           <p className="label">四段报告</p>
           <p className="mt-3 max-w-2xl text-[13px] leading-[1.95] text-ink/65">
-            把这一盘拆成「盘面 / 结论 / 依据 / 建议」四段，标注每个数字的出处，可打印、可留档。
+            把{guaMode ? "这一卦" : "这一盘"}拆成「{guaMode ? "卦象" : "盘面"} / 结论 / 依据 / 建议」四段，
+            标注每句话的出处，可打印、可留档。
           </p>
           <a href={`/session/${sessionId}/report`} target="_blank" rel="noreferrer"
              className="mt-5 inline-block border-b-2 border-[#8f241c] pb-1 font-serif text-[1.05rem] tracking-[0.16em] text-[#8f241c] hover:text-[#8f241c]/80">

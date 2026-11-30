@@ -33,6 +33,8 @@ const MARKS: Record<string, string> = {
   塔罗: "塔",
   // 合盘用「合」：这一档的出处是"两个人的盘交叉"，不是任何一个人的盘面。
   合盘: "合",
+  // 卦（梅花易数）：与上面几档同一个位置、同一个小字，不另做一套夹注。
+  卦: "卦",
   KB: "补",
 };
 
@@ -42,7 +44,7 @@ type Piece =
   | { kind: "anchor"; system: string; body: string };
 
 /** 先切加粗小标题，再在普通文字里切锚点：两者不会嵌套，所以一遍扫描就够。 */
-const TOKEN_RE = /\*\*([^*\n]{1,40})\*\*|\[(八字|紫微|星盘|占星|塔罗|合盘|KB)\.([^\]\n]+)\]/g;
+const TOKEN_RE = /\*\*([^*\n]{1,40})\*\*|\[(八字|紫微|星盘|占星|塔罗|合盘|卦|KB)\.([^\]\n]+)\]/g;
 
 function split(text: string): Piece[] {
   const pieces: Piece[] = [];

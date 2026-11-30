@@ -7,6 +7,10 @@ import {
   FOCUS_OPTIONS, FOCUS_LABEL, PRIVACY_NOTE, TAROT_QUESTIONS_URL,
   type Focus, type ReadingInput, type TarotQuestions, type TierOption,
 } from "@/lib/reading";
+import {
+  GUA_METHODS, LINE_POSITIONS, THROW_OPTIONS, guaFormEmpty, guaMissing, guaMissingText,
+  guaPayload, guaWhenText, nowStamp, throwLabel, tossValue, type GuaForm,
+} from "@/lib/gua";
 import { VERDICT_LABEL, fetchCarryover, type Carryover } from "@/lib/api";
 import { clientId } from "@/lib/client";
 import {
@@ -191,11 +195,13 @@ function FocusRow({ value, onChange }: { value: Focus; onChange: (f: Focus) => v
   );
 }
 
-function Submit({ disabled, onClick, children, tone = "cinnabar" }: {
+function Submit({ disabled, onClick, children, tone = "cinnabar", note = PRIVACY_NOTE }: {
   disabled: boolean;
   onClick: () => void;
   children: React.ReactNode;
   tone?: "cinnabar" | "ink";
+  /** 出站说明：起卦发的不是生辰，用同一句会说反（见 GuaEntry） */
+  note?: string;
 }) {
   return (
     <div>
@@ -216,7 +222,7 @@ function Submit({ disabled, onClick, children, tone = "cinnabar" }: {
       {/* 按下之前就该知道什么会被发出去，而不是藏在免责声明里。
           字号/对比度按"读得清"调：看不清的告知等于没告知（ink/35 时截图里几乎空白）。 */}
       <p className="mt-3 text-[12px] leading-[1.9] tracking-[0.03em] text-ink/60">
-        {PRIVACY_NOTE}
+        {note}
       </p>
     </div>
   );
@@ -545,6 +551,258 @@ export function TarotEntry({ onSubmit, initial }: {
                 card_id: cardId, question: note.trim(),
               })}>
         洗 牌 · 抽 牌
+      </Submit>
+    </div>
+  );
+}
+
+/** 起卦面板的出站说明：说的不是生辰，别沿用生辰那句（四柱/农历会把体系搅在一起）。 */
+const GUA_PRIVACY_NOTE =
+  "起卦由本地引擎算；生成解读时，卦象与你所问的这件事会发送给模型服务商。"
+  + "起卦时间与地点会一并发送（它们决定时支与农历取数）。";
+
+/**
+ * 入口四：起卦（梅花易数）。
+ *
+ * 三件事按顺序说清：**怎么起卦 → 这一卦要什么输入 → 问的是哪一件事**。
+ * 只有最后一项必填：一卦只回答一件事，空着就不该起卦（后端也会 422）。
+ *
+ * 摇卦的随机源在浏览器本地（三枚硬币 → 6/7/8/9），**不把随机交给服务端**：
+ * 服务端重掷一次，「摇了一卦」就是假的（docs/50 §5.2）。掷出的值立刻显示，
+ * 想改成真硬币掷出来的结果也行——界面只做记录，不改写。
+ */
+export function GuaEntry({ onSubmit, initial }: {
+  onSubmit: (input: ReadingInput) => void;
+  initial?: ReadingInput;
+}) {
+  const seed = initial?.gua;
+  const [form, setForm] = useState<GuaForm>(() => ({
+    ...guaFormEmpty(seed?.method ?? "时间卦"),
+    when: seed?.when ?? "",
+    place: seed?.place ?? "",
+    numbers: seed?.numbers
+      ? [String(seed.numbers[0] ?? ""), String(seed.numbers[1] ?? ""),
+         String(seed.numbers[2] ?? "")]
+      : ["", "", ""],
+    throws: seed?.throws?.length === 6 ? [...seed.throws] : [null, null, null, null, null, null],
+    question: initial?.question ?? "",
+  }));
+  /** 哪些爻是本地掷出来的：显示用，不改值。手点会把它关掉（记录真硬币） */
+  const [tossed, setTossed] = useState<boolean[]>([false, false, false, false, false, false]);
+  const [tossError, setTossError] = useState("");
+
+  // 起卦时间默认"现在"。只能在挂载后取：服务端渲染时算一次、客户端再算一次，
+  // 两次不一样就是 hydration 不一致（而且服务端算出的"现在"本身也没有意义）。
+  useEffect(() => {
+    setForm((prev) => (prev.when ? prev : { ...prev, when: nowStamp() }));
+  }, []);
+
+  const patch = (part: Partial<GuaForm>) => setForm((prev) => ({ ...prev, ...part }));
+  const missing = guaMissing(form);
+  const question = form.question.trim();
+  const ready = missing.length === 0 && question.length > 0;
+  const nextEmpty = form.throws.findIndex((value) => value === null);
+
+  /** 掷下一爻：自下而上填第一个空位 */
+  const toss = () => {
+    if (nextEmpty < 0) return;
+    try {
+      const value = tossValue();
+      setTossError("");
+      const throws = [...form.throws];
+      throws[nextEmpty] = value;
+      const marks = [...tossed];
+      marks[nextEmpty] = true;
+      setTossed(marks);
+      patch({ throws });
+    } catch (error) {
+      setTossError((error as Error).message);
+    }
+  };
+
+  const setThrow = (index: number, value: number) => {
+    const throws = [...form.throws];
+    throws[index] = value;
+    const marks = [...tossed];
+    marks[index] = false;
+    setTossed(marks);
+    patch({ throws });
+  };
+
+  const resetThrows = () => {
+    setTossed([false, false, false, false, false, false]);
+    setTossError("");
+    patch({ throws: [null, null, null, null, null, null] });
+  };
+
+  const method = GUA_METHODS.find((item) => item.value === form.method);
+
+  return (
+    <div className="space-y-8">
+      <div>
+        <span className="mb-3 block text-[11px] tracking-[0.24em] text-ink/45">怎么起卦</span>
+        <div className="flex flex-wrap items-baseline gap-x-7 gap-y-3">
+          {GUA_METHODS.map((item) => (
+            <button key={item.value} type="button"
+                    onClick={() => patch({ method: item.value })}
+                    className={`border-b pb-1 text-[13.5px] tracking-[0.14em] transition-colors ${
+                      form.method === item.value
+                        ? "border-[#8f241c] text-[#8f241c]"
+                        : "border-transparent text-ink/45 hover:text-ink/80"
+                    }`}>
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <p className="mt-2.5 text-[11px] leading-[1.75] tracking-[0.05em] text-ink/35">
+          {method?.note ?? ""}
+        </p>
+      </div>
+
+      {/* 起卦时间与地点三种方式都要：时支与农历日由它们定，缺了后端直接 422，
+          界面不能替用户默默补一个"现在"（那样一卦就换了一卦） */}
+      <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
+        <Field label="起卦时间">
+          <input type="datetime-local"
+                 value={form.when.replace(" ", "T")}
+                 onChange={(e) => patch({ when: e.target.value.replace("T", " ") })}
+                 className="w-full bg-transparent text-[15px] tabular-nums outline-none" />
+          {form.when && !guaWhenText(form.when) && (
+            <span className="mt-1.5 block text-[11.5px] leading-relaxed text-[#8f241c]">
+              这个时刻读不出来。写成 2026-11-30 15:22 这样（日期 + 时:分）。
+            </span>
+          )}
+        </Field>
+        <Field label="起卦地点（算真太阳时用）">
+          <PlacePicker value={form.place} onChange={(place) => patch({ place })} />
+        </Field>
+      </div>
+
+      {form.method === "数字卦" && (
+        <div>
+          <span className="mb-3 block text-[11px] tracking-[0.24em] text-ink/45">
+            报几个数
+          </span>
+          <div className="grid grid-cols-3 gap-x-5">
+            {([0, 1, 2] as const).map((index) => (
+              <Field key={index}
+                     label={index === 0 ? "第一个数" : index === 1 ? "第二个数" : "第三个（可选）"}>
+                <input type="text" inputMode="numeric"
+                       value={form.numbers[index]}
+                       onChange={(e) => {
+                         const numbers = [...form.numbers] as [string, string, string];
+                         numbers[index] = e.target.value;
+                         patch({ numbers });
+                       }}
+                       placeholder={index === 2 ? "留空" : "?"}
+                       className="w-full bg-transparent text-[15px] tabular-nums outline-none placeholder:text-ink/25" />
+              </Field>
+            ))}
+          </div>
+          <p className="mt-2.5 text-[11px] leading-[1.75] tracking-[0.05em] text-ink/35">
+            随手想到的整数即可，不必凑成吉数；取数规则会在起卦后写清。
+          </p>
+        </div>
+      )}
+
+      {form.method === "摇卦" && (
+        <div>
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-5 gap-y-2">
+            <span className="text-[11px] tracking-[0.24em] text-ink/45">
+              六次摇卦记录 · 自下而上
+            </span>
+            <span className="flex flex-wrap items-baseline gap-x-5 gap-y-2 text-[11.5px]">
+              <button type="button" onClick={toss} disabled={nextEmpty < 0}
+                      className={`border-b pb-0.5 tracking-[0.1em] transition-colors
+                                  disabled:cursor-not-allowed disabled:border-transparent
+                                  disabled:text-ink/25 ${
+                        nextEmpty < 0
+                          ? "border-transparent text-ink/25"
+                          : "border-[#8f241c]/50 text-[#8f241c] hover:border-[#8f241c]"
+                      }`}>
+                {nextEmpty < 0 ? "六爻已满" : `掷一次（第 ${nextEmpty + 1} 爻）`}
+              </button>
+              <button type="button" onClick={resetThrows}
+                      className="text-ink/40 transition-colors hover:text-[#8f241c]">
+                全部重来
+              </button>
+            </span>
+          </div>
+
+          {/* 第 6 爻在最上：与卦象卡的画法一致，免得读者以为第 1 爻在最上面 */}
+          <ol className="border-t rule">
+            {[...LINE_POSITIONS].reverse().map((position) => {
+              const index = position - 1;
+              const value = form.throws[index];
+              return (
+                <li key={position}
+                    className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b rule py-2.5">
+                  <span className="w-14 shrink-0 text-[11px] tracking-[0.1em] text-ink/40">
+                    第 {position} 爻
+                  </span>
+                  <span className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1.5">
+                    {THROW_OPTIONS.map((option) => (
+                      <button key={option.value} type="button"
+                              onClick={() => setThrow(index, option.value)}
+                              title={option.faces}
+                              className={`border-b pb-0.5 text-[13px] tracking-[0.06em] transition-colors ${
+                                value === option.value
+                                  ? "border-[#8f241c] text-[#8f241c]"
+                                  : "border-transparent text-ink/45 hover:text-ink/80"
+                              }`}>
+                        {option.label}
+                        <span className="ml-0.5 text-[10.5px] opacity-60">{option.value}</span>
+                      </button>
+                    ))}
+                  </span>
+                  <span className="ml-auto flex items-baseline gap-3 text-[10.5px]">
+                    {value !== null && (
+                      <span className="tabular-nums text-ink/45">{throwLabel(value)}</span>
+                    )}
+                    {tossed[index] && (
+                      <span className="text-[#8f241c]/70">本地掷出</span>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+
+          <p className="mt-2.5 text-[11px] leading-[1.75] tracking-[0.05em] text-ink/35">
+            「掷一次」用本机加密随机数掷三枚硬币，正面数 0–3 对应
+            老阴 6 / 少阳 7 / 少阴 8 / 老阳 9——掷出即定值，服务端只记录、不重掷。
+            用真硬币掷的，照着手点即可。
+          </p>
+          {tossError && (
+            <p className="mt-2 text-[11.5px] leading-relaxed text-[#8f241c]">{tossError}</p>
+          )}
+        </div>
+      )}
+
+      <Field label="所问之事">
+        <textarea value={form.question} rows={2}
+                  onChange={(e) => patch({ question: e.target.value })}
+                  placeholder="这份工作要不要接"
+                  className="w-full resize-none bg-transparent text-[15.5px] leading-[1.9] outline-none placeholder:text-ink/25" />
+      </Field>
+      {question.length === 0 && (
+        <p className="text-[11.5px] leading-[1.85] text-[#8f241c]/80">
+          一卦只回答一件事：写上你要问的那一件（例如「这份工作要不要接」）。空着不起卦。
+        </p>
+      )}
+
+      {missing.length > 0 && (
+        <p className="text-[11.5px] leading-[1.85] text-ink/45">{guaMissingText(missing)}</p>
+      )}
+
+      <Submit disabled={!ready} note={GUA_PRIVACY_NOTE}
+              onClick={() => {
+                const gua = guaPayload(form);
+                if (!gua) return;
+                // 一卦一事：不送 focus「整体」，那会让后端把它当通用运势写
+                onSubmit({ mode: "gua", focus: "overall", question, gua });
+              }}>
+        起 卦
       </Submit>
     </div>
   );

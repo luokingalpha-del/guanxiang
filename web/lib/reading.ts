@@ -1,7 +1,7 @@
 /** 选择式解读的客户端类型与流式调用。 */
 import { API_BASE } from "@/lib/api";
 
-export type ReadingMode = "chart" | "zodiac" | "tarot";
+export type ReadingMode = "chart" | "zodiac" | "tarot" | "gua";
 export type Focus = "overall" | "career" | "love" | "money" | "study";
 
 export const FOCUS_OPTIONS: { value: Focus; label: string }[] = [
@@ -66,6 +66,13 @@ export function subtitle(input: ReadingInput): string {
     // 牌阵不再由用户选，但结果副标题要写实际抽了几张——六种牌阵都得有名字，
     // 否则"更深一层"抽了十张，副标题还写"三张"。
     if (input.spread) parts.push(SPREAD_LABEL[input.spread] ?? input.spread);
+  } else if (input.mode === "gua") {
+    // 一卦一事：副标题只写"这一卦问的是什么 + 怎么起的"，不再缀关注点。
+    // 缀上「整体」会让读者以为这是一卦通用运势，正好撞上规范里那条禁项。
+    const question = (input.question ?? "").trim();
+    if (question) parts.push(question.length > 26 ? `${question.slice(0, 26)}…` : question);
+    if (input.gua?.method) parts.push(input.gua.method);
+    return parts.join(" · ");
   } else if (input.mode === "zodiac") {
     if (input.zodiac_sign) parts.push(`${input.zodiac_sign}座`);
   } else {
@@ -90,6 +97,8 @@ export interface ReadingInput {
   card_id?: string | null;
   spread?: string;
   tier?: "quick" | "standard" | "deep";
+  /** 起卦参数：原样转给 `/api/reading`（`mode:"gua"`），前端不补默认值 */
+  gua?: GuaRequest;
 }
 
 export interface ReadingChart {
@@ -179,6 +188,180 @@ export interface SubjectCard {
   orbs?: Record<string, number> | null;
   uncertainty?: { level?: string; level_desc?: string; missing?: string[];
                   affected_conclusions?: string[] } | null;
+}
+
+/* ------------------------------------------------------------------ 起卦（梅花易数） */
+
+/**
+ * 三条起卦方式。名字就是后端 `engine/gua/record.py::METHODS` 的取值，
+ * 前端不另起一套叫法——它要原样发回去，多一个空格就是 422。
+ */
+export type GuaMethod = "时间卦" | "数字卦" | "摇卦";
+
+/** 起卦参数：与 `POST /api/gua`、`POST /api/reading` 的 `gua` 字段同一个形状。 */
+export interface GuaRequest {
+  method: GuaMethod;
+  /** 起卦时间 `YYYY-MM-DD HH:MM`（时间卦必填，另两种也要：农历日与时支由它定） */
+  when?: string;
+  place?: string;
+  /** 数字卦：2 或 3 个整数 */
+  numbers?: number[];
+  /** 摇卦：6 次结果（6/7/8/9），自下而上 */
+  throws?: number[];
+  true_solar_time?: boolean;
+}
+
+/** 六爻中的一爻。`label` 是爻题（初六/六五/上九），由引擎给，前端不拼。 */
+export interface GuaLine {
+  position?: number;
+  label?: string;
+  yang?: boolean;
+}
+
+/** 八经卦（上下卦各一个）：五行与先天数都在这里，前端不查表。 */
+export interface GuaTrigram {
+  name?: string;
+  element?: string;
+  image?: string;
+  number?: number;
+  bits?: string;
+}
+
+export interface GuaHexagram {
+  number?: number;
+  name?: string;
+  /** 通行叫法：上象 + 下象 + 卦名，如「地地坤」「水火既济」 */
+  full?: string;
+  upper?: GuaTrigram;
+  lower?: GuaTrigram;
+  /** 六爻串，自下而上（"101010"）。画图不用它——逐爻在 `cast.lines` 里 */
+  lines?: string;
+}
+
+export interface GuaRelation {
+  /** 比和 / 用生体 / 体生用 / 体克用 / 用克体 */
+  kind?: string;
+  /** 顺势 / 需谨慎 / 适合沟通 / 宜先观察 */
+  leaning?: string;
+  gloss?: string;
+}
+
+export interface GuaBodyUse {
+  body?: GuaTrigram;
+  use?: GuaTrigram;
+  relation?: GuaRelation;
+  /** 动爻不专（上下皆动 / 六爻皆静）时为 true，`reason` 必须一起显示 */
+  uncertain?: boolean;
+  reason?: string;
+}
+
+/** 卦的结构：本卦六爻 + 互卦 + 变卦 + 体用。全部是引擎算好的，界面只画。 */
+export interface GuaCast {
+  primary_text?: string;
+  primary?: GuaHexagram;
+  moving?: number[];
+  moving_labels?: string[];
+  mutual?: GuaHexagram | null;
+  changed?: GuaHexagram | null;
+  lines?: GuaLine[];
+  body_use?: GuaBodyUse;
+}
+
+export interface GuaWhen {
+  civil?: string;
+  /** IANA 区名；地点没解析出来时为 null */
+  tz?: string | null;
+  tz_offset_minutes?: number;
+  dst?: boolean;
+}
+
+export interface GuaPlace {
+  resolved?: boolean;
+  /** 用户写的原文；`resolved=false` 时只有它（没有坐标） */
+  typed?: string;
+  label?: string;
+  latitude?: number;
+  longitude?: number;
+  source?: string;
+  tz?: string | null;
+  approximate?: boolean;
+  reason?: string;
+  /** 没解析到受什么影响——必须显示，否则用户以为校正过了 */
+  consequence?: string;
+}
+
+export interface GuaTrueSolar {
+  applied?: boolean;
+  /** `applied=false` 时的原因（例如「起卦地未解析到经纬度」） */
+  reason?: string;
+  civil?: string;
+  corrected?: string;
+  total_correction_minutes?: number;
+  longitude_correction_minutes?: number;
+  equation_of_time_minutes?: number;
+  accuracy_note?: string;
+}
+
+export interface GuaSolarTerm {
+  name?: string;
+  /** 与交节时刻相差多少分钟（正负由引擎给，界面不取绝对值） */
+  minutes?: number;
+}
+
+export interface GuaLunar {
+  date_label?: string;
+  hour_branch?: string;
+  /** 时支取自什么：真太阳时 / 钟表时间 */
+  hour_from?: string;
+  month?: number;
+  day?: number;
+  month_name?: string;
+  day_name?: string;
+  year_ganzhi?: string;
+  year_branch_seq?: number;
+  hour_branch_seq?: number;
+  leap_month?: boolean;
+  solar_term?: GuaSolarTerm | null;
+}
+
+/**
+ * 《周易》原文（卦辞/爻辞）。`available=false` 时说明表里没有这一卦。
+ * 单一来源、未做第二版本对校：`status==="disputed"` 就必须把差异摆出来。
+ */
+export interface GuaTexts {
+  available?: boolean;
+  guaci?: string;
+  yaoci?: { position?: number; text?: string }[];
+  source?: string;
+  fetched?: string;
+  status?: string;
+  disputed?: string[];
+  note?: string;
+}
+
+/**
+ * 起卦声明卡（`subject` 事件，`system:"gua"`）。
+ *
+ * 它是 `SubjectCard` 的**兄弟**而不是它的扩展：字段完全不同，
+ * 混在一张卡上「起卦时间」会和「出生时间」互相冒充。
+ */
+export interface GuaSubject {
+  system?: "gua";
+  label?: string;
+  method?: string;
+  method_source?: string;
+  reading?: string;
+  note?: string;
+  when?: GuaWhen;
+  place?: GuaPlace;
+  true_solar?: GuaTrueSolar;
+  lunar?: GuaLunar;
+  raw?: Record<string, unknown>;
+  cast?: GuaCast;
+  texts?: GuaTexts;
+  /** 这一项不确定：有就必须显示（这是「本盘到底按什么算的」唯一的出口） */
+  uncertain?: string[];
+  warnings?: string[];
 }
 
 /** 锚点里的字段名：英文键 → 中文。只翻译常见路径，翻不出就原样显示。 */

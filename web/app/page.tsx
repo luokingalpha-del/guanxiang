@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BirthEntry, SignEntry, TarotEntry } from "@/components/Entries";
+import { BirthEntry, GuaEntry, SignEntry, TarotEntry } from "@/components/Entries";
 import SynastryEntry from "@/components/SynastryEntry";
 import SynastryView from "@/components/SynastryView";
 import ZodiacSynastryEntry from "@/components/ZodiacSynastryEntry";
@@ -32,7 +32,8 @@ type Stage =
  * - `line`：意象句，四四对仗，和首屏「天垂象，地成文」同一口气，负责立气象；
  * - `desc`：小字说明，负责说清"点进去会得到什么"。
  * 只留意象会让人不知道差别，只留说明就退回成功能列表——两层都写才两全。
- * 三句各自贴自己的体系：起盘是"三盘并起"，星座是"无时辰只观日"，塔罗是"问既出口已成阵"。
+ * 四句各自贴自己的体系：起盘是"三盘并起"，星座是"无时辰只观日"，塔罗是"问既出口已成阵"，
+ * 起卦是"一事一卦"（卦只回答一件正在问的事，不给通用运势——所以意象句也收了回来）。
  */
 const ENTRIES: { mode: ReadingMode; cn: string; title: string; line: string;
                  desc: string; pair?: string }[] = [
@@ -58,6 +59,13 @@ const ENTRIES: { mode: ReadingMode; cn: string; title: string; line: string;
     title: "塔罗开牌",
     line: "一问既立，三牌列象。",
     desc: "带一个问题入阵，过去、现在、未来各一张；正逆位与牌义逐张对照，不自由发挥。",
+  },
+  {
+    mode: "gua",
+    cn: "四",
+    title: "起卦",
+    line: "一问既动，六爻成象。",
+    desc: "时间起卦、报数起卦、或六次摇卦；按梅花体用读这一件事的走向，一事一卦，不答别的。",
   },
 ];
 
@@ -231,9 +239,9 @@ export default function Page() {
 
       {stage.name === "entry" && (
         <section className="relative flex min-h-[calc(100vh-92px)] flex-col justify-center overflow-hidden">
-          {/* 水印对应体系：起盘=八卦生肖（静），星座=黄道盘（缓转） */}
+          {/* 水印对应体系：起盘与起卦同属八卦（静），星座用黄道盘（缓转） */}
           <span aria-hidden className="pointer-events-none absolute -right-[320px] top-1/2 hidden -translate-y-1/2 opacity-[0.14] md:block">
-            {stage.mode === "chart" && <BaguaRing size={780} />}
+            {(stage.mode === "chart" || stage.mode === "gua") && <BaguaRing size={780} />}
             {stage.mode === "zodiac" && (
               <span className="spin-slow block">
                 <ZodiacWheel size={780} />
@@ -306,6 +314,9 @@ export default function Page() {
                   {stage.mode === "tarot" && (
                     <TarotEntry onSubmit={start} initial={stage.initial} />
                   )}
+                  {stage.mode === "gua" && (
+                    <GuaEntry onSubmit={start} initial={stage.initial} />
+                  )}
                 </div>
 
                 {/* 塔罗没有双盘模式，理由写在页面上而不是藏起来：
@@ -322,6 +333,21 @@ export default function Page() {
                     </p>
                     <p className="mt-2 text-[11px] leading-[1.9] text-ink/35">
                       想比较两个人：用「生辰起盘 → 合盘」（有盘可算），或「星座观象 → 合盘」（只有日座，但可算）。
+                    </p>
+                  </div>
+                )}
+
+                {/* 起卦：先声明体系与起卦方式，再谈解读——顺序不能倒过来 */}
+                {stage.mode === "gua" && (
+                  <div className="mt-8 border-t rule pt-5">
+                    <p className="text-[11px] tracking-[0.2em] text-ink/35">这一卦按什么读</p>
+                    <p className="mt-2 max-w-[42rem] text-[11.5px] leading-[1.95] text-ink/50">
+                      三种起卦方式：时间卦与数字卦是梅花本门，摇卦用的是六爻的记录法。
+                      不论哪一种起卦，解读一律按梅花易数的体用生克与互卦/变卦，
+                      不引入六亲、六神、世应。起卦之后会把这一卦的取数与不确定项写清在页面上。
+                    </p>
+                    <p className="mt-2 text-[11px] leading-[1.9] text-ink/35">
+                      一卦只回答你写下的那一件事；想再问别的，就再起一卦。
                     </p>
                   </div>
                 )}

@@ -34,6 +34,8 @@ export default function ThemeCards({
   sessionId,
   depth,
   onDepthChange,
+  title = "这张盘最突出的",
+  boundaryTitle = "这盘哪里不可靠",
 }: {
   insight: string;
   cards: ReadingCard[];
@@ -41,13 +43,16 @@ export default function ThemeCards({
   sessionId: string | null;
   depth: Depth;
   onDepthChange: (next: Depth) => void;
+  /** 栏目名。默认是"盘"的说法；起卦（梅花）传"卦"，不把卦叫成盘。 */
+  title?: string;
+  boundaryTitle?: string;
 }) {
   if (!cards.length && !insight) return null;
 
   return (
     <section className="rise mt-12">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <p className="label">这张盘最突出的</p>
+        <p className="label">{title}</p>
         {/* 档位切换：只改展开程度，不改内容 */}
         <div className="flex items-baseline gap-3 text-[11.5px]">
           {(Object.keys(DEPTH_LABEL) as Depth[]).map((key) => (
@@ -78,7 +83,7 @@ export default function ThemeCards({
 
       {boundary.length > 0 && (
         <div className="mt-10 border-t rule pt-6">
-          <p className="mb-2.5 text-[11.5px] tracking-[0.14em] text-ink/50">这盘哪里不可靠</p>
+          <p className="mb-2.5 text-[11.5px] tracking-[0.14em] text-ink/50">{boundaryTitle}</p>
           <ul className="space-y-1.5">
             {boundary.map((item, index) => (
               <li key={index} className="flex gap-2 text-[12.5px] leading-[1.9] text-ink/65">

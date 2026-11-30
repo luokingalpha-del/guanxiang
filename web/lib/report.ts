@@ -146,6 +146,7 @@ export const SOURCE_LABEL: Record<string, string> = {
   astro: "西方本命盘",
   tarot: "塔罗",
   zodiac: "太阳星座",
+  gua: "卦象",
   reading: "解读",
 };
 
