@@ -298,8 +298,65 @@ def bazi_view(chart: dict) -> dict:
     }
 
 
+def tarot_view(chart: dict) -> dict:
+    """塔罗的"盘面"：牌位 + 正逆 + 位置语义 + 分布。
+
+    以前这里只回 `chart["draw"]`（原始抽牌结构），报告页拿它画不出任何东西，
+    于是「附 · 盘面」对塔罗只显示一句"没有盘面可画"——而塔罗是三个入口之一。
+
+    `cards` 直接复用语流页面用的 `summary.tarot_cards`：同一份数据结构，
+    同一个组件渲染，两边不会各画一套（docs/33）。
+    """
+    from engine.orchestrator.summary import tarot_cards
+
+    draw = chart.get("draw") or {}
+    analysis = chart.get("analysis") or {}
+    positions = {p.get("name"): p for p in chart.get("positions") or []}
+    cards = tarot_cards(chart)
+    for card in cards:
+        meta = positions.get(card["position"]) or {}
+        card["watch"] = meta.get("watch") or ""
+    return {
+        "cards": cards,
+        "spread": draw.get("spread") or "",
+        "spread_name": draw.get("spread_name") or "",
+        "seed": draw.get("seed"),
+        "time_factor": draw.get("time_factor") or "",
+        "question": draw.get("question") or "",
+        "major_ratio": analysis.get("major_ratio"),
+        "major_verdict": (analysis.get("major_verdict") or {}).get("text") or "",
+        "reversed_verdict": (analysis.get("reversed_verdict") or {}).get("text") or "",
+        "element_count": analysis.get("element_count") or {},
+        "absent_suits": analysis.get("absent_suits") or [],
+        "absent_note": analysis.get("absent_note") or "",
+        "adjacent": [pair.get("hints") or []
+                     for pair in analysis.get("adjacent_pairs") or []],
+        "reproduce": chart.get("reproduce") or {},
+        "warnings": chart.get("warnings") or [],
+    }
+
+
+def zodiac_view(chart: dict) -> dict:
+    """太阳星座的"盘面"：一个位置、一条属性带，没有轮盘可画。
+
+    刻意不画星座圆盘：单星座只有 1 个位置，画成十二宫轮盘会让人误以为
+    "我也有本命盘了"。界面用属性带 + 一句精度声明（docs/33）。
+    """
+    return {
+        "sign": chart.get("sign") or "",
+        "range": chart.get("range") or "",
+        "element": chart.get("element") or "",
+        "modality": chart.get("modality") or "",
+        "ruler": chart.get("ruler") or "",
+        "season": chart.get("season") or "",
+        "traits": list(chart.get("traits") or []),
+        "blindspot": chart.get("blindspot") or "",
+        "disclaimer": chart.get("disclaimer") or "",
+    }
+
+
 VIEWS = {"bazi": bazi_view, "ziwei": ziwei_view, "astro": astro_view,
-         "tarot": lambda chart: (chart.get("draw") or {})}
+         "tarot": tarot_view, "zodiac": zodiac_view}
 
 
 def view_for(kind: str, chart: dict) -> dict | None:

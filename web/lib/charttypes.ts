@@ -91,6 +91,48 @@ export interface AstroView {
              applying?: boolean; separation?: number | null }[];
 }
 
+/** 塔罗：`api/viewmodel.py::tarot_view`。阅读页与报告页共用（TarotSpread）。 */
+export interface TarotCard {
+  position: string;
+  name: string;
+  reversed: boolean;
+  is_major: boolean;
+  asks?: string;
+  watch?: string;
+}
+
+export interface TarotView {
+  cards: TarotCard[];
+  spread?: string;
+  spread_name?: string;
+  seed?: number | null;
+  time_factor?: string;
+  question?: string;
+  major_ratio?: number | null;
+  major_verdict?: string;
+  reversed_verdict?: string;
+  element_count?: Record<string, number>;
+  absent_suits?: string[];
+  absent_note?: string;
+  /** 相邻两牌之间的相性提示（引擎算好的，不是模型推的） */
+  adjacent?: { code: string; label: string; evidence: string }[][];
+  reproduce?: Record<string, unknown>;
+  warnings?: string[];
+}
+
+/** 太阳星座：一个位置、一条属性带（ZodiacPanel）。 */
+export interface ZodiacView {
+  sign: string;
+  range?: string;
+  element?: string;
+  modality?: string;
+  ruler?: string;
+  season?: string;
+  traits: string[];
+  blindspot?: string;
+  disclaimer?: string;
+}
+
 export interface BaziPillar {
   label: string;
   ganzhi: string;

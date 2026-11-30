@@ -1,9 +1,11 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import AnchoredText from "@/components/AnchoredText";
 import ChartPanel from "@/components/ChartPanel";
+import TarotSpread from "@/components/TarotSpread";
 import { reportUrl } from "@/lib/api";
+import type { TarotView } from "@/lib/charttypes";
 import { remember } from "@/lib/history";
 import { FOCUS_LABEL, READING_URL, subtitle, type ReadingChart, type ReadingInput,
          type Suggestion } from "@/lib/reading";
@@ -396,45 +398,10 @@ export default function ReadingView({
                 </div>
 
                 {chart.payload?.cards && chart.payload.cards.length > 0 && (
-                  <div className="mt-5 flex flex-wrap gap-4 pl-0 sm:pl-28">
-                    {chart.payload.cards.map((card, i) => (
-                      <div key={`${card.name}-${i}`}
-                           className="w-[104px] border border-[#8a7442]/45 bg-[#fbf7ec] px-2.5 pb-3 pt-2.5 text-center">
-                        <span className="num block text-[9px]">
-                          {String(i + 1).padStart(2, "0")}
-                        </span>
-                        {card.position && (
-                          <span className="mt-0.5 block text-[9.5px] tracking-[0.16em] text-ink/40">
-                            {card.position}
-                          </span>
-                        )}
-                        <span className={`mt-2 block font-serif text-[14px] leading-[1.45] tracking-[0.06em] ${
-                          card.reversed ? "text-[#8f241c]" : ""
-                        }`}>
-                          {card.reversed ? "↓ " : ""}{card.name}
-                        </span>
-                        <span className="mt-1 block text-[9.5px] tracking-[0.2em] text-[#8f241c]">
-                          {card.reversed ? "逆位" : "正位"}
-                          {card.is_major ? " · 大牌" : ""}
-                        </span>
-                      </div>
-                    ))}
+                  <div className="mt-5 pl-0 sm:pl-28">
+                    {/* 与报告页同一个组件：牌面排版只留一份（docs/33） */}
+                    <TarotSpread view={chart.payload as unknown as TarotView} />
                   </div>
-                )}
-
-                {chart.kind === "tarot" && (chart.payload?.cards ?? []).some((c) => c.asks) && (
-                  <dl className="mt-4 space-y-1 pl-0 sm:pl-28">
-                    <span className="block text-[9.5px] tracking-[0.24em] text-ink/35">
-                      这一位在问什么
-                    </span>
-                    {(chart.payload?.cards ?? []).filter((c) => c.asks).map((card, i) => (
-                      <div key={`ask-${card.position}-${i}`}
-                           className="flex gap-3 text-[10.5px] leading-[1.7] tracking-[0.05em]">
-                        <dt className="w-16 shrink-0 text-[#8f241c]/65">{card.position}</dt>
-                        <dd className="flex-1 text-ink/50">{card.asks}</dd>
-                      </div>
-                    ))}
-                  </dl>
                 )}
 
                 {chart.payload?.traits && chart.payload.traits.length > 0 && (
