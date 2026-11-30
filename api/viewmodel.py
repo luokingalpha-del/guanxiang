@@ -25,9 +25,13 @@ def _stars(palace: dict, key: str) -> list[dict]:
     out = []
     for star in palace.get(key) or []:
         if isinstance(star, str):
-            out.append({"name": star, "mutagen": ""})
+            out.append({"name": star, "mutagen": "", "brightness": ""})
         else:
-            out.append({"name": star.get("name", ""), "mutagen": star.get("mutagen", "")})
+            # 亮度（庙旺得利平不陷）引擎在 engine/ziwei/constants.py::BRIGHTNESS 里算了，
+            # 一直没发到前端——盘面因此看不出"同一颗星落在哪宫更亮"，这是斗数最基础的信息。
+            out.append({"name": star.get("name", ""),
+                        "mutagen": star.get("mutagen", ""),
+                        "brightness": star.get("brightness") or ""})
     return [s for s in out if s["name"]]
 
 
@@ -139,6 +143,14 @@ def ziwei_view(chart: dict) -> dict:
             "soul_palace_ganzhi": core.get("soul_palace_ganzhi", ""),
             "ziwei_branch": core.get("ziwei_branch", ""),
             "tianfu_branch": core.get("tianfu_branch", ""),
+            # 命主/身主/纳音/命宫三方四正：盘面中宫一直只有五个格，其实引擎都有
+            "soul_star": core.get("soul_star", ""),
+            "body_star": core.get("body_star", ""),
+            "soul_palace_nayin": core.get("soul_palace_nayin", ""),
+            "soul_four": {
+                "branches": (ming.get("surrounded") or {}).get("four_branches", "") if ming else "",
+                "names": (ming.get("surrounded") or {}).get("four_names", "") if ming else "",
+            },
             "sihua": sihua,
         },
         # 命中的传统读法：不是盘面事实，界面必须显式分开（见 components/KnowledgeList）。

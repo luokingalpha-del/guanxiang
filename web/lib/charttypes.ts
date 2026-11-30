@@ -2,6 +2,8 @@
 export interface ZiweiStar {
   name: string;
   mutagen: string; // 禄 / 权 / 科 / 忌 / ""
+  /** 亮度：庙/旺/得/利/平/不/陷；辅星多为空串（不是每颗都安亮度） */
+  brightness: string;
 }
 
 /**
@@ -66,6 +68,13 @@ export interface ZiweiView {
     soul_palace_ganzhi: string;
     ziwei_branch: string;
     tianfu_branch: string;
+    /** 命主 / 身主（按命宫支与生年支定） */
+    soul_star: string;
+    body_star: string;
+    /** 命宫纳音，如「天河水」 */
+    soul_palace_nayin: string;
+    /** 命宫的三方四正：地支串 + 宫名串（引擎 palace.surrounded 原文） */
+    soul_four: { branches: string; names: string };
     sihua: Record<string, string>;
   };
   knowledge: ChartKnowledge[];
