@@ -90,8 +90,10 @@ def build_charts() -> dict:
         "ziwei": {**ziwei, "liunian": build_ziwei_liunian(ziwei, date.today())},
         "astro": build_astro_chart({
             "birth": birth, "gender": "male", "time_precision": "L0",
+            # 用区名而不是写死 +08:00：1990-05-20 的北京在夏令时里（+09:00），
+            # 写死 480 会让测量台永远在测一个生产里不会出现的输入（docs/29）。
             "birthplace": {"name": "北京", "latitude": 39.9, "longitude": 116.4,
-                           "tz_offset_minutes": 480},
+                           "tz": "Asia/Shanghai"},
         }),
     }
 
@@ -233,6 +235,8 @@ def main() -> int:
     parser.add_argument("--model", default="", help="覆盖 DEEPSEEK_MODEL")
     parser.add_argument("--modules", default="",
                         help="只跑这些模块，逗号分隔（如 fusion 或 bazi,ziwei）")
+    parser.add_argument("--out", default="",
+                        help="输出目录（默认 _tools/live_out）。换目录可避免覆盖历史存档")
     args = parser.parse_args()
 
     api_key = os.environ.get("DEEPSEEK_API_KEY", "")
@@ -261,7 +265,8 @@ def main() -> int:
 
     bundle = ChartBundle(bazi=charts["bazi"], ziwei=charts["ziwei"],
                          astro=charts["astro"], question="要不要换工作").prepare()
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    out_dir = Path(args.out) if args.out else OUT_DIR
+    out_dir.mkdir(parents=True, exist_ok=True)
 
     report = {
         "generated": time.strftime("%Y-%m-%d %H:%M:%S"),
@@ -280,9 +285,9 @@ def main() -> int:
         for kind in chosen:
             rec = run_module(kind, charts, provider, bundle)
             if rec["raw"]:
-                (OUT_DIR / f"r{n}-{kind}.md").write_text(rec["raw"], encoding="utf-8")
+                (out_dir / f"r{n}-{kind}.md").write_text(rec["raw"], encoding="utf-8")
             if rec["final"]:
-                (OUT_DIR / f"r{n}-{kind}.final.md").write_text(rec["final"], encoding="utf-8")
+                (out_dir / f"r{n}-{kind}.final.md").write_text(rec["final"], encoding="utf-8")
             status = "通过" if rec["degraded"] is False and not rec["error"] else \
                      f"降级({','.join(rec['categories'][:2])})" if not rec["error"] else \
                      f"异常({rec['error'][:30]})"
@@ -293,7 +298,7 @@ def main() -> int:
 
     REPORT_JSON.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     write_markdown(report)
-    print(f"\n[done] 明细 {REPORT_JSON}\n[done] 报告 {REPORT_MD}\n[done] 原文 {OUT_DIR}")
+    print(f"\n[done] 明细 {REPORT_JSON}\n[done] 报告 {REPORT_MD}\n[done] 原文 {out_dir}")
     return 0
 
 

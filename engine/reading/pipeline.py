@@ -37,7 +37,11 @@ QUALITY_FATAL_LIMIT = 5
 def _quality_is_fatal(quality: list) -> bool:
     if any(f.kind in FATAL_QUALITY_KINDS for f in quality):
         return True
-    return len(quality) > QUALITY_FATAL_LIMIT
+    # 语气类（fear_framing）不计入"整篇没按格式写"的判定：一个报告里出现 6 处
+    # 「破财/惨重」不说明它格式崩了，只说明语气需要改。用它触发降级＝因为措辞
+    # 让用户完全拿不到解读，代价大于收益。
+    structural = [f for f in quality if getattr(f, "kind", "") != "fear_framing"]
+    return len(structural) > QUALITY_FATAL_LIMIT
 
 DEGRADE_NOTICE = (
     "\n\n---\n\n"
@@ -498,7 +502,9 @@ def _quality_instruction(findings: list) -> str:
         "③ 每条建议必须同时有 [时间窗] [动作] [可观察结果]；"
         "④ 总览只复述盘面事实，不写判断，且不超过字数上限；"
         "⑤ 讲「空」时用空值锚点（`行星.<名>.尊贵=无`、`宫.<n>.行星=无`、`宫.<名>.主星=空宫`），"
-        "不要拿星座/宫头这类别的字段当依据；数字要写出来（「第 4 宫」而不是「同宫」）。"
+        "不要拿星座/宫头这类别的字段当依据；数字要写出来（「第 4 宫」而不是「同宫」）；"
+        "⑥ 灾难化的说法（破财、惨重、危机、厄运、注定…）换成可核对的具体表述"
+        "（支出超出预估、摩擦变多、进度延后、睡眠变浅），保留时间窗与可观察结果。"
     )
     return "\n".join(lines)
 

@@ -23,6 +23,9 @@ SYSTEM_PROMPT_FILE = {
 
 READING_KINDS = ("bazi", "tarot", "ziwei", "astro")
 
+# 共用语气规则：闸门 S9（灾难化断言）与提示词共用这一份口径
+TONE_PROMPT = "tone_shared.md"
+
 _DEFAULT_INSTRUCTION = {
     "bazi": "请严格按模板输出解读报告。所有盘面数据只能引用上面的 JSON。",
     "tarot": "请严格按模板输出解读报告。牌面、正逆位、比例只能引用上面的 JSON。",
@@ -182,12 +185,16 @@ ANCHOR_WRITING_RULES = """
 
 
 def load_system_prompt(name: str) -> str:
-    """系统 Prompt = 原文 + 共用锚点规则 + 从别名表生成的锚点白名单。
+    """系统 Prompt = 原文 + 共用语气规则 + 共用锚点规则 + 从别名表生成的锚点白名单。
 
     白名单是"生成的"，不是"手写的"：手写会漂，漂了模型就写不存在的字段，
     然后每段都被判重写。见 `anchor_alias_lines` 的说明。
+
+    语气规则也走共用文件（`tone_shared.md`）：闸门里 S9 判的就是它，
+    提示词与闸门必须同一份口径，否则模型不知道自己在被什么标准重写（docs/31）。
     """
-    return load_prompt(name) + "\n" + ANCHOR_WRITING_RULES + "\n" + anchor_alias_lines()
+    return (load_prompt(name) + "\n" + load_prompt(TONE_PROMPT) + "\n"
+            + ANCHOR_WRITING_RULES + "\n" + anchor_alias_lines())
 
 
 def _surrounded_view(palace: dict) -> dict | None:

@@ -320,8 +320,24 @@ def scan_overview(text: str, limit: int) -> list[Finding]:
 
 
 def scan_quality(text: str, *, kind: str, overview_limit: int = 100) -> list[Finding]:
-    """统一入口：巴纳姆 + 建议三段式 + 总览长度。"""
-    return scan_barnum(text) + scan_advice(text) + scan_overview(text, overview_limit)
+    """统一入口：巴纳姆 + 建议三段式 + 总览长度 + 灾难化语气。"""
+    return (scan_barnum(text) + scan_advice(text) + scan_overview(text, overview_limit)
+            + scan_fear(text))
+
+
+def scan_fear(text: str) -> list[Finding]:
+    """S9 soft 档接进表达质量：只要求改写，不降级。
+
+    为什么放在质量层而不放安全层：安全层的违规一旦改不掉就是"整份报告降级"，
+    而语气问题的代价不该是让用户拿不到解读。用户 2026-11-26 的原则也是
+    "用摩擦/张力/邀请反思替代灾难/注定/危险"——那是措辞问题，不是内容造假问题。
+    block 档（血光之灾/绝症/倾家荡产…）仍在安全层，一旦出现就降级。
+    """
+    from engine.reading.safety import FEAR_REWRITE_TEMPLATE, scan_fear_framing
+
+    return [Finding("fear_framing", hit["text"],
+                    f"{hit['why']}「{hit['word']}」。{FEAR_REWRITE_TEMPLATE}")
+            for hit in scan_fear_framing(text)]
 
 
 def scan(text: str) -> list[Finding]:

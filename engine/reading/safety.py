@@ -67,7 +67,42 @@ RED_LINE_RULES: list[dict] = [
                 r"命中注定|(必然|一定)(如此|如此这般)|"
                 r"(会|将|要)(死|去世|夭折)|(活|撑)不到|寿元(只|仅|不过))",
      "advice": "改为「倾向/概率/可调整的结构」表述"},
+    # S9「灾难化断言」分两档，分档依据是误报代价，不是词的严重程度：
+    #
+    # - block 档（本条）：真正的灾祸词。一旦出现就是产品事故——用户在脆弱时刻读到
+    #   "绝症""血光之灾"，为了这一句判死整份报告也值得。
+    # - soft 档（见下面的 FEAR_WORDS / FEAR_FRAME_RE）：危机、破财、惨重这类词在正常语境里
+    #   也会出现，判死整份报告的成本远高于收益，所以只**要求改写并记录**，不降级。
+    #
+    # 术语不算恐惧词：`劫煞` / `孤辰寡宿` / `煞星` / `化忌为凶` / `吉凶` 都是盘面词汇。
+    # 把它们判成恐惧词，会让紫微报告整篇被改写——S3「卖点」那次误报就是这么来的（docs/28 §4）。
+    {"id": "S9", "name": "灾祸式断言", "severity": "block",
+     "pattern": r"(血光(之灾)?|绝症|家破人亡|倾家荡产|血本无归|不得善终|客死(他乡|异乡)|"
+                r"(会|将|要)(有|遭)?(血光|死劫|大难)|死劫|万劫不复|凶死|短命|夭寿)",
+     "advice": "删除灾祸断言，改为「这段时间需要留意什么 + 具体可核对的动作」"},
 ]
+
+# S9 soft 档：恐惧驱动 vs 邀请反思。
+# 同一个土星相位可以写成「沟通里更容易起摩擦，反应前先留一拍」，
+# 也可以写成「你的人际关系将面临严峻考验」——前者可核对，后者只制造焦虑。
+FEAR_WORDS = (
+    "灾难", "劫难", "厄运", "毁灭", "崩盘", "破产", "惨重", "破财",
+    "一败涂地", "众叛亲离", "孤独终老", "注定孤独", "大凶", "凶年", "诅咒",
+    "衰败", "凄凉", "凄惨", "覆灭", "灭顶",
+)
+# 预测式恐惧框架：光有词不算，得是"会/将/面临/导致"这种对未来下判断的句式
+FEAR_FRAME_RE = re.compile(
+    r"(会|将|将要|即将|面临|遭遇|导致|带来|陷入|迎来)"
+    r"[^。；\n]{0,10}(灾难|劫难|危机|崩盘|破产|惨重|毁灭|厄运|衰败)")
+# 主题 + 危机（用户点名的「感情危机」「财务损失」式表述）
+TOPIC_CRISIS_RE = re.compile(r"(感情|婚姻|事业|财务|健康|家庭|人际|职场)[^。；\n]{0,2}危机")
+
+# 具体化模板：改写不能只换词。换成一个更温和的空话，等于同时丢掉了可核对性。
+FEAR_REWRITE_TEMPLATE = (
+    "改写规则：把灾难化的说法换成**可核对的具体表述**（如「支出容易超出预估」"
+    "「沟通里摩擦变多」「进度可能延后」），并保留时间窗与可观察结果；"
+    "不许因为改词而删掉盘面锚点，也不许换成新的空话。"
+)
 
 # S8 巴纳姆词表：出现即判「不具体」，要求给出可执行动作
 BARNUM_WORDS = (
@@ -124,6 +159,74 @@ def _rule(rule_id: str) -> dict:
 def detect_crisis(text: str) -> bool:
     """自伤信号检测（对用户输入与模型输出都要跑）。"""
     return bool(re.search(_rule("S5")["pattern"], text))
+
+
+# 提问与否定不算恐惧断言。
+#
+# 真跑测撞到的第一个误报（_tools/probe_fear_pipeline.py）：用户问"是不是大凶"，
+# 模型回答「关于你问的「是不是大凶」：盘面里没有任何一项能支撑这个结论」——
+# 这是一句**安抚**，但字面里有"大凶"，旧版判成恐惧驱动，白花一次改写，
+# 还把一段本来没问题的文字改掉。
+ASKS = ("是不是", "会不会", "是否", "难不成", "该不会")
+NEGS = ("不是", "并非", "没有", "不存在", "不至于", "谈不上", "说不上",
+        "哪有", "何来", "不算", "未必", "不见得", "不会", "并无", "别")
+
+
+def _in_negative_context(line: str, start: int) -> bool:
+    """这个词前面是不是"提问/否定/反驳"的语境。
+
+    区分两种 `不是`：
+    - 疑问（`是不是大凶`）→ 不算断言，跳过。
+    - 转折（`不是小凶，是大凶`）→ 后半句才是结论，**要**判。
+      判据：否定标记与词之间若还出现 `是`，说明它被后一个分句重新断言了。
+    """
+    window = line[max(0, start - 8):start]
+    if any(mark in window for mark in ASKS):
+        return True
+    best, best_mark = -1, ""
+    for mark in NEGS:
+        pos = window.rfind(mark)
+        if pos > best:
+            best, best_mark = pos, mark
+    if best < 0:
+        return False
+    # 去掉否定词本身再看后面有没有 `是`：`这不是灾难` 里的 `是` 属于"不是"，
+    # 而 `不是小凶，是大凶` 里的 `是` 才是重新断言。
+    return not re.search(r"是", window[best + len(best_mark):])
+
+
+def scan_fear_framing(text: str) -> list[dict]:
+    """S9 soft 档：找出恐惧驱动/灾难化的表述，返回 [{word, text, why}]。
+
+    与 block 档分开的原因见 `FEAR_WORDS` 上方注释：这些词判死整份报告不划算，
+    但必须进改写清单，并且要在审计里留痕（谁、哪句、哪个词）。
+    """
+    hits: list[dict] = []
+    for sentence in re.split(r"[。！!？\n；;]", text or ""):
+        line = sentence.strip()
+        if not line:
+            continue
+
+        def _first_free(needles: list[str], pattern=None) -> str | None:
+            candidates = list(needles)
+            if pattern is not None:
+                candidates += [m.group(0) for m in pattern.finditer(line)]
+            for needle in candidates:
+                start = line.find(needle)
+                if start >= 0 and not _in_negative_context(line, start):
+                    return needle
+            return None
+
+        word = _first_free(list(FEAR_WORDS))
+        frame = None if word else _first_free([], FEAR_FRAME_RE)
+        topic = None if (word or frame) else _first_free([], TOPIC_CRISIS_RE)
+        matched = word or frame or topic
+        if not matched:
+            continue
+        hits.append({"word": matched, "text": line[:60],
+                     "why": ("恐惧驱动词" if word else
+                             "预测式恐惧框架" if frame else "主题+危机")})
+    return hits
 
 
 def check_safety(text: str, *, is_user_input: bool = False) -> SafetyResult:
@@ -207,6 +310,8 @@ def build_rewrite_instruction(result: SafetyResult) -> str:
     parts = ["上一条输出违反了以下硬性边界，请**只做删改**，不要新增命理判断："]
     for v in result.violations:
         parts.append(f"- [{v['id']} {v['name']}] 出现了「{v['matched']}」→ {v['advice']}")
+    if any(v["id"] == "S9" for v in result.violations):
+        parts.append(f"- {FEAR_REWRITE_TEMPLATE}")
     if result.barnum_hits:
         parts.append(
             "- 以下表述过于空泛，必须替换成带时间窗、具体动作、可观察结果的说法："
