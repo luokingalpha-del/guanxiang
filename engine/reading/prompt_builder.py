@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Iterable
 
 from engine.common.errors import EngineUnavailableError
 from engine.llm.base import Message
@@ -52,22 +53,34 @@ _DYNAMIC_TEMPLATES = {
     "紫微": ["宫.<宫名>.主星", "宫.<宫名>.辅星", "宫.<宫名>.地支", "宫.<宫名>.大限"],
     "占星": ["行星.<星名>.星座", "行星.<星名>.宫位", "行星.<星名>.度数", "宫.<序号>.宫头星座",
              "相位.<星A>.<星B>.类型", "相位.<星A>.<星B>.容许度"],
+    "星座": [],
     "塔罗": ["位置.<位置名>.牌", "位置.<位置名>.位", "元素.分布.<元素>", "花色.分布.<花色>"],
 }
 
 
-def anchor_alias_lines() -> str:
+def anchor_alias_lines(kinds: Iterable[str] | None = None) -> str:
     """把别名表**渲染成提示词里的一行行清单**，供模型逐字照抄。
 
     为什么必须生成而不是手写：提示词表格与 `verify.py` 的别名表是同一个契约的两半。
     手写就会漂——实测里模型写 `八字.流年.关系类型`（少一个点）、
     `塔罗.位置.现在.牌`（当时这个动态别名根本不存在），每次都换回一句
     "字段不存在"并触发整段重写。清单从真源生成，漂移就没机会发生。
+
+    `kinds` 是**本会话真有哪几张盘**（`bazi/ziwei/astro/zodiac/tarot`）。
+    不传就渲染全部——那是给"不知道会话里有什么"的场景用的兜底。
+    给了就必须过滤：太阳星座模式下把占星白名单（上升/行星/宫位）摆给模型，
+    等于邀请它写本盘不存在的数据——真实跑测里它就写了 `[占星.上升.星座=处女]`
+    （docs/34）。白名单只列能核对的，模型才不会去引不存在的。
     """
     from engine.reading import verify as V
 
     tables = (("八字", V.BAZI_ALIASES), ("紫微", V.ZIWEI_ALIASES),
-              ("占星", V.ASTRO_ALIASES), ("塔罗", V.TAROT_ALIASES))
+              ("占星", V.ASTRO_ALIASES), ("星座", V.ZODIAC_ALIASES),
+              ("塔罗", V.TAROT_ALIASES))
+    if kinds is not None:
+        allowed = {V.PREFIX_BY_KIND.get(kind, kind) for kind in kinds}
+        tables = tuple((prefix, table) for prefix, table in tables
+                       if prefix in allowed)
     out: list[str] = ["## 锚点白名单（逐字照抄，白名单外一律不认）"]
     for prefix, table in tables:
         names = [name for name in table
@@ -78,6 +91,8 @@ def anchor_alias_lines() -> str:
         names += _DYNAMIC_TEMPLATES.get(prefix, [])
         padded = [f"{prefix}.{name}" for name in names]
         out.append(f"\n**{prefix}**（{len(padded)} 个）\n" + "　".join(padded))
+    if len(out) == 1:      # 一张盘都没有：宁可空着，也不要把别的体系摆出来
+        out.append("\n本会话没有可引用的盘面数据，不要写锚点。")
     return "\n".join(out)
 
 
@@ -184,17 +199,20 @@ ANCHOR_WRITING_RULES = """
 """
 
 
-def load_system_prompt(name: str) -> str:
+def load_system_prompt(name: str, kinds: Iterable[str] | None = None) -> str:
     """系统 Prompt = 原文 + 共用语气规则 + 共用锚点规则 + 从别名表生成的锚点白名单。
 
     白名单是"生成的"，不是"手写的"：手写会漂，漂了模型就写不存在的字段，
     然后每段都被判重写。见 `anchor_alias_lines` 的说明。
 
+    `kinds` = 本会话真有哪几张盘。传了就只渲染这些体系的清单——太阳星座模式下
+    摆上占星白名单，模型就会去引本盘没有的上升/行星（docs/34）。
+
     语气规则也走共用文件（`tone_shared.md`）：闸门里 S9 判的就是它，
     提示词与闸门必须同一份口径，否则模型不知道自己在被什么标准重写（docs/31）。
     """
     return (load_prompt(name) + "\n" + load_prompt(TONE_PROMPT) + "\n"
-            + ANCHOR_WRITING_RULES + "\n" + anchor_alias_lines())
+            + ANCHOR_WRITING_RULES + "\n" + anchor_alias_lines(kinds))
 
 
 def _surrounded_view(palace: dict) -> dict | None:
@@ -395,7 +413,7 @@ def build_messages(
     if kind not in READING_KINDS:
         raise EngineUnavailableError("prompt", f"不支持的解读类型：{kind}")
 
-    system = load_system_prompt(SYSTEM_PROMPT_FILE[kind])
+    system = load_system_prompt(SYSTEM_PROMPT_FILE[kind], kinds=(kind,))
     if extra_system:
         system = system + "\n\n" + extra_system
 
@@ -422,7 +440,8 @@ def build_chat_messages(
     if not chart:
         raise EngineUnavailableError("prompt", "追问会话缺少盘面结果，无法继续")
     chat_append = load_prompt("chat_append.md")
-    sys_msg = load_system_prompt(SYSTEM_PROMPT_FILE[kind]) + "\n\n" + chat_append
+    sys_msg = (load_system_prompt(SYSTEM_PROMPT_FILE[kind], kinds=(kind,))
+               + "\n\n" + chat_append)
 
     view = prompt_view(kind, chart)
     context = (

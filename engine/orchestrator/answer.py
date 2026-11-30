@@ -76,12 +76,15 @@ def _is_fatal(findings: list[dict]) -> bool:
     - `path_not_found`：模型把锚点字段名写错（写 `大运.当前.干支`，白名单只认
       `大运.当前`）。它引用的数据通常是真的、值也在盘里；因为一个字段名断句
       就把整份解读降级成裸盘面，用户拿到的是"什么都没有"，比一句别扭的引用糟得多。
+    - `namespace_absent`：引用了本会话没排的体系（太阳星座模式下写 `[占星.上升…]`）。
+      同理——值往往是对的（处女确实是处女），只是引错了数据源；该做的是让它改写成
+      `[星座.…]`，而不是把整份报告作废（docs/34）。
     - 建议排版、总览超字数、锚点像盖章（真实模型只因句末多个「。」就被判死过）。
     """
     for f in findings:
         kind = str(f.get("kind") or "")
         if kind == "anchor":
-            if f.get("code") == "path_not_found":
+            if f.get("code") in ("path_not_found", "namespace_absent"):
                 continue
             return True
         if kind == "entity" or kind.startswith("safety"):

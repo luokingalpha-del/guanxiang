@@ -22,11 +22,14 @@ GANZHI_RE = re.compile(r"([甲乙丙丁戊己庚辛壬癸])([子丑寅卯辰巳�
 ZHI_CHARS = frozenset("子丑寅卯辰巳午未申酉戌亥")
 # 允许值里带一层方括号（模型常写成 `=['水', '木']`），否则锚点会被截断成假锚点
 ANCHOR_RE = re.compile(
-    r"\[(八字|紫微|星盘|占星|塔罗|KB)\.([^\]\n]*(?:\[[^\]\n]*\][^\]\n]*)*)\]"
+    r"\[(八字|紫微|星盘|占星|星座|塔罗|KB)\.([^\]\n]*(?:\[[^\]\n]*\][^\]\n]*)*)\]"
 )
 # 锚点前缀 → 盘面模块名。段级校验与"为什么这么说"面板共用一份，避免两处各写一套。
 KIND_BY_PREFIX = {"八字": "bazi", "紫微": "ziwei", "星盘": "astro", "占星": "astro",
-                  "塔罗": "tarot"}
+                  "星座": "zodiac", "塔罗": "tarot"}
+# 盘面模块名 → 该体系可用的锚点前缀（提示词白名单按"本会话有哪几张盘"过滤用）。
+PREFIX_BY_KIND = {"bazi": "八字", "ziwei": "紫微", "astro": "占星",
+                  "zodiac": "星座", "tarot": "塔罗"}
 
 NAYIN_NAMES = (
     "海中金", "炉中火", "大林木", "路旁土", "剑锋金", "山头火", "涧下水", "城头土",
@@ -183,6 +186,28 @@ ASTRO_ALIASES = {
     "平衡.形态.本位": ["balance", "modalities", "本位"],
     "平衡.形态.固定": ["balance", "modalities", "固定"],
     "平衡.形态.变动": ["balance", "modalities", "变动"],
+}
+
+# 太阳星座模式（`zodiac`）的锚点表。
+#
+# 为什么必须单独有一张：这个模式的"盘"只有一条事实表（`engine/zodiac/knowledge.py`
+# 的 facts：sign/range/element/modality/ruler/season/traits/blindspot），
+# 没有上升点、没有行星、没有宫位。在此之前它**没有任何合法锚点前缀**，
+# 而提示词给的是占星白名单，于是模型只能写 `[占星.上升.星座=处女]`——
+# 值是对的（处女），路径在本会话里不存在，闸门按"该体系盘不在场"直接跳过，
+# 报告里那一条永远显示"无法核对"。这不是模型的错，是白名单少了这一套（docs/34）。
+ZODIAC_ALIASES = {
+    "太阳.星座": ["sign"],
+    "星座": ["sign"],
+    "太阳.元素": ["element"],
+    "元素": ["element"],
+    "太阳.形态": ["modality"],
+    "形态": ["modality"],
+    "守护星": ["ruler"],
+    "区间": ["range"],
+    "节气": ["season"],
+    "盲点": ["blindspot"],
+    "特质": ["traits"],
 }
 
 ASTRO_PLANET_FIELDS = {
@@ -371,6 +396,8 @@ def _resolve_alias(body: str, chart: dict, kind: str):
         table = TAROT_ALIASES
     elif kind == "紫微":
         table = ZIWEI_ALIASES
+    elif kind == "星座":
+        table = ZODIAC_ALIASES
     elif kind in ("占星", "星盘"):
         kind = "占星"
         table = ASTRO_ALIASES
@@ -664,7 +691,8 @@ _PATTERN_KEY = {"紫微": "ziwei", "占星": "astro", "星盘": "astro",
 def _alias_universe(kind: str) -> list[str]:
     """某体系下所有可用别名（静态别名表 + 动态字段模式）。"""
     tables = {"八字": BAZI_ALIASES, "塔罗": TAROT_ALIASES,
-              "紫微": ZIWEI_ALIASES, "占星": ASTRO_ALIASES}
+              "紫微": ZIWEI_ALIASES, "占星": ASTRO_ALIASES,
+              "星座": ZODIAC_ALIASES}
     table = tables.get(kind, {})
     # ALIAS_PATTERNS 的键与体系名不一致（西学用英文键），必须归一：
     # 不归一时紫微/占星的"替代建议"只从静态表取，动态字段
@@ -673,9 +701,30 @@ def _alias_universe(kind: str) -> list[str]:
     return list(table) + list(patterns)
 
 
-def _suggest_alias(kind: str, key: str, limit: int = 4) -> list[str]:
-    """把"字段不存在"变成"你大概想用这个"——重写一次就能改对。"""
+def _suggest_alias(kind: str, key: str, chart: dict | None = None,
+                   limit: int = 4) -> list[str]:
+    """把"字段不存在"变成"你大概想用这个"——重写一次就能改对。
+
+    `chart` 给了就按"这张盘里真的解析得出来"过滤：真实跑测里模型写
+    `[占星.上升.星座=处女]`（星座模式下没有本命盘），建议里回它一句
+    「你可能想用的是：上升.星座」——同一个死胡同再说一遍，模型只会原样重写，
+    白烧一轮 token 之后还可能被判降级（docs/34）。
+    """
     universe = _alias_universe(kind)
+    if chart is not None:
+        # 分两类：静态别名可以按图判定（路径解析得出来才算可选）；
+        # 动态模式（`行星.<星名>.星座`）没有字面路径，静态上判断不了，
+        # 一律保留——错杀它们等于把"写错宫名"的模型再也修不回来。
+        static, dynamic = [], []
+        for alias in universe:
+            path = _alias_path(alias, kind)
+            if not path:
+                dynamic.append(alias)
+            elif resolve_path(chart, path) is not MISSING:
+                static.append(alias)
+        # 静态别名解析不出来、又没有动态模式可选时，才退回原全集：
+        # 否则等于在"这套体系根本不在盘里"的情况下，还建议模型去写它（docs/34）。
+        universe = static + dynamic if (static or dynamic) else universe
     head = key.split(".")[0]
     hits = [a for a in universe if a.startswith(key + ".")]
     if not hits:
@@ -687,7 +736,76 @@ def _suggest_alias(kind: str, key: str, limit: int = 4) -> list[str]:
         # 写 `宫.命宫.三方四正` 时应当先建议 `宫.<宫名>.三方` / `.四正`，而不是 `.主星`
         tail = set(key.rsplit(".", 1)[-1])
         hits = sorted(hits, key=lambda a: -len(tail & set(a)))
-    return hits[:limit]
+    # 静态表与动态模式会给出同一条（`上升.星座` 出现两次），去重后再截断
+    seen: list[str] = []
+    for hit in hits:
+        if hit not in seen:
+            seen.append(hit)
+    return seen[:limit]
+
+
+def _alias_path(alias: str, kind: str) -> list[str]:
+    """别名 → 盘面路径（静态表直查；动态模式退回空路径，由调用方过滤掉）。"""
+    tables = {"八字": BAZI_ALIASES, "塔罗": TAROT_ALIASES,
+              "紫微": ZIWEI_ALIASES, "占星": ASTRO_ALIASES,
+              "星座": ZODIAC_ALIASES}
+    return tables.get(kind, {}).get(alias) or []
+
+
+# 锚点前缀 → "这套数据在盘里长什么样"。跨模式引用时用来说明缺的是什么。
+_NAMESPACE_DATA = {
+    "八字": "四柱干支（年月日时、十神、大运、流年）",
+    "紫微": "十二宫与星曜（主星、辅星、四化、大限、流年）",
+    "占星": "本命盘的上升/天顶、十颗行星、十二宫、相位",
+    "星盘": "本命盘的上升/天顶、十颗行星、十二宫、相位",
+    "星座": "太阳星座事实表（星座/区间/元素/形态/守护星/特质/盲点）",
+    "塔罗": "抽牌结果（牌位、正逆、牌阵、seed）",
+}
+
+# 缺了某个体系时，告诉模型该改写成什么。
+_NAMESPACE_ALTERNATIVE = {
+    "占星": "太阳星座请写 [星座.太阳.星座=处女]、[星座.元素=土]，"
+            "并列明「这不是本命盘」",
+    "星盘": "太阳星座请写 [星座.太阳.星座=处女]、[星座.元素=土]，"
+            "并列明「这不是本命盘」",
+}
+
+
+def namespace_hint(prefix: str, charts: dict | None) -> str:
+    """某个前缀在本会话里没有对应盘时，说清"缺的是什么、能改用哪个"。
+
+    这段文字有两个去处：段级校验的 finding detail（喂给重写指令）与
+    报告的「可核对清单」（给用户看）。两处共用一份，避免措辞漂移。
+    """
+    present = "、".join(PREFIX_BY_KIND.get(k, k) for k in (charts or {})) or "无"
+    parts = [f"本会话没有「{prefix}」这套数据：{_NAMESPACE_DATA.get(prefix, '该体系')}不在盘里。"
+             f"可用的体系：{present}。"]
+    alternative = _NAMESPACE_ALTERNATIVE.get(prefix)
+    if alternative:
+        parts.append(alternative + "。")
+    return "".join(parts)
+
+
+def missing_namespaces(text: str, charts: dict | None) -> list[dict]:
+    """锚点引用了本会话**没排**的体系：逐条列出（不是静默放过）。
+
+    为什么必须报出来：段级校验以前遇到"该体系的盘不在上下文里"就 `continue`，
+    于是 `[占星.上升.星座=处女]` 在太阳星座模式下既不算错也不算对——它一路
+    通过闸门写进报告，用户点开「可核对」只看到"无法核对"。可追溯性就成了装饰：
+    引用指向一个本会话根本不存在的数据源（docs/34）。
+    """
+    out: list[dict] = []
+    for match in ANCHOR_RE.finditer(text or ""):
+        prefix = match.group(1)
+        if prefix == "KB":
+            continue
+        kind = KIND_BY_PREFIX.get(prefix)
+        if not kind or (charts or {}).get(kind) is not None:
+            continue
+        out.append({"anchor": match.group(0), "prefix": prefix, "kind": kind,
+                    "reason": "namespace_absent",
+                    "detail": namespace_hint(prefix, charts)})
+    return out
 
 
 # ---------------------------------------------------------------- 主体
@@ -726,7 +844,7 @@ def check_anchors(text: str, chart: dict) -> list[dict]:
 
         path, actual = _resolve_alias(key, chart, kind)
         if actual is MISSING:
-            suggestions = _suggest_alias(kind, key)
+            suggestions = _suggest_alias(kind, key, chart)
             hint = (f"你可能想用的是：{'、'.join(suggestions)}" if suggestions
                     else "白名单里没有这个字段，只能用 Prompt 表格里逐字列出的别名")
             errors.append({
@@ -791,6 +909,8 @@ def anchor_evidence(text: str, charts: dict | None) -> list[dict]:
                "actual": None, "ok": None, "reason": None}
         if chart is None:
             row["reason"] = "chart_absent"
+            # 说清缺的是哪套数据：只说"无法核对"等于把问题推给用户
+            row["hint"] = namespace_hint(prefix, charts)
             rows.append(row)
             continue
         actual = _resolve_alias(key, chart, prefix)[1]

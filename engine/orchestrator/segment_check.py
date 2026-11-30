@@ -17,12 +17,17 @@ from __future__ import annotations
 import re
 
 from engine.reading.barnum import TIME_WINDOW_RE, scan_barnum
-from engine.reading.verify import ANCHOR_RE, check_anchors, check_entities
+from engine.reading.verify import (
+    ANCHOR_RE,
+    check_anchors,
+    check_entities,
+    missing_namespaces,
+)
 
 PREFIX_TO_KIND = {"八字": "bazi", "紫微": "ziwei", "星盘": "astro", "占星": "astro",
-                  "塔罗": "tarot"}
+                  "星座": "zodiac", "塔罗": "tarot"}
 # 只抓前缀，不管值——用来判断"这段在讲哪个体系"
-ANCHOR_PREFIX_RE = re.compile(r"\[(八字|紫微|星盘|占星|塔罗)\.")
+ANCHOR_PREFIX_RE = re.compile(r"\[(八字|紫微|星盘|占星|星座|塔罗)\.")
 
 SUGGESTION_RE = re.compile(
     r"^\s*(?:\d+[.、)）]|[-*])?\s*"
@@ -86,13 +91,22 @@ def parse_suggestions(text: str) -> list[dict]:
 
 
 def _anchors_of(text: str, charts: dict) -> list[dict]:
-    """把每个锚点路由到它所属体系的盘上校验。"""
+    """把每个锚点路由到它所属体系的盘上校验。
+
+    两条路径：
+    1. 该体系的盘在场 → 正常校验（值错/字段错都报）；
+    2. 该体系的盘**不在场** → 报 `namespace_absent`，不再静默 `continue`。
+
+    第 2 条是修的洞：太阳星座模式下模型写 `[占星.上升.星座=处女]` 时，
+    旧代码因为"没有星盘可比"直接放过，于是这条引用一路进报告——
+    值可能对，但它指的数据源在本会话里不存在（docs/34）。
+    """
     errors: list[dict] = []
     for match in ANCHOR_RE.finditer(text or ""):
         kind = PREFIX_TO_KIND.get(match.group(1))
         chart = (charts or {}).get(kind) if kind else None
         if chart is None:
-            continue                       # 该体系的盘不在上下文里（比如没排星盘）
+            continue                       # 由 missing_namespaces 单独报（带改写建议）
         errors.extend(check_anchors(match.group(0), chart))
     return errors
 
@@ -175,6 +189,14 @@ def check_segment(seg: str, text: str, charts: dict | None = None,
             "code": err.get("reason"),
             "reason": f"锚点校验失败：{err.get('reason')}",
             "detail": err.get("detail") or err.get("anchor") or "",
+        })
+    # 引用了本会话没排的体系：不算"值错"，但必须让模型改写（附可用体系）
+    for err in missing_namespaces(text, charts):
+        findings.append({
+            "kind": "anchor",
+            "code": "namespace_absent",
+            "reason": f"锚点引用了本会话没有的体系：{err['anchor']}",
+            "detail": err["detail"],
         })
     entity_errors = _entities_of(text, charts)
     for err in entity_errors:

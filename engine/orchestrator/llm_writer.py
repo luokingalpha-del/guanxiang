@@ -17,6 +17,8 @@ from typing import Iterator
 from engine.llm.base import LLMProvider, Message
 from engine.orchestrator.segments import SegmentParser
 from engine.orchestrator.settings import MODES, pick_tier
+from typing import Iterable
+
 from engine.reading.prompt_builder import ANCHOR_WRITING_RULES, anchor_alias_lines
 
 PROMPT_PATH = Path(__file__).resolve().parent / "prompts" / "chat_system.md"
@@ -30,15 +32,18 @@ TAROT_KEYS = ("draw",)
 FIELDS = {"bazi": BAZI_KEYS, "ziwei": ZIWEI_KEYS, "astro": ASTRO_KEYS, "tarot": TAROT_KEYS}
 
 
-def _system_prompt() -> str:
+def _system_prompt(kinds: Iterable[str] | None = None) -> str:
     """分段写手的系统提示词。
 
     必须带**锚点白名单**：实测里模型在这里反复写不存在的字段
     （`八字.流年.关系类型`、`塔罗.位置.现在.牌`），因为提示词只说"照抄白名单"
     却没给白名单。清单由 `anchor_alias_lines()` 从别名表生成，不会漂。
+
+    `kinds` 是本会话真有哪几张盘：太阳星座模式只给星座白名单，否则模型会去引
+    本盘没有的上升/行星（实测它就写了 `[占星.上升.星座=处女]`，docs/34）。
     """
     base = PROMPT_PATH.read_text(encoding="utf-8")
-    return base + "\n" + ANCHOR_WRITING_RULES + "\n" + anchor_alias_lines()
+    return base + "\n" + ANCHOR_WRITING_RULES + "\n" + anchor_alias_lines(kinds)
 
 
 def _compact(chart: dict, kind: str) -> dict:
@@ -76,7 +81,8 @@ def build_messages(ctx: dict, *, extra: str = "") -> list[Message]:
         user.append("如果主体系之外还有盘，可以用一两句做交叉参考，但不要罗列。")
     if extra:
         user.append(extra)
-    return [Message("system", _system_prompt()), Message("user", "\n".join(user))]
+    kinds = tuple((ctx.get("charts") or {}).keys())
+    return [Message("system", _system_prompt(kinds)), Message("user", "\n".join(user))]
 
 
 class LLMWriter:
