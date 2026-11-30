@@ -24,6 +24,8 @@ from engine.reading.prompt_builder import anchor_alias_lines, anchor_rules
 PROMPT_PATH = Path(__file__).resolve().parent / "prompts" / "chat_system.md"
 DEPTH_PATH = Path(__file__).resolve().parent / "prompts" / "depth_brief.md"
 SYNASTRY_APPEND = Path(__file__).resolve().parent / "prompts" / "synastry_append.md"
+FOLLOWUP_PATH = Path(__file__).resolve().parent / "prompts" / "followup.md"
+BASICS_PATH = Path(__file__).resolve().parent / "prompts" / "basics.md"
 
 # 只在提示里放"模型需要引用"的部分，不把整张盘（含自检、规则副本）塞进去
 BAZI_KEYS = ("pillars", "day_master_strength", "pattern", "yongshen", "dayun", "liunian")
@@ -53,6 +55,7 @@ def _system_prompt(kinds: Iterable[str] | None = None, *, deep: bool = False) ->
     # 而单人盘的三条底线拦不住那种句子（docs/36 §3）。
     if kinds is not None and SYNASTRY_KEY in tuple(kinds):
         parts.append(SYNASTRY_APPEND.read_text(encoding="utf-8"))
+    parts.append(BASICS_PATH.read_text(encoding="utf-8"))
     parts.append(anchor_rules(kinds))
     parts.append(anchor_alias_lines(kinds))
     # 首轮解读走"四层推演"契约（结构/机制/时间/互证与反证，依据 400–700 字）。
@@ -60,6 +63,16 @@ def _system_prompt(kinds: Iterable[str] | None = None, *, deep: bool = False) ->
     # 却收到一篇推演，那是另一种失败（docs/41）。
     if deep:
         parts.append(DEPTH_PATH.read_text(encoding="utf-8"))
+    return "\n".join(parts)
+
+
+def _followup_prompt(kinds: Iterable[str] | None = None) -> str:
+    """追问用的系统提示词：同一份盘、同一份锚点白名单，但**只要 2–4 句**。"""
+    # 只带「底线 + 追问规则 + 锚点白名单」，**不带三段式格式块**：
+    # 带上之后模型会一边被要求"分三段"、一边被要求"2–4 句"，它通常听前者。
+    parts = [BASICS_PATH.read_text(encoding="utf-8"),
+             FOLLOWUP_PATH.read_text(encoding="utf-8"),
+             anchor_rules(kinds), anchor_alias_lines(kinds)]
     return "\n".join(parts)
 
 
@@ -94,7 +107,8 @@ def build_payload(ctx: dict) -> dict:
     return out
 
 
-def build_messages(ctx: dict, *, extra: str = "") -> list[Message]:
+def build_messages(ctx: dict, *, extra: str = "",
+                   system: str | None = None) -> list[Message]:
     user = ["以下是已经算好的盘面数据（JSON），只能用这里出现过的值：",
             "```json",
             json.dumps(build_payload(ctx), ensure_ascii=False),
@@ -105,8 +119,8 @@ def build_messages(ctx: dict, *, extra: str = "") -> list[Message]:
     if extra:
         user.append(extra)
     kinds = tuple((ctx.get("charts") or {}).keys())
-    return [Message("system", _system_prompt(kinds, deep=bool(ctx.get("deep")))),
-            Message("user", "\n".join(user))]
+    prompt = system or _system_prompt(kinds, deep=bool(ctx.get("deep")))
+    return [Message("system", prompt), Message("user", "\n".join(user))]
 
 
 class LLMWriter:
@@ -142,6 +156,26 @@ class LLMWriter:
                 yield seg, text
         for seg, text in parser.flush():
             yield seg, text
+
+    def answer(self, ctx: dict) -> str:
+        """追问：整段返回，不分三段。
+
+        为什么不复用 `stream()`：那套解析器只在遇到 `<<<结论>>>` 这类标记时才分桶，
+        追问本来就不该有标记，硬套只会把整段文字塞进 "reason" 桶，
+        界面上凭空多出一个「依据」标题（读者会以为这是第二份依据）。
+        """
+        mode = pick_tier(ctx.get("user_text", ""),
+                         action=(ctx.get("intent") or {}).get("action", ""),
+                         mode="chat")
+        self.last_mode = mode
+        meta: dict = {}
+        self.last_meta = meta
+        kinds = tuple((ctx.get("charts") or {}).keys())
+        messages = build_messages(ctx, system=_followup_prompt(kinds))
+        parts = [chunk for chunk in self.provider.stream(
+            messages, temperature=mode.temperature,
+            max_tokens=min(mode.max_tokens, 1600), meta=meta)]
+        return "".join(parts).strip()
 
     def rewrite(self, seg: str, text: str, findings: list[dict], ctx: dict) -> str:
         """只重写这一段。返回该段的整段新文本（不含标记）。

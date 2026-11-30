@@ -14,6 +14,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Iterator, Protocol
 
+from engine.common.errors import EngineUnavailableError
+
 
 @dataclass
 class Answer:
@@ -89,6 +91,19 @@ class ReplayWriter:
                           ("advice", answer.advice_text())):
             if text:
                 yield seg, text
+
+    def answer(self, ctx: dict) -> str:
+        """追问不走回放：夹具是给首轮解读写的，拿来当追问会答非所问。
+
+        "没有模型"要**说出来**（docs/37 的口径：脚本不可用就明说无法正式排盘），
+        而不是把夹具里的一段建议当成对这个问题的回答——那是编造。
+        """
+        raise EngineUnavailableError(
+            "llm",
+            "追问要真实模型：现在没有配置 API key（或已设 LLM_DISABLED=1），"
+            "首轮能回放，追问不编造",
+            code="llm_unavailable", retryable=False,
+            hint="在 ~/.dsh/.credentials.yaml 配 AIPING_API_KEY 后重启服务，追问就能用")
 
 
 class ScriptedEngines:
@@ -177,7 +192,7 @@ class RealEngines:
                 # 星盘必须要经纬度（engine/astro/engine.py：没有出生地就没有上升点与宫位），
                 # 所以这里不能"少给一盘"糊过去，也不能抛裸 LookupError 让界面显示成
                 # 「生成中断（LookupError），可以重试」——重试永远不可能成功，缺的是数据。
-                from engine.common.errors import ChartInputError
+                from engine.common.errors import EngineUnavailableError, ChartInputError
                 raise ChartInputError([{
                     "field": "birthplace",
                     "message": f"出生地「{slots.birthplace or '（未填）'}」查不到可用坐标（经纬度）",

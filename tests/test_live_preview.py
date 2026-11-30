@@ -50,6 +50,23 @@ class TestLivePreviewContract:
         assert chart["place"]["resolved"] is False
         assert chart["chart"]["solar_time"]["applied"] is False
 
+    def test_lunar_date_with_hour_still_gets_the_fourth_pillar(self, client):
+        """用户实测那条路径：农历生日 + 填了 06:30 → 必须四柱，不许按"缺时刻"走。
+
+        这条曾经被前端的状态矛盾吃掉：填了时刻、又点过「时辰未知」，
+        发出去就是 L3，右栏显示「时辰未提供」。引擎侧一直是好的，
+        所以这里钉的是"给了 hour + L0 就一定有四柱"，前端那条规则由
+        `_tools/check_birth.mjs` 守。
+        """
+        row = bazi_of(client, birth_date="1997-09-09", hour=6, minute=30,
+                      time_precision="L0", calendar_type="lunar")
+        view = row["view"]
+        assert view["missing_hour"] is False
+        assert [p["label"] for p in view["pillars"]] == ["年柱", "月柱", "日柱", "时柱"]
+        assert view["pillars"][3]["zhi"] == "卯"
+        # 农历 → 公历的换算必须留痕：界面上要能看见"9 月 9 日是农历，换成了哪天"
+        assert any("换算" in note for note in row.get("warnings", [])), row.keys()
+
     def test_unknown_hour_degrades_to_three_pillars(self, client):
         """点了「时辰未知」照样排：三柱 + missing_hour，而不是 422。"""
         view = bazi_of(client, hour=None, time_precision="L3")["view"]

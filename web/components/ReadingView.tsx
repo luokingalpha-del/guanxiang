@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import AnchoredText from "@/components/AnchoredText";
+import FollowUp from "@/components/FollowUp";
 import ReadingOverview from "@/components/ReadingOverview";
 import StructuredReason from "@/components/StructuredReason";
 import ChartPanel from "@/components/ChartPanel";
@@ -501,24 +502,24 @@ export default function ReadingView({
                 <div>
                   {/* 时间窗独立成签：一眼能看出"什么时候做"，比埋在一句话开头好扫 */}
                   <p className="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <span className="rounded-sm border border-[#8a7442]/40 bg-[#fbf7ec]/60 px-2 py-0.5 text-[11px] tracking-[0.06em] text-[#8a6a2a]">
+                    <span className="rounded-sm border border-[#8a7442]/40 bg-[#fbf7ec]/60 px-2 py-0.5 text-[12px] tracking-[0.04em] text-[#8a6a2a]">
                       {item.when}
                     </span>
                   </p>
-                  <p className="text-[14.5px] leading-[1.95] text-ink/85">{item.do}</p>
+                  <p className="text-[15px] leading-[1.95] text-ink/85">{item.do}</p>
 
                   {/* 为什么是这条：模型给的指针（≤20 字）。没有就不占位。 */}
                   {item.why && (
-                    <p className="mt-2 border-l-2 border-[#8a7442]/35 pl-3 text-[11.5px] leading-relaxed text-ink/50">
+                    <p className="mt-2 border-l-2 border-[#8a7442]/35 pl-3 text-[12.5px] leading-relaxed text-ink/55">
                       {item.why}
                     </p>
                   )}
 
                   <div className="mt-3 flex flex-wrap items-baseline justify-between gap-3 border-t border-ink/8 pt-2.5">
-                    <p className="flex items-baseline gap-1.5 text-[11.5px] leading-relaxed text-ink/50">
+                    <p className="flex items-baseline gap-1.5 text-[12px] leading-relaxed text-ink/55">
                       <span className="text-[#8a6a2a]/70">✓</span>
                       <span>
-                        <span className="mr-1 text-[10px] tracking-[0.14em] text-ink/30">怎么算做到了</span>
+                        <span className="mr-1 text-[11px] tracking-[0.08em] text-ink/35">怎么算做到了</span>
                         {item.verify}
                       </span>
                     </p>
@@ -535,8 +536,12 @@ export default function ReadingView({
         </section>
       )}
 
+      {sessionId && finished && !errors.length && !crisis && (
+        <FollowUp sessionId={sessionId} charts={charts} />
+      )}
+
       {degraded && (
-        <p className="mt-8 text-[10.5px] text-ink/30">本次有段落未通过自检，正文按原样保留。</p>
+        <p className="mt-8 text-[11.5px] text-ink/35">本次有段落未通过自检，正文按原样保留。</p>
       )}
 
       {/* 报告入口显性化（4.4）：原先是右上角一行小字，多数人看不见 */}

@@ -9,7 +9,11 @@ import {
 } from "@/lib/reading";
 import { VERDICT_LABEL, fetchCarryover, type Carryover } from "@/lib/api";
 import { clientId } from "@/lib/client";
-import { parseBirthDate } from "@/lib/places";
+import {
+  birthEmpty, birthMissing, birthReady, birthSlots, parseBirthDate,
+  withTime, withUnknownHour,
+  type BirthFieldsValue,
+} from "@/lib/birth";
 import PlacePicker from "@/components/PlacePicker";
 
 /* 符号取 Unicode 黄道十二宫标准符号；元素与宫位类型与 engine/zodiac/knowledge.py 同一口径 */
@@ -37,7 +41,7 @@ const TIER_FALLBACK: TierOption[] = [
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-2 block text-[11px] tracking-[0.24em] text-ink/45">{label}</span>
+      <span className="mb-2 block text-[12px] tracking-[0.16em] text-ink/50">{label}</span>
       <span className="block border-b pb-2 transition-colors focus-within:border-[#8f241c]/50">
         {children}
       </span>
@@ -52,51 +56,10 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
  * 如果两份表单各自实现，日期/时间/时辰未知的换算规则就会有两套，
  * 迟早出现"甲方的时辰未知被当成 00:00、乙方的没有"——那是最难发现的那类错。
  */
-export interface BirthFieldsValue {
-  /** 原样保留用户输入（公历或农历），解析在 parseBirthDate 里做 */
-  date: string;
-  time: string;
-  unknownHour: boolean;
-  gender: "male" | "female" | "";
-  city: string;
-  /** 生日是公历还是农历。老一辈多半只记农历，界面上不给选等于逼用户自己换算 */
-  calendar: "solar" | "lunar";
-  /** 农历闰月：同一个月有两个（2020 闰四月），差近一个月，四柱整轮换 */
-  leap: boolean;
-}
-
-export function birthEmpty(): BirthFieldsValue {
-  return { date: "", time: "12:00", unknownHour: false, gender: "", city: "",
-           calendar: "solar", leap: false };
-}
-
-/** 还缺哪些必填项（人话），实时四柱用它写空白态，不再静默等。 */
-export function birthMissing(v: BirthFieldsValue): string[] {
-  const missing: string[] = [];
-  if (!parseBirthDate(v.date)) missing.push("出生日期");
-  if (!v.unknownHour && !/^\d{2}:\d{2}$/.test(v.time)) missing.push("出生时刻");
-  if (!v.gender) missing.push("性别");
-  return missing;
-}
-
-export function birthReady(v: BirthFieldsValue): boolean {
-  return Boolean(parseBirthDate(v.date) && v.gender && (v.unknownHour || v.time));
-}
-
-/** 与 `/api/chart`、`/api/synastry` 同形的 slots：时辰未知 → L3，且不带小时。 */
-export function birthSlots(v: BirthFieldsValue) {
-  return {
-    birth_date: parseBirthDate(v.date) ?? v.date,
-    hour: v.unknownHour ? null : Number(v.time.slice(0, 2)),
-    minute: v.unknownHour ? 0 : Number(v.time.slice(3, 5) || 0),
-    time_precision: v.unknownHour ? "L3" : "L0",
-    gender: v.gender,
-    birthplace: v.city || null,
-    calendar_type: v.calendar,
-    // 公历没有"闰月"这回事：只在这确实是农历时才发，避免给引擎塞矛盾输入
-    is_leap_month: v.calendar === "lunar" ? v.leap : false,
-  };
-}
+// 出生信息的纯逻辑（解析 / 缺失判定 / slots 换算 / 两个控件互斥）在 `lib/birth.ts`：
+// 那些规则错了不会报错，只会安静算错盘，所以要能被脚本断言，不能只靠看界面。
+export type { BirthFieldsValue };
+export { birthEmpty, birthMissing, birthReady, birthSlots };
 
 export function BirthFields({ value, onChange, idSuffix }: {
   value: BirthFieldsValue;
@@ -109,7 +72,7 @@ export function BirthFields({ value, onChange, idSuffix }: {
     <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
       <Field label="出生日期">
         <DateField value={value.date} onChange={(date) => patch({ date })} />
-        <span className="mt-2 flex items-baseline gap-3 text-[10.5px] tracking-[0.12em]">
+        <span className="mt-2 flex items-baseline gap-3 text-[11.5px] tracking-[0.08em]">
           {([["solar", "公历"], ["lunar", "农历"]] as const).map(([key, label]) => (
             <button key={key} type="button"
                     onClick={() => patch({ calendar: key })}
@@ -135,12 +98,16 @@ export function BirthFields({ value, onChange, idSuffix }: {
       </Field>
       <Field label="出生时刻">
         <span className="flex items-baseline gap-3">
-          <input type="time" value={value.time} disabled={value.unknownHour}
-                 onChange={(e) => patch({ time: e.target.value })}
-                 className="w-full bg-transparent text-[15px] outline-none disabled:opacity-30" />
+          {/* 填了时刻就**以时刻为准**：onChange 顺手关掉「时辰未知」。
+              以前两个控件各管各的，点过开关之后输入框里还留着时间，
+              排盘却按 L3 走三柱——界面上看不出按哪个算（用户实测踩到）。 */}
+          <input type="time" value={value.time}
+                 onChange={(e) => patch(withTime(value, e.target.value))}
+                 className={`w-full bg-transparent text-[15px] outline-none ${
+                   value.unknownHour ? "opacity-40" : ""}`} />
           <button type="button"
-                  onClick={() => patch({ unknownHour: !value.unknownHour })}
-                  className={`shrink-0 border-b pb-0.5 text-[11px] tracking-wide transition-colors ${
+                  onClick={() => patch(withUnknownHour(value))}
+                  className={`shrink-0 border-b pb-0.5 text-[12px] tracking-wide transition-colors ${
                     value.unknownHour
                       ? "border-[#8f241c] text-[#8f241c]"
                       : "border-transparent text-ink/35 hover:text-ink/70"
@@ -195,7 +162,7 @@ function DateField({ value, onChange }: {
              onBlur={commit}
              className="w-full bg-transparent text-[15px] tabular-nums outline-none placeholder:text-ink/25" />
       {error && (
-        <span className="mt-1.5 block text-[10.5px] leading-relaxed text-[#8f241c]">
+        <span className="mt-1.5 block text-[11.5px] leading-relaxed text-[#8f241c]">
           这个日期读不出来。写成 1990-05-20、1990/5/20 或 1990年5月20日都行。
         </span>
       )}
@@ -248,7 +215,7 @@ function Submit({ disabled, onClick, children, tone = "cinnabar" }: {
       </button>
       {/* 按下之前就该知道什么会被发出去，而不是藏在免责声明里。
           字号/对比度按"读得清"调：看不清的告知等于没告知（ink/35 时截图里几乎空白）。 */}
-      <p className="mt-3 text-[11px] leading-[1.9] tracking-[0.05em] text-ink/55">
+      <p className="mt-3 text-[12px] leading-[1.9] tracking-[0.03em] text-ink/60">
         {PRIVACY_NOTE}
       </p>
     </div>
@@ -293,7 +260,7 @@ function CarryoverCard({ onPickFocus }: { onPickFocus: (focus: Focus) => void })
           <li key={item.index} className="text-[11.5px] leading-[1.85] text-ink/50">
             <span className="text-ink/70">{item.do}</span>
             {item.verdict && (
-              <span className="ml-2 text-[10px] tracking-[0.1em] text-[#8f241c]/80">
+              <span className="ml-2 text-[11.5px] tracking-[0.06em] text-[#8f241c]/85">
                 {VERDICT_LABEL[item.verdict]}
               </span>
             )}
@@ -301,10 +268,10 @@ function CarryoverCard({ onPickFocus }: { onPickFocus: (focus: Focus) => void })
         ))}
       </ul>
       {next && (
-        <p className="mt-3 text-[11px] leading-[1.9] text-ink/40">
+        <p className="mt-3 text-[12px] leading-[1.9] text-ink/45">
           {data.ranking[0]?.reason}
           <button type="button" onClick={() => onPickFocus(next)}
-                  className="ml-2 border-b border-[#8f241c]/40 pb-0.5 text-[11px] tracking-[0.08em] text-[#8f241c] hover:border-[#8f241c]">
+                  className="ml-2 border-b border-[#8f241c]/40 pb-0.5 text-[12px] tracking-[0.06em] text-[#8f241c] hover:border-[#8f241c]">
             改为先看{FOCUS_LABEL[next]}
           </button>
         </p>

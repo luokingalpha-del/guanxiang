@@ -83,7 +83,7 @@ function ElementBar({ data }: { data: Record<string, number> }) {
                 style={{ width: `${(Number(value) / total) * 100}%` }} />
         ))}
       </div>
-      <div className="mt-1 flex flex-wrap gap-x-2.5 text-[10px] text-ink/40">
+      <div className="mt-1 flex flex-wrap gap-x-2.5 text-[11px] text-ink/45">
         {entries.map(([name, value]) => (
           <span key={name}>{name} {Math.round(Number(value))}</span>
         ))}
@@ -113,7 +113,7 @@ export default function ReadingOverview({ charts }: { charts: ReadingChart[] }) 
     <section className="rise mt-12">
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
         <p className="label">三盘一瞥</p>
-        <span className="text-[10.5px] tracking-[0.16em] text-ink/30">同一件事，三种读法</span>
+        <span className="text-[11px] tracking-[0.12em] text-ink/35">同一件事，三种读法</span>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -124,7 +124,7 @@ export default function ReadingOverview({ charts }: { charts: ReadingChart[] }) 
                      className="flex flex-col rounded-lg border border-ink/12 bg-white/70 p-4">
               <header className="flex items-center gap-2 text-ink/50">
                 <Mark kind={chart.kind} />
-                <span className="text-[11px] tracking-[0.24em]">
+                <span className="text-[12px] tracking-[0.2em]">
                   {KIND_TITLE[chart.kind] ?? chart.kind}
                 </span>
               </header>
@@ -134,11 +134,11 @@ export default function ReadingOverview({ charts }: { charts: ReadingChart[] }) 
                 <div className="mt-3 grid grid-cols-4 gap-1">
                   {payload.pillars.map((pillar) => (
                     <div key={pillar.label} className="text-center">
-                      <div className="text-[9px] text-ink/30">{pillar.label}</div>
-                      <div className={`text-[15px] font-medium leading-tight ${WUXING[pillar.gan_wuxing] ?? ""}`}>
+                      <div className="text-[10.5px] text-ink/35">{pillar.label}</div>
+                      <div className={`text-[17px] font-medium leading-tight ${WUXING[pillar.gan_wuxing] ?? ""}`}>
                         {pillar.gan}
                       </div>
-                      <div className={`text-[15px] font-medium leading-tight ${WUXING[pillar.zhi_wuxing] ?? ""}`}>
+                      <div className={`text-[17px] font-medium leading-tight ${WUXING[pillar.zhi_wuxing] ?? ""}`}>
                         {pillar.zhi}
                       </div>
                     </div>
@@ -149,10 +149,10 @@ export default function ReadingOverview({ charts }: { charts: ReadingChart[] }) 
               <dl className="mt-3 space-y-1.5">
                 {(payload.facts ?? []).map((fact) => (
                   <div key={fact.k} className="flex items-baseline gap-2">
-                    <dt className="w-14 shrink-0 text-[10px] tracking-[0.12em] text-ink/35">
+                    <dt className="w-16 shrink-0 text-[11.5px] tracking-[0.06em] text-ink/40">
                       {fact.k}
                     </dt>
-                    <dd className="min-w-0 flex-1 text-[12px] leading-relaxed text-ink/75">
+                    <dd className="min-w-0 flex-1 text-[13px] leading-relaxed text-ink/80">
                       {fact.v}
                     </dd>
                   </div>
@@ -163,7 +163,7 @@ export default function ReadingOverview({ charts }: { charts: ReadingChart[] }) 
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {payload.sihua.map((item) => (
                     <span key={item.kind}
-                          className={`rounded border px-1.5 py-0.5 text-[10px] ${
+                          className={`rounded border px-1.5 py-0.5 text-[11.5px] ${
                             SIHUA_TONE[item.kind] ?? "border-ink/20 text-ink/50"}`}>
                       {item.kind} {item.star}
                     </span>
@@ -179,15 +179,15 @@ export default function ReadingOverview({ charts }: { charts: ReadingChart[] }) 
 
       {clock.length > 0 && (
         <div className="mt-3 flex flex-wrap items-stretch gap-0 overflow-hidden rounded-lg border border-ink/12">
-          <span className="flex items-center px-3 text-[10px] tracking-[0.2em] text-ink/30">
+          <span className="flex items-center px-3 text-[11px] tracking-[0.16em] text-ink/35">
             现在
           </span>
           {clock.map((item, index) => (
             <div key={item.label}
                  className={`flex-1 basis-40 border-l border-ink/10 px-3 py-2.5 ${
                    index === clock.length - 1 ? "bg-[#8f241c]/[0.035]" : ""}`}>
-              <div className="text-[10px] tracking-[0.18em] text-ink/35">{item.label}</div>
-              <div className="mt-0.5 text-[12.5px] text-ink/80">{item.value}</div>
+              <div className="text-[11.5px] tracking-[0.1em] text-ink/40">{item.label}</div>
+              <div className="mt-1 text-[13px] text-ink/85">{item.value}</div>
             </div>
           ))}
         </div>

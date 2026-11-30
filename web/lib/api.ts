@@ -90,6 +90,33 @@ export async function fetchCharts(
   return resp.json();
 }
 
+export interface FollowupOut {
+  answer: string;
+  question: string;
+  anchor_errors: string[];
+}
+
+/** 追问：同一张盘的第二句话（2–4 句，不分三段）。 */
+export async function askFollowup(sessionId: string,
+                                  question: string): Promise<FollowupOut> {
+  const resp = await fetch(`${API_BASE}/api/followup`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ session_id: sessionId, question }),
+  });
+  if (!resp.ok) {
+    let detail = `追问失败（HTTP ${resp.status}）`;
+    try {
+      const body = await resp.json();
+      detail = body.detail || body.message || detail;
+    } catch {
+      /* 响应不是 JSON */
+    }
+    throw new Error(detail);
+  }
+  return resp.json();
+}
+
 export function reportUrl(sessionId: string): string {
   return `${API_BASE}/api/session/${sessionId}/report`;
 }

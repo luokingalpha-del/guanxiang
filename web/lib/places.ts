@@ -11,6 +11,11 @@
  *    前端只做联想，不存一份自己的城市表：两份表迟早不一致（界面显示昆山、排盘用另一个昆山）。
  */
 import { API_BASE } from "@/lib/api";
+// 日期解析的**真源**在 lib/birth.ts（那里还带着"时刻 ↔ 时辰"的互斥规则，
+// 两者一起才决定排几柱，拆开容易只改一半）。这里只转发，保持既有调用点不变。
+import { parseBirthDate } from "./birth";
+
+export { parseBirthDate };
 
 export type Place = {
   label: string;
@@ -23,42 +28,6 @@ export type Place = {
 };
 
 /** 把用户写的日期解析成 `YYYY-MM-DD`；解析不了返回 null（不猜）。 */
-export function parseBirthDate(raw: string): string | null {
-  const text = (raw ?? "").trim();
-  if (!text) return null;
-
-  let year = 0;
-  let month = 0;
-  let day = 0;
-
-  const compact = text.match(/^(\d{4})(\d{2})(\d{2})$/);
-  const separated = text.match(/^(\d{4})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})\s*日?$/);
-  const chinese = text.match(/^(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})$/);
-
-  if (compact) {
-    year = Number(compact[1]); month = Number(compact[2]); day = Number(compact[3]);
-  } else if (separated) {
-    year = Number(separated[1]); month = Number(separated[2]); day = Number(separated[3]);
-  } else if (chinese) {
-    year = Number(chinese[1]); month = Number(chinese[2]); day = Number(chinese[3]);
-  } else {
-    return null;
-  }
-
-  if (year < 1600 || year > 2100) return null;
-  if (month < 1 || month > 12) return null;
-  if (day < 1 || day > 31) return null;
-  // 闰年与月长交给 Date 判定：回读三个字段，任何一处被"进位"就说明日期不存在
-  const probe = new Date(Date.UTC(year, month - 1, day));
-  if (probe.getUTCFullYear() !== year
-      || probe.getUTCMonth() !== month - 1
-      || probe.getUTCDate() !== day) {
-    return null;
-  }
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${year}-${pad(month)}-${pad(day)}`;
-}
-
 /** 把 `YYYY-MM-DD` 显示成中文写法（回填输入框时用，比 1990-05-20 更接近人的记法）。 */
 export function displayBirthDate(iso: string): string {
   const match = (iso ?? "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
