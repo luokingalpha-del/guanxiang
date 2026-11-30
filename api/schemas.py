@@ -52,6 +52,26 @@ class ChatRequest(BaseModel):
     mode: Literal["pro", "fun"] = "pro"
 
 
+class GuaRequest(BaseModel):
+    """起卦请求（梅花易数）。
+
+    三个字段都是"用户给了什么"，服务端**不补默认值**：缺起卦时间就报错，
+    缺摇卦记录就报错——起卦是唯一一次性的输入，补一个默认等于换了另一卦。
+    """
+
+    method: Literal["时间卦", "数字卦", "摇卦"]
+    when: str | None = Field(default=None, description="起卦时间，如 2026-11-30 15:22")
+    place: str | None = Field(default=None, description="起卦地点（市/区县名）")
+    numbers: list[int] | None = Field(default=None, description="数字卦：2 个或 3 个数")
+    throws: list[int] | None = Field(default=None,
+                                     description="摇卦：6 次结果（6/7/8/9），自下而上")
+    true_solar_time: bool = True
+
+
+class GuaOut(BaseModel):
+    record: dict[str, Any]
+
+
 class ChartRequest(BaseModel):
     slots: dict[str, Any]
     kinds: list[Literal["bazi", "ziwei", "astro"]] = ["bazi", "ziwei", "astro"]
