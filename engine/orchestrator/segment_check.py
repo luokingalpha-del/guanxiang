@@ -33,20 +33,55 @@ SUGGESTION_RE = re.compile(
     r"(?:[（(]\s*自检\s*[:：]\s*(?P<verify>[^）)]{2,120})[）)])?[。．.；;]?\s*$"
 )
 
+# 第三要素（可验证结果）的两种合法写法。
+#
+# 以前只认字面 `（自检：…）`。真跑测里模型写「[2026-11-27 至 2026-12-11] 每天睡前用
+# 3 分钟记下当天答应别人的事…，两周后看比例是否超过 1:1。」——三要素齐全，
+# 只因少一个括号就被判不合格，整页打上"降级"（docs/28 §4.6，用户 2026-11-26 定：放宽解析器）。
+#
+# 放宽的边界：从句末小句里认"可核对的那半句"，必须**同时**满足两条——
+# 有观察动作（看/记录/截图…）**且**有能核对的标尺（数字、比例、超过/低于、是否）。
+# 只有动作（"看看效果"）或只有标尺（"两周内"）都不算，避免把空话放进来。
+OBSERVE_VERBS = ("回看", "复查", "复盘", "检查", "核对", "对照", "记录", "记下",
+                 "记账", "统计", "数一数", "截图", "留存", "打分", "计时", "标记",
+                 "标出", "测一下", "看")
+CHECKABLE_RE = re.compile(
+    r"(\d|比例|次数|天数|几件|几笔|几次|几成|超过|少于|低于|高于|达到|不到|"
+    r"不少于|不多于|是否|对比|差距|[≥≤><])")
+CLAUSE_SPLIT = re.compile(r"[，,；;。．.！!？?、]")
+
+
+def _verify_from_prose(text: str) -> str:
+    """从建议句里抽出"可核对的那半句"；抽不出就返回空串（宁缺勿滥）。"""
+    clauses = [c.strip() for c in CLAUSE_SPLIT.split(text or "") if c.strip()]
+    for clause in reversed(clauses[-2:]):        # 可验证结果通常压在句末
+        if len(clause) < 5:
+            continue
+        if any(verb in clause for verb in OBSERVE_VERBS) and CHECKABLE_RE.search(clause):
+            return clause
+    return ""
+
 
 def parse_suggestions(text: str) -> list[dict]:
-    """把建议段解析成 [{when, do, verify}]；不合格式的行直接丢弃（不猜）。"""
+    """把建议段解析成 [{when, do, verify, source}]；不合格式的行直接丢弃（不猜）。"""
     items: list[dict] = []
     for line in (text or "").split("\n"):
         m = SUGGESTION_RE.match(line.strip())
         if not m:
             continue
         verify = (m.group("verify") or "").strip()
+        source = "marker"
+        if not verify:
+            verify = _verify_from_prose(m.group("do"))
+            source = "prose"
         if not verify:
             continue                      # 三要素缺"可验证"就不算合格建议
         items.append({"when": m.group("when").strip(),
                       "do": m.group("do").strip(),
-                      "verify": verify})
+                      "verify": verify,
+                      # 记下这条是"显式标注"还是"从句子里认出来的"：
+                      # 后者占比一高，就说明该把格式在提示词里再讲清楚。
+                      "source": source})
     return items
 
 
@@ -82,15 +117,39 @@ def _entities_of(text: str, charts: dict) -> list[dict]:
     return errors
 
 
-def _has_substance(text: str) -> bool:
-    """有没有"具体内容"：数字、时间窗、或锚点。
+# 「结论有没有具体内容」不能只靠数字与时间窗判。
+# 真跑测里这句被判成空洞：「身弱伤官格，靠水木托底；眼下乙酉大运，宜先稳住节奏再谈扩张。」
+# 它没有阿拉伯数字、没有日期、也没挂锚点，但每个名词都是本盘才成立的（伤官格/乙酉大运）——
+# 换一张盘就不成立，这就是"具体"。所以把**盘面专名**也算作具体性证据（docs/28 §4.6）。
+SHI_SHEN_TERMS = ("比肩", "劫财", "食神", "伤官", "偏财", "正财",
+                  "七杀", "正官", "偏印", "正印")
+ASTRO_TERMS = ("太阳", "月亮", "水星", "金星", "火星", "木星", "土星",
+               "天王星", "海王星", "冥王星", "上升", "天顶")
+PALACE_TERMS = ("命宫", "身宫", "兄弟", "夫妻", "子女", "财帛", "疾厄",
+                "迁移", "仆役", "官禄", "田宅", "福德", "父母")
+GANZHI_RE_SEG = re.compile(r"[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]")
+
+
+def _has_substance(text: str, charts: dict | None = None) -> bool:
+    """有没有"具体内容"：数字、时间窗、锚点，或**盘面专名**（干支/十神/星曜/宫名）。
 
     这是针对**结论段**的判据。"你是一个有潜力的人"之所以是失败输出，
     不是因为命中了几个泛词，而是因为它不含任何可核对的东西——
-    把整句换成一个具体时间窗/数字，它就立刻有了信息量。
+    把整句换成一个具体时间窗/数字/盘面名词，它就立刻有了信息量。
     """
-    return bool(re.search(r"\d", text) or TIME_WINDOW_RE.search(text)
-                or ANCHOR_RE.search(text))
+    if re.search(r"\d", text) or TIME_WINDOW_RE.search(text) or ANCHOR_RE.search(text):
+        return True
+    if GANZHI_RE_SEG.search(text):
+        return True
+    terms = SHI_SHEN_TERMS + ASTRO_TERMS + PALACE_TERMS + tuple(_ziwei_star_terms())
+    return any(term in text for term in terms)
+
+
+def _ziwei_star_terms() -> list[str]:
+    """紫微星曜名（主星 + 辅星），供"结论是否具体"判定用。"""
+    from engine.ziwei.constants import MAJOR_STARS, MINOR_STARS
+
+    return list(MAJOR_STARS) + list(MINOR_STARS)
 
 
 def check_segment(seg: str, text: str, charts: dict | None = None,
@@ -100,10 +159,10 @@ def check_segment(seg: str, text: str, charts: dict | None = None,
     charts = charts or {}
     findings: list[dict] = []
 
-    if seg == "verdict" and text.strip() and not _has_substance(text):
+    if seg == "verdict" and text.strip() and not _has_substance(text, charts):
         findings.append({
             "kind": "quality:hollow_verdict",
-            "reason": "结论没有具体内容：至少要带一个时间窗或数字，否则等于没说",
+            "reason": "结论没有具体内容：至少要带一个时间窗、数字、锚点或盘面专名，否则等于没说",
             "detail": text[:80],
         })
 
