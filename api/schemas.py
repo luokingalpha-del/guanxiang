@@ -182,3 +182,10 @@ class CarryoverOut(BaseModel):
     advice: list[dict[str, Any]] = Field(default_factory=list)
     next_focus: str = "overall"
     ranking: list[dict[str, Any]] = Field(default_factory=list)
+
+
+
+class RegionsOut(BaseModel):
+    """省市区三级行政区划树（AreaCity，MIT）。给界面的三级下拉用。"""
+    source: dict[str, Any]
+    provinces: list[dict[str, Any]]

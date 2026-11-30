@@ -123,6 +123,14 @@ def _province_index() -> dict[tuple[str, str], dict]:
     return _catalog()["province_index"]
 
 
+def _strip_place(name: str) -> str:
+    for suffix in ("特别行政区", "维吾尔自治区", "壮族自治区", "回族自治区",
+                   "自治区", "省", "市"):
+        if name.endswith(suffix) and len(name) > len(suffix):
+            return name[: -len(suffix)]
+    return name
+
+
 def provinces() -> list[str]:
     """数据里出现过的省名（界面做省筛选时用，不写死）。"""
     return sorted({city.get("province") or "" for city in _city_rows()} - {""})
@@ -190,7 +198,12 @@ def search_places(query: str | None, limit: int = 8) -> list[dict]:
 def city_coords(name: str | None) -> dict | None:
     """城市名 → 星盘需要的出生地结构；查不到返回 None（由调用方决定降级）。
 
-    先查 39 城已验证表（实测校准过，坐标不随数据源变动），再查 GeoNames 全国表。
+    三级顺序，每一级都有理由：
+    1. 39 城已验证表：人工校准过，坐标不随数据源变动；
+    2. 行政区划表（`engine/orchestrator/regions.py`，AreaCity MIT）：唯一能给"到县"的一级，
+       也是唯一认「湖南省 娄底市 新化县」这种三级链路的；
+    3. GeoNames 别名表（CC BY 4.0）：负责拼音、罗马字、旧名（Peking/北平），
+       以及区划表里没有的写法——它的县级覆盖不全（新化县就没有这一条）。
 
     时区这里**只给 IANA 区名，不给固定偏移**：中国 1986–1991 年实行夏令时
     （每年 4 月中旬到 9 月中旬 +09:00），偏移必须按出生日期算
@@ -206,7 +219,26 @@ def city_coords(name: str | None) -> dict | None:
         coords = CITY_COORDS.get(key)
         if coords:
             return {"name": key, "latitude": coords[0], "longitude": coords[1],
-                    "tz": _zone_of(key)}
+                    "tz": _zone_of(key), "source": "curated"}
+    # ② 行政区划表：优先。它回答的第一个问题正是"这是哪个县"。
+    from engine.orchestrator import regions as _regions
+
+    found = _regions.resolve(name)
+    if found:
+        # `name` 回显**用户自己写的那个写法**（取最具体的末段），官方全称放在 label/official：
+        # 用户写「景德镇」、报告显示「景德镇市」没问题，但写「常熟」冒出「虞山」就会以为查错了。
+        typed = [token for token in str(name).replace(",", " ").split() if token]
+        return {"name": typed[-1] if typed else found["name"],
+                "official": found["name"],
+                "latitude": found["latitude"],
+                "longitude": found["longitude"],
+                "tz": _zone_of(found["province"]),
+                "province": _strip_place(found["province"]),
+                "label": found["label"],
+                "approximate": found["approximate"],
+                "ambiguous": found["ambiguous"],
+                "source": "regions"}
+
     # 「江苏省昆山市」这类带省名的写法：先拆省，再按省筛，最后才退到全国索引。
     # 不拆的话，带省名的输入会整串查不到（用户明明写得更精确，却得到"查不到"）。
     for province in provinces():
@@ -221,6 +253,7 @@ def city_coords(name: str | None) -> dict | None:
                 shown = key or city.get("zh") or city["name"]
                 return {"name": shown, "latitude": city["lat"],
                         "longitude": city["lon"], "tz": _zone_of(city["name"]),
+                "source": "geonames",
                         "province": province}
     index = _city_index()
     for key in keys:
@@ -228,7 +261,7 @@ def city_coords(name: str | None) -> dict | None:
         if city:
             return {"name": key, "latitude": city["lat"],
                     "longitude": city["lon"],
-                    "tz": _zone_of(city["name"]),
+                    "tz": _zone_of(city["name"]), "source": "geonames",
                     "province": city.get("province") or ""}
     return None
 

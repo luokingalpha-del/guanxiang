@@ -76,8 +76,9 @@ class TestNewlyCoveredCities:
                                               "kinds": ["astro"]}).json()[0]["chart"]
         bj = client.post("/api/chart", json={"slots": slots_for("北京"),
                                              "kinds": ["astro"]}).json()[0]["chart"]
-        assert jdz["input"]["longitude"] == pytest.approx(117.2079, abs=1e-4)
-        assert jdz["input"]["latitude"] == pytest.approx(29.2947, abs=1e-4)
+        # 坐标来自行政区划表（AreaCity 官方中心点），不再是 GeoNames 的居民点坐标
+        assert jdz["input"]["longitude"] == pytest.approx(117.1849, abs=1e-3)
+        assert jdz["input"]["latitude"] == pytest.approx(29.2744, abs=1e-3)
         # 盘面里记的地名用中文（之前是 GeoNames 的罗马字 Jingdezhen）：
         # 报告是给中文用户看的，「景德镇」比 Jingdezhen 更能让人确认是不是出生的那个地方。
         assert jdz["input"]["place"] == "景德镇"

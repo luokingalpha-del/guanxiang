@@ -89,17 +89,22 @@ class TestSearchRanking:
 
 
 class TestDocumentedGaps:
-    def test_places_without_chinese_names_need_pinyin(self):
-        """寿光在数据里只有罗马字 Shouguang，没有中文名。
+    def test_geonames_gap_is_covered_by_the_regions_table(self):
+        """寿光：GeoNames 只有罗马字 Shouguang（没有中文别名），区划表里有「寿光市」。
 
-        这不是"待修"的 bug，是数据源本身的缺口： GeoNames 的 alternatenames
-        里就没有这条中文。写中文查不到时，界面必须明确说"查不到"，
-        而不是拿潍坊或青州顶上（坐标差几十公里，时柱可能整柱不同）。
+        这条记录的是**两份数据的分工**，不是某个 bug：
+        别名检索靠 GeoNames，官方名称与坐标靠区划表。哪天区划表里没有它了，
+        这条会红——那时中文输入就真的只能靠拼音了。
         """
-        assert city_coords("寿光") is None
+        from engine.orchestrator import regions as regions_mod
+
+        found = city_coords("寿光")
+        assert found is not None
+        assert found["source"] == "regions"
+        assert found["province"] == "山东"
+        assert regions_mod.resolve("寿光市")["label"].endswith("寿光市")
         pinyin = city_coords("shouguang")
-        assert pinyin is not None
-        assert pinyin["province"] == "山东"
+        assert pinyin is not None and pinyin["source"] != "regions"
 
     def test_metadata_records_the_drop(self):
         """生成时丢掉了 admin1 为空的几条（公园、堂区），数量要记在数据里。"""

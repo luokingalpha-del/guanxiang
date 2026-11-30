@@ -108,6 +108,7 @@
 |---|---|---|---|---|
 | 城市坐标（5285 条，含县级驻地；中国大陆 + 港澳台） | [GeoNames](https://www.geonames.org/) `cities1000` | **CC BY 4.0** | `engine/data/cities.json` | 由 `scripts/gen_cities.py` 生成；每条保留 `geonameid`，可在 `geonames.org/<id>` 逐条核对；文件名与来源见 JSON 的 `source` 字段 |
 | 省级行政区名（admin1 码 → 中文省名） | [GeoNames](https://www.geonames.org/) `admin1CodesASCII.txt` | **CC BY 4.0** | 生成期读取，落盘为每条城市的 `province` 字段 | 中文省名由 `scripts/gen_cities.py:PROVINCE_CN` 映射（34 个省级行政区，逐条校验，缺一个就生成失败） |
+| 省市区三级行政区划 + 中心点坐标（34 省 / 392 市 / 3209 区县） | [AreaCity-JsSpider-StatsGov](https://github.com/xiangyuecn/AreaCity-JsSpider-StatsGov) `ok_geo.csv` | **MIT** | `engine/data/regions.json` | 由 `scripts/gen_regions.py` 生成；保留 `id`（行政区划代码）可回溯；GeoNames 对中国县级政区覆盖不完整（新化县、寿光市等缺失），这是补那一层的数据源 |
 | 星曜亮度表（20 颗星 × 12 宫，七档） | `iztro` 2.6.5 `lib/data/stars.js` | MIT | `engine/ziwei/constants.py:BRIGHTNESS` | 由 `_tools/gen_brightness_table.mjs` 从 iztro 数据文件抽取（见下方"仅测试期使用"）；**这是 MIT 数据的再分发，须保留来源说明** |
 
 > **亮度表是 iztro 数据的再分发**：`Brightness` 表逐格来自 iztro 2.6.5（MIT）。
@@ -115,6 +116,10 @@
 > **口径不等于正确**：`ruleset.brightness_source` 只声明"与 iztro 一致"，不声明"唯一正确"；
 > 八颗辅星（左辅/右弼/天魁/天钺/禄存/天马/地空/地劫）与擎羊/陀罗的部分宫位无数据，本盘**不评**，
 > 不补、不猜。
+
+> **为什么有两份地理数据**：`cities.json`（GeoNames）负责别名检索（拼音/罗马字/旧名），
+> `regions.json`（AreaCity）负责官方三级名称与坐标。二者答的不是同一个问题，
+> 合并会两头失真（见 `docs/38-选到县.md` §2）。
 
 > **CC BY 4.0 要求署名**：任何对外发布（报告页、文档、宣传）如需展示城市数据来源，须写明「城市坐标数据来自 GeoNames（CC BY 4.0）」。
 > 只收录 `country_code ∈ {CN, HK, MO, TW}` 的居民点，**全是 UTC+8 且无夏令时**，因此时区偏移可以钉死为 +480。

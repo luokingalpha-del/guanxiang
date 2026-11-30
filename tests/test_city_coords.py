@@ -82,18 +82,24 @@ class TestLookup:
         """
         place = city_coords("北京")
         assert place == {"name": "北京", "latitude": 39.90, "longitude": 116.41,
-                         "tz": "Asia/Shanghai"}
+                         "tz": "Asia/Shanghai", "source": "curated"}
 
     def test_city_suffix_is_stripped(self):
         assert city_coords("北京市")["latitude"] == 39.90
         assert city_coords("香港特别行政区")["name"] == "香港"
 
     def test_city_only_in_dataset(self):
-        """景德镇曾是典型的失败输入。"""
+        """景德镇曾是典型的失败输入。
+
+        坐标来源已从 GeoNames 换成行政区划表（AreaCity，官方中心点）：
+        两者差约 2 公里（29.2947 vs 29.2744），对时柱没有影响，但**同一地名只能有一个答案**，
+        所以以区划表为准（它给的是市驻地中心点，且能一路到区县）。
+        """
         place = city_coords("景德镇")
         assert place is not None
-        assert place["latitude"] == pytest.approx(29.2947, abs=1e-4)
-        assert place["longitude"] == pytest.approx(117.2079, abs=1e-4)
+        assert place["source"] == "regions"
+        assert place["latitude"] == pytest.approx(29.2744, abs=1e-4)
+        assert place["longitude"] == pytest.approx(117.1849, abs=1e-3)
         assert place["tz"] == "Asia/Shanghai"
 
     def test_dataset_suffix_variant(self):
@@ -104,7 +110,7 @@ class TestLookup:
         """
         found = city_coords("洛阳市")
         assert found["province"] == "河南"
-        assert found["latitude"] == pytest.approx(34.6735, abs=1e-4)
+        assert found["latitude"] == pytest.approx(34.6197, abs=1e-3)
 
     def test_ascii_name_works(self):
         assert city_coords("beijing") is not None
@@ -116,10 +122,16 @@ class TestLookup:
 
     def test_missing_dataset_degrades_to_verified_only(self, monkeypatch):
         """数据文件缺失时不能整站崩：退回 39 城，查不到的仍返回 None。"""
+        from engine.orchestrator import regions as regions_mod
+
+        # 两份地理数据同时缺失：这才是"数据文件没带上"的真实样子
         monkeypatch.setattr(slots_mod, "_CITIES_PATH", Path("不存在.json"))
+        monkeypatch.setattr(regions_mod, "REGIONS_PATH", Path("不存在.json"))
         slots_mod.clear_city_cache()
+        regions_mod.clear_cache()
         try:
             assert city_coords("北京") is not None
             assert city_coords("景德镇") is None
         finally:
             slots_mod.clear_city_cache()
+            regions_mod.clear_cache()

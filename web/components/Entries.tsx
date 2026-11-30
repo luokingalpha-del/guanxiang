@@ -7,7 +7,8 @@ import {
 } from "@/lib/reading";
 import { VERDICT_LABEL, fetchCarryover, type Carryover } from "@/lib/api";
 import { clientId } from "@/lib/client";
-import { parseBirthDate, searchPlaces, type Place } from "@/lib/places";
+import { parseBirthDate } from "@/lib/places";
+import PlacePicker from "@/components/PlacePicker";
 
 /* 符号取 Unicode 黄道十二宫标准符号；元素与宫位类型与 engine/zodiac/knowledge.py 同一口径 */
 export const SIGNS: { name: string; glyph: string; range: string; element: string; modality: string }[] = [
@@ -120,8 +121,8 @@ export function BirthFields({ value, onChange, idSuffix }: {
           ))}
         </span>
       </Field>
-      <Field label="出生地（到县）">
-        <PlaceField value={value.city} onChange={(city) => patch({ city })} />
+      <Field label="出生地（省 · 市 · 区县）">
+        <PlacePicker value={value.city} onChange={(city) => patch({ city })} />
       </Field>
     </div>
   );
@@ -157,87 +158,6 @@ function DateField({ value, onChange }: {
         </span>
       )}
     </>
-  );
-}
-
-/**
- * 出生地：联想 + 可以自由填写。
- *
- * 表在后端（5285 条，含县级驻地），前端不打第二份：两份表迟早不一致，
- * 会出现「界面写着昆山、排盘用了另一个昆山」——这种错没人看得出来。
- *
- * 说清一个已知缺口：GeoNames 对少数县级市没有中文名（例如寿光、常熟只有罗马字），
- * 那几个地方要输拼音（shouguang）才查得到。查不到不等于不能用——直接写「山东 寿光」这类
- * 带省名的写法由后端按省筛，仍查不到时会明确报"查不到这个地名"，而不是拿最近的城市顶上。
- */
-function PlaceField({ value, onChange }: {
-  value: string;
-  onChange: (next: string) => void;
-}) {
-  const [items, setItems] = useState<Place[]>([]);
-  const [open, setOpen] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const timer = useRef<number | null>(null);
-  const seq = useRef(0);
-
-  useEffect(() => () => {
-    if (timer.current) window.clearTimeout(timer.current);
-  }, []);
-
-  const run = (text: string) => {
-    const id = ++seq.current;
-    searchPlaces(text)
-      .then((list) => {
-        if (id !== seq.current) return;
-        setItems(list);
-        setFailed(false);
-      })
-      .catch(() => {
-        if (id !== seq.current) return;
-        setItems([]);
-        setFailed(true);
-      });
-  };
-
-  const onInput = (text: string) => {
-    onChange(text);
-    setOpen(true);
-    if (timer.current) window.clearTimeout(timer.current);
-    if (!text.trim()) { setItems([]); return; }
-    timer.current = window.setTimeout(() => run(text), 180);
-  };
-
-  return (
-    <span className="relative block">
-      <input type="text" value={value} placeholder="县/市名，如 昆山、义乌"
-             onChange={(e) => onInput(e.target.value)}
-             onFocus={() => setOpen(true)}
-             onBlur={() => window.setTimeout(() => setOpen(false), 120)}
-             className="w-full bg-transparent text-[15px] outline-none placeholder:text-ink/25" />
-      {open && (items.length > 0 || failed) && (
-        <span className="absolute left-0 right-0 top-[calc(100%+10px)] z-20 block border border-[#8a7442]/30 bg-paper shadow-[0_18px_40px_-24px_rgba(23,21,15,0.55)]">
-          {failed && (
-            <span className="block px-3 py-2 text-[11px] text-[#8f241c]">
-              地名服务没连上，可以直接手填。
-            </span>
-          )}
-          {items.map((item, index) => (
-            <button key={`${item.label}-${index}`} type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => { onChange(`${item.province} ${item.name}`.trim()); setOpen(false); }}
-                    className="flex w-full items-baseline justify-between gap-3 px-3 py-2 text-left transition-colors hover:bg-[#8f241c]/[0.06]">
-              <span className="text-[13.5px] text-ink/85">
-                <span className="mr-2 text-[10.5px] tracking-[0.1em] text-ink/40">{item.province}</span>
-                {item.name}
-              </span>
-              <span className="num shrink-0 text-[10px] text-ink/30">
-                {item.lat.toFixed(2)}, {item.lon.toFixed(2)}
-              </span>
-            </button>
-          ))}
-        </span>
-      )}
-    </span>
   );
 }
 
