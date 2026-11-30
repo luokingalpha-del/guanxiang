@@ -44,6 +44,100 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
+/**
+ * 生辰四件套的值。
+ *
+ * 单独成组件不是为了复用代码，而是因为**合盘要填两份**：一份是"我"，一份是"对方"。
+ * 如果两份表单各自实现，日期/时间/时辰未知的换算规则就会有两套，
+ * 迟早出现"甲方的时辰未知被当成 00:00、乙方的没有"——那是最难发现的那类错。
+ */
+export interface BirthFieldsValue {
+  date: string;
+  time: string;
+  unknownHour: boolean;
+  gender: "male" | "female" | "";
+  city: string;
+}
+
+export function birthEmpty(): BirthFieldsValue {
+  return { date: "", time: "12:00", unknownHour: false, gender: "", city: "" };
+}
+
+export function birthReady(v: BirthFieldsValue): boolean {
+  return Boolean(v.date && v.gender && (v.unknownHour || v.time));
+}
+
+/** 与 `/api/chart`、`/api/synastry` 同形的 slots：时辰未知 → L3，且不带小时。 */
+export function birthSlots(v: BirthFieldsValue) {
+  return {
+    birth_date: v.date,
+    hour: v.unknownHour ? null : Number(v.time.slice(0, 2)),
+    minute: v.unknownHour ? 0 : Number(v.time.slice(3, 5) || 0),
+    time_precision: v.unknownHour ? "L3" : "L0",
+    gender: v.gender,
+    birthplace: v.city || null,
+    calendar_type: "solar",
+  };
+}
+
+export function BirthFields({ value, onChange, idSuffix }: {
+  value: BirthFieldsValue;
+  onChange: (next: BirthFieldsValue) => void;
+  /** datalist 的 id 必须唯一：同一页出现两份表单时，重复 id 会让第二个城市框失去联想 */
+  idSuffix: string;
+}) {
+  const patch = (part: Partial<BirthFieldsValue>) => onChange({ ...value, ...part });
+  const cityListId = `cities-${idSuffix}`;
+  return (
+    <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
+      <Field label="出生日期">
+        <input type="date" value={value.date}
+               onChange={(e) => patch({ date: e.target.value })}
+               className="w-full bg-transparent text-[15px] outline-none" />
+      </Field>
+      <Field label="出生时刻">
+        <span className="flex items-baseline gap-3">
+          <input type="time" value={value.time} disabled={value.unknownHour}
+                 onChange={(e) => patch({ time: e.target.value })}
+                 className="w-full bg-transparent text-[15px] outline-none disabled:opacity-30" />
+          <button type="button"
+                  onClick={() => patch({ unknownHour: !value.unknownHour })}
+                  className={`shrink-0 border-b pb-0.5 text-[11px] tracking-wide transition-colors ${
+                    value.unknownHour
+                      ? "border-[#8f241c] text-[#8f241c]"
+                      : "border-transparent text-ink/35 hover:text-ink/70"
+                  }`}>
+            时辰未知
+          </button>
+        </span>
+      </Field>
+      <Field label="性别">
+        <span className="flex items-baseline gap-7">
+          {([["male", "男"], ["female", "女"]] as const).map(([key, label]) => (
+            <button key={key} type="button" onClick={() => patch({ gender: key })}
+                    className={`border-b pb-0.5 text-[15px] tracking-[0.2em] transition-colors ${
+                      value.gender === key
+                        ? "border-[#8f241c] text-[#8f241c]"
+                        : "border-transparent text-ink/45 hover:text-ink/80"
+                    }`}>
+              {label}
+            </button>
+          ))}
+        </span>
+      </Field>
+      <Field label="出生城市">
+        <input list={cityListId} value={value.city}
+               onChange={(e) => patch({ city: e.target.value })}
+               placeholder="北京"
+               className="w-full bg-transparent text-[15px] outline-none placeholder:text-ink/25" />
+        <datalist id={cityListId}>
+          {CITIES.map((name) => <option key={name} value={name} />)}
+        </datalist>
+      </Field>
+    </div>
+  );
+}
+
 function FocusRow({ value, onChange }: { value: Focus; onChange: (f: Focus) => void }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
@@ -168,78 +262,25 @@ export function BirthEntry({ onSubmit, initial }: {
     ? ""
     : `${String(seedHour).padStart(2, "0")}:${String(seedMinute).padStart(2, "0")}`;
 
-  const [date, setDate] = useState(seedDate);
-  const [time, setTime] = useState(seedTime);
-  const [unknownHour, setUnknownHour] = useState(seedUnknown);
-  const [gender, setGender] = useState<"male" | "female" | "">(
-    (seed.gender as "male" | "female" | undefined) ?? "",
-  );
-  const [city, setCity] = useState(typeof seed.birthplace === "string" ? seed.birthplace : "");
+  const [value, setValue] = useState<BirthFieldsValue>(() => ({
+    date: seedDate, time: seedTime, unknownHour: seedUnknown,
+    gender: (seed.gender as "male" | "female" | undefined) ?? "",
+    city: typeof seed.birthplace === "string" ? seed.birthplace : "",
+  }));
   const [focus, setFocus] = useState<Focus>(initial?.focus ?? "overall");
-
-  const ready = Boolean(date && gender && (unknownHour || time));
 
   return (
     <div className="space-y-8">
-      <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
-        <Field label="出生日期">
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)}
-                 className="w-full bg-transparent text-[15px] outline-none" />
-        </Field>
-        <Field label="出生时刻">
-          <span className="flex items-baseline gap-3">
-            <input type="time" value={time} disabled={unknownHour}
-                   onChange={(e) => setTime(e.target.value)}
-                   className="w-full bg-transparent text-[15px] outline-none disabled:opacity-30" />
-            <button type="button" onClick={() => setUnknownHour((v) => !v)}
-                    className={`shrink-0 border-b pb-0.5 text-[11px] tracking-wide transition-colors ${
-                      unknownHour
-                        ? "border-[#8f241c] text-[#8f241c]"
-                        : "border-transparent text-ink/35 hover:text-ink/70"
-                    }`}>
-              时辰未知
-            </button>
-          </span>
-        </Field>
-        <Field label="性别">
-          <span className="flex items-baseline gap-7">
-            {([["male", "男"], ["female", "女"]] as const).map(([value, label]) => (
-              <button key={value} type="button" onClick={() => setGender(value)}
-                      className={`border-b pb-0.5 text-[15px] tracking-[0.2em] transition-colors ${
-                        gender === value
-                          ? "border-[#8f241c] text-[#8f241c]"
-                          : "border-transparent text-ink/45 hover:text-ink/80"
-                      }`}>
-                {label}
-              </button>
-            ))}
-          </span>
-        </Field>
-        <Field label="出生城市">
-          <input list="cities" value={city} onChange={(e) => setCity(e.target.value)}
-                 placeholder="北京" className="w-full bg-transparent text-[15px] outline-none placeholder:text-ink/25" />
-          <datalist id="cities">
-            {CITIES.map((name) => <option key={name} value={name} />)}
-          </datalist>
-        </Field>
-      </div>
+      <BirthFields value={value} onChange={setValue} idSuffix="self" />
 
       <CarryoverCard onPickFocus={setFocus} />
 
       <FocusRow value={focus} onChange={setFocus} />
 
-      <Submit disabled={!ready} onClick={() => onSubmit({
+      <Submit disabled={!birthReady(value)} onClick={() => onSubmit({
         mode: "chart",
         focus,
-        slots: {
-          birth_date: date,
-          hour: unknownHour ? null : Number(time.slice(0, 2)),
-          minute: unknownHour ? 0 : Number(time.slice(3, 5) || 0),
-          time_precision: unknownHour ? "L3" : "L0",
-          gender,
-          birthplace: city || null,
-          calendar_type: "solar",
-        },
+        slots: birthSlots(value),
       })}>
         起 盘
       </Submit>
