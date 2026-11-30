@@ -92,7 +92,9 @@ class TestChartEndpoint:
         payload = resp.json()
         assert [c["kind"] for c in payload] == ["bazi", "ziwei", "astro"]
         assert "庚午" in payload[0]["chart"]["pillars"]["year"]["ganzhi"]
-        assert payload[2]["chart"]["angles"]["上升"]["sign"] == "天秤"
+        # 1990-05-20 在中国夏令时期间（+09:00，engine/common/timezone.py），
+        # 钟表 14:30 对应 UTC 05:30，上升落处女；按固定 +08:00 算才会得到天秤。
+        assert payload[2]["chart"]["angles"]["上升"]["sign"] == "处女"
 
     def test_ziwei_view_carries_the_liunian_block(self, client):
         """流年早就在算、也一直在给模型看；视图层曾长期不发，导致"报告谈流年、盘面查不到"。"""

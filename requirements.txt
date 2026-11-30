@@ -4,6 +4,11 @@ pyswisseph==2.10.3.2
 # 农历/节气/干支/十神/藏干/纳音/大运：MIT。engine/bazi/engine.py 直接 import，
 # 漏掉它干净环境必崩（曾漏过一次，别再删）。
 lunar_python==1.4.9
+# IANA 时区数据库：Apache-2.0（数据本身公有领域）。代码走标准库 zoneinfo，
+# 但 Windows 没有系统 tzdata，缺了它 zoneinfo 直接抛 ZoneInfoNotFoundError。
+# 为什么必须有：中国 1986–1991 年实行夏令时（+09:00），偏移必须按出生日期算，
+# 不能固定 +8（engine/common/timezone.py；不手工维护年份表，见该文件"取舍"）。
+tzdata>=2024.1
 
 # API 层
 fastapi>=0.115,<1.0

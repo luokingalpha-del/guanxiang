@@ -36,6 +36,9 @@ def _runtime_imports() -> set[str]:
         "time", "typing", "unicodedata", "itertools", "textwrap", "warnings", "copy",
         "statistics", "traceback", "uuid", "decimal", "shutil", "tempfile", "contextlib",
         "logging", "sqlite3", "threading", "urllib", "http", "email", "base64", "binascii",
+        # zoneinfo 是标准库；它读 IANA 数据时要靠 tzdata 包（Windows 无系统 tzdata），
+        # 所以这里只把 zoneinfo 当标准库、把 tzdata 当第三方依赖声明。
+        "zoneinfo",
     }
     found: set[str] = set()
     for path in list((ROOT / "engine").rglob("*.py")) + list((ROOT / "api").rglob("*.py")):

@@ -108,7 +108,8 @@ class TestTrueSolarTimeSwitchesToFacts:
         """给用户看的那句仍带着两个绝对时刻——它只在本机与报告里。"""
         chart = engines.build("bazi", SLOTS)
         prose = [w for w in chart["warnings"] if w.startswith("真太阳时已校正")]
-        assert prose and "14:30" in prose[0] and "14:19" in prose[0]
+        # 夏令时（+09:00）下经度差是 -74.4 分而非 -14.4 分（engine/common/calendar.py:132）
+        assert prose and "14:30" in prose[0] and "13:19" in prose[0]
 
     def test_only_the_solar_time_warning_is_dropped(self, engines):
         for kind in ("bazi", "ziwei"):

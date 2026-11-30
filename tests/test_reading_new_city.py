@@ -89,6 +89,7 @@ class TestNewlyCoveredCities:
                                                "kinds": ["bazi"]}).json()[0]["chart"]
         solar = bazi["solar_time"]
         assert solar["applied"] is True
-        # 南昌时间基准 120°E：景德镇 117.2079°E，(117.2079-120)*4 ≈ -11.17 分
-        assert solar["longitude_correction_minutes"] == pytest.approx(-11.168, abs=0.1)
+        # 时区基准经度 = tz×15：夏令时 +09:00 → 135°E；
+        # (117.2079-135)*4 ≈ -71.17 分（标准时 +08:00 时才是 -11.17 分）
+        assert solar["longitude_correction_minutes"] == pytest.approx(-71.168, abs=0.1)
         assert any("真太阳时" in w for w in bazi["warnings"])

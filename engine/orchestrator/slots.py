@@ -111,6 +111,11 @@ def city_coords(name: str | None) -> dict | None:
     """城市名 → 星盘需要的出生地结构；查不到返回 None（由调用方决定降级）。
 
     先查 39 城已验证表（实测校准过，坐标不随数据源变动），再查 GeoNames 全国表。
+
+    时区这里**只给 IANA 区名，不给固定偏移**：中国 1986–1991 年实行夏令时
+    （每年 4 月中旬到 9 月中旬 +09:00），偏移必须按出生日期算
+    （`engine/common/timezone.py`）。以前这里写死 480，那几个夏天出生的人
+    上升整盘偏约 15°、时柱偏 60 分钟，而报告看起来完全正常。
     """
     if not name:
         return None
@@ -121,12 +126,19 @@ def city_coords(name: str | None) -> dict | None:
         coords = CITY_COORDS.get(key)
         if coords:
             return {"name": key, "latitude": coords[0], "longitude": coords[1],
-                    "tz_offset_minutes": 480}
+                    "tz": _zone_of(key)}
     index = _city_index()
     for key in keys:
         city = index.get(key)
         if city:
             return {"name": city["name"], "latitude": city["lat"],
                     "longitude": city["lon"],
-                    "tz_offset_minutes": 480}
+                    "tz": _zone_of(city["name"])}
     return None
+
+
+def _zone_of(name: str) -> str:
+    """城市名 → IANA 时区；港澳台各自成区，其余按北京时。"""
+    from engine.common.timezone import DEFAULT_ZONE_CN, ZONE_BY_PLACE
+
+    return ZONE_BY_PLACE.get(name, DEFAULT_ZONE_CN)

@@ -12,6 +12,7 @@ from datetime import datetime
 from lunar_python import Lunar
 
 from engine.common import calendar as cal
+from engine.common import timezone as tzlib
 from engine.common.calendar import BRANCHES, TIME_PRECISION, TIME_PRECISION_DESC
 from engine.common.errors import ChartInputError, EngineUnavailableError
 from engine.common.ruleset import DEFAULT_OPTIONS, LATE_ZI_RULES
@@ -45,6 +46,71 @@ class BirthInput:
 
 def _need(problems: list[dict], key: str, message: str, hint: str | None = None) -> None:
     problems.append({"field": key, "message": message, "hint": hint})
+
+
+# ---------------------------------------------------------------- 历史时区 / 夏令时
+
+def _apply_place_zone(place: dict, zone: str, civil: datetime, options: dict,
+                      warnings: list[str]) -> dict:
+    """按出生日期把时区偏移定下来（写进 place 与 options），返回 place 的副本。
+
+    三条纪律（见 `engine/common/timezone.py` 顶部）：
+    1. 有 IANA 区就按历史规则算，不用固定 +8；
+    2. 本地时刻落在夏令时切换窗口时**不替用户选**，抛错要他确认；
+    3. 调用方显式给了 `tz_offset_minutes` 就尊重它，只把历史正确值说出来。
+    """
+    try:
+        resolved = tzlib.resolve_offset(zone, civil)
+    except LookupError as exc:
+        # 时区数据缺失是环境问题（例如没装 tzdata），不是用户输入错
+        raise EngineUnavailableError(
+            "时区库", "缺少 IANA 时区数据，无法按历史夏令时规则计算偏移",
+            code="tzdata_unavailable",
+            hint="安装 tzdata（Apache-2.0）后重启服务；不要用固定 +8 顶替",
+        ) from exc
+
+    place = dict(place)
+    if resolved["nonexistent"] or resolved["ambiguous"]:
+        resolution = (options or {}).get("dst_resolution")
+        if resolution not in ("dst", "standard"):
+            raise ChartInputError([{
+                "field": "options.dst_resolution",
+                "message": (
+                    "该出生时刻在本地不存在：夏令时开始时钟表前拨一小时，这一段被跳过"
+                    if resolved["nonexistent"] else
+                    "该出生时刻在本地出现过两次：夏令时结束时钟表回拨一小时"),
+                "hint": ("请确认出生时钟表是否已实行夏令时，再传 options.dst_resolution="
+                         "dst（按夏令时）或 standard（按标准时）；候选偏移："
+                         + " / ".join(f"{c['label']}（{'夏令时' if c['is_dst'] else '标准时'}）"
+                                      for c in resolved["candidates"])),
+            }])
+        chosen = tzlib.choose_candidate(resolved, resolution)
+        warnings.append(
+            f"出生时刻落在夏令时切换窗口，已按你确认的口径（{resolution}）"
+            f"取偏移 {chosen['label']}。")
+    else:
+        chosen = {"offset_minutes": resolved["offset_minutes"],
+                  "label": resolved["offset_label"], "is_dst": resolved["is_dst"]}
+
+    explicit = place.get("tz_offset_minutes")
+    if explicit is None:
+        place["tz_offset_minutes"] = int(chosen["offset_minutes"])
+        place["tz"] = zone
+        if chosen["is_dst"]:
+            warnings.append(
+                f"出生日期处于 {zone} 的夏令时期间，钟表时间偏移为 {chosen['label']}"
+                f"（不是常规的 +08:00）；星盘与真太阳时均按此计算。")
+    elif int(explicit) != int(chosen["offset_minutes"]):
+        warnings.append(
+            f"时区偏移按你指定的 {tzlib._label(int(explicit))} 计算；"
+            f"但该日期 {zone} 的历史规则是 {chosen['label']}"
+            f"（{'夏令时期间' if chosen['is_dst'] else '标准时'}）。"
+            + ("若出生时钟表已实行夏令时，结果会差 1 小时（时柱/上升可能翻转）。"
+               if chosen["is_dst"] else ""))
+
+    options["tz_offset_hours"] = int(place["tz_offset_minutes"]) / 60.0
+    options["tz_source"] = "explicit" if explicit is not None else "iana"
+    return place
 
 
 # ---------------------------------------------------------------- 真太阳时（跨体系共用）
@@ -244,6 +310,24 @@ def normalize(payload: dict) -> BirthInput:
             "出生时辰未知（L3）：仅排年/月/日三柱；若实际出生于 23:00 之后，日柱可能为次日。"
         )
 
+    # ---------------------------------------------------------------- 历史时区 / 夏令时
+    # 必须在**公历日期定下来之后**做（农历换算会改年月日），且要在真太阳时之前：
+    # 经度差那一项 =（经度 - 时区×15）×4 分，tz 差 1 小时就是 60 分钟的时柱偏移。
+    place = payload.get("birthplace")
+    if place:
+        zone = tzlib.zone_for_place(place)
+        civil = datetime(int(year), int(month), int(day),
+                         int(hour) if hour is not None else 12,
+                         int(minute) if minute is not None else 0)
+        if zone:
+            place = _apply_place_zone(place, zone, civil, options, warnings)
+        elif place.get("tz_offset_minutes") is not None:
+            options["tz_offset_hours"] = int(place["tz_offset_minutes"]) / 60.0
+            options["tz_source"] = "explicit"
+            warnings.append(
+                "出生地未给出 IANA 时区，按调用方指定的固定偏移计算；"
+                "1986–1991 年中国夏令时期间可能差 1 小时。")
+
     return BirthInput(
         calendar_type=calendar_type,
         year=int(year), month=int(month), day=int(day),
@@ -253,7 +337,7 @@ def normalize(payload: dict) -> BirthInput:
         minute=None if minute is None else int(minute),
         time_precision=precision,
         hour_branch_hint=hints,
-        birthplace=payload.get("birthplace"),
+        birthplace=place,
         options=options,
         provided_chart=payload.get("provided_chart"),
         original_input=payload,

@@ -75,10 +75,14 @@ class TestVerifiedCitiesAreFrozen:
 
 class TestLookup:
     def test_verified_city_wins_over_dataset(self):
-        """北京在 39 城里是 116.41；GeoNames 给的是 116.3972 —— 以实测值优先。"""
+        """北京在 39 城里是 116.41；GeoNames 给的是 116.3972 —— 以实测值优先。
+
+        时区只给 IANA 区名，不给固定偏移：中国 1986–1991 有夏令时，
+        偏移必须按出生日期算（engine/common/timezone.py）。
+        """
         place = city_coords("北京")
         assert place == {"name": "北京", "latitude": 39.90, "longitude": 116.41,
-                         "tz_offset_minutes": 480}
+                         "tz": "Asia/Shanghai"}
 
     def test_city_suffix_is_stripped(self):
         assert city_coords("北京市")["latitude"] == 39.90
@@ -90,7 +94,7 @@ class TestLookup:
         assert place is not None
         assert place["latitude"] == pytest.approx(29.2947, abs=1e-4)
         assert place["longitude"] == pytest.approx(117.2079, abs=1e-4)
-        assert place["tz_offset_minutes"] == 480
+        assert place["tz"] == "Asia/Shanghai"
 
     def test_dataset_suffix_variant(self):
         assert city_coords("洛阳市")["name"] == "Luoyang"

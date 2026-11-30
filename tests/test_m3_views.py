@@ -120,8 +120,10 @@ class TestZiweiGrid:
 class TestAstroView:
     def test_angles_rounded_to_two_decimals(self, charts):
         view = astro_view(charts["astro"])
-        assert view["angles"]["上升"]["sign"] == "天秤"
-        assert view["angles"]["上升"]["deg"] == 1.25
+        # 1986–1991 夏令时修正后，1990-05-20 14:30 的上升是处女座（见
+        # tests/test_historical_timezone.py），不再是历史上的天秤 1.25°。
+        assert view["angles"]["上升"]["sign"] == "处女"
+        assert view["angles"]["上升"]["deg"] == pytest.approx(19.4, abs=0.2)
 
     def test_planets_carry_longitude_and_house(self, charts):
         view = astro_view(charts["astro"])
