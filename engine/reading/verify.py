@@ -22,14 +22,14 @@ GANZHI_RE = re.compile(r"([甲乙丙丁戊己庚辛壬癸])([子丑寅卯辰巳�
 ZHI_CHARS = frozenset("子丑寅卯辰巳午未申酉戌亥")
 # 允许值里带一层方括号（模型常写成 `=['水', '木']`），否则锚点会被截断成假锚点
 ANCHOR_RE = re.compile(
-    r"\[(八字|紫微|星盘|占星|星座|塔罗|合盘|KB)\.([^\]\n]*(?:\[[^\]\n]*\][^\]\n]*)*)\]"
+    r"\[(八字|紫微|星盘|占星|星座|塔罗|合盘|卦|KB)\.([^\]\n]*(?:\[[^\]\n]*\][^\]\n]*)*)\]"
 )
 # 锚点前缀 → 盘面模块名。段级校验与"为什么这么说"面板共用一份，避免两处各写一套。
 KIND_BY_PREFIX = {"八字": "bazi", "紫微": "ziwei", "星盘": "astro", "占星": "astro",
-                  "星座": "zodiac", "塔罗": "tarot", "合盘": "synastry"}
+                  "星座": "zodiac", "塔罗": "tarot", "合盘": "synastry", "卦": "gua"}
 # 盘面模块名 → 该体系可用的锚点前缀（提示词白名单按"本会话有哪几张盘"过滤用）。
 PREFIX_BY_KIND = {"bazi": "八字", "ziwei": "紫微", "astro": "占星",
-                  "zodiac": "星座", "tarot": "塔罗", "synastry": "合盘"}
+                  "zodiac": "星座", "tarot": "塔罗", "synastry": "合盘", "gua": "卦"}
 
 NAYIN_NAMES = (
     "海中金", "炉中火", "大林木", "路旁土", "剑锋金", "山头火", "涧下水", "城头土",
@@ -91,6 +91,14 @@ SHENSHA_STRICT = (
     "魁罡", "金舆", "天医", "劫煞", "灾煞", "亡神", "孤辰", "寡宿", "将星",
     "华盖", "驿马",
 )
+
+# 卦：全部指向 record 的 `anchors` 扁平块。
+# 为什么不直接指 cast 里的嵌套字段：变了卦在静卦时是 None，模型写
+# `[卦.变卦=无]` 会因路径取不到而被判编造；扁平块把它写成"无变卦"，
+# 既能核对，也逼模型把话说全。
+GUA_ALIASES = {name: ["gua", "anchors", name] for name in (
+    "体系", "起卦方式", "起卦时间", "起卦地点", "真太阳时", "农历", "时支",
+    "本卦", "动爻", "互卦", "变卦", "体", "用", "体用", "倾向")}
 
 TAROT_ALIASES = {
     "SEED": ["draw", "seed"],
@@ -525,6 +533,8 @@ def _resolve_alias(body: str, chart: dict, kind: str):
         table = TAROT_ALIASES
     elif kind == "紫微":
         table = ZIWEI_ALIASES
+    elif kind == "卦":
+        table = GUA_ALIASES
     elif kind == "星座":
         table = ZODIAC_ALIASES
     elif kind in ("占星", "星盘"):
@@ -821,7 +831,8 @@ def _alias_universe(kind: str) -> list[str]:
     """某体系下所有可用别名（静态别名表 + 动态字段模式）。"""
     tables = {"八字": BAZI_ALIASES, "塔罗": TAROT_ALIASES,
               "紫微": ZIWEI_ALIASES, "占星": ASTRO_ALIASES,
-              "星座": ZODIAC_ALIASES, "合盘": SYNASTRY_ALIASES}
+              "星座": ZODIAC_ALIASES, "合盘": SYNASTRY_ALIASES,
+          "卦": GUA_ALIASES}
     table = tables.get(kind, {})
     # ALIAS_PATTERNS 的键与体系名不一致（西学用英文键），必须归一：
     # 不归一时紫微/占星的"替代建议"只从静态表取，动态字段
@@ -877,7 +888,8 @@ def _alias_path(alias: str, kind: str) -> list[str]:
     """别名 → 盘面路径（静态表直查；动态模式退回空路径，由调用方过滤掉）。"""
     tables = {"八字": BAZI_ALIASES, "塔罗": TAROT_ALIASES,
               "紫微": ZIWEI_ALIASES, "占星": ASTRO_ALIASES,
-              "星座": ZODIAC_ALIASES, "合盘": SYNASTRY_ALIASES}
+              "星座": ZODIAC_ALIASES, "合盘": SYNASTRY_ALIASES,
+          "卦": GUA_ALIASES}
     return tables.get(kind, {}).get(alias) or []
 
 

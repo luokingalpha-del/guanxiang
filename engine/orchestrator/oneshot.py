@@ -13,6 +13,7 @@
 | `chart` | 出生年月日时 + 性别 + 城市 | 八字 + 紫微 + 西方本命盘 |
 | `zodiac` | 出生月日（不要时辰） | 太阳星座通用解读（明确声明不是本命盘） |
 | `tarot` | 只要一个问题 | 抽牌 + 牌面 + 解读 |
+| `gua` | 起卦方式 + 起卦时间/地点（或原始数/六次摇卦记录） + 所问之事 | 梅花卦象 + 卦象卡 |
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ import datetime as _dt
 from dataclasses import dataclass, field
 from typing import Iterator
 
+from engine.gua import record as gua_record
 from engine.orchestrator import events as ev
 from engine.orchestrator.answer import stream_answer, stream_cards
 from engine.orchestrator.glance import facts
@@ -34,8 +36,9 @@ from engine.reading.safety import detect_crisis, pick_crisis_response
 from engine.zodiac import knowledge as zodiac
 from engine.ziwei.liunian import attach_liunian
 
-MODES_SUPPORTED = ("chart", "zodiac", "tarot")
-STEP_LABEL = {"chart": "正在排盘", "zodiac": "正在识象", "tarot": "正在抽牌"}
+MODES_SUPPORTED = ("chart", "zodiac", "tarot", "gua")
+STEP_LABEL = {"chart": "正在排盘", "zodiac": "正在识象", "tarot": "正在抽牌",
+              "gua": "正在起卦"}
 FOCUS_LABEL = {"overall": "整体运势", "career": "事业工作", "love": "感情关系",
                "money": "财务收入", "study": "学习成长"}
 CHART_KINDS = ("bazi", "ziwei", "astro")
@@ -50,6 +53,10 @@ class ReadingRequest:
     question: str = ""
     spread: str = "three"
     tier: str = "standard"
+    # 起卦参数（梅花）：method/when/place/numbers/throws。
+    # 原样转给引擎，**不在这一层补默认值**——起卦是唯一一次性的输入，
+    # 补一个默认等于换了另一卦。
+    gua: dict = field(default_factory=dict)
     # 校准（docs/47）：上一轮被标记"不太像/想深入"的主题名。
     # 只影响措辞与展开，**不影响任何盘面数值**——与 docs/32 的边界一致。
     avoid: tuple[str, ...] = ()
@@ -58,6 +65,9 @@ class ReadingRequest:
 
 def _focus_text(req: ReadingRequest) -> str:
     label = FOCUS_LABEL.get(req.focus, "整体运势")
+    if req.mode == "gua":
+        question = (req.question or "").strip()
+        return f"围绕「{question or label}」起了一卦，请解读"
     if req.mode == "tarot":
         return f"围绕「{req.question or label}」抽到的牌，请解读"
     if req.mode == "zodiac":
@@ -92,10 +102,10 @@ def _charts_of(req: ReadingRequest, engines, today: _dt.date | None = None) -> d
 
 
 def _description(req: ReadingRequest, charts: dict, today: _dt.date) -> dict:
+    kind = {"tarot": "tarot", "zodiac": "zodiac", "gua": "gua"}.get(req.mode, "bazi")
     ctx = {
-        "kind": "tarot" if req.mode == "tarot" else ("zodiac" if req.mode == "zodiac"
-                                                     else "bazi"),
-        "kind_label": KIND_LABEL.get("bazi", "命盘"),
+        "kind": kind,
+        "kind_label": KIND_LABEL.get(kind, "命盘"),
         "secondary": [k for k in charts if k != "bazi"],
         "intent": {"domain": req.focus, "action": "advice", "confidence": 1.0},
         "slots": req.slots,
@@ -117,6 +127,8 @@ def _description(req: ReadingRequest, charts: dict, today: _dt.date) -> dict:
         ctx["zodiac"] = zodiac.facts(req.zodiac_sign or "", _month, _day) or {}
     if req.mode == "tarot":
         ctx["kind_label"] = "塔罗"
+    if req.mode == "gua":
+        ctx["kind_label"] = "卦象"
     return ctx
 
 
@@ -133,7 +145,7 @@ def reading(req: ReadingRequest, *, writer, engines,
 
     # 危机优先于一切：状态机删除之后，这条判断必须由新管线自己承担。
     # 塔罗是唯一有自由文本的入口，所以在这里拦；拦下就不抽牌、不解读。
-    if req.mode == "tarot" and detect_crisis(req.question or ""):
+    if req.mode in ("tarot", "gua") and detect_crisis(req.question or ""):
         yield ev.state(ev.SX, label="先停一下")
         yield ev.reply(pick_crisis_response(), kind="crisis")
         yield ev.done(message_id=f"crisis_{today.isoformat()}", degraded=False,
@@ -147,6 +159,10 @@ def reading(req: ReadingRequest, *, writer, engines,
     if req.mode == "tarot":
         charts = {"tarot": engines.draw(req.question or FOCUS_LABEL.get(req.focus, ""),
                                         req.spread)}
+    elif req.mode == "gua":
+        # 起卦全部交给引擎：这里只转参数，**不补默认值**。
+        # 缺起卦时间/摇卦记录时引擎抛 ValueError，由 API 层转 422。
+        charts = {"gua": gua_record.build(gua_record.GuaRequest(**req.gua)).to_dict()}
     elif req.mode == "zodiac":
         # 星座"盘"就是那张事实表：不是排盘结果，但要进 session，报告与导出才有摘要可写
         _month, _day = _month_day(req.slots)
@@ -164,15 +180,20 @@ def reading(req: ReadingRequest, *, writer, engines,
         if warning:
             yield ev.reply(warning, kind="note")
 
-    # 出生信息确认卡：先让用户核对"我按什么算的"。全是输入与规则集，不含解读。
+    # 确认卡：先让用户核对"我按什么算的"。全是输入与规则集，不含解读。
     if req.mode == "chart":
         yield ev.subject(_subject(req, charts))
+    elif req.mode == "gua":
+        # 卦的确认卡换成"起卦声明"：体系、起卦方式、时间地点、取数、不确定项。
+        # 用同一个 subject 事件而不是新事件类型：界面已经有"确认卡"这个位置，
+        # 多一种事件只是多一条没人渲染的分支。
+        yield ev.subject(_gua_subject(charts["gua"]))
 
     yield ev.state(ev.S4)
     ctx = _description(req, charts, today)
-    # 三盘合参走主题卡（docs/46）：解释/行动/边界分五层，不再写一篇通稿。
+    # 三盘合参与卦象走主题卡（docs/46、docs/50）：解释/行动/边界分五层，不再写一篇通稿。
     # 星座与塔罗凑不出 3 张有生活场景的卡，硬凑就是编，仍走三段。
-    if req.mode == "chart":
+    if req.mode in ("chart", "gua"):
         joined, degraded, facts, cards_doc = yield from stream_cards(
             writer, ctx, charts=charts, tier=tier)
         yield ev.done(message_id=f"r_{today.isoformat()}", degraded=degraded,
@@ -229,6 +250,42 @@ def _subject(req: ReadingRequest, charts: dict) -> dict:
     }
 
 
+def _gua_subject(record: dict) -> dict:
+    """起卦声明卡：体系与起卦方式、时间与地点、取数、卦象、不确定项。
+
+    与出生信息卡同构（都是"我按什么算的"），但字段完全不同，
+    所以带 `system` 让界面走另一套渲染——两套字段混在一张卡上，
+    出生日期和起卦时间会互相冒充。
+    """
+    declaration = record.get("declaration") or {}
+    cast = record.get("cast") or {}
+    return {
+        "system": "gua",
+        "label": "梅花易数",
+        "method": record.get("method"),
+        "method_source": declaration.get("method_source"),
+        "reading": declaration.get("reading"),
+        "note": declaration.get("note"),
+        "when": record.get("when"),
+        "place": record.get("place"),
+        "true_solar": record.get("true_solar"),
+        "lunar": record.get("lunar"),
+        "raw": record.get("raw"),
+        "cast": {
+            "primary": cast.get("primary"),
+            "primary_text": cast.get("primary_text"),
+            "moving": cast.get("moving"),
+            "moving_labels": cast.get("moving_labels"),
+            "mutual": cast.get("mutual"),
+            "changed": cast.get("changed"),
+            "body_use": cast.get("body_use"),
+            "lines": cast.get("lines"),
+        },
+        "uncertain": record.get("uncertain") or [],
+        "warnings": record.get("warnings") or [],
+    }
+
+
 def _card_payload(kind: str, chart: dict) -> dict | None:
     """给前端的**最小可视化数据**：塔罗的牌面、星座的属性、盘面的知识库条目。
 
@@ -247,6 +304,23 @@ def _card_payload(kind: str, chart: dict) -> dict | None:
         return {"cards": cards, "spread": draw.get("spread", ""),
                 "spread_name": draw.get("spread_name", ""),
                 "seed": draw.get("seed"), "time_factor": draw.get("time_factor", "")}
+    if kind == "gua":
+        # 卦的迷你卡：六爻 + 本/互/变 + 体用倾向。全是盘里现成的字段，
+        # 界面不做换算（与 docs/39 同一条纪律：口径不许复制到渲染层）。
+        cast = chart.get("cast") or {}
+        body_use = cast.get("body_use") or {}
+        return {
+            "primary_text": cast.get("primary_text", ""),
+            "primary_number": (cast.get("primary") or {}).get("number"),
+            "lines": cast.get("lines") or [],
+            "moving_labels": list(cast.get("moving_labels") or []),
+            "mutual": (cast.get("mutual") or {}).get("full", ""),
+            "changed": (cast.get("changed") or {}).get("full", ""),
+            "body": (body_use.get("body") or {}).get("name", ""),
+            "use": (body_use.get("use") or {}).get("name", ""),
+            "relation": (body_use.get("relation") or {}).get("kind", ""),
+            "leaning": (body_use.get("relation") or {}).get("leaning", ""),
+        }
     if kind == "zodiac":
         return {"sign": chart.get("sign", ""), "element": chart.get("element", ""),
                 "modality": chart.get("modality", ""), "ruler": chart.get("ruler", ""),

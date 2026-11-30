@@ -146,13 +146,46 @@ def _tarot_rows(chart: dict) -> list[dict]:
     return rows
 
 
-_ROW_BUILDERS = {"bazi": _bazi_rows, "ziwei": _ziwei_rows, "astro": _astro_rows, "tarot": _tarot_rows}
+def _gua_rows(record: dict) -> list[dict]:
+    """卦的总览行：只放盘里现成的值，末行把"复现所需"写全。
+
+    `raw` 必须进报告：时间卦要能看出取数的四个数字、数字卦要看到原始数、
+    摇卦要看到六次结果；否则报告只有结论、没有来由，谁也没法复核。
+    """
+    cast = record.get("cast") or {}
+    anchors = record.get("anchors") or {}
+    rows = [
+        _row("本卦", cast.get("primary_text") or "—", "gua"),
+        _row("动爻", "、".join(cast.get("moving_labels") or []) or "无动爻", "gua"),
+    ]
+    for label, key in (("互卦", "mutual"), ("变卦", "changed")):
+        full = (cast.get(key) or {}).get("full")
+        if full:
+            rows.append(_row(label, full, "gua"))
+    body_use = cast.get("body_use") or {}
+    relation = body_use.get("relation") or {}
+    if relation.get("kind"):
+        rows.append(_row("体用", f"{relation['kind']}（{relation.get('leaning') or '—'}）", "gua"))
+    rows.append(_row("起卦", f"{anchors.get('体系') or ''} · {anchors.get('起卦方式') or ''} · "
+                             f"{anchors.get('起卦时间') or ''} · {anchors.get('起卦地点') or ''}", "gua"))
+    raw = record.get("raw") or {}
+    if raw.get("numbers"):
+        rows.append(_row("原始数", "、".join(str(n) for n in raw["numbers"]), "gua"))
+    if raw.get("throws"):
+        rows.append(_row("摇卦记录", "、".join(str(n) for n in raw["throws"]), "gua"))
+    if record.get("uncertain"):
+        rows.append(_row("不确定", "；".join(record["uncertain"]), "gua"))
+    return rows
+
+
+_ROW_BUILDERS = {"bazi": _bazi_rows, "ziwei": _ziwei_rows, "astro": _astro_rows,
+                 "tarot": _tarot_rows, "gua": _gua_rows}
 
 
 def overview_rows(charts: dict) -> list[dict]:
     """按固定体系顺序出总览行，保证每次导出的排版一致。"""
     rows: list[dict] = []
-    for kind in ("bazi", "ziwei", "astro", "tarot"):
+    for kind in ("bazi", "ziwei", "astro", "tarot", "gua"):
         chart = (charts or {}).get(kind)
         if chart:
             rows += _ROW_BUILDERS[kind](chart)
@@ -190,6 +223,16 @@ def golden_line(charts: dict) -> dict:
             "text": f"别人先看到你的{up}，你自己更像{sun}——两者不一致时，先解释，再动手。",
             "basis": [f"星盘.angles.上升.sign = {up}", f"星盘.planets[太阳].sign = {sun}"],
             "from": "astro",
+        }
+
+    gua = charts.get("gua") or {}
+    gua_relation = ((gua.get("cast") or {}).get("body_use") or {}).get("relation") or {}
+    if gua_relation.get("kind"):
+        return {
+            "text": f"{gua_relation.get('leaning') or ''}：{gua_relation.get('gloss') or ''}".strip("："),
+            "basis": [f"卦.cast.body_use.relation = {gua_relation.get('kind')}",
+                      f"卦.cast.primary_text = {(gua.get('cast') or {}).get('primary_text')}"],
+            "from": "gua",
         }
 
     tarot = charts.get("tarot") or {}

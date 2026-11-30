@@ -13,8 +13,12 @@
 - 同一卦两次解读结论是否矛盾（要模型跑两次才有文本可查）。
 
 用法：
-    .\\_tools\\python311\\python.exe _tools\\check_divination.py            # 内置三条样例
-    .\\_tools\\python311\\python.exe _tools\\check_divination.py --live     # 走 HTTP（API 要在跑）
+    .\\_tools\\python311\\python.exe _tools\\check_divination.py              # 内置三条样例
+    .\\_tools\\python311\\python.exe _tools\\check_divination.py --live       # 走 HTTP（API 要在跑）
+    .\\_tools\\python311\\python.exe _tools\\check_divination.py --reading    # 真模型解读的内容纪律
+
+`--reading` 花一次真实调用：它检查的是**解读文本**能不能过纪律（卡数、锚点、
+混用体系、恐吓词、边界四层），这是 `--live` 查不到的——那里只有事实层。
 """
 
 from __future__ import annotations
@@ -133,9 +137,78 @@ def check(record: dict, original: dict) -> list[tuple[str, bool, str]]:
     return rows
 
 
+FOREIGN_TERMS = ("六亲", "六神", "世应", "纳甲", "旬空", "伏神", "日辰", "月建",
+                 "上升", "宫位", "相位", "十神", "日主", "大运", "四化", "主星")
+
+
+def reading_check(payload: dict, question: str) -> list[tuple[str, bool, str]]:
+    """跑一次真实解读，检查文本层纪律。只有 --reading 才走这条路（会花钱）。"""
+    from engine.orchestrator.cards import check_cards, parse_cards
+
+    body = {"mode": "gua", "question": question, "gua": payload, "tier": "deep"}
+    request = urllib.request.Request(f"{BASE}/api/reading", data=json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json"})
+    insight = ""
+    plan: dict = {}
+    with urllib.request.urlopen(request, timeout=300) as response:
+        name = ""
+        for raw in response:
+            line = raw.decode("utf-8").strip()
+            if line.startswith("event: "):
+                name = line[7:]
+                continue
+            if not line.startswith("data: "):
+                continue
+            event = json.loads(line[6:])
+            if name == "delta":
+                insight += event.get("text", "")
+            if name == "done":
+                plan = event.get("plan") or {}
+    doc_json = plan.get("cards_doc") or {}
+    cards = doc_json.get("cards") or []
+    boundary = doc_json.get("boundary") or []
+
+    rebuilt = "<<<洞察>>>\n" + (doc_json.get("insight") or "") + "\n<<<主题>>>\n"
+    for card in cards:
+        rebuilt += f"## {card.get('title','')}\n观察：{card.get('observe','')}\n场景：\n"
+        rebuilt += "".join(f"- {item}\n" for item in card.get("scenes") or [])
+        rebuilt += (f"张力：{card.get('tension','')}\n尝试：{card.get('attempt','')}\n"
+                    f"反思：{'；'.join(card.get('reflect') or [])}\n"
+                    f"依据：{' '.join(card.get('anchors') or [])}\n")
+    rebuilt += "<<<边界>>>\n" + "".join(f"- {item}\n" for item in boundary)
+
+    record = local(payload)
+    charts = {"gua": record}
+    doc = parse_cards(rebuilt)
+    findings = check_cards(doc, charts)
+    anchor_errors = [item for item in (plan.get("rewrites") or [])
+                     if str(item.get("reason", "")).startswith("anchor")]
+    harsh = [word for word in GUA_HARSH if word in rebuilt]
+    foreign = [word for word in FOREIGN_TERMS if word in rebuilt]
+
+    rows = [
+        ("卡数在 2–3 张", 2 <= len(cards) <= 3, f"{len(cards)} 张"),
+        ("每张卡场景 ≥2 条", all(len(c.get("scenes") or []) >= 2 for c in cards),
+         "各卡场景数 " + ",".join(str(len(c.get("scenes") or [])) for c in cards)),
+        ("每张卡有依据锚点", all(c.get("anchors") for c in cards), ""),
+        ("边界 ≥4 条（四层）", len(boundary) >= 4, f"{len(boundary)} 条"),
+        ("无恐吓/绝对词", not harsh, "、".join(harsh)),
+        ("无混用其他体系", not foreign, "、".join(foreign)),
+        ("卡片自检无 fatal", not [f for f in findings if f.get("severity") == "fatal"],
+         "、".join(f["kind"] for f in findings[:4])),
+        ("洞察句无术语", not any(word in (doc_json.get("insight") or "")
+                                for word in GUA_HARSH + FOREIGN_TERMS), ""),
+    ]
+    if anchor_errors:
+        rows.append(("锚点无重写", False, str(anchor_errors)[:60]))
+    return rows
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="八卦板块自检（事实层/记录/禁词）")
     parser.add_argument("--live", action="store_true", help="走 HTTP（API 要在跑）")
+    parser.add_argument("--reading", action="store_true",
+                        help="额外跑一次真实解读，检查文本层纪律（会调用模型）")
     args = parser.parse_args()
 
     failed = 0
@@ -157,6 +230,12 @@ def main() -> int:
             print(f"  {'✓' if ok else '✗'} {name}" + (f" · {detail}" if detail else ""))
             if not ok:
                 failed += 1
+        if args.reading:
+            print("  --- 解读层（真模型）---")
+            for name, ok, detail in reading_check(payload, "这份工作要不要接"):
+                print(f"  {'✓' if ok else '✗'} {name}" + (f" · {detail}" if detail else ""))
+                if not ok:
+                    failed += 1
 
     print()
     if failed:

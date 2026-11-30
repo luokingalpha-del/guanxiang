@@ -80,7 +80,8 @@ def anchor_alias_lines(kinds: Iterable[str] | None = None) -> str:
 
     tables = (("八字", V.BAZI_ALIASES), ("紫微", V.ZIWEI_ALIASES),
               ("占星", V.ASTRO_ALIASES), ("星座", V.ZODIAC_ALIASES),
-              ("塔罗", V.TAROT_ALIASES), ("合盘", V.SYNASTRY_ALIASES))
+              ("塔罗", V.TAROT_ALIASES), ("合盘", V.SYNASTRY_ALIASES),
+              ("卦", V.GUA_ALIASES))
     if kinds is not None:
         allowed = {V.PREFIX_BY_KIND.get(kind, kind) for kind in kinds}
         tables = tuple((prefix, table) for prefix, table in tables

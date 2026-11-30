@@ -49,11 +49,23 @@ GENERIC_PATTERNS = (
 JARGON_WORDS = ("宫位", "相位", "四分", "三分", "对分", "合相", "容许度", "十神",
                 "日主", "伤官", "正官", "偏财", "化忌", "化禄", "大限", "流年",
                 "上升", "天顶", "食神", "比肩", "劫财", "月亮", "太阳", "水星",
-                "金星", "火星", "木星", "土星", "上升星座", "命宫", "星盘")
+                "金星", "火星", "木星", "土星", "上升星座", "命宫", "星盘",
+                # 卦的术语：一句话洞察要"没有术语"。这些词一进洞察句，
+                # 读者第一眼看到的是行话，不是自己。
+                "本卦", "互卦", "变卦", "动爻", "体用", "卦辞", "爻辞",
+                "上卦", "下卦", "六亲", "六神", "世应", "比和")
 # `第七宫` / `第 7 宫` 这种也是术语，但没法用词表穷举，单列一条正则
 JARGON_PATTERNS = (re.compile(r"第\s*[0-9一二三四五六七八九十]+\s*宫"),)
 
 CARD_MIN, CARD_MAX = 3, 5
+# 一卦一事：卦只回答一个具体问题。硬凑到 5 张，必然出现"这张卡和所问无关"，
+# 正好撞上规范里"全领域覆盖导致重点消失"那条禁项。下限放到 2：两张说透胜过三张注水。
+GUA_CARD_RANGE = (2, 3)
+
+
+def card_range(charts: dict | None = None) -> tuple[int, int]:
+    """本会话的卡片张数契约：(下限, 上限)。"""
+    return GUA_CARD_RANGE if "gua" in (charts or {}) else (CARD_MIN, CARD_MAX)
 SCENE_MIN = 2
 
 
@@ -241,9 +253,10 @@ def check_cards(doc: CardsDoc, charts: dict | None = None) -> list[dict]:
                          "severity": "fatal", "card": ""})
         return findings
 
-    if not CARD_MIN <= len(doc.cards) <= CARD_MAX:
+    low, high = card_range(charts)
+    if not low <= len(doc.cards) <= high:
         findings.append({"kind": "shape:card_count",
-                         "reason": f"主题卡 {len(doc.cards)} 张，契约要求 {CARD_MIN}–{CARD_MAX} 张",
+                         "reason": f"主题卡 {len(doc.cards)} 张，契约要求 {low}–{high} 张",
                          "severity": "advisory", "card": ""})
 
     if not doc.insight:

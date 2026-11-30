@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 KIND_LABEL = {"bazi": "八字", "ziwei": "紫微", "astro": "西方星盘", "tarot": "塔罗",
-              "zodiac": "太阳星座"}
+              "zodiac": "太阳星座", "gua": "卦象"}
 
 
 def _bazi_summary(chart: dict) -> str:
@@ -101,6 +101,25 @@ def _zodiac_summary(facts: dict) -> str:
     return " · ".join(x for x in parts if x) or "太阳星座"
 
 
+def _gua_summary(record: dict) -> str:
+    """一行说明"卦真的起出来了"：本卦 / 动爻 / 变卦 / 倾向。
+
+    只拼盘里现成的字段，不做任何推断——这一行会和卦象卡并排显示，
+    它要是先"解读"了一句，下面的解读就变成重复。
+    """
+    cast = record.get("cast") or {}
+    body_use = cast.get("body_use") or {}
+    leaning = (body_use.get("relation") or {}).get("leaning") or ""
+    changed = (cast.get("changed") or {}).get("full") or ""
+    parts = [
+        cast.get("primary_text") or "卦",
+        "、".join(cast.get("moving_labels") or []) or "无动爻",
+        f"变{changed}" if changed else "",
+        leaning,
+    ]
+    return " · ".join(x for x in parts if x) or "卦象"
+
+
 SUMMARY = {"bazi": _bazi_summary, "ziwei": _ziwei_summary,
            "astro": _astro_summary, "tarot": _tarot_summary,
-           "zodiac": _zodiac_summary}
+           "zodiac": _zodiac_summary, "gua": _gua_summary}

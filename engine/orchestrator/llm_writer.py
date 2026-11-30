@@ -27,6 +27,9 @@ SYNASTRY_APPEND = Path(__file__).resolve().parent / "prompts" / "synastry_append
 FOLLOWUP_PATH = Path(__file__).resolve().parent / "prompts" / "followup.md"
 BASICS_PATH = Path(__file__).resolve().parent / "prompts" / "basics.md"
 CARDS_PATH = Path(__file__).resolve().parent / "prompts" / "theme_cards.md"
+# 卦用另一份卡片契约：术语、卡数上限、边界都要换（docs/50）。
+# 不写进 theme_cards.md 的原因很实际——两份规则混在一起，模型会挑它先看到的执行。
+GUA_CARDS_PATH = Path(__file__).resolve().parent / "prompts" / "gua_cards.md"
 
 # 只在提示里放"模型需要引用"的部分，不把整张盘（含自检、规则副本）塞进去
 BAZI_KEYS = ("pillars", "day_master_strength", "pattern", "yongshen", "dayun", "liunian")
@@ -36,7 +39,12 @@ TAROT_KEYS = ("draw",)
 
 # 合盘没有"该发哪几个键"的问题：它发的是 `synastry_view.prompt_view()` 裁好的表，
 # 不是引擎原始结果——那张表里的键名与锚点白名单一一对应，模型不用做翻译。
-FIELDS = {"bazi": BAZI_KEYS, "ziwei": ZIWEI_KEYS, "astro": ASTRO_KEYS, "tarot": TAROT_KEYS}
+# 卦：整个 record 都是解读材料（声明、时间、农历、卦象、体用、不确定项），
+# 但 `warnings` 是给界面看的提醒，模型不需要——少给一条就少一处被误抄的机会。
+GUA_KEYS = ("declaration", "when", "place", "true_solar", "lunar", "raw", "cast",
+            "anchors", "uncertain")
+FIELDS = {"bazi": BAZI_KEYS, "ziwei": ZIWEI_KEYS, "astro": ASTRO_KEYS, "tarot": TAROT_KEYS,
+          "gua": GUA_KEYS}
 SYNASTRY_KEY = "synastry"
 
 
@@ -98,8 +106,9 @@ def _cards_prompt(kinds: Iterable[str] | None = None, *, deep: bool = True,
     **不带三段式格式块**：卡路径输出的是 `洞察/主题/边界`，
     两套格式同时在场时模型会二选一，通常选它先看到的那个。
     """
+    cards_path = GUA_CARDS_PATH if ("gua" in tuple(kinds or ())) else CARDS_PATH
     parts = [BASICS_PATH.read_text(encoding="utf-8"),
-             CARDS_PATH.read_text(encoding="utf-8"),
+             cards_path.read_text(encoding="utf-8"),
              anchor_rules(kinds), anchor_alias_lines(kinds),
              _calibration_block(avoid, deeper)]
     return "\n".join(parts)
@@ -207,15 +216,18 @@ class LLMWriter:
                          mode=ctx.get("mode", "pro"))
         if ctx.get("deep") and mode.name == "quick":
             mode = MODES["deep"]
+        kinds = tuple((ctx.get("charts") or {}).keys())
         self.last_mode = mode
         meta: dict = {}
         self.last_meta = meta
-        kinds = tuple((ctx.get("charts") or {}).keys())
         messages = build_messages(
             ctx, system=_cards_prompt(kinds, avoid=ctx.get("avoid"),
                                       deeper=ctx.get("deeper")),
-            extra=("按「主题卡」契约输出：<<<洞察>>> → <<<主题>>> 3–5 张卡 → <<<边界>>>。"
-                   "不要写结论/依据/建议三段，也不要复述盘面数字。"))
+            extra=(("按「卦象卡」契约输出：<<<洞察>>> → <<<主题>>> 2–3 张卡 → <<<边界>>>。"
+                    "只用梅花的术语（本卦/互卦/变卦/动爻/体用），不要用六亲、六神、世应、纳甲。")
+                   if "gua" in kinds else
+                   ("按「主题卡」契约输出：<<<洞察>>> → <<<主题>>> 3–5 张卡 → <<<边界>>>。"
+                   "不要写结论/依据/建议三段，也不要复述盘面数字。")))
         for chunk in self.provider.stream(messages, temperature=mode.temperature,
                                           max_tokens=mode.max_tokens, meta=meta):
             if chunk:

@@ -38,7 +38,9 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
     原文当一段散文发出去，**不假装有卡**。
     """
     charts = charts if charts is not None else (ctx.get("charts") or {})
-    from engine.orchestrator.cards import MARK_BOUNDARY, check_card, metrics, parse_cards
+    from engine.orchestrator.cards import (MARK_BOUNDARY, card_range, check_card, metrics,
+                                          parse_cards)
+    limit = card_range(charts)[1]
 
     text = ""
     sent_cards = 0
@@ -55,7 +57,7 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
                 sent_insight = len(doc.insight)
             sealed = MARK_BOUNDARY in text
             ready = len(doc.cards) if sealed else max(len(doc.cards) - 1, 0)
-            ready = min(ready, CARD_LIMIT)      # 契约上限：多写的直接不发
+            ready = min(ready, limit)           # 契约上限：多写的直接不发
             while sent_cards < ready:
                 candidate = doc.cards[sent_cards]
                 # 只发**自检干净**的卡：字段还没到齐就发，界面上会先出现一张
@@ -73,9 +75,9 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
     # 契约是 3–5 张。模型偶尔写到 8 张（实测两轮里见过一次），
     # 那不是"更丰富"，是把一个领域拆成三份说——正是"全领域覆盖"那条反模式。
     # 只展示前 5 张，并把"多写了几张"写进边界：删的是它多写的，不是它写对的。
-    extra_cards = max(len(doc.cards) - CARD_LIMIT, 0)
+    extra_cards = max(len(doc.cards) - limit, 0)
     if extra_cards:
-        doc.cards = doc.cards[:CARD_LIMIT]
+        doc.cards = doc.cards[:limit]
     # 收尾：**用最终文档把所有卡重发一遍**。流式过程中切出来的卡可能是
     # "字段还没到"的版本（模型先写标题再补内容），前端按 index 覆盖，
     # 所以重发既安全又能保证「页面看到的」与「自检量的」是同一份东西。
@@ -91,7 +93,7 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
         sent_cards += 1
     boundary = list(doc.boundary)
     if extra_cards:
-        boundary.append(f"这次模型多写了 {extra_cards} 张卡，已按契约只展示前 {CARD_LIMIT} 张。")
+        boundary.append(f"这次模型多写了 {extra_cards} 张卡，已按契约只展示前 {limit} 张。")
     if boundary:
         yield ev.boundary(boundary)
 

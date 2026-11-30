@@ -145,6 +145,53 @@ class TestCast:
             assert row["leaning"] in allowed
 
 
+class TestTexts:
+    def test_all_sixty_four_hexagrams_have_text(self):
+        from engine.gua import texts
+        data = __import__("json").loads(
+            __import__("pathlib").Path(texts.DATA_PATH).read_text(encoding="utf-8"))
+        assert len(data["hexagrams"]) == 64
+        assert sorted(item["number"] for item in data["hexagrams"]) == list(range(1, 65))
+        assert all(item["guaci"] for item in data["hexagrams"])
+
+    def test_known_guaci(self):
+        from engine.gua import texts
+        assert texts.entry("乾")["guaci"].startswith("元亨")
+        assert "利牝马之贞" in texts.entry("坤")["guaci"]
+        assert texts.line_texts("乾", [1])[0]["text"].startswith("初九：潜龙勿用")
+
+    def test_moving_lines_only(self):
+        from engine.gua import texts
+        picked = texts.line_texts("既济", [3, 4])
+        assert [item["position"] for item in picked] == [3, 4]
+
+    def test_static_cast_has_no_line_texts(self):
+        from engine.gua import texts
+        assert texts.for_cast("坤", [])["yaoci"] == []
+
+    def test_disputed_text_is_flagged_not_hidden(self):
+        from engine.gua import texts
+        assert texts.disputed("坎")
+        result = texts.for_cast("坎", [])
+        assert result["status"] == "disputed" and result["disputed"]
+
+    def test_yong_jiu_is_not_attached_to_a_single_line(self):
+        """乾的用九是第七项，不属于任何单个动爻，不该出现在六爻返回里。"""
+        from engine.gua import texts
+        picked = texts.line_texts("乾", [1, 2, 3, 4, 5, 6])
+        assert len(picked) == 6
+        assert all("用九" not in item["text"] for item in picked)
+
+    def test_record_carries_texts_and_flags_dispute(self):
+        # 30 % 8 = 6 → 坎；上下皆坎是「坎为水」，属于已知字句存疑的那几卦之一
+        built = record.build(record.GuaRequest(method="数字卦", when="2026-11-30 15:22",
+                                               place="北京", numbers=[30, 30])).to_dict()
+        assert built["cast"]["primary_text"].endswith("坎")
+        assert built["texts"]["available"] is True
+        assert built["texts"]["status"] == "disputed"
+        assert any("断句" in item for item in built["uncertain"])
+
+
 class TestRecord:
     def test_time_cast_is_reproducible(self):
         """同一份起卦记录重算两次必须逐字节相同——事实层的底线。"""

@@ -62,6 +62,16 @@ def create_reading(req: ReadingIn) -> StreamingResponse:
                             else "三盘合参需要出生地：西方本命盘要靠经纬度定上升与宫位"),
                 "hint": "换一个城市名试试" if city else "填出生城市，或选只看太阳星座",
             }])
+    if req.mode == "gua":
+        # 起卦参数一律原样交给引擎校验：这里只拦"根本没给"和"没说要问什么"。
+        # 问什么是硬要求——没有它，任何卦都会滑向"通用运势"，
+        # 而那正是板块规范里第一条禁止项。
+        if not req.gua:
+            raise HTTPException(status_code=422,
+                                detail="起卦需要 method 与对应输入（时间/数字/摇卦记录）")
+        if not (req.question or "").strip():
+            raise HTTPException(status_code=422,
+                                detail="起卦要先说清问什么：一卦只回答一件事")
     if req.mode == "zodiac":
         # 月/日两个来源都要试：用户可能直接选了星座（zodiac_sign）而不给生日。
         # 只有给得出日期时才算交界日提示，给不出就不猜。
@@ -100,6 +110,7 @@ def create_reading(req: ReadingIn) -> StreamingResponse:
     request = ReadingRequest(mode=req.mode, slots=req.slots,
                              zodiac_sign=req.zodiac_sign, focus=req.focus,
                              question=question, spread=spread,
+                             gua=req.gua or {},
                              tier=req.tier,
                              avoid=tuple(avoid_themes(history)),
                              deeper=tuple(deeper_themes(history)))

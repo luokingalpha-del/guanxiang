@@ -17,7 +17,7 @@ from typing import Any, Sequence
 from zoneinfo import ZoneInfo
 
 from engine.common.calendar import to_true_solar_time
-from engine.gua import meihua
+from engine.gua import meihua, texts
 from engine.gua.constants import BRANCHES, BRANCH_SEQ
 from engine.orchestrator.slots import city_coords
 
@@ -106,6 +106,7 @@ def _nearest_solar_term(dt: datetime) -> tuple[str, float] | None:
 
 @dataclass
 class GuaRecord:
+    texts: dict
     request: GuaRequest
     civil: datetime
     tz_zone: str | None
@@ -134,8 +135,39 @@ class GuaRecord:
             "lunar": self.lunar,
             "raw": self._raw(),
             "cast": self.cast.to_dict(),
+            "texts": self.texts,
+            "anchors": self._anchors(),
             "uncertain": list(self.uncertain),
             "warnings": list(self.warnings),
+        }
+
+    def _anchors(self) -> dict:
+        """锚点值：模型只能引用这里列出的短标量，与 `verify.GUA_ALIASES` 逐字对应。
+
+        为什么不直接让锚点指向 `cast` 的嵌套字段：变卦在六爻皆静时是 `None`，
+        `[卦.变卦=无变卦]` 会因路径取不到而被判"编造"。扁平块把"没有变卦"
+        也写成可取到的字符串——既能核对，也逼模型把话说全。
+        """
+        cast = self.cast
+        relation = cast.body_use.get("relation") or {}
+        body = cast.body_use.get("body") or {}
+        use = cast.body_use.get("use") or {}
+        return {
+            "体系": "梅花易数",
+            "起卦方式": self.request.method,
+            "起卦时间": self.civil.strftime("%Y-%m-%d %H:%M"),
+            "起卦地点": str(self.place.get("label") or self.place.get("typed") or "未解析"),
+            "真太阳时": str(self.true_solar.get("corrected") or "未校正"),
+            "农历": self.lunar["date_label"],
+            "时支": self.lunar["hour_branch"],
+            "本卦": cast.hexagram.full,
+            "动爻": "、".join(cast.moving_labels) or "无动爻",
+            "互卦": cast.mutual.full if cast.mutual else "无互卦",
+            "变卦": cast.changed.full if cast.changed else "无变卦",
+            "体": f"{body.get('name', '')}{body.get('element', '')}",
+            "用": f"{use.get('name', '')}{use.get('element', '')}",
+            "体用": str(relation.get("kind", "")),
+            "倾向": str(relation.get("leaning", "")),
         }
 
     # --- 声明与原始输入（规范第 1、2 条：先说清体系与起卦方式） ---
@@ -243,7 +275,15 @@ def build(request: GuaRequest) -> GuaRecord:
     if cast.body_use.get("uncertain"):
         uncertain.append(str(cast.body_use.get("reason")))
 
-    return GuaRecord(request=request, civil=civil, tz_zone=tz_zone,
+    # 原文：本卦卦辞 + 动爻爻辞。来源单一，且已知几处字句存疑——
+    # 存疑的必须让用户看见，否则"引用古籍"就成了给自己背书。
+    original = texts.for_cast(cast.hexagram.name, cast.moving)
+    if not original.get("available"):
+        uncertain.append(f"卦辞/爻辞原文不可用：{original.get('reason')}")
+    elif original.get("disputed"):
+        uncertain.append("这卦的古文断句各本略有不同：" + "；".join(original["disputed"]))
+
+    return GuaRecord(texts=original, request=request, civil=civil, tz_zone=tz_zone,
                      tz_offset_minutes=tz_offset_minutes, dst=dst,
                      place=_place_facts(place, request.place), true_solar=true_solar,
                      lunar=lunar, cast=cast, uncertain=uncertain, warnings=warnings)

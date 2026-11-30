@@ -164,7 +164,7 @@ class ErrorOut(BaseModel):
 class ReadingIn(BaseModel):
     """选择式解读的入口参数。缺什么就 422，不做追问、不做猜测。"""
 
-    mode: Literal["chart", "zodiac", "tarot"]
+    mode: Literal["chart", "zodiac", "tarot", "gua"]
     slots: dict[str, Any] = Field(default_factory=dict,
                                   description="chart: 生辰+性别+城市；zodiac: 只需 birth_date")
     zodiac_sign: str | None = Field(default=None, description="不填则按 birth_date 推断")
@@ -178,6 +178,11 @@ class ReadingIn(BaseModel):
     client: str | None = Field(
         default=None, pattern=CLIENT_PATTERN,
         description="浏览器本地状态 id（匿名，用于串起同一个人的历史与反馈）")
+    # 起卦参数（gua）：{method, when, place, numbers, throws}。
+    # 用 dict 而不是再拆五个字段：起卦方式决定哪几个字段有意义，
+    # 拆成平铺字段就会出现"时间卦却带了 throws"这种半真半假的请求。
+    gua: dict[str, Any] | None = Field(
+        default=None, description="gua: {method, when, place, numbers, throws}")
 
 
 class FeedbackIn(BaseModel):

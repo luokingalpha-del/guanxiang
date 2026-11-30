@@ -109,9 +109,21 @@ class TestWhitelistIsScopedToTheSession:
         assert "星座." not in text
 
     def test_no_kinds_means_everything(self):
-        # 六套：八字/紫微/占星/星座/塔罗/合盘。合盘是 P5b 加的第六套——
-        # 它不进任何单人盘的会话，但"不知道会话里有什么"时应当列全。
-        assert len(self._groups(anchor_alias_lines())) == 6
+        # 七套：八字/紫微/占星/星座/塔罗/合盘/卦。合盘是 P5b 加的第六套、
+        # 卦是 P3 加的第七套——它们都进不了别人的会话，但"不知道会话里有什么"
+        # 时应当列全，否则模型会以为卦没有锚点可引。
+        groups = self._groups(anchor_alias_lines())
+        assert len(groups) == 7
+        assert any("卦" in group for group in groups)
+
+    def test_gua_session_sees_only_gua_aliases(self):
+        block = anchor_alias_lines(("gua",))
+        assert len(self._groups(block)) == 1
+        assert "卦.本卦" in block
+        # 别的体系的字段不该跟着一起摆出来：混用是卦板块第一条禁项
+        assert "八字.日主.强弱" not in block
+        assert "紫微." not in block
+        assert "占星." not in block
 
     def test_synastry_session_sees_only_the_pair_namespace(self):
         block = anchor_alias_lines(("synastry",))
