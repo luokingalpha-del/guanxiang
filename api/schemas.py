@@ -65,6 +65,32 @@ class ChartOut(BaseModel):
         default=None, description="可直接渲染的视图模型（宫位坐标/轮盘角度），见 api/viewmodel.py")
 
 
+class SynastryIn(BaseModel):
+    """合盘入参：两个人的排盘入参（与 `/api/chart` 的 slots 同形）。
+
+    刻意不接受"只给一半"的写法：缺生日/性别就 422，不做补全也不做猜测——
+    与单盘那条"不允许模型自行推算"是同一条约束（docs/35）。
+    """
+
+    a: dict[str, Any] = Field(description="甲方：birth_date/hour/gender/birthplace…")
+    b: dict[str, Any] = Field(description="乙方：同上")
+    labels: list[str] | None = Field(
+        default=None, max_length=2, description="显示用标签，默认「甲方/乙方」")
+    kinds: list[Literal["bazi", "ziwei", "astro"]] = ["bazi", "astro", "ziwei"]
+
+
+class SynastryOut(BaseModel):
+    """合盘的确定性结果。
+
+    `score` 恒为 null 且带 `score_absent_reason`：这个字段留着并写明原因，
+    比"没有这个字段"更难被下游误用（docs/35 §1）。
+    """
+
+    chart_source: str
+    ruleset: dict[str, Any]
+    result: dict[str, Any]
+
+
 class DrawRequest(BaseModel):
     question: str = Field(min_length=1, max_length=300)
     spread: Literal["single", "three", "diamond", "moon", "horseshoe", "celtic"] = "three"
