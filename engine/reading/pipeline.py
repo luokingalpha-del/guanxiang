@@ -33,6 +33,12 @@ OVERVIEW_LIMITS = {"bazi": 100, "ziwei": 100, "astro": 100, "tarot": 100}
 FATAL_QUALITY_KINDS = {"generic_claim"}
 QUALITY_FATAL_LIMIT = 5
 
+# 深度版依据段的**结构提示**不计入"整篇没按格式写"的判定。
+# 三条同时命中（字数不够 + 没分层 + 没写分歧）在真实输出里并不罕见；
+# 若计入 5 条上限，一篇内容说得过去的解读会因为格式被降级成裸盘面——
+# 读者拿到的不是"稍微糙一点"，而是什么都没有（同一取舍见 fear_framing）。
+ADVISORY_QUALITY_KINDS = {"thin_reason", "unstructured_reason", "missing_counter"}
+
 
 def _quality_is_fatal(quality: list) -> bool:
     if any(f.kind in FATAL_QUALITY_KINDS for f in quality):
@@ -40,7 +46,9 @@ def _quality_is_fatal(quality: list) -> bool:
     # 语气类（fear_framing）不计入"整篇没按格式写"的判定：一个报告里出现 6 处
     # 「破财/惨重」不说明它格式崩了，只说明语气需要改。用它触发降级＝因为措辞
     # 让用户完全拿不到解读，代价大于收益。
-    structural = [f for f in quality if getattr(f, "kind", "") != "fear_framing"]
+    structural = [f for f in quality
+                  if getattr(f, "kind", "") != "fear_framing"
+                  and getattr(f, "kind", "").split(":", 1)[-1] not in ADVISORY_QUALITY_KINDS]
     return len(structural) > QUALITY_FATAL_LIMIT
 
 DEGRADE_NOTICE = (

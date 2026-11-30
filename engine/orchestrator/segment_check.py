@@ -176,9 +176,74 @@ def _ziwei_star_terms() -> list[str]:
     return list(MAJOR_STARS) + list(MINOR_STARS)
 
 
+# 深度版依据段的结构项。**只做提示，不判死**：
+# 用户要的是"更深"，但这些是格式判断——把它判死等于"因为少写一个小标题，
+# 整篇解读消失"，与 `_quality_is_fatal` 里 fear_framing 的取舍同一个道理。
+# 真正会判死的仍然是锚点错、盘外对象、巴纳姆空话那几条。
+_REASON_LAYERS = ("结构", "机制", "时间", "互证")
+# 层标题的写法在实测里至少有五种：`**结构**`、`**结构：这盘是什么**`、`**三、互证与反证**`、
+# `结构：`、`### 结构`。判"有没有分层"要认这些写法，否则一条规则会逼着模型改文风——
+# 而它真正该做的只是把四层写全。
+_BOLD_RE = re.compile(r"\*\*([^*]{1,24})\*\*")
+# 行首写法有两种：`结构：甲木日主身弱…`（冒号后直接接正文）与 `结构`（整行只有标题）
+_LINE_HEAD_RE = re.compile(r"^\s*#{0,4}\s*(?:[一二三四五]、|[0-9]+[.、)）])?\s*"
+                           r"(结构|机制|时间|互证)(?:[与和、/].{0,8})?"
+                           r"(?:\s*[：:]|\s*$)", re.MULTILINE)
+
+
+def _reason_layers(text: str) -> list[str]:
+    """认出依据段里真正写了哪几层。"""
+    found: list[str] = []
+    for run in _BOLD_RE.findall(text or ""):
+        for layer in _REASON_LAYERS:
+            if layer in run and layer not in found:
+                found.append(layer)
+    for match in _LINE_HEAD_RE.finditer(text or ""):
+        layer = match.group(1)
+        if layer not in found:
+            found.append(layer)
+    return found
+# 注意：「互证」不能算——它是层名，写"三盘互证一致"恰恰是在抹平分歧
+_COUNTER_WORDS = ("分歧", "不一致", "不一致处", "反证", "失效", "不成立", "另一派", "另一种取法",
+                  "口径不同", "两种读法", "未算", "缺席", "存疑", "差别在于")
+THIN_REASON_CHARS = 260          # 400–700 是目标，260 是"明显没按四层写"的下限
+
+
+def _reason_structure_hints(text: str) -> list[dict]:
+    """深度版依据段的三项结构提示（提示级，不判死）。"""
+    out: list[dict] = []
+    body = text or ""
+    if len(body) < THIN_REASON_CHARS:
+        out.append({
+            "kind": "quality:thin_reason",
+            "reason": (f"依据段只有 {len(body)} 字，深度版要求 400–700 字四层推演"
+                       "（结构/机制/时间/互证与反证）"),
+            "detail": body[:60],
+        })
+    hit = _reason_layers(body)
+    if len(hit) < 3:
+        out.append({
+            "kind": "quality:unstructured_reason",
+            "reason": ("依据段没有按**结构/机制/时间/互证与反证**四层写"
+                       f"（只认出 {len(hit)} 层：{'、'.join(hit) or '无'}）"),
+            "detail": body[:60],
+        })
+    if not any(word in body for word in _COUNTER_WORDS):
+        out.append({
+            "kind": "quality:missing_counter",
+            "reason": "依据段没有写明分歧、失效条件或哪套盘缺席——三盘不可能处处一致，抹平就是假装确定",
+            "detail": body[-60:],
+        })
+    return out
+
+
 def check_segment(seg: str, text: str, charts: dict | None = None,
-                  *, advice_required: bool = True) -> list[dict]:
-    """返回 findings：[{kind, reason, detail}]；空列表 = 通过。"""
+                  *, advice_required: bool = True, deep: bool = False) -> list[dict]:
+    """返回 findings：[{kind, reason, detail}]；空列表 = 通过。
+
+    `deep=True` 时对依据段多查三项结构（四层齐全、字数、是否写了分歧/失效），
+    全部是提示级，不进 `_quality_is_fatal` 的结构计数（见 answer.py）。
+    """
     text = text or ""
     charts = charts or {}
     findings: list[dict] = []
@@ -232,6 +297,9 @@ def check_segment(seg: str, text: str, charts: dict | None = None,
     for finding in scan_barnum(text):
         findings.append({"kind": f"quality:{finding.kind}", "reason": finding.reason,
                          "detail": finding.text[:80]})
+
+    if seg == "reason" and deep and text.strip():
+        findings.extend(_reason_structure_hints(text))
 
     if seg == "advice" and advice_required:
         if not parse_suggestions(text):

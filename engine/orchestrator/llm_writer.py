@@ -22,6 +22,7 @@ from typing import Iterable
 from engine.reading.prompt_builder import anchor_alias_lines, anchor_rules
 
 PROMPT_PATH = Path(__file__).resolve().parent / "prompts" / "chat_system.md"
+DEPTH_PATH = Path(__file__).resolve().parent / "prompts" / "depth_brief.md"
 SYNASTRY_APPEND = Path(__file__).resolve().parent / "prompts" / "synastry_append.md"
 
 # 只在提示里放"模型需要引用"的部分，不把整张盘（含自检、规则副本）塞进去
@@ -36,7 +37,7 @@ FIELDS = {"bazi": BAZI_KEYS, "ziwei": ZIWEI_KEYS, "astro": ASTRO_KEYS, "tarot": 
 SYNASTRY_KEY = "synastry"
 
 
-def _system_prompt(kinds: Iterable[str] | None = None) -> str:
+def _system_prompt(kinds: Iterable[str] | None = None, *, deep: bool = False) -> str:
     """分段写手的系统提示词。
 
     必须带**锚点白名单**：实测里模型在这里反复写不存在的字段
@@ -54,6 +55,11 @@ def _system_prompt(kinds: Iterable[str] | None = None) -> str:
         parts.append(SYNASTRY_APPEND.read_text(encoding="utf-8"))
     parts.append(anchor_rules(kinds))
     parts.append(anchor_alias_lines(kinds))
+    # 首轮解读走"四层推演"契约（结构/机制/时间/互证与反证，依据 400–700 字）。
+    # 追问不追加：同一份详细契约会让每次追问都写满四层，读者问一句"那我该怎么办"
+    # 却收到一篇推演，那是另一种失败（docs/41）。
+    if deep:
+        parts.append(DEPTH_PATH.read_text(encoding="utf-8"))
     return "\n".join(parts)
 
 
@@ -99,7 +105,8 @@ def build_messages(ctx: dict, *, extra: str = "") -> list[Message]:
     if extra:
         user.append(extra)
     kinds = tuple((ctx.get("charts") or {}).keys())
-    return [Message("system", _system_prompt(kinds)), Message("user", "\n".join(user))]
+    return [Message("system", _system_prompt(kinds, deep=bool(ctx.get("deep")))),
+            Message("user", "\n".join(user))]
 
 
 class LLMWriter:
@@ -118,6 +125,11 @@ class LLMWriter:
         mode = pick_tier(ctx.get("user_text", ""),
                          action=(ctx.get("intent") or {}).get("action", ""),
                          mode=ctx.get("mode", "pro"))
+        if ctx.get("deep") and mode.name == "quick":
+            # 选择式首轮的问题文本很短（"整体，想看…"），`pick_tier` 会判成 quick：
+            # 2000 token、重写 0 次。四层推演 + 思考过程塞不进这个预算，
+            # 而且 0 次重写意味着任何一次校验失败都直接落成"没有解读"。
+            mode = MODES["deep"]
         self.last_mode = mode
         meta: dict = {}
         self.last_meta = meta

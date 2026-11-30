@@ -66,9 +66,19 @@ def stream_answer(writer, ctx: dict, *, charts: dict | None = None,
     return joined, flag.value, items
 
 
+# 提示级问题：不判死、不重写、不降级，只让界面标一条黄提示。
+# 这些是**格式判断**（字数、分层、有没有写分歧），不是事实错误；
+# 用它们换一次整段重写，实测会把 1600 字的四层依据压成更短的一段——越修越薄。
+ADVISORY_KINDS = {"quality:thin_reason", "quality:unstructured_reason",
+                  "quality:missing_counter"}
+
+
+def _is_advisory(finding: dict) -> bool:
+    return str(finding.get("kind") or "") in ADVISORY_KINDS
+
+
 def _is_fatal(findings: list[dict]) -> bool:
     """哪些 findings 值得把整段/整篇作废。
-
     事实类必须作废：值错（`value_mismatch`）、盘面没这个对象（`entity`）——那是编造。
     结论空洞、巴纳姆空话也作废：那是产品的核心承诺。
 
@@ -100,9 +110,17 @@ def _is_fatal(findings: list[dict]) -> bool:
 def _close_segment(writer, seg: str, buffers: dict, ctx: dict, charts: dict,
                    tier, flag: _Flag) -> Iterator[ev.Event]:
     text = buffers.get(seg, "")
-    findings = check_segment(seg, text, charts)
+    deep = bool(ctx.get("deep"))
+    findings = check_segment(seg, text, charts, deep=deep)
     budget = getattr(tier, "rewrites", 0)
     rewriter = getattr(writer, "rewrite", None)
+
+    # 提示级问题不花重写预算。重写的接口是"整段重写"，实测里它会把一段 1600 字、
+    # 四层齐全的依据压成一段更短的文字——为了修格式反而丢内容，方向是反的。
+    # 所以只有**事实类/风格硬伤**才进重写；结构提示只记 warn（界面上黄条），
+    # 不改变已生成的内容，也不消耗重写次数。
+    advisory = [f for f in findings if _is_advisory(f)]
+    findings = [f for f in findings if not _is_advisory(f)]
 
     if findings and budget > 0 and callable(rewriter):
         try:
@@ -110,7 +128,7 @@ def _close_segment(writer, seg: str, buffers: dict, ctx: dict, charts: dict,
         except EngineUnavailableError:
             fixed = ""
         if fixed:
-            after = check_segment(seg, fixed, charts)
+            after = check_segment(seg, fixed, charts, deep=deep)
             buffers[seg] = fixed
             yield ev.corrected(seg, fixed, why=summarize(findings))
             if after:
@@ -129,6 +147,10 @@ def _close_segment(writer, seg: str, buffers: dict, ctx: dict, charts: dict,
         if _is_fatal(findings):
             flag.value = True
         yield ev.segment(seg, status="warn", why=summarize(findings), detail=findings)
+        return
+
+    if advisory:
+        yield ev.segment(seg, status="warn", why=summarize(advisory), detail=advisory)
         return
 
     yield ev.segment(seg, status="ok")

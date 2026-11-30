@@ -18,7 +18,12 @@
 
 import type { KnowledgeNote } from "@/lib/report";
 
-const ANCHOR_RE = /\[(八字|紫微|星盘|占星|塔罗|合盘|KB)\.([^\]\n]+)\]/g;
+/**
+ * 深度版依据段用 `**结构**` 这类加粗小标题分层。正文是 `whitespace-pre-wrap`
+ * 直接渲染的，不处理这两个星号，用户就会看到"**结构**"四个字符——
+ * 版式上像坏掉的 Markdown（和当初锚点原样落进正文是同一类问题）。
+ */
+const BOLD_RE = /\*\*([^*\n]{1,40})\*\*/g;
 
 const MARKS: Record<string, string> = {
   八字: "八",
@@ -33,15 +38,23 @@ const MARKS: Record<string, string> = {
 
 type Piece =
   | { kind: "text"; value: string }
+  | { kind: "bold"; value: string }
   | { kind: "anchor"; system: string; body: string };
+
+/** 先切加粗小标题，再在普通文字里切锚点：两者不会嵌套，所以一遍扫描就够。 */
+const TOKEN_RE = /\*\*([^*\n]{1,40})\*\*|\[(八字|紫微|星盘|占星|塔罗|合盘|KB)\.([^\]\n]+)\]/g;
 
 function split(text: string): Piece[] {
   const pieces: Piece[] = [];
   let last = 0;
-  for (const match of text.matchAll(ANCHOR_RE)) {
+  for (const match of text.matchAll(TOKEN_RE)) {
     const start = match.index ?? 0;
     if (start > last) pieces.push({ kind: "text", value: text.slice(last, start) });
-    pieces.push({ kind: "anchor", system: match[1], body: match[2] });
+    if (match[1] !== undefined) {
+      pieces.push({ kind: "bold", value: match[1] });
+    } else {
+      pieces.push({ kind: "anchor", system: match[2], body: match[3] });
+    }
     last = start + match[0].length;
   }
   if (last < text.length) pieces.push({ kind: "text", value: text.slice(last) });
@@ -68,7 +81,7 @@ export default function AnchoredText({ text, knowledge }: {
 }) {
   if (!text) return null;
   const pieces = split(text);
-  if (!pieces.some((piece) => piece.kind === "anchor")) {
+  if (!pieces.some((piece) => piece.kind !== "text")) {
     return <>{text}</>;
   }
   return (
@@ -76,6 +89,13 @@ export default function AnchoredText({ text, knowledge }: {
       {pieces.map((piece, index) =>
         piece.kind === "text" ? (
           <span key={index}>{piece.value}</span>
+        ) : piece.kind === "bold" ? (
+          // 深度版的四层小标题（结构 / 机制 / 时间 / 互证与反证）：
+          // 小一号字 + 字距，读起来像分节标题，而不是正文里的一句强调。
+          <strong key={index}
+                  className="mr-1 block pt-3 text-[11.5px] font-medium tracking-[0.2em] text-[#8f241c]/70">
+            {piece.value}
+          </strong>
         ) : (
           <sup
             key={index}

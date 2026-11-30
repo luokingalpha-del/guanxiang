@@ -96,6 +96,9 @@ def _description(req: ReadingRequest, charts: dict, today: _dt.date) -> dict:
         "today": today.isoformat(),
         "mode": "pro",
         "tier": req.tier,
+        # 首轮解读要四层推演（依据 400–700 字）。星座/塔罗不标：
+        # 太阳星座只有 1 个位置、塔罗只有牌面，凑不出四层，硬写就是编。
+        "deep": req.mode == "chart",
     }
     if req.mode == "zodiac":
         ctx["kind"] = "zodiac"
