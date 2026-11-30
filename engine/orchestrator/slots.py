@@ -22,6 +22,9 @@ class Slots:
     gender: str | None = None              # male/female
     birthplace: str | None = None
     calendar_type: str = "solar"
+    # 农历闰月：`birth_date` 是农历时，同一个月可能有两个（如 2020 闰四月）。
+    # 不传的话引擎按"非闰月的那一个"换算，差近一个月，而四柱会整轮换——静默错，必须能表达。
+    is_leap_month: bool = False
     extras: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:
@@ -33,6 +36,7 @@ class Slots:
             "gender": self.gender,
             "birthplace": self.birthplace,
             "calendar_type": self.calendar_type,
+        "is_leap_month": self.is_leap_month,
         }
 
     def birth(self) -> dict | None:
@@ -237,6 +241,7 @@ def city_coords(name: str | None) -> dict | None:
                 "label": found["label"],
                 "approximate": found["approximate"],
                 "ambiguous": found["ambiguous"],
+                "alternatives": found.get("alternatives") or [],
                 "source": "regions"}
 
     # 「江苏省昆山市」这类带省名的写法：先拆省，再按省筛，最后才退到全国索引。

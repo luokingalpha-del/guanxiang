@@ -148,6 +148,7 @@ class RealEngines:
         year, month, day = (int(x) for x in slots.birth_date.split("-"))
         body: dict[str, Any] = {
             "calendar_type": slots.calendar_type,
+            "is_leap_month": slots.is_leap_month,
             "birth": {"year": year, "month": month, "day": day,
                       "hour": slots.hour, "minute": slots.minute},
             "gender": slots.gender,

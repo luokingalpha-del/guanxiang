@@ -103,18 +103,30 @@ def _coords(province: dict, city: dict | None, county: dict | None,
     return None
 
 
+def _chain(province: dict, city: dict | None, county: dict | None) -> list[str]:
+    """链路显示名。相邻同名层折叠：直辖市/特别行政区在数据里是三层同名，
+    显示成「香港特别行政区 香港特别行政区 香港特别行政区」是在考验用户的耐心。"""
+    raw = [province["name"]]
+    if city:
+        raw.append(city["name"])
+    if county:
+        raw.append(county["name"])
+    out: list[str] = []
+    for name in raw:
+        if not out or out[-1] != name:
+            out.append(name)
+    return out
+
+
 def _result(province: dict, city: dict | None, county: dict | None,
-            *, matched_by: str, alternatives: int = 0) -> dict:
+            *, matched_by: str, alternatives: int = 0,
+            others: list[str] | None = None) -> dict:
     matched_level = "county" if county else ("city" if city else "province")
     coord = _coords(province, city, county, matched_level)
     if coord is None:
         return {}
     lat, lon, approximate = coord
-    chain = [province["name"]]
-    if city:
-        chain.append(city["name"])
-    if county:
-        chain.append(county["name"])
+    chain = _chain(province, city, county)
     return {
         "name": (county or city or province)["name"],
         "label": " ".join(chain),
@@ -126,6 +138,8 @@ def _result(province: dict, city: dict | None, county: dict | None,
         "longitude": lon,
         "approximate": approximate,
         "ambiguous": alternatives,
+        # 同名地**列表**：只给数量不够用——用户要知道"另一个是哪儿"才能判断选错没有
+        "alternatives": others or [],
         "matched_by": matched_by,
         "source": "regions",
     }
@@ -230,24 +244,37 @@ def resolve(text: str | None) -> dict:
         return {}
 
     if len(tokens) == 2:
-        province = index["province"].get(_strip(tokens[0]))
-        if province is None:
+        first, second = _strip(tokens[0]), _strip(tokens[1])
+        province = index["province"].get(first)
+        if province is not None:
+            for city in province.get("cities", []):
+                if _strip(city["name"]) == second:
+                    return _result(province, city, None, matched_by="province+city")
+                for county in city.get("counties", []):
+                    if _strip(county["name"]) == second:
+                        return _result(province, city, county, matched_by="province+county")
             return {}
-        target = _strip(tokens[1])
-        for city in province.get("cities", []):
-            if _strip(city["name"]) == target:
-                return _result(province, city, None, matched_by="province+city")
-            for county in city.get("counties", []):
-                if _strip(county["name"]) == target:
-                    return _result(province, city, county, matched_by="province+county")
+        # 「台北市 大安区」「娄底市 新化县」：省名省略，第一段是市。
+        # 这一条以前缺失，导致台湾用户写「台北市 大安区」直接落到 GeoNames 再报"查不到坐标"
+        # ——和新化县是同一类失败（能写出来的合法地名，解析路径没覆盖）。
+        for province in _payload().get("provinces", []):
+            for city in province.get("cities", []):
+                if _strip(city["name"]) != first:
+                    continue
+                for county in city.get("counties", []):
+                    if _strip(county["name"]) == second:
+                        return _result(province, city, county, matched_by="city+county")
+                return _result(province, city, None, matched_by="city")
         return {}
 
     target = _strip(tokens[0])
     counties = index["county"].get(target, [])
     if counties:
         province, city, county = counties[0]
+        others = [label for label in
+                  (" ".join(_chain(p, c, x)) for p, c, x in counties[1:4]) if label]
         return _result(province, city, county, matched_by="county",
-                       alternatives=len(counties))
+                       alternatives=len(counties), others=others)
     cities = index["city"].get(target, [])
     if cities:
         province, city = cities[0]
@@ -264,25 +291,39 @@ def search(query: str | None, limit: int = 12) -> list[dict]:
     if not text:
         return []
     needle = text.lower().replace(" ", "")
-    hits: list[dict] = []
+
+    def rank(name: str, pinyin: str = "") -> int:
+        """0 精确 / 1 前缀 / 9 不匹配。只按"包含"排会让人搜「城区」得到「东城区」。"""
+        bare = _strip(name).lower()
+        flat = name.lower()
+        if needle in (bare, flat):
+            return 0
+        if bare.startswith(needle) or flat.startswith(needle):
+            return 1
+        if pinyin and needle in pinyin:
+            return 2
+        return 9
+
+    hits: list[tuple] = []
     for province in _payload().get("provinces", []):
         for city in province.get("cities", []):
             for county in city.get("counties", []):
-                pinyin = (county.get("pinyin") or "").replace(" ", "")
-                name = county["name"]
-                if (needle in name or needle == _strip(name).lower()
-                        or (pinyin and needle in pinyin)):
-                    hits.append((province, city, county))
+                score = rank(county["name"], (county.get("pinyin") or "").replace(" ", ""))
+                if score < 9:
+                    hits.append((score, province, city, county))
     for province in _payload().get("provinces", []):
         for city in province.get("cities", []):
-            if needle in city["name"] or needle in city["name"].lower():
-                hits.append((province, city, None))
-        if needle in province["name"]:
-            hits.append((province, None, None))
+            score = rank(city["name"])
+            if score < 9:
+                hits.append((score, province, city, None))
+        score = rank(province["name"])
+        if score < 9:
+            hits.append((score, province, None, None))
+    hits.sort(key=lambda item: item[0])
 
     out: list[dict] = []
     seen: set[str] = set()
-    for province, city, county in hits:
+    for _score, province, city, county in hits:
         node = _result(province, city, county, matched_by="search")
         if not node or node["label"] in seen:
             continue

@@ -61,6 +61,12 @@ class ChartOut(BaseModel):
     kind: str
     summary: str
     chart: dict[str, Any]
+    # 出生地的解析结果（链路/经纬度/是否估算/是否有同名地）。
+    # 界面必须能显示"这张盘是按哪个地方算的"——不然用户没法判断选错没有。
+    place: dict[str, Any] | None = None
+    # 引擎算出来的注意事项（晚子时口径、闰月归属、真太阳时精度…）。
+    # 引擎一直在产这些字符串，界面从没显示——等于白算。
+    warnings: list[str] = []
     view: dict[str, Any] | None = Field(
         default=None, description="可直接渲染的视图模型（宫位坐标/轮盘角度），见 api/viewmodel.py")
 

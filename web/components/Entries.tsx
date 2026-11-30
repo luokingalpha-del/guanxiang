@@ -51,15 +51,21 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
  * 迟早出现"甲方的时辰未知被当成 00:00、乙方的没有"——那是最难发现的那类错。
  */
 export interface BirthFieldsValue {
+  /** 原样保留用户输入（公历或农历），解析在 parseBirthDate 里做 */
   date: string;
   time: string;
   unknownHour: boolean;
   gender: "male" | "female" | "";
   city: string;
+  /** 生日是公历还是农历。老一辈多半只记农历，界面上不给选等于逼用户自己换算 */
+  calendar: "solar" | "lunar";
+  /** 农历闰月：同一个月有两个（2020 闰四月），差近一个月，四柱整轮换 */
+  leap: boolean;
 }
 
 export function birthEmpty(): BirthFieldsValue {
-  return { date: "", time: "12:00", unknownHour: false, gender: "", city: "" };
+  return { date: "", time: "12:00", unknownHour: false, gender: "", city: "",
+           calendar: "solar", leap: false };
 }
 
 export function birthReady(v: BirthFieldsValue): boolean {
@@ -75,7 +81,9 @@ export function birthSlots(v: BirthFieldsValue) {
     time_precision: v.unknownHour ? "L3" : "L0",
     gender: v.gender,
     birthplace: v.city || null,
-    calendar_type: "solar",
+    calendar_type: v.calendar,
+    // 公历没有"闰月"这回事：只在这确实是农历时才发，避免给引擎塞矛盾输入
+    is_leap_month: v.calendar === "lunar" ? v.leap : false,
   };
 }
 
@@ -90,6 +98,29 @@ export function BirthFields({ value, onChange, idSuffix }: {
     <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
       <Field label="出生日期">
         <DateField value={value.date} onChange={(date) => patch({ date })} />
+        <span className="mt-2 flex items-baseline gap-3 text-[10.5px] tracking-[0.12em]">
+          {([["solar", "公历"], ["lunar", "农历"]] as const).map(([key, label]) => (
+            <button key={key} type="button"
+                    onClick={() => patch({ calendar: key })}
+                    className={`border-b pb-0.5 transition-colors ${
+                      value.calendar === key
+                        ? "border-[#8f241c] text-[#8f241c]"
+                        : "border-transparent text-ink/35 hover:text-ink/70"
+                    }`}>
+              {label}
+            </button>
+          ))}
+          {value.calendar === "lunar" && (
+            <button type="button" onClick={() => patch({ leap: !value.leap })}
+                    className={`ml-2 border-b pb-0.5 transition-colors ${
+                      value.leap
+                        ? "border-[#8f241c] text-[#8f241c]"
+                        : "border-transparent text-ink/30 hover:text-ink/60"
+                    }`}>
+              闰月
+            </button>
+          )}
+        </span>
       </Field>
       <Field label="出生时刻">
         <span className="flex items-baseline gap-3">
@@ -289,6 +320,8 @@ export function BirthEntry({ onSubmit, initial }: {
     date: seedDate, time: seedTime, unknownHour: seedUnknown,
     gender: (seed.gender as "male" | "female" | undefined) ?? "",
     city: typeof seed.birthplace === "string" ? seed.birthplace : "",
+    calendar: (seed.calendar_type as "solar" | "lunar" | undefined) ?? "solar",
+    leap: Boolean(seed.is_leap_month),
   }));
   const [focus, setFocus] = useState<Focus>(initial?.focus ?? "overall");
 

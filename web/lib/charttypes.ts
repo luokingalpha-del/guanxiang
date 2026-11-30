@@ -185,9 +185,31 @@ export interface BaziView {
   knowledge: ChartKnowledge[];
 }
 
+/**
+ * 出生地解析结果（后端 api/routes/chart.py:_place_note）。
+ * 三种状态都必须显示：解析成功 / 按上级估算 / 查不到。
+ * 静默的坐标错误是这类 bug 最伤人的地方——盘算得出来，只是算的是另一个地方。
+ */
+export interface PlaceNote {
+  resolved: boolean;
+  typed: string;
+  label?: string;
+  latitude?: number;
+  longitude?: number;
+  source?: string;
+  approximate?: boolean;
+  ambiguous?: number;
+  alternatives?: string[];
+  reason?: string;
+  consequence?: string;
+}
+
 export interface ChartOut {
   kind: string;
   summary: string;
   chart: Record<string, unknown>;
   view: ZiweiView | AstroView | BaziView | null;
+  place?: PlaceNote | null;
+  /** 引擎产出的注意事项：晚子时口径、闰月归属、真太阳时精度… 不显示等于没算 */
+  warnings?: string[];
 }

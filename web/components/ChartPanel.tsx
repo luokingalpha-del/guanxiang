@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import ChartBody from "@/components/ChartBody";
+import PlaceNoteLine from "@/components/PlaceNoteLine";
 import { fetchCharts } from "@/lib/api";
 import type { ChartOut } from "@/lib/charttypes";
 
@@ -56,5 +57,17 @@ export default function ChartPanel({
   }
   if (!chart?.view) return <p className="text-xs text-ink/40">这张盘没有可画的视图数据</p>;
 
-  return <ChartBody kind={kind} view={chart.view} />;
+  return (
+    <div>
+      <PlaceNoteLine place={chart.place} />
+      {chart.warnings && chart.warnings.length > 0 && (
+        <ul className="mt-2 space-y-1 border-l-2 border-[#8a7442]/35 pl-2.5">
+          {chart.warnings.map((item) => (
+            <li key={item} className="text-[10.5px] leading-relaxed text-ink/45">{item}</li>
+          ))}
+        </ul>
+      )}
+      <ChartBody kind={kind} view={chart.view} />
+    </div>
+  );
 }

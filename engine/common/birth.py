@@ -293,9 +293,13 @@ def normalize(payload: dict) -> BirthInput:
                 "message": f"无法换算该农历日期：{exc}",
                 "hint": "请确认是否闰月、以及该农历日是否存在",
             }]) from exc
+        # 农历日要在覆盖 `day` **之前**留下：原来这行打印的是换算后的公历日，
+        # 于是「农历五月廿五」被写成「农历5月15日已换算为公历 2020-07-15」——
+        # 两个 15 一个是公历日、一个被当成农历日，用户看到的是一句自相矛盾的话。
+        lunar_day = int(day)
         year, month, day = solar.getYear(), solar.getMonth(), solar.getDay()
         warnings.append(
-            f"农历{'闰' if is_leap else ''}{abs(lunar_month)}月{int(day)}日"
+            f"农历{'闰' if is_leap else ''}{abs(lunar_month)}月{lunar_day}日"
             f"已换算为公历 {year}-{month:02d}-{day:02d}；后续排盘统一用公历口径。"
         )
 

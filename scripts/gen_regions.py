@@ -31,6 +31,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 GEO_SRC = ROOT / "_tools" / "areacity" / "ok_geo.csv"
+CITIES_SRC = ROOT / "engine" / "data" / "cities.json"   # GeoNames，用来补区划表缺的坐标
+
+# 地名后缀：匹配 GeoNames 与区划表时要能吃掉「新化县」/「新化」
+SUFFIXES = ("特别行政区", "自治区", "自治县", "自治州", "自治旗",
+            "地区", "新区", "省", "县", "市", "区", "旗", "盟")
 PINYIN_SRC = ROOT / "_tools" / "areacity" / "ok_data_level3.csv"
 DEFAULT_OUT = ROOT / "engine" / "data" / "regions.json"
 
@@ -53,6 +58,39 @@ def load_pinyin(path: Path) -> dict[str, str]:
     return out
 
 
+def load_geonames(path: Path) -> dict[tuple[str, str], tuple[float, float]]:
+    """(省, 去后缀名) → 坐标。只用来补区划表里缺中心点的节点。
+
+    必须**按省限定**：台湾省 358 个区县都没有中心点，靠这个补上了市一级
+    （台北/高雄/台中/台南…），区县仍退回市坐标（同城区内差几公里，可接受）。
+    不限定省的话，「大安区」会去配到大庆的大同区之类，错得更离谱。
+    """
+    if not path.exists():
+        return {}
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    out: dict[tuple[str, str], tuple[float, float]] = {}
+    for row in payload.get("cities", []):
+        province = (row.get("province") or "").strip()
+        if not province:
+            continue
+        names = {row.get("name") or "", row.get("zh") or ""}
+        names |= {alias for alias in (row.get("aliases") or [])
+                  if any("\u4e00" <= ch <= "\u9fff" for ch in alias)}
+        for name in names:
+            if not name:
+                continue
+            key = (province, strip_name(name))
+            out.setdefault(key, (float(row["lat"]), float(row["lon"])))
+    return out
+
+
+def strip_name(name: str) -> str:
+    for suffix in SUFFIXES:
+        if name.endswith(suffix) and len(name) > len(suffix):
+            return name[: -len(suffix)]
+    return name
+
+
 def parse_geo(row: dict) -> tuple[float, float] | None:
     raw = (row.get("geo") or "").strip()
     if not raw:
@@ -67,6 +105,28 @@ def parse_geo(row: dict) -> tuple[float, float] | None:
     if not (3.0 < lat < 54.0 and 73.0 < lng < 136.0):
         return None
     return lng, lat
+
+
+def backfill_coords(tree: dict, geonames: dict[tuple[str, str], tuple[float, float]]) -> dict:
+    """给缺坐标的市/区县补 GeoNames 坐标，并逐条记 `geo_source`。"""
+    filled = {"city": 0, "county": 0}
+    for province in tree["provinces"]:
+        for city in province["cities"]:
+            if city.get("lat") is None:
+                hit = geonames.get((strip_name(province["name"]), strip_name(city["name"])))
+                if hit:
+                    city["lat"], city["lon"] = round(hit[0], 6), round(hit[1], 6)
+                    city["geo_source"] = "geonames"
+                    filled["city"] += 1
+            for county in city["counties"]:
+                if county.get("lat") is None:
+                    hit = geonames.get((strip_name(province["name"]),
+                                        strip_name(county["name"])))
+                    if hit:
+                        county["lat"], county["lon"] = round(hit[0], 6), round(hit[1], 6)
+                        county["geo_source"] = "geonames"
+                        filled["county"] += 1
+    return filled
 
 
 def build(geo_src: Path, pinyin: dict[str, str]) -> tuple[dict, dict]:
@@ -137,6 +197,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--geo", type=Path, default=GEO_SRC)
     parser.add_argument("--pinyin", type=Path, default=PINYIN_SRC)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
+    parser.add_argument("--cities", type=Path, default=CITIES_SRC)
     args = parser.parse_args(argv)
 
     if not args.geo.exists():
@@ -147,6 +208,8 @@ def main(argv: list[str] | None = None) -> int:
 
     pinyin = load_pinyin(args.pinyin)
     tree, stats = build(args.geo, pinyin)
+    filled = backfill_coords(tree, load_geonames(args.cities))
+    stats["backfilled"] = filled
     provinces = tree["provinces"]
     cities = sum(len(p["cities"]) for p in provinces)
 
@@ -179,6 +242,7 @@ def main(argv: list[str] | None = None) -> int:
     args.out.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n",
                         encoding="utf-8")
     size_kb = args.out.stat().st_size / 1024
+    print(f"GeoNames 兜底补坐标：市 {filled['city']} 条 / 区县 {filled['county']} 条")
     print(f"写入 {args.out.relative_to(ROOT)}：{len(provinces)} 省 / {cities} 市 / "
           f"{stats['counties']} 区县，{size_kb:.0f} KB，跳过 {stats['skipped']}")
     return 0
