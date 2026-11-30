@@ -12,7 +12,10 @@ KIND_LABEL = {"bazi": "八字", "ziwei": "紫微", "astro": "西方星盘", "tar
 
 def _bazi_summary(chart: dict) -> str:
     pills = chart.get("pillars") or {}
-    ganzhi = " ".join((pills.get(k) or {}).get("ganzhi", "")
+    # `get("ganzhi", "")` 在"键在、值是 None"时仍然返回 None：
+    # 时辰未知（L3）的时柱就是这种形状，于是 join 直接 TypeError → /api/chart 500。
+    # 用户只是点了「时辰未知」，不该拿到一个空指针。
+    ganzhi = " ".join((pills.get(k) or {}).get("ganzhi") or ""
                       for k in ("year", "month", "day", "time")).strip()
     verdict = (chart.get("day_master_strength") or {}).get("verdict", "")
     cands = (chart.get("pattern") or {}).get("candidates") or []

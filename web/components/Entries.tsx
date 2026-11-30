@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+
+import LiveBazi from "@/components/LiveBazi";
 import {
   FOCUS_OPTIONS, FOCUS_LABEL, PRIVACY_NOTE, TAROT_QUESTIONS_URL,
   type Focus, type ReadingInput, type TarotQuestions, type TierOption,
@@ -66,6 +68,15 @@ export interface BirthFieldsValue {
 export function birthEmpty(): BirthFieldsValue {
   return { date: "", time: "12:00", unknownHour: false, gender: "", city: "",
            calendar: "solar", leap: false };
+}
+
+/** 还缺哪些必填项（人话），实时四柱用它写空白态，不再静默等。 */
+export function birthMissing(v: BirthFieldsValue): string[] {
+  const missing: string[] = [];
+  if (!parseBirthDate(v.date)) missing.push("出生日期");
+  if (!v.unknownHour && !/^\d{2}:\d{2}$/.test(v.time)) missing.push("出生时刻");
+  if (!v.gender) missing.push("性别");
+  return missing;
 }
 
 export function birthReady(v: BirthFieldsValue): boolean {
@@ -325,21 +336,37 @@ export function BirthEntry({ onSubmit, initial }: {
   }));
   const [focus, setFocus] = useState<Focus>(initial?.focus ?? "overall");
 
+  // 实时四柱：日期 + 时刻 + 性别齐了就排。缺哪样就写哪样——
+  // 静默等待会让人以为"填完了但没反应"，而实际上只是少点了一个性别。
+  const missing = birthMissing(value);
+  const liveSlots = missing.length === 0 ? birthSlots(value) : null;
+
   return (
-    <div className="space-y-8">
-      <BirthFields value={value} onChange={setValue} idSuffix="self" />
+    <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+      <div className="lg:col-start-1 lg:row-start-1">
+        <BirthFields value={value} onChange={setValue} idSuffix="self" />
+      </div>
 
-      <CarryoverCard onPickFocus={setFocus} />
+      {/* 移动端：紧跟在「出生地」之后，正好是刚填完时辰的位置；
+          桌面端：移到右栏并吸顶（row-span-2），填表时一直看得见。
+          只挂一个实例——挂两个（移动一份、桌面一份）会重复请求排盘。 */}
+      <aside className="lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:sticky lg:top-24">
+        <LiveBazi slots={liveSlots} missing={missing} />
+      </aside>
 
-      <FocusRow value={focus} onChange={setFocus} />
+      <div className="space-y-8 lg:col-start-1 lg:row-start-2">
+        <CarryoverCard onPickFocus={setFocus} />
 
-      <Submit disabled={!birthReady(value)} onClick={() => onSubmit({
-        mode: "chart",
-        focus,
-        slots: birthSlots(value),
-      })}>
-        起 盘
-      </Submit>
+        <FocusRow value={focus} onChange={setFocus} />
+
+        <Submit disabled={!birthReady(value)} onClick={() => onSubmit({
+          mode: "chart",
+          focus,
+          slots: birthSlots(value),
+        })}>
+          起 盘
+        </Submit>
+      </div>
     </div>
   );
 }

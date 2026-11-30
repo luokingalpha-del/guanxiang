@@ -245,8 +245,12 @@ export default function Page() {
             <span aria-hidden className="halo pointer-events-none absolute inset-0" />
           )}
 
+          {/* 起盘（单人）与塔罗是两列：左填右看。生辰这列放的是实时四柱，
+              窄栏（max-w-3xl）塞不下两列，所以这两个模式下放宽到 1120px。 */}
           <div className={`relative mx-auto w-full px-6 py-12 sm:px-10 ${
-            stage.mode === "tarot" ? "max-w-[1120px]" : "max-w-3xl"
+            stage.mode === "tarot" || (stage.mode === "chart" && !pair)
+              ? "max-w-[1120px]"
+              : "max-w-3xl"
           }`}>
             <div className={stage.mode === "tarot"
               ? "grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_340px]"

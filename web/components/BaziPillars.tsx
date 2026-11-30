@@ -23,29 +23,7 @@ const RELATION_TONE: Record<string, string> = {
 export default function BaziPillars({ view }: { view: BaziView }) {
   return (
     <div className="space-y-2">
-      <div className="grid grid-cols-4 gap-2">
-        {view.pillars.map((pillar) => (
-          <div key={pillar.label} className="rounded-lg border border-ink/15 bg-white p-2 text-center">
-            <div className="text-[10px] text-ink/45">{pillar.label}</div>
-            <div className={`mt-1 text-lg font-semibold ${WUXING[pillar.gan_wuxing] ?? ""}`}>
-              {pillar.gan}
-            </div>
-            <div className={`text-lg font-semibold ${WUXING[pillar.zhi_wuxing] ?? ""}`}>
-              {pillar.zhi}
-            </div>
-            <div className="mt-1 text-[10px] text-ink/60">{pillar.shishen}</div>
-            <div className="text-[10px] text-ink/40">藏干 {pillar.hide.join(" ") || "—"}</div>
-            <div className="text-[10px] text-ink/40">{pillar.nayin}</div>
-          </div>
-        ))}
-        {view.missing_hour && (
-          <div className="flex items-center justify-center rounded-lg border border-dashed border-ink/20 p-2 text-center text-[10px] leading-relaxed text-ink/45">
-            时辰未提供
-            <br />
-            时柱相关判断已跳过
-          </div>
-        )}
-      </div>
+      <PillarGrid view={view} />
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink/60">
         {view.strength && <span>日主强弱：{view.strength}</span>}
@@ -71,6 +49,41 @@ export default function BaziPillars({ view }: { view: BaziView }) {
       {/* 传统读法放最末：它是解释，不是盘面数据，位置上就该跟在盘面之后。
           放中间会让读者以为"四柱关系"和它是一类东西。 */}
       <KnowledgeList items={view.knowledge} />
+    </div>
+  );
+}
+
+/**
+ * 四柱表格：解读页与录入页右侧的实时预览共用这一份。
+ *
+ * 抽出来不是为了复用几行 JSX，而是因为"四柱长什么样"是产品的核心识别物：
+ * 两份实现会漂——一处改了纳音位置、另一处忘改，用户就会看到两张不一样的盘。
+ * 预览（`LiveBazi`）只需要这张表，不需要关系/神煞/大运/知识库。
+ */
+export function PillarGrid({ view }: { view: BaziView }) {
+  return (
+    <div className="grid grid-cols-4 gap-2">
+      {view.pillars.map((pillar) => (
+        <div key={pillar.label} className="rounded-lg border border-ink/15 bg-white p-2 text-center">
+          <div className="text-[10px] text-ink/45">{pillar.label}</div>
+          <div className={`mt-1 text-lg font-semibold ${WUXING[pillar.gan_wuxing] ?? ""}`}>
+            {pillar.gan}
+          </div>
+          <div className={`text-lg font-semibold ${WUXING[pillar.zhi_wuxing] ?? ""}`}>
+            {pillar.zhi}
+          </div>
+          <div className="mt-1 text-[10px] text-ink/60">{pillar.shishen}</div>
+          <div className="text-[10px] text-ink/40">藏干 {pillar.hide.join(" ") || "—"}</div>
+          <div className="text-[10px] text-ink/40">{pillar.nayin}</div>
+        </div>
+      ))}
+      {view.missing_hour && (
+        <div className="flex items-center justify-center rounded-lg border border-dashed border-ink/20 p-2 text-center text-[10px] leading-relaxed text-ink/45">
+          时辰未提供
+          <br />
+          时柱相关判断已跳过
+        </div>
+      )}
     </div>
   );
 }

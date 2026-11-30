@@ -68,11 +68,14 @@ export const CHAT_URL = `${API_BASE}/api/chat`;
 export async function fetchCharts(
   slots: Record<string, unknown>,
   kinds: string[],
+  /** 防抖排盘用：改了输入就把上一次请求掐掉，免得旧结果盖住新结果 */
+  signal?: AbortSignal,
 ): Promise<import("./charttypes").ChartOut[]> {
   const resp = await fetch(`${API_BASE}/api/chart`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ slots, kinds }),
+    signal,
   });
   if (!resp.ok) {
     let detail = `排盘失败（HTTP ${resp.status}）`;
