@@ -335,8 +335,14 @@ class TestEndpoints:
         charts = body["appendix"]["charts"]
         assert {"astro", "bazi", "ziwei"} <= set(charts)
         assert body["meta"]["kinds"] == sorted(charts), "列表顺序必须稳定"
-        assert {"overview", "base", "advice", "line"} == {s["id"] for s in body["sections"]}
-        assert "一周内" in body["markdown"] or "本周内" in body["markdown"]
+        # 主题卡是新一轮的输出契约（docs/46）：报告里多一节「主题卡」，
+        # 行动层由卡上的「尝试」派生，所以 markdown 里不再有单独的"一周内"建议行。
+        assert {"overview", "base", "cards", "advice", "line"} == \
+               {s["id"] for s in body["sections"]}
+        cards = next(s for s in body["sections"] if s["id"] == "cards")
+        assert cards["items"] and cards["items"][0]["attempt"]
+        assert cards["boundary"], "边界声明必须进报告"
+        assert "### " in body["markdown"], "主题卡没渲染进 markdown"
 
     def test_report_unknown_session(self, client):
         assert client.get("/api/session/nope/report").status_code == 404

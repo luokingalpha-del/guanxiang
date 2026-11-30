@@ -166,7 +166,10 @@ class FeedbackIn(BaseModel):
     session_id: str = Field(min_length=1, max_length=64)
     item_index: int = Field(ge=0, le=20,
                             description="建议在报告「破局」段里的序号（0 起）")
-    verdict: Literal["done", "partial", "not_done"]
+    verdict: Literal["done", "partial", "not_done", "fit", "off", "think"]
+    target: Literal["suggestion", "card"] = Field(
+        default="suggestion",
+        description="反馈对象：破局段的建议，还是主题卡（docs/46）")
     note: str | None = Field(default=None, max_length=120)
     client: str | None = Field(default=None, pattern=CLIENT_PATTERN)
 

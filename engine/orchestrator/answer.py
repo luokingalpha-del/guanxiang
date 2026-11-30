@@ -23,6 +23,97 @@ class _Flag:
         self.value = False
 
 
+def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
+                 tier=None) -> Iterator[ev.Event]:
+    """主题卡路径：边收边切卡，一张卡写完就发出去。
+
+    为什么不是"段切换时校验"（`stream_answer` 那套）：卡路径没有段，
+    校验的最小单位是**一张卡**——它自带五个字段和一行锚点，够了。
+
+    切卡时机：一张卡只有**下一张卡的头**或 `<<<边界>>>` 出现时才算写完。
+    否则最后那张会以"半张卡"的形式先发出去，用户看着它慢慢长出来——
+    流的应该是"卡一张张出现"，不是"卡里的字一个个长"。
+
+    降级：整份跑完仍解析不出卡（模型跑题/被截断）→ `degraded=True`，
+    原文当一段散文发出去，**不假装有卡**。
+    """
+    charts = charts if charts is not None else (ctx.get("charts") or {})
+    from engine.orchestrator.cards import MARK_BOUNDARY, check_card, metrics, parse_cards
+
+    text = ""
+    sent_cards = 0
+    sent_insight = 0
+    # 已经发出去的卡长什么样：收尾时只补发**内容变过**的那些
+    sent_signature: dict[int, tuple] = {}
+    try:
+        for chunk in writer.stream_cards(ctx):
+            text += chunk
+            doc = parse_cards(text)
+            # 洞察先逐字冒出来：读者第一眼要的是"它说中了我"，不是等 40 秒
+            if doc.insight and len(doc.insight) > sent_insight:
+                yield ev.delta(ev.SEG_VERDICT, doc.insight[sent_insight:])
+                sent_insight = len(doc.insight)
+            sealed = MARK_BOUNDARY in text
+            ready = len(doc.cards) if sealed else max(len(doc.cards) - 1, 0)
+            while sent_cards < ready:
+                candidate = doc.cards[sent_cards]
+                # 只发**自检干净**的卡：字段还没到齐就发，界面上会先出现一张
+                # 半张卡（实测见过"尝试：空"），然后被最终版本覆盖——闪一下比晚一点更糟
+                if check_card(candidate, charts):
+                    break
+                yield _card_event(candidate, sent_cards, charts, check_card)
+                sent_signature[sent_cards] = _signature(candidate)
+                sent_cards += 1
+    except EngineUnavailableError as exc:
+        yield ev.error(**describe(exc))
+        return "", True, {}, {}
+
+    doc = parse_cards(text)
+    # 收尾：**用最终文档把所有卡重发一遍**。流式过程中切出来的卡可能是
+    # "字段还没到"的版本（模型先写标题再补内容），前端按 index 覆盖，
+    # 所以重发既安全又能保证「页面看到的」与「自检量的」是同一份东西。
+    for index, card in enumerate(doc.cards):
+        if sent_signature.get(index) == _signature(card):
+            continue                      # 一模一样就不重发：事件数与卡数要能对上
+        yield _card_event(card, index, charts, check_card)
+    while sent_cards < len(doc.cards):          # 收尾时把最后一张补齐
+        yield _card_event(doc.cards[sent_cards], sent_cards, charts, check_card)
+        sent_cards += 1
+    if doc.boundary:
+        yield ev.boundary(doc.boundary)
+
+    facts = metrics(doc, text, charts)
+    degraded = not doc.cards
+    if degraded:
+        if text.strip():
+            yield ev.reply(text.strip(), kind="note")
+        yield ev.segment(ev.SEG_REASON, status="warn",
+                         why="这次没按主题卡格式输出，下面是原始文本")
+    return text, degraded, facts, doc.to_dict()
+
+
+def _signature(card) -> tuple:
+    """卡的指纹：标题 + 各字段 + 锚点。用来判断"这张卡收尾时要不要重发"。"""
+    return (card.title, card.observe, tuple(card.scenes), card.tension,
+            card.attempt, tuple(card.reflect), tuple(card.anchors))
+
+
+def _card_event(card, index: int, charts: dict, check_card) -> ev.Event:
+    """一张卡 + 它自己的自检结果。fatal 的卡也发，但把原因写进 `blocked`：
+    少一张卡比"整篇没了"好，界面会把它标成待核。"""
+    from engine.orchestrator.evidence import explain
+
+    findings = check_card(card, charts)
+    return ev.card({**card.to_dict(),
+                    # 溯源层：锚点翻成人话，相位补容许度（只有完整盘面里有）
+                    "evidence": explain(card.anchors, charts),
+                    "quality": [{"kind": f["kind"], "reason": f["reason"]}
+                                for f in findings if f["severity"] != "fatal"],
+                    "blocked": [f["reason"] for f in findings
+                                if f["severity"] == "fatal"]},
+                   index=index)
+
+
 def stream_answer(writer, ctx: dict, *, charts: dict | None = None,
                   tier=None) -> Iterator[ev.Event]:
     """边流边校验。生成器**返回值**是 `(全文, 是否降级)`，用 `yield from` 接。

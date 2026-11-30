@@ -92,6 +92,41 @@ class ReplayWriter:
             if text:
                 yield seg, text
 
+    # 回放用的锚点：这三条在白名单里，`check_anchors` 会真的去盘上找。
+    # 写假锚点会让回放测试在"格式过了、事实错了"的路径上通过——那是最坏的假绿。
+    REPLAY_ANCHORS = ("[八字.日主=乙木]", "[八字.格局=伤官格]", "[紫微.命宫.地支=戌]")
+
+    def stream_cards(self, ctx: dict) -> Iterator[str]:
+        """回放的卡：把夹具的结论/依据拆成 3 张格式合格的卡。
+
+        这不是"假装有解读"——`ReplayWriter` 的定位一直是"骨架能跑完"，
+        它连三段式的正文都是占位（`compose()` 里写明了）。但它必须**格式合格**，
+        否则卡路径的解析、自检、事件流在离线状态下根本没有东西可测。
+        """
+        answer = self.compose(ctx)
+        bullets = [line.strip().lstrip("-·• ").strip()
+                   for line in (answer.reason or "").split("\n") if line.strip()]
+        reasons = [b for b in bullets if b] or ["回放占位：模型内容属于接入真模型之后。"]
+        titles = ["表达方式", "关系中的安全感", "工作节奏"]
+        parts = ["<<<洞察>>>", answer.verdict or "回放占位的一句话洞察。", "", "<<<主题>>>"]
+        for index, title in enumerate(titles):
+            observation = reasons[index % len(reasons)]
+            anchor = self.REPLAY_ANCHORS[index % len(self.REPLAY_ANCHORS)]
+            parts += [
+                f"## {title}",
+                f"观察：{observation}",
+                "场景：",
+                "- 回放场景一：把这句话套在最近一周的某件小事上，看对不对得上",
+                "- 回放场景二：换个生活面（工作或关系）再套一次",
+                "张力：回放占位：好处与代价都要写，这里只占位。",
+                "尝试：回放占位：下次遇到类似情形，可以先停十分钟再回应。",
+                "反思：这句话在你这周哪件事上出现过？",
+                f"依据：{anchor}",
+                "",
+            ]
+        parts += ["<<<边界>>>", "- 回放占位：出生时间精度与宫位可靠性以引擎给出为准。"]
+        yield "\n".join(parts)
+
     def answer(self, ctx: dict) -> str:
         """追问不走回放：夹具是给首轮解读写的，拿来当追问会答非所问。
 

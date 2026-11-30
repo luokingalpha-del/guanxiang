@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import AnchoredText from "@/components/AnchoredText";
 import FollowUp from "@/components/FollowUp";
+import SubjectCardView from "@/components/SubjectCard";
+import ThemeCards, { type Depth } from "@/components/ThemeCards";
 import ReadingOverview from "@/components/ReadingOverview";
 import StructuredReason from "@/components/StructuredReason";
 import ChartPanel from "@/components/ChartPanel";
@@ -10,7 +12,8 @@ import TarotSpread from "@/components/TarotSpread";
 import { reportUrl } from "@/lib/api";
 import type { TarotView } from "@/lib/charttypes";
 import { remember } from "@/lib/history";
-import { FOCUS_LABEL, READING_URL, subtitle, type ReadingChart, type ReadingInput,
+import { FOCUS_LABEL, READING_URL, subtitle, type ReadingCard, type ReadingChart,
+         type ReadingInput, type SubjectCard as SubjectCardData,
          type Suggestion } from "@/lib/reading";
 import { knowledgeIndex } from "@/lib/report";
 import { streamChat, type ErrorPayload } from "@/lib/sse";
@@ -88,6 +91,12 @@ export default function ReadingView({
   onEdit?: () => void;
 }) {
   const [charts, setCharts] = useState<ReadingChart[]>([]);
+  // 主题卡（docs/46）：一张卡一个事件，卡片写完就渲染，不等整篇
+  const [cards, setCards] = useState<ReadingCard[]>([]);
+  const [boundary, setBoundary] = useState<string[]>([]);
+  const [subject, setSubject] = useState<SubjectCardData | null>(null);
+  // 简洁 / 标准 / 专业：只改展开程度，不改内容
+  const [depth, setDepth] = useState<Depth>("standard");
   const [segments, setSegments] = useState<Segment[]>([]);
   const [items, setItems] = useState<Suggestion[]>([]);
   const [notes, setNotes] = useState<string[]>([]);
@@ -169,6 +178,24 @@ export default function ReadingView({
           break;
         case "suggest":
           setItems(Array.isArray(data) ? data : (data.items ?? []));
+          break;
+        case "subject":
+          setSubject(data as SubjectCardData);
+          break;
+        case "card":
+          // 按 index 覆盖：换方向重看时同一张卡会重发，追加会重复
+          setCards((prev) => {
+            const incoming = data as ReadingCard;
+            const index = prev.findIndex((item) => item.index === incoming.index);
+            if (index < 0) return [...prev, incoming];
+            const next = [...prev];
+            next[index] = incoming;
+            return next;
+          });
+          setPhase((prev) => (prev === "charts" ? "writing" : prev));
+          break;
+        case "boundary":
+          setBoundary((data.items ?? []) as string[]);
           break;
         case "reply":
           if (data.kind === "crisis") setCrisis(data.text);
@@ -479,10 +506,19 @@ export default function ReadingView({
       {/* 固定顺序：结论 → 三盘一瞥 → 依据。
           不按 SSE 到达顺序排版——盘面先到、结论后到，读者会先看到一堆数字，
           再看到"这盘说了什么"，中间缺一个把两边连起来的层。 */}
-      {renderSegment(segmentOf("verdict"))}
+      {subject && <SubjectCardView data={subject} />}
+      {renderSegment(segmentOf("verdict"), cards.length > 0)}
       {charts.length > 0 && <ReadingOverview charts={charts} />}
-      {renderSegment(segmentOf("reason"))}
-      {renderSegment(segmentOf("advice"), items.length > 0)}
+      {cards.length > 0 ? (
+        <ThemeCards insight={segmentOf("verdict")?.text ?? ""} cards={cards}
+                    boundary={boundary} sessionId={sessionId}
+                    depth={depth} onDepthChange={setDepth} />
+      ) : (
+        <>
+          {renderSegment(segmentOf("reason"))}
+          {renderSegment(segmentOf("advice"), items.length > 0)}
+        </>
+      )}
 
       {items.length > 0 && (
         <section className="rise mt-14">

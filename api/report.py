@@ -265,6 +265,39 @@ def _evidence_rows(text: str, charts: dict | None) -> list[dict]:
         return []
 
 
+def _card_rows(cards: dict | None) -> list[dict]:
+    """主题卡的可导出形态。字段与前端一致，缺的不补。"""
+    if not cards:
+        return []
+    rows: list[dict] = []
+    for index, card in enumerate(cards.get("cards") or []):
+        rows.append({
+            "index": index,
+            "title": card.get("title") or f"主题 {index + 1}",
+            "observe": card.get("observe") or "",
+            "scenes": card.get("scenes") or [],
+            "tension": card.get("tension") or "",
+            "attempt": card.get("attempt") or "",
+            "reflect": card.get("reflect") or [],
+            "anchors": card.get("anchors") or [],
+        })
+    return rows
+
+
+def _suggestions_from_cards(cards: dict | None) -> list[dict]:
+    """卡上的「尝试」→ 建议三要素。`verify` 优先用反思问题（那就是自检）。"""
+    rows: list[dict] = []
+    for index, card in enumerate((cards or {}).get("cards") or []):
+        attempt = (card.get("attempt") or "").strip()
+        if not attempt:
+            continue
+        reflect = card.get("reflect") or []
+        rows.append({"when": "近期", "do": attempt,
+                     "verify": reflect[0] if reflect else "你自己觉得这次做到了没有",
+                     "index": index})
+    return rows
+
+
 def _advice_items(suggestions: list[dict] | None) -> list[dict]:
     out = []
     for index, item in enumerate(suggestions or []):
@@ -306,8 +339,14 @@ def _strip_advice_lines(text: str) -> str:
 
 def build_report_sections(*, session_id: str, slots: dict, charts: dict,
                           summaries: dict[str, str], messages: list[dict],
-                          suggestions: list[dict] | None = None) -> dict:
-    """返回结构化报告：前端可以直接按段渲染，导出时再拼 Markdown。"""
+                          suggestions: list[dict] | None = None,
+                          cards: dict | None = None) -> dict:
+    """返回结构化报告：前端可以直接按段渲染，导出时再拼 Markdown。
+
+    `cards` 是主题卡文档（`plan["cards_doc"]`）。有卡时报告多一节「主题卡」，
+    而「破局」的建议由卡的「尝试」派生——**不另写一份建议清单**，
+    否则同一件事会以两种措辞出现，读者还得自己对齐（docs/46）。
+    """
     rows = overview_rows(charts)
     pairs = _pair(messages)
     advice = _advice_items(suggestions)
@@ -327,6 +366,12 @@ def build_report_sections(*, session_id: str, slots: dict, charts: dict,
                      # 只把盘里真有的锚点列出来，核对用 verify.anchor_evidence（与闸门同源）。
                      "evidence": _evidence_rows(body, charts)})
 
+    card_rows = _card_rows(cards)
+    if card_rows:
+        # 主题卡里的「尝试」就是行动层：报告不再另起一份建议清单，
+        # 否则同一件事会以两种措辞出现，读者还得自己对齐（docs/46）。
+        advice = _advice_items(_suggestions_from_cards(cards)) or advice
+
     return {
         "meta": {
             "session_id": session_id,
@@ -338,6 +383,12 @@ def build_report_sections(*, session_id: str, slots: dict, charts: dict,
         "sections": [
             {"id": "overview", "title": "能量总览", "kind": "table", "rows": rows},
             {"id": "base", "title": "底牌", "kind": "blocks", "blocks": base},
+            # 主题卡插在「底牌」与「破局」之间：先看这张盘说了什么，
+            # 再看能做什么。没有卡（星座/塔罗/旧会话）时这一节不出现。
+            *([{"id": "cards", "title": "主题卡", "kind": "cards",
+                "insight": (cards or {}).get("insight", ""),
+                "items": card_rows,
+                "boundary": (cards or {}).get("boundary") or []}] if card_rows else []),
             {"id": "advice", "title": "破局", "kind": "list", "items": advice},
             {"id": "line", "title": "今日金句", "kind": "quote",
              "text": line["text"], "basis": line["basis"],
@@ -398,6 +449,22 @@ def render_markdown(report: dict) -> str:
                     lines += [f"**{block['label']}**：{block['text']}", ""]
                 else:
                     lines += [f"**Q：{block['question']}**", "", block["answer"], ""]
+        elif sid == "cards":
+            insight = section.get("insight") or ""
+            if insight:
+                lines += [f"> {insight}", ""]
+            for card in section.get("items") or []:
+                lines += [f"### {card['title']}", "", f"- 观察：{card['observe']}", "- 场景："]
+                lines += [f"  - {scene}" for scene in card.get("scenes") or []]
+                lines += [f"- 张力：{card['tension']}", f"- 尝试：{card['attempt']}"]
+                if card.get("reflect"):
+                    lines += ["- 反思：" + "；".join(card["reflect"])]
+                if card.get("anchors"):
+                    lines += ["- 依据：" + " ".join(card["anchors"])]
+                lines.append("")
+            boundary = section.get("boundary") or []
+            if boundary:
+                lines += ["**边界**", ""] + [f"- {item}" for item in boundary] + [""]
         elif sid == "advice":
             items = section.get("items") or []
             if not items:

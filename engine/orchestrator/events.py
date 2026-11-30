@@ -20,11 +20,18 @@ DELTA = "delta"
 SEGMENT = "segment"
 CORRECTED = "corrected"
 SUGGEST = "suggest"
+# 主题卡（docs/46）：一张卡一个事件，卡写完就发，读者不必等整篇写完。
+CARD = "card"
+# 边界声明：跟着卡一起到，进页脚那条"这盘哪里不可靠"。
+BOUNDARY = "boundary"
+# 出生信息确认卡：日期/时刻/精度/坐标/时区/宫制，全是计算与输入，不含解读。
+SUBJECT = "subject"
 DONE = "done"
 PING = "ping"
 ERROR = "error"
 
-TYPES = (STATE, REPLY, CHART, DELTA, SEGMENT, CORRECTED, SUGGEST, DONE, PING, ERROR)
+TYPES = (STATE, REPLY, CHART, DELTA, SEGMENT, CORRECTED, SUGGEST, CARD, BOUNDARY,
+         SUBJECT, DONE, PING, ERROR)
 
 # 段落名（一次回复固定三段，见 docs/10 §6.1）
 SEG_VERDICT = "verdict"
@@ -131,6 +138,28 @@ def corrected(seg: str, text: str, why: str) -> Event:
     if seg not in SEGMENTS:
         raise ValueError(f"未知段落：{seg}")
     return Event(CORRECTED, {"seg": seg, "text": text, "why": why})
+
+
+def card(payload: dict, *, index: int, total_hint: int | None = None) -> Event:
+    """一张主题卡。`index` 从 0 开始，前端按它排序（流式到达顺序可能乱）。"""
+    data: dict = {"index": index, **payload}
+    if total_hint:
+        data["total_hint"] = total_hint
+    return Event(CARD, data)
+
+
+def boundary(items: list[str]) -> Event:
+    """边界声明：时间精度、宫位是否跨界、行运只是倾向。"""
+    return Event(BOUNDARY, {"items": [item for item in items if item]})
+
+
+def subject(fields: dict) -> Event:
+    """出生信息确认卡的数据**全部来自输入与规则集**，不许出现任何解读。
+
+    这里刻意只放可核对的项：日期 / 时刻 / 精度 / 地点与坐标 / 时区 / 宫制 / 黄道。
+    精度是**一等字段**：出生时间不确定时，宫位结论的可靠性要跟着降级。
+    """
+    return Event(SUBJECT, fields)
 
 
 def suggest(items: list[dict]) -> Event:

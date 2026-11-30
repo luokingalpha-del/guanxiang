@@ -22,10 +22,10 @@ from dataclasses import dataclass, field
 from typing import Iterator
 
 from engine.orchestrator import events as ev
-from engine.orchestrator.answer import stream_answer
+from engine.orchestrator.answer import stream_answer, stream_cards
+from engine.orchestrator.glance import facts
 from engine.orchestrator.settings import MODES
 from engine.orchestrator.slots import Slots
-from engine.orchestrator.glance import facts
 
 # 八字四柱的键是英文，卡片上要写中文
 PILLAR_LABEL = {"year": "年柱", "month": "月柱", "day": "日柱", "time": "时柱"}
@@ -158,8 +158,25 @@ def reading(req: ReadingRequest, *, writer, engines,
         if warning:
             yield ev.reply(warning, kind="note")
 
+    # 出生信息确认卡：先让用户核对"我按什么算的"。全是输入与规则集，不含解读。
+    if req.mode == "chart":
+        yield ev.subject(_subject(req, charts))
+
     yield ev.state(ev.S4)
     ctx = _description(req, charts, today)
+    # 三盘合参走主题卡（docs/46）：解释/行动/边界分五层，不再写一篇通稿。
+    # 星座与塔罗凑不出 3 张有生活场景的卡，硬凑就是编，仍走三段。
+    if req.mode == "chart":
+        joined, degraded, facts, cards_doc = yield from stream_cards(
+            writer, ctx, charts=charts, tier=tier)
+        yield ev.done(message_id=f"r_{today.isoformat()}", degraded=degraded,
+                      writer=getattr(writer, "name", "unknown"),
+                      plan={"mode": req.mode, "focus": req.focus, "tier": tier.name,
+                            "charts": sorted(charts), "suggestion_items": [],
+                            # 指标给界面与脚本看；文档给报告与导出用
+                            "cards": facts, "cards_doc": cards_doc})
+        return
+
     joined, degraded, items = yield from stream_answer(writer, ctx, charts=charts,
                                                        tier=tier)
 
@@ -167,6 +184,43 @@ def reading(req: ReadingRequest, *, writer, engines,
                   writer=getattr(writer, "name", "unknown"),
                   plan={"mode": req.mode, "focus": req.focus, "tier": tier.name,
                         "charts": sorted(charts), "suggestion_items": items})
+
+
+def _subject(req: ReadingRequest, charts: dict) -> dict:
+    """出生信息确认卡：日期、时刻、精度、地点、坐标、时区、宫制。
+
+    精度是一等字段：`L3`（时辰未知）时宫位与上升都不可靠，界面必须跟着降级，
+    不能默认正午补洞（那是编）。
+    """
+    slots = req.slots or {}
+    astro = charts.get("astro") or {}
+    input_block = astro.get("input") or {}
+    ruleset = astro.get("ruleset") or {}
+    uncertainty = astro.get("uncertainty") or {}
+
+    precision = slots.get("time_precision") or "L0"
+    labels = {"L0": "精确到分钟", "L1": "精确到两小时（时辰）",
+              "L2": "只知大致时段", "L3": "时辰未知"}
+    return {
+        "date": slots.get("birth_date"),
+        "calendar": slots.get("calendar_type") or "solar",
+        "hour": slots.get("hour"),
+        "minute": slots.get("minute"),
+        "precision": precision,
+        "precision_label": labels.get(precision, precision),
+        "birthplace": slots.get("birthplace"),
+        "latitude": input_block.get("latitude"),
+        "longitude": input_block.get("longitude"),
+        # 引擎给的是一天内的偏移分钟数（北京 +540）。直接展示，不在前端折算时区名：
+        # 夏令时/历史时区规则都在引擎里，界面只负责照抄。
+        "tz_offset_minutes": input_block.get("tz_offset_minutes"),
+        "utc": input_block.get("utc"),
+        "house_system": ruleset.get("house_system"),
+        "zodiac": ruleset.get("zodiac"),
+        "orbs": ruleset.get("orbs"),
+        # 引擎自己算出的不确定度（上升/宫头随出生时间漂移多少）
+        "uncertainty": uncertainty or {},
+    }
 
 
 def _card_payload(kind: str, chart: dict) -> dict | None:

@@ -139,3 +139,72 @@ export interface Suggestion {
   /** 「为什么是这条」：模型给的解释行（≤20 字）；老格式没有这一行 */
   why?: string;
 }
+
+/* ------------------------------------------------------------------ 主题卡 */
+
+/**
+ * 主题卡（docs/46）。字段与后端 `orchestrator.cards.Card` 一一对应。
+ *
+ * `anchors` 是这张卡的溯源：`[体系.字段=值]`。界面上要翻成人话再显示，
+ * 否则读者看到的是"一坨方括号"，等于没有溯源。
+ */
+export interface ReadingCard {
+  index: number;
+  title: string;
+  observe: string;
+  scenes: string[];
+  tension: string;
+  attempt: string;
+  reflect: string[];
+  anchors: string[];
+  quality?: { kind: string; reason: string }[];
+  blocked?: string[];
+}
+
+/** 出生信息确认卡：全是输入与规则集，不含解读。精度是一等字段。 */
+export interface SubjectCard {
+  date?: string | null;
+  calendar?: string;
+  hour?: number | null;
+  minute?: number | null;
+  precision?: string;
+  precision_label?: string;
+  birthplace?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  tz_offset_minutes?: number | null;
+  utc?: string | null;
+  house_system?: string | null;
+  zodiac?: string | null;
+  orbs?: Record<string, number> | null;
+  uncertainty?: { level?: string; level_desc?: string; missing?: string[];
+                  affected_conclusions?: string[] } | null;
+}
+
+/** 锚点里的字段名：英文键 → 中文。只翻译常见路径，翻不出就原样显示。 */
+const FIELD_LABEL: Record<string, string> = {
+  "日主": "日主", "强弱": "身强弱", "格局": "格局", "喜用": "喜用神",
+  "大运": "大运", "流年": "流年", "干支": "干支", "十神": "十神",
+  "月亮": "月亮", "太阳": "太阳", "上升": "上升", "天顶": "天顶",
+  "宫位": "宫位", "星座": "星座", "相位": "相位", "元素": "元素",
+  "命宫": "命宫", "主星": "主星", "四化": "四化", "五行局": "五行局",
+};
+
+export function fieldLabel(path: string): string {
+  const parts = path.split(".").filter(Boolean);
+  const last = parts[parts.length - 1] ?? path;
+  const named = FIELD_LABEL[last];
+  if (named) return named;
+  // `行星.月亮.宫位` 这类：取最后一个能翻的段，前面用点连起来便于定位
+  return parts.map((part) => FIELD_LABEL[part] ?? part).join(" · ");
+}
+
+/** 在已收到的盘面卡片里找一条 facts（三盘一瞥用过，主题卡的时间窗也用）。 */
+export function findFact(charts: { payload?: { facts?: { k: string; v: string }[] } }[],
+                         key: string): string | undefined {
+  for (const chart of charts) {
+    const hit = chart.payload?.facts?.find((fact) => fact.k === key);
+    if (hit) return hit.v;
+  }
+  return undefined;
+}

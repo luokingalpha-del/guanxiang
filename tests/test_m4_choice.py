@@ -114,9 +114,21 @@ class TestOneshot:
         assert cards == ["bazi", "ziwei", "astro"]
         assert [e.data["seg"] for e in events if e.type == ev.DELTA][:1] == ["verdict"]
 
-    def test_chart_mode_has_suggestions(self):
+    def test_chart_mode_has_theme_cards(self):
+        """chart 模式不再发 `suggest`：行动层改成每张卡里的「尝试」（docs/46）。
+
+        这不是放宽断言——卡比建议清单**多了**溯源与反思，也多了五条自检；
+        `suggest` 事件对星座/塔罗仍然保留。
+        """
         events = run(ReadingRequest(mode="chart", slots=SLOTS))
-        assert [e for e in events if e.type == ev.SUGGEST]
+        cards = [e.data for e in events if e.type == ev.CARD]
+        assert len(cards) == 3
+        assert [c["index"] for c in cards] == [0, 1, 2]
+        for card in cards:
+            assert card["title"] and card["observe"] and card["tension"]
+            assert card["scenes"] and card["attempt"] and card["reflect"]
+            assert card["anchors"], "每张卡都要能溯源"
+        assert [e for e in events if e.type == ev.BOUNDARY]
 
     def test_never_asks_a_question(self):
         for mode, kwargs in (("chart", {"slots": SLOTS}),
@@ -244,8 +256,10 @@ class TestReadingEndpoint:
         events = self.parse(resp.text)
         assert [e["data"]["kind"] for e in events if e["type"] == "chart"] == \
                ["bazi", "ziwei", "astro"]
-        assert [e["data"]["seg"] for e in events if e["type"] == "delta"] == \
-               ["verdict", "reason", "advice"]
+        # 卡路径只流「洞察」一段文字，卡片本身走 card 事件（一张卡一个事件）
+        assert [e["data"]["seg"] for e in events if e["type"] == "delta"] == ["verdict"]
+        assert [e["type"] for e in events].count("card") == 3
+        assert [e["type"] for e in events].count("subject") == 1
 
     def test_report_of_zodiac_reading_has_content(self, client):
         """删掉 chat 路由后，持久化改由 reading 负责——导出不能变成空文件。"""

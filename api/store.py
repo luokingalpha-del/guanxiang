@@ -51,14 +51,19 @@ CREATE TABLE IF NOT EXISTS feedback (
     item_index  INTEGER NOT NULL,
     verdict     TEXT NOT NULL,
     note        TEXT,
+    -- suggestion = 破局段的建议（做没做）；card = 主题卡（像不像/想深入）
+    target      TEXT NOT NULL DEFAULT 'suggestion',
     created_at  TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at  TEXT NOT NULL DEFAULT (datetime('now')),
-    UNIQUE(session_id, item_index)
+    UNIQUE(session_id, item_index, target)
 );
 CREATE INDEX IF NOT EXISTS idx_feedback_client ON feedback(client, session_id);
 """
 
-FEEDBACK_VERDICTS = ("done", "partial", "not_done")
+# 「做没做」与「像不像」是两类反馈：
+# done/partial/not_done 属于建议（做没做），fit/off/think 属于主题卡（像不像/想深入）。
+# 合成一套会逼用户回答一个他没被问到的问题。
+FEEDBACK_VERDICTS = ("done", "partial", "not_done", "fit", "off", "think")
 
 
 def _ensure_column(conn: sqlite3.Connection, table: str, column: str, decl: str) -> None:
@@ -84,6 +89,9 @@ class Store:
         self._conn.executescript(SCHEMA)
         # 老库补列：`sessions.client` 是本批次新增的（反馈要能串起同一个人的前后两次）
         _ensure_column(self._conn, "sessions", "client", "TEXT")
+        # 主题卡反馈（docs/46）：老库的 feedback 表没有 target 列，补上；
+        # 唯一键仍是 (session_id, item_index)——同一张卡重复点只留最后一次。
+        _ensure_column(self._conn, "feedback", "target", "TEXT NOT NULL DEFAULT 'suggestion'")
         self._conn.commit()
 
     # ---------------------------------------------------------------- 会话
@@ -165,7 +173,8 @@ class Store:
     # ---------------------------------------------------------------- 反馈
 
     def save_feedback(self, session_id: str, item_index: int, verdict: str,
-                      *, client: str | None = None, note: str | None = None) -> dict:
+                      *, client: str | None = None, note: str | None = None,
+                      target: str = "suggestion") -> dict:
         """记一条反馈。同一条建议再提交就覆盖——人会改答案，重复记会算成两次。
 
         返回落库后的状态，便于接口直接回显（前端不用再拉一次）。
@@ -174,14 +183,14 @@ class Store:
             raise ValueError(f"未知的反馈取值：{verdict}")
         with self._lock:
             self._conn.execute(
-                """INSERT INTO feedback (session_id, client, item_index, verdict, note)
-                   VALUES (?,?,?,?,?)
-                   ON CONFLICT(session_id, item_index) DO UPDATE SET
+                """INSERT INTO feedback (session_id, client, item_index, verdict, note, target)
+                   VALUES (?,?,?,?,?,?)
+                   ON CONFLICT(session_id, item_index, target) DO UPDATE SET
                      verdict=excluded.verdict,
                      note=COALESCE(excluded.note, feedback.note),
                      client=COALESCE(feedback.client, excluded.client),
                      updated_at=datetime('now')""",
-                (session_id, client, item_index, verdict, note),
+                (session_id, client, item_index, verdict, note, target),
             )
             self._conn.commit()
             row = self._conn.execute(

@@ -26,6 +26,7 @@ DEPTH_PATH = Path(__file__).resolve().parent / "prompts" / "depth_brief.md"
 SYNASTRY_APPEND = Path(__file__).resolve().parent / "prompts" / "synastry_append.md"
 FOLLOWUP_PATH = Path(__file__).resolve().parent / "prompts" / "followup.md"
 BASICS_PATH = Path(__file__).resolve().parent / "prompts" / "basics.md"
+CARDS_PATH = Path(__file__).resolve().parent / "prompts" / "theme_cards.md"
 
 # 只在提示里放"模型需要引用"的部分，不把整张盘（含自检、规则副本）塞进去
 BAZI_KEYS = ("pillars", "day_master_strength", "pattern", "yongshen", "dayun", "liunian")
@@ -63,6 +64,18 @@ def _system_prompt(kinds: Iterable[str] | None = None, *, deep: bool = False) ->
     # 却收到一篇推演，那是另一种失败（docs/41）。
     if deep:
         parts.append(DEPTH_PATH.read_text(encoding="utf-8"))
+    return "\n".join(parts)
+
+
+def _cards_prompt(kinds: Iterable[str] | None = None, *, deep: bool = True) -> str:
+    """主题卡契约：底线 + 卡片规则 + 锚点白名单（+ 可选的四层，仅用于"每张卡为什么"）。
+
+    **不带三段式格式块**：卡路径输出的是 `洞察/主题/边界`，
+    两套格式同时在场时模型会二选一，通常选它先看到的那个。
+    """
+    parts = [BASICS_PATH.read_text(encoding="utf-8"),
+             CARDS_PATH.read_text(encoding="utf-8"),
+             anchor_rules(kinds), anchor_alias_lines(kinds)]
     return "\n".join(parts)
 
 
@@ -156,6 +169,30 @@ class LLMWriter:
                 yield seg, text
         for seg, text in parser.flush():
             yield seg, text
+
+    def stream_cards(self, ctx: dict) -> Iterator[str]:
+        """主题卡：**原样吐文本**，由编排器边收边切卡。
+
+        不在这里解析：卡片的边界（`## 标题`）需要跨 chunk 判断，
+        交给 `orchestrator.cards` 一处处理，避免两套切分规则。
+        """
+        mode = pick_tier(ctx.get("user_text", ""),
+                         action=(ctx.get("intent") or {}).get("action", ""),
+                         mode=ctx.get("mode", "pro"))
+        if ctx.get("deep") and mode.name == "quick":
+            mode = MODES["deep"]
+        self.last_mode = mode
+        meta: dict = {}
+        self.last_meta = meta
+        kinds = tuple((ctx.get("charts") or {}).keys())
+        messages = build_messages(
+            ctx, system=_cards_prompt(kinds),
+            extra=("按「主题卡」契约输出：<<<洞察>>> → <<<主题>>> 3–5 张卡 → <<<边界>>>。"
+                   "不要写结论/依据/建议三段，也不要复述盘面数字。"))
+        for chunk in self.provider.stream(messages, temperature=mode.temperature,
+                                          max_tokens=mode.max_tokens, meta=meta):
+            if chunk:
+                yield chunk
 
     def answer(self, ctx: dict) -> str:
         """追问：整段返回，不分三段。

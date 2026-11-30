@@ -29,15 +29,23 @@ def create_feedback(payload: FeedbackIn) -> FeedbackOut:
     if payload.verdict not in FEEDBACK_VERDICTS:
         raise HTTPException(status_code=422, detail=f"未知的反馈取值：{payload.verdict}")
 
-    advice = (session.plan or {}).get("suggestion_items") or []
-    if payload.item_index >= len(advice):
+    if payload.target == "card":
+        # 主题卡序号按 cards_doc 校验：拿"建议条数"去卡主题卡，
+        # 用户点了第 3 张卡会被判成"没有第 3 条建议"（两套序号不相干）
+        cards = ((session.plan or {}).get("cards_doc") or {}).get("cards") or []
+        total = len(cards)
+    else:
+        advice = (session.plan or {}).get("suggestion_items") or []
+        total = len(advice)
+    if payload.item_index >= total:
         # 号对不上就意味着记到了一条不存在的建议上——那比记不下更糟
         raise HTTPException(
             status_code=422,
-            detail=f"这次解读只有 {len(advice)} 条建议，没有第 {payload.item_index + 1} 条")
+            detail=f"这次解读只有 {total} 条建议，没有第 {payload.item_index + 1} 条")
 
     row = store.save_feedback(payload.session_id, payload.item_index, payload.verdict,
-                              client=payload.client, note=(payload.note or None))
+                              client=payload.client, note=(payload.note or None),
+                              target=payload.target)
     return FeedbackOut(session_id=payload.session_id, item_index=payload.item_index,
                        verdict=row.get("verdict", payload.verdict),
                        note=row.get("note"), updated_at=row.get("updated_at"))
