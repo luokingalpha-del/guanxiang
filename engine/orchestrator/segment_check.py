@@ -54,6 +54,9 @@ CHECKABLE_RE = re.compile(
     r"(\d|比例|次数|天数|几件|几笔|几次|几成|超过|少于|低于|高于|达到|不到|"
     r"不少于|不多于|是否|对比|差距|[≥≤><])")
 CLAUSE_SPLIT = re.compile(r"[，,；;。．.！!？?、]")
+# 建议条目后面可以跟一行「依据：…」（≤24 字），用来说明"这条建议来自上面哪条结构"。
+# 它是**可选**的：没有这一行不影响三要素判定，只影响卡片上少一行解释。
+ADVICE_WHY_RE = re.compile(r"^\s*(?:依据|为什么|↳|└|└─)[：:]?\s*(?P<why>.{4,40})[。．.]?\s*$")
 
 
 def _verify_from_prose(text: str) -> str:
@@ -70,7 +73,8 @@ def _verify_from_prose(text: str) -> str:
 def parse_suggestions(text: str) -> list[dict]:
     """把建议段解析成 [{when, do, verify, source}]；不合格式的行直接丢弃（不猜）。"""
     items: list[dict] = []
-    for line in (text or "").split("\n"):
+    lines = (text or "").split("\n")
+    for index, line in enumerate(lines):
         m = SUGGESTION_RE.match(line.strip())
         if not m:
             continue
@@ -81,9 +85,21 @@ def parse_suggestions(text: str) -> list[dict]:
             source = "prose"
         if not verify:
             continue                      # 三要素缺"可验证"就不算合格建议
+        # 「依据」行只认紧跟其后的那一行；中间隔了空行也认，隔了别的内容就不认——
+        # 宁可不显示，也不把上一段的句子安到这条建议头上。
+        why = ""
+        for follow in lines[index + 1: index + 3]:
+            stripped = follow.strip()
+            if not stripped:
+                continue
+            hit = ADVICE_WHY_RE.match(stripped)
+            if hit:
+                why = hit.group("why").strip()
+            break
         items.append({"when": m.group("when").strip(),
                       "do": m.group("do").strip(),
                       "verify": verify,
+                      "why": why,
                       # 记下这条是"显式标注"还是"从句子里认出来的"：
                       # 后者占比一高，就说明该把格式在提示词里再讲清楚。
                       "source": source})

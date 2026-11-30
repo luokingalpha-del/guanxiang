@@ -111,6 +111,16 @@ export interface ReadingChart {
     ruler?: string;
     traits?: string[];
   boundary?: string;
+    /** 三盘一瞥：后端从盘里取的 4–5 条事实（`engine/orchestrator/glance.py`）。
+     *  卡片上的每个值都必须与盘面原始 JSON 一致——这里不做换算 */
+    facts?: { k: string; v: string }[];
+    /** 八字：八个字（年/月/日/时 的干与支 + 各自五行） */
+    pillars?: { label: string; gan: string; zhi: string;
+                gan_wuxing: string; zhi_wuxing: string }[];
+    /** 紫微：本命四化（禄/权/科/忌 各落哪颗星） */
+    sihua?: { kind: string; star: string }[];
+    /** 五行/元素分布（八字用 `wuxing_balance.percent`，星盘用 `balance.elements`） */
+    elements?: Record<string, number>;
     /** 与 `chart.knowledge` 同形；知识库索引靠它把机器 id 换成读法 */
     knowledge?: {
       id: string;
@@ -126,4 +136,6 @@ export interface Suggestion {
   when: string;
   do: string;
   verify: string;
+  /** 「为什么是这条」：模型给的解释行（≤20 字）；老格式没有这一行 */
+  why?: string;
 }

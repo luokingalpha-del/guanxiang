@@ -64,6 +64,41 @@ class TestVagueAdviceStillRejected:
         assert parse_suggestions("- [本周内] 记三天账（自检：）。") == []
 
 
+class TestAdviceWhyLine:
+    """建议条目下面那行「依据：…」：可选、要短、且不能张冠李戴。
+
+    它只影响卡片上多一行解释，不参与三要素判定——所以缺了不算不合格，
+    写长了也不判死（有单独的长度提示在深度版里）。这里钉的是**归属**：
+    这一行必须紧跟在它对应的那条建议后面，不能把上一条的解释安到下一条头上。
+    """
+
+    TEXT = ("1. [2026-12-01 至 12-07] 把待办列成清单，只圈出 3 件必须本月完成"
+            "（自检：被划掉的多于留下的）\n"
+            "   依据：伤官配身弱，先减事再加人\n"
+            "2. [12 月 7 日–12 月 20 日] 每天睡前记一行最耗神的事"
+            "（自检：7 条里有没有 3 条同类型）\n")
+
+    def test_why_is_attached_to_its_own_item(self):
+        items = parse_suggestions(self.TEXT)
+        assert len(items) == 2
+        assert items[0]["why"] == "伤官配身弱，先减事再加人"
+        assert items[1]["why"] == ""
+
+    def test_why_line_is_not_parsed_as_another_item(self):
+        """「依据：」既不能变成第二条建议，也不能让第一条建议被拆成两条。"""
+        assert len(parse_suggestions(self.TEXT)) == 2
+
+    def test_missing_why_keeps_the_item(self):
+        items = parse_suggestions("- [本周内] 每天记一笔账（自检：7 天里记满 5 天）")
+        assert len(items) == 1 and items[0]["why"] == ""
+
+    def test_long_why_is_truncated_by_the_parser(self):
+        """超过 40 字的"依据"不是指针而是小作文，宁可不认。"""
+        text = ("1. [本周内] 每天记一笔账（自检：7 天里记满 5 天）\n"
+                "   依据：" + "这句话一直在解释为什么" * 6)
+        assert parse_suggestions(text)[0]["why"] == ""
+
+
 class TestSegmentVerdict:
     def test_live_sentence_passes_segment_check(self):
         assert check_segment("advice", LIVE_SENTENCE, {}) == []

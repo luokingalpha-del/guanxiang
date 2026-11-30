@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import AnchoredText from "@/components/AnchoredText";
+import ReadingOverview from "@/components/ReadingOverview";
 import StructuredReason from "@/components/StructuredReason";
 import ChartPanel from "@/components/ChartPanel";
 import TarotSpread from "@/components/TarotSpread";
@@ -241,10 +242,12 @@ export default function ReadingView({
     if (ok) setTimeout(() => setCopied((prev) => (prev === key ? null : prev)), 1800);
   };
   const copyOne = (item: Suggestion, index: number) =>
-    put(`${item.when}：${item.do}\n自检：${item.verify}`, `item-${index}`);
+    put(`${item.when}：${item.do}` + (item.why ? `\n因为：${item.why}` : "")
+        + `\n自检：${item.verify}`, `item-${index}`);
   const copyAll = (list: Suggestion[]) =>
-    put(list.map((item, i) => `${i + 1}. ${item.when}：${item.do}\n   自检：${item.verify}`)
-            .join("\n"), "all");
+    put(list.map((item, i) => `${i + 1}. ${item.when}：${item.do}`
+                                 + (item.why ? `\n   因为：${item.why}` : "")
+                                 + `\n   自检：${item.verify}`).join("\n"), "all");
 
   // 盘面出完、正文还没开始时，用户最容易以为卡死——这句话专门说清"在等了"
   const chartsOnly = charts.length > 0 && segments.length === 0 && !finished;
@@ -254,6 +257,37 @@ export default function ReadingView({
   const kb = knowledgeIndex(
     Object.fromEntries(charts.map((chart) => [chart.kind, { knowledge: chart.payload?.knowledge }])),
   );
+
+  const segmentOf = (name: string) => segments.find((item) => item.seg === name);
+
+  const renderSegment = (item?: Segment, hide = false) => {
+    if (!item || hide) return null;
+    const isVerdict = item.seg === "verdict";
+    return (
+      <section key={item.seg} className="rise mt-12">
+        <p className="label">
+          {SEG_LABEL[item.seg] ?? item.seg}
+          {item.status === "warn" && (
+            <span title={item.why || "自检未过，正文按原样保留"}
+                  className="cursor-help text-[10px] text-ink/30">· 待核</span>
+          )}
+        </p>
+        {isVerdict ? (
+          <p className="mt-5 max-w-3xl whitespace-pre-wrap border-l-[3px] border-[#8f241c] pl-6 font-serif text-[1.5rem] leading-[1.9] tracking-[0.02em]">
+            <AnchoredText text={item.text} knowledge={kb} />
+          </p>
+        ) : item.seg === "reason" ? (
+          <div className="mt-4 border-l border-[#8a7442]/45 pl-5">
+            <StructuredReason text={item.text} knowledge={kb} />
+          </div>
+        ) : (
+          <p className="mt-4 max-w-3xl whitespace-pre-wrap border-l border-[#8a7442]/45 pl-5 text-[14px] leading-[2] text-ink/80">
+            <AnchoredText text={item.text} knowledge={kb} />
+          </p>
+        )}
+      </section>
+    );
+  };
 
   return (
     <div className="py-12">
@@ -441,34 +475,13 @@ export default function ReadingView({
         </section>
       )}
 
-      {segments.map((item) => {
-        if (item.seg === "advice" && items.length > 0) return null;   // 建议已结构化，不重复
-        const isVerdict = item.seg === "verdict";
-        return (
-          <section key={item.seg} className="rise mt-12">
-            <p className="label">
-              {SEG_LABEL[item.seg] ?? item.seg}
-              {item.status === "warn" && (
-                <span title={item.why || "自检未过，正文按原样保留"}
-                      className="cursor-help text-[10px] text-ink/30">· 待核</span>
-              )}
-            </p>
-            {isVerdict ? (
-              <p className="mt-5 max-w-3xl whitespace-pre-wrap border-l-[3px] border-[#8f241c] pl-6 font-serif text-[1.5rem] leading-[1.9] tracking-[0.02em]">
-                <AnchoredText text={item.text} knowledge={kb} />
-              </p>
-            ) : item.seg === "reason" ? (
-              <div className="mt-4 border-l border-[#8a7442]/45 pl-5">
-                <StructuredReason text={item.text} knowledge={kb} />
-              </div>
-            ) : (
-              <p className="mt-4 max-w-3xl whitespace-pre-wrap border-l border-[#8a7442]/45 pl-5 text-[14px] leading-[2] text-ink/80">
-                <AnchoredText text={item.text} knowledge={kb} />
-              </p>
-            )}
-          </section>
-        );
-      })}
+      {/* 固定顺序：结论 → 三盘一瞥 → 依据。
+          不按 SSE 到达顺序排版——盘面先到、结论后到，读者会先看到一堆数字，
+          再看到"这盘说了什么"，中间缺一个把两边连起来的层。 */}
+      {renderSegment(segmentOf("verdict"))}
+      {charts.length > 0 && <ReadingOverview charts={charts} />}
+      {renderSegment(segmentOf("reason"))}
+      {renderSegment(segmentOf("advice"), items.length > 0)}
 
       {items.length > 0 && (
         <section className="rise mt-14">
@@ -486,13 +499,28 @@ export default function ReadingView({
               <li key={i} className="grid grid-cols-[auto_1fr] gap-x-5 border-b rule py-6">
                 <span className="num pt-1">{String(i + 1).padStart(2, "0")}</span>
                 <div>
-                  <p className="text-[14.5px] leading-[1.95]">
-                    <span className="when mr-2">{item.when}</span>
-                    {item.do}
+                  {/* 时间窗独立成签：一眼能看出"什么时候做"，比埋在一句话开头好扫 */}
+                  <p className="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <span className="rounded-sm border border-[#8a7442]/40 bg-[#fbf7ec]/60 px-2 py-0.5 text-[11px] tracking-[0.06em] text-[#8a6a2a]">
+                      {item.when}
+                    </span>
                   </p>
-                  <div className="mt-2 flex flex-wrap items-baseline justify-between gap-3">
-                    <p className="text-[11.5px] leading-relaxed text-ink/45">
-                      自检：{item.verify}
+                  <p className="text-[14.5px] leading-[1.95] text-ink/85">{item.do}</p>
+
+                  {/* 为什么是这条：模型给的指针（≤20 字）。没有就不占位。 */}
+                  {item.why && (
+                    <p className="mt-2 border-l-2 border-[#8a7442]/35 pl-3 text-[11.5px] leading-relaxed text-ink/50">
+                      {item.why}
+                    </p>
+                  )}
+
+                  <div className="mt-3 flex flex-wrap items-baseline justify-between gap-3 border-t border-ink/8 pt-2.5">
+                    <p className="flex items-baseline gap-1.5 text-[11.5px] leading-relaxed text-ink/50">
+                      <span className="text-[#8a6a2a]/70">✓</span>
+                      <span>
+                        <span className="mr-1 text-[10px] tracking-[0.14em] text-ink/30">怎么算做到了</span>
+                        {item.verify}
+                      </span>
                     </p>
                     <button onClick={() => copyOne(item, i)}
                             className="shrink-0 text-[10.5px] tracking-[0.18em] text-ink/30 hover:text-[#8f241c]">

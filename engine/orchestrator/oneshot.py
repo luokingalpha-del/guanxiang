@@ -25,6 +25,10 @@ from engine.orchestrator import events as ev
 from engine.orchestrator.answer import stream_answer
 from engine.orchestrator.settings import MODES
 from engine.orchestrator.slots import Slots
+from engine.orchestrator.glance import facts
+
+# 八字四柱的键是英文，卡片上要写中文
+PILLAR_LABEL = {"year": "年柱", "month": "月柱", "day": "日柱", "time": "时柱"}
 from engine.orchestrator.summary import KIND_LABEL, SUMMARY, tarot_cards
 from engine.reading.safety import detect_crisis, pick_crisis_response
 from engine.zodiac import knowledge as zodiac
@@ -190,7 +194,36 @@ def _card_payload(kind: str, chart: dict) -> dict | None:
                 # 交界日提示：卡片上就要看得见，不能只留在解读正文里
                 "boundary": chart.get("boundary", "")}
     knowledge = chart.get("knowledge") or []
-    return {"knowledge": knowledge} if knowledge else None
+    payload: dict = {"knowledge": knowledge} if knowledge else {}
+    # 一瞥：界面上「三盘对照 + 时间条」要用的几条事实，由后端从盘里取（只取字段，不做推断）。
+    # 塞进事件而不是让前端再请求一次 /api/chart：两者同源，多一次请求就多一次
+    # "卡片和解读不同步"的机会。实测每条 5 个键值、约 0.3 KB。
+    glance = facts(kind, chart)
+    if glance:
+        payload["facts"] = glance
+    # 三列卡片各自的"那一眼"：八字给八个字，紫微给四化，星盘给元素分布。
+    # 都是盘里现成的字段，前端不做任何换算（docs/39：口径不许复制到渲染层）。
+    if kind == "bazi":
+        payload["pillars"] = [
+            {"label": PILLAR_LABEL.get(key, key), "gan": item.get("gan", ""),
+             "zhi": item.get("zhi", ""), "gan_wuxing": item.get("gan_wuxing", ""),
+             "zhi_wuxing": item.get("zhi_wuxing", "")}
+            for key, item in (chart.get("pillars") or {}).items()
+        ]
+        balance = (chart.get("wuxing_balance") or {}).get("percent") or {}
+        if balance:
+            payload["elements"] = {k: v for k, v in balance.items()}
+    if kind == "ziwei":
+        sihua = chart.get("sihua") or {}
+        if isinstance(sihua, dict) and sihua:
+            payload["sihua"] = [{"kind": label, "star": sihua[key]}
+                                for key, label in (("禄", "禄"), ("权", "权"),
+                                                   ("科", "科"), ("忌", "忌")) if sihua.get(key)]
+    if kind == "astro":
+        balance = (chart.get("balance") or {}).get("elements") or {}
+        if balance:
+            payload["elements"] = {k: v for k, v in balance.items()}
+    return payload or None
 
 
 def _month_day(slots: dict) -> tuple[int, int]:
