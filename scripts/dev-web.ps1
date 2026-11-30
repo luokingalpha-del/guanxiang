@@ -1,4 +1,4 @@
-# 启动前端（M1 裸跑，无需 Docker）
+﻿# 启动前端（M1 裸跑，无需 Docker）
 # 用法：先起 dev-api.ps1，再起本脚本，然后打开 http://127.0.0.1:3000
 $ErrorActionPreference = 'Stop'
 $web = Join-Path (Split-Path -Parent $PSScriptRoot) 'web'

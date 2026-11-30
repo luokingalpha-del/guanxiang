@@ -1,4 +1,4 @@
-# 启动后端 API（M1 裸跑，无需 Docker）
+﻿# 启动后端 API（M1 裸跑，无需 Docker）
 # 用法：右键「用 PowerShell 运行」，或在仓库根目录执行 .\scripts\dev-api.ps1
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path -Parent $PSScriptRoot)
