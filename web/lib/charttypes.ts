@@ -131,6 +131,8 @@ export interface ZodiacView {
   traits: string[];
   blindspot?: string;
   disclaimer?: string;
+  /** 交界日提示：非空说明这天太阳可能已经换座（换座时刻逐年不同，通用表可能偏一天） */
+  boundary?: string;
 }
 
 export interface BaziPillar {

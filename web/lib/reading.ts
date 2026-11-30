@@ -110,6 +110,7 @@ export interface ReadingChart {
     modality?: string;
     ruler?: string;
     traits?: string[];
+  boundary?: string;
     /** 与 `chart.knowledge` 同形；知识库索引靠它把机器 id 换成读法 */
     knowledge?: {
       id: string;

@@ -404,6 +404,12 @@ export default function ReadingView({
                   </div>
                 )}
 
+                {chart.payload?.boundary && (
+                  <p className="mt-4 max-w-xl border-l-2 border-[#8a7442]/50 pl-3 text-[11px] leading-[1.95] text-[#8a6a2a] sm:pl-28">
+                    {chart.payload.boundary}
+                  </p>
+                )}
+
                 {chart.payload?.traits && chart.payload.traits.length > 0 && (
                   <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 pl-0 sm:pl-28">
                     {chart.payload.traits.map((trait) => (

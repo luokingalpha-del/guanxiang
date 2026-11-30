@@ -79,11 +79,20 @@ def sign_of(month: int, day: int) -> str | None:
     return None
 
 
-def facts(sign: str) -> dict | None:
+def facts(sign: str, month: int | None = None, day: int | None = None) -> dict | None:
+    """星座事实表。给了月/日就带上**交界日**判断。
+
+    为什么要放在这里：交界日的提示原来只在解读流程里以一条 `note` 事件出现，
+    用户点开星座面板看到的是"你是金牛"，看不到"这天太阳可能已经换座"。
+    数据里对的地方对在卡片上，用户才看得见。
+    """
     item = SIGNS.get(sign)
     if item is None:
         return None
     begin, end = item["begin"], item["end"]
+    boundary = ""
+    if month and day:
+        boundary = boundary_warning(int(month), int(day))
     return {
         "sign": sign,
         "range": f"{begin[0]:02d}-{begin[1]:02d} 至 {end[0]:02d}-{end[1]:02d}",
@@ -95,6 +104,9 @@ def facts(sign: str) -> dict | None:
         "blindspot": item["blindspot"],
         "disclaimer": ("这是太阳星座的通用解读，只有 1 个位置、1/12 的精度；"
                        "本命盘要按出生年月日时排，结论会不一样。"),
+        # 交界日提示：没有就空串（不是 None，省得前端判断两种缺失）
+        "boundary": boundary,
+        "is_boundary": bool(boundary),
     }
 
 

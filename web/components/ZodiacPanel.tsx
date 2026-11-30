@@ -47,6 +47,12 @@ export default function ZodiacPanel({ view }: { view: ZodiacView }) {
         </div>
       )}
 
+      {view.boundary && (
+        <p className="max-w-xl border-l-2 border-[#8a7442]/50 pl-3 text-[11px] leading-[1.95] text-[#8a6a2a]">
+          {view.boundary}
+        </p>
+      )}
+
       {view.blindspot && (
         <p className="max-w-xl border-l-2 border-[#8f241c]/40 pl-3 text-[11.5px] leading-[1.95] text-ink/55">
           盲点：{view.blindspot}

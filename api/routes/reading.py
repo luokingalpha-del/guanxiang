@@ -62,10 +62,12 @@ def create_reading(req: ReadingIn) -> StreamingResponse:
                 "hint": "换一个城市名试试" if city else "填出生城市，或选只看太阳星座",
             }])
     if req.mode == "zodiac":
+        # 月/日两个来源都要试：用户可能直接选了星座（zodiac_sign）而不给生日。
+        # 只有给得出日期时才算交界日提示，给不出就不猜。
+        month, day = _month_day(req.slots.get("birth_date"))
         if not req.zodiac_sign:
-            month, day = _month_day(req.slots.get("birth_date"))
             req.zodiac_sign = zodiac.sign_of(month, day) if month else None
-        if not zodiac.facts(req.zodiac_sign or ""):
+        if not zodiac.facts(req.zodiac_sign or "", month or None, day or None):
             raise HTTPException(status_code=422, detail="星座没认出来，请直接选一个")
 
     # 塔罗：问题与牌阵都在服务端定，前端不给牌阵。

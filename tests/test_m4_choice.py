@@ -62,6 +62,47 @@ class TestZodiacTable:
         assert "交界日" in zodiac.boundary_warning(5, 20)
         assert zodiac.boundary_warning(5, 10) == ""
 
+    def test_facts_carry_the_boundary_warning(self):
+        """交界日提示不能只活在解读正文里：星座面板卡片也要显示。
+
+        实测过的分歧：1990 年 19 个交界日里 3 天（04-20 / 05-21 / 01-20）
+        日期表与真实太阳位置不一致；2020-11-22 表值天蝎、真实太阳已在射手 0.31°。
+        所以"你是金牛"这句话在交界日必须配一句"可能已经换座"。
+        """
+        cusp = zodiac.facts("金牛", 5, 20)
+        assert cusp["is_boundary"] is True
+        assert "交界日" in cusp["boundary"]
+        plain = zodiac.facts("金牛", 5, 10)
+        assert plain["is_boundary"] is False
+        assert plain["boundary"] == ""
+        # 不给日期时不能瞎猜（老调用方仍然可用）
+        assert zodiac.facts("处女")["boundary"] == ""
+
+    def test_boundary_warning_reaches_the_card_and_the_view(self):
+        """三处都要到：事实表、SSE 卡片 payload、视图模型（面板画的是这个）。"""
+        from api.viewmodel import view_for
+        from engine.orchestrator.oneshot import _card_payload
+
+        chart = zodiac.facts("金牛", 5, 20)
+        assert _card_payload("zodiac", chart)["boundary"] == chart["boundary"]
+        assert view_for("zodiac", chart)["boundary"] == chart["boundary"]
+        plain = zodiac.facts("金牛", 5, 10)
+        assert _card_payload("zodiac", plain)["boundary"] == ""
+        assert view_for("zodiac", plain)["boundary"] == ""
+
+    def test_boundary_warning_is_in_the_streamed_card(self):
+        """交界日走一遍真实读取流程：卡片事件里必须带着那句提示。"""
+        events = run(ReadingRequest(mode="zodiac", zodiac_sign="金牛",
+                                    slots={"birth_date": "1990-05-20"}))
+        cards = [e for e in events if e.type == "chart"]
+        payloaded = [e for e in cards
+                     if e.data.get("payload", {}).get("boundary")]
+        noted = [e for e in events if e.type == "reply"
+                 and "交界日" in str(e.data)]
+        assert payloaded or noted, "交界日提示既不在卡片 payload 也不在 note 事件里"
+        # 卡片 payload 是这条提示真正要到达的地方（面板画的就是它）
+        assert payloaded, [e.data for e in cards]
+
     def test_unknown_sign(self):
         assert zodiac.facts("蛇夫") is None
 

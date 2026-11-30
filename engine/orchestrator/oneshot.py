@@ -100,7 +100,8 @@ def _description(req: ReadingRequest, charts: dict, today: _dt.date) -> dict:
     if req.mode == "zodiac":
         ctx["kind"] = "zodiac"
         ctx["kind_label"] = "星座"
-        ctx["zodiac"] = zodiac.facts(req.zodiac_sign or "") or {}
+        _month, _day = _month_day(req.slots)
+        ctx["zodiac"] = zodiac.facts(req.zodiac_sign or "", _month, _day) or {}
     if req.mode == "tarot":
         ctx["kind_label"] = "塔罗"
     return ctx
@@ -135,7 +136,8 @@ def reading(req: ReadingRequest, *, writer, engines,
                                         req.spread)}
     elif req.mode == "zodiac":
         # 星座"盘"就是那张事实表：不是排盘结果，但要进 session，报告与导出才有摘要可写
-        charts = {"zodiac": zodiac.facts(req.zodiac_sign or "") or {}}
+        _month, _day = _month_day(req.slots)
+        charts = {"zodiac": zodiac.facts(req.zodiac_sign or "", _month, _day) or {}}
 
     if charts_out is not None:
         charts_out.update(charts)
@@ -181,7 +183,9 @@ def _card_payload(kind: str, chart: dict) -> dict | None:
     if kind == "zodiac":
         return {"sign": chart.get("sign", ""), "element": chart.get("element", ""),
                 "modality": chart.get("modality", ""), "ruler": chart.get("ruler", ""),
-                "traits": list(chart.get("traits") or [])}
+                "traits": list(chart.get("traits") or []),
+                # 交界日提示：卡片上就要看得见，不能只留在解读正文里
+                "boundary": chart.get("boundary", "")}
     knowledge = chart.get("knowledge") or []
     return {"knowledge": knowledge} if knowledge else None
 

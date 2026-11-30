@@ -352,6 +352,8 @@ def zodiac_view(chart: dict) -> dict:
         "traits": list(chart.get("traits") or []),
         "blindspot": chart.get("blindspot") or "",
         "disclaimer": chart.get("disclaimer") or "",
+        # 交界日：太阳换座时刻逐年不同，通用日期表可能偏一天（实测 1990 年 19 个交界日里 3 天不一致）
+        "boundary": chart.get("boundary") or "",
     }
 
 
