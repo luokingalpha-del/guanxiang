@@ -149,26 +149,41 @@ async function main() {
       { width: 1440, height: 1200, deviceScaleFactor: 1, mobile: false });
     await cdp.send("Page.navigate", { url: APP });
 
-    // ── 1. 首页第五个入口 ─────────────────────────────────────────
+    // ── 1. 起卦在第二层：问这件事 → 起卦 ────────────────────────────
     await waitFor(() => cdp.eval(`return Boolean(document.body)
-      && document.body.innerText.includes("起卦");`),
+      && document.body.innerText.includes("问这件事");`),
       { timeout: 30000, label: "首页渲染" });
     await waitFor(() => cdp.eval(`${HELPERS}
       const hit = [...document.querySelectorAll("button")]
-        .find((b) => (b.textContent || "").includes("起卦"));
+        .find((b) => (b.textContent || "").includes("问这件事"));
       return hydrated(hit);
     `), { timeout: 30000, label: "首页水合" });
 
     const entryCount = await cdp.eval(`
       return [...document.querySelectorAll("button.entry-col")].length;
     `);
-    record("首页入口卡 4 张（合盘是模块内一档，不单独成卡）", entryCount === 4,
+    record("首页只有两张意图卡：看这个人 / 问这件事", entryCount === 2,
       `实际 ${entryCount} 张`);
 
-    const entered = await cdp.eval(`${HELPERS}
+    const chooser = await cdp.eval(`${HELPERS}
       const hit = [...document.querySelectorAll("button")]
+        .find((b) => (b.textContent || "").includes("问这件事"));
+      if (!hit) return "找不到「问这件事」意图卡";
+      hit.click();
+      await new Promise((r) => setTimeout(r, 900));
+      const text = document.body.innerText;
+      const cards = [...document.querySelectorAll("button.entry-col")].length;
+      if (!text.includes("塔罗开牌")) return "意图页里没有「塔罗开牌」";
+      if (!text.includes("起卦")) return "意图页里没有「起卦」";
+      return cards === 2 ? "ok" : ("方式卡 " + cards + " 张");
+    `);
+    record("问这件事 → 塔罗 / 起卦 两种方式", chooser === "ok",
+      chooser === "ok" ? "" : String(chooser));
+
+    const entered = await cdp.eval(`${HELPERS}
+      const hit = [...document.querySelectorAll("button.entry-col")]
         .find((b) => (b.textContent || "").includes("起卦"));
-      if (!hit) return "找不到「起卦」入口";
+      if (!hit) return "方式页里找不到「起卦」";
       hit.click();
       await new Promise((r) => setTimeout(r, 900));
       return document.querySelector('input[type="datetime-local"]') ? "ok" : "点了但表单没出来";
@@ -378,9 +393,15 @@ async function main() {
       await new Promise((r) => setTimeout(r, 200));
       if (!clickText("重新选择")) return "找不到「重新选择」";
       await new Promise((r) => setTimeout(r, 1200));
-      const hit = [...document.querySelectorAll("button")]
+      // 回首页后是两层入口：先「问这件事」，再「起卦」
+      const intent = [...document.querySelectorAll("button")]
+        .find((b) => (b.textContent || "").includes("问这件事"));
+      if (!intent) return "回不到首页（找不到「问这件事」）";
+      intent.click();
+      await new Promise((r) => setTimeout(r, 900));
+      const hit = [...document.querySelectorAll("button.entry-col")]
         .find((b) => (b.textContent || "").includes("起卦"));
-      if (!hit) return "回不到首页";
+      if (!hit) return "意图页里找不到「起卦」";
       hit.click();
       await new Promise((r) => setTimeout(r, 900));
       if (!clickText("摇卦")) return "找不到「摇卦」";

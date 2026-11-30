@@ -16,6 +16,8 @@ import type { SynastryResult, ZodiacResult } from "@/lib/synastry";
 
 type Stage =
   | { name: "home" }
+  /** 第二层：先选「看这个人 / 问这件事」，再在意图里选方式 */
+  | { name: "chooser"; intent: IntentKey }
   /** `initial` 用于"改出生地"：把上次填的东西带回来，不让用户重输一遍 */
   | { name: "entry"; mode: ReadingMode; initial?: ReadingInput }
   | { name: "reading"; input: ReadingInput }
@@ -28,44 +30,78 @@ type Stage =
   | { name: "synastry-result"; pair: "zodiac"; result: ZodiacResult };
 
 /**
- * 入口文案分两层，各司其职：
+ * 入口分两层，这一层是**意图**，不是体系。
+ *
+ * 为什么改：原先首页并排四张卡（起盘/星座/塔罗/起卦），第三张和第四张其实在问同一件事
+ * ——"我这件事会怎样"。用户要懂"塔罗"和"梅花"这两个词，才选得动。而本产品的定位是
+ * "选择 + 推荐"，不是"你先挑一个流派"。所以第一层只问一件事：你想看**这个人**，
+ * 还是想谈**这件事**？
+ *
+ * 体系降为第二层（方式）。这不只是排版问题：卦是"一事一占"，把它放在"问这件事"里，
+ * 它和塔罗是并列的两种手段；放在"看这个人"里，它就会开始冒充命盘，
+ * 而这正是体系混用的起点。
+ */
+type IntentKey = "person" | "question";
+
+/**
+ * 文案分两层，各司其职：
  * - `line`：意象句，四四对仗，和首屏「天垂象，地成文」同一口气，负责立气象；
  * - `desc`：小字说明，负责说清"点进去会得到什么"。
  * 只留意象会让人不知道差别，只留说明就退回成功能列表——两层都写才两全。
- * 四句各自贴自己的体系：起盘是"三盘并起"，星座是"无时辰只观日"，塔罗是"问既出口已成阵"，
- * 起卦是"一事一卦"（卦只回答一件正在问的事，不给通用运势——所以意象句也收了回来）。
  */
-const ENTRIES: { mode: ReadingMode; cn: string; title: string; line: string;
-                 desc: string; pair?: string }[] = [
-  {
-    mode: "chart",
+const METHODS: Record<ReadingMode, {
+  cn: string; title: string; line: string; desc: string; pair?: string;
+}> = {
+  chart: {
     cn: "一",
     title: "生辰起盘",
     line: "同此一辰，三盘并起。",
     desc: "八字纪气、紫微定位、黄道量度——同一副盘，三个切面互参。",
     pair: "两个人的生辰交叉：日主与地支、跨盘相位、夫妻宫与命宫互看",
   },
-  {
-    mode: "zodiac",
+  zodiac: {
     cn: "二",
     title: "星座观象",
     line: "时辰未定，先观太阳。",
     desc: "只取日座之象，不谈宫位与相位；先给方向，再决定要不要深排。",
     pair: "两个太阳星座的相对位置：星座距离、元素、形态、阴阳",
   },
-  {
-    mode: "tarot",
-    cn: "三",
+  tarot: {
+    cn: "一",
     title: "塔罗开牌",
     line: "一问既立，三牌列象。",
     desc: "带一个问题入阵，过去、现在、未来各一张；正逆位与牌义逐张对照，不自由发挥。",
   },
-  {
-    mode: "gua",
-    cn: "四",
+  gua: {
+    cn: "二",
     title: "起卦",
     line: "一问既动，六爻成象。",
     desc: "时间起卦、报数起卦、或六次摇卦；按梅花体用读这一件事的走向，一事一卦，不答别的。",
+  },
+};
+
+const INTENTS: {
+  key: IntentKey; cn: string; title: string; line: string; desc: string;
+  methods: ReadingMode[]; pair?: string;
+}[] = [
+  {
+    key: "person",
+    cn: "一",
+    title: "看这个人",
+    line: "先立其形，再论其时。",
+    desc: "生辰起盘：八字、紫微、黄道三盘互参；或只取太阳星座，不谈宫位相位。"
+      + "看的是「你是谁、你怎么运转」——不回答某一件正在发生的事。",
+    methods: ["chart", "zodiac"],
+    pair: "两个人的生辰交叉：日主与地支、跨盘相位、夫妻宫与命宫互看",
+  },
+  {
+    key: "question",
+    cn: "二",
+    title: "问这件事",
+    line: "一问既立，借象观机。",
+    desc: "塔罗开牌或梅花起卦：一次只回答一件正在发生的事。"
+      + "它不给「我这一生」，也不替你拍板——只给这一件事的走向与两种代价。",
+    methods: ["tarot", "gua"],
   },
 ];
 
@@ -89,8 +125,10 @@ export default function Page() {
   /** 带着已填的输入回到入口页：出生地写错了才不用从头再填一遍 */
   const edit = (input: ReadingInput) =>
     setStage({ name: "entry", mode: input.mode, initial: input });
-  const entry = ENTRIES.find((item) =>
-    item.mode === (stage.name === "entry" ? stage.mode : ""));
+  const entry = stage.name === "entry" ? METHODS[stage.mode] : undefined;
+  /** 入口页要从哪张意图卡进来（只用于面包屑那一行） */
+  const intentOf = (mode: ReadingMode): IntentKey =>
+    INTENTS.find((item) => item.methods.includes(mode))?.key ?? "person";
 
   const compassRef = usePointerParallax<HTMLDivElement>(14);
   const compassScrollRef = useScrollParallax<HTMLDivElement>(46);
@@ -156,7 +194,8 @@ export default function Page() {
             <span className="absolute inset-0 bg-paper/40" />
           </div>
 
-          {/* ── 四条入口：进入视口后逐个落下，hover 时界栏线自左填朱 ── */}
+          {/* ── 两条入口：进入视口后逐个落下，hover 时界栏线自左填朱 ──
+              只有两条，因为第一层问的是"你想看谁"，不是"你信哪一派"。 */}
           <section className="relative overflow-hidden">
             <div aria-hidden
                  className="float-slow pointer-events-none absolute -right-24 top-1/2 hidden -translate-y-1/2 opacity-[0.10] lg:block">
@@ -168,11 +207,11 @@ export default function Page() {
             </div>
             <div className="relative mx-auto w-full max-w-[1240px] px-6 pb-28 pt-10 sm:px-10 sm:pt-12">
             <div ref={grid.ref}
-                 className={`entry-grid grid gap-y-14 sm:grid-cols-2 lg:grid-cols-3 ${grid.inView ? "in" : ""}`}>
-              {ENTRIES.map((item) => (
+                 className={`entry-grid grid gap-y-14 sm:grid-cols-2 ${grid.inView ? "in" : ""}`}>
+              {INTENTS.map((item) => (
                 <button
-                  key={item.mode}
-                  onClick={() => setStage({ name: "entry", mode: item.mode })}
+                  key={item.key}
+                  onClick={() => setStage({ name: "chooser", intent: item.key })}
                   className="entry-col group relative pt-7 text-left lg:px-10 lg:first:pl-0 lg:last:pr-0"
                 >
                   <span aria-hidden className="entry-fill" />
@@ -180,6 +219,14 @@ export default function Page() {
                   <span className="entry-title">{item.title}</span>
                   <span className="entry-line">{item.line}</span>
                   <span className="entry-desc">{item.desc}</span>
+                  {/* 第二层的两个方式在这里先露一遍名字：进第二层时不必再从零理解 */}
+                  <span className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[11.5px] tracking-[0.16em] text-ink/45">
+                    {item.methods.map((mode) => (
+                      <span key={mode} className="border-b border-ink/15 pb-[2px]">
+                        {METHODS[mode].title}
+                      </span>
+                    ))}
+                  </span>
                   {item.pair && (
                     <span className="entry-pair">
                       <span aria-hidden className="entry-pair-dot" />
@@ -237,6 +284,63 @@ export default function Page() {
         </>
       )}
 
+      {stage.name === "chooser" && (() => {
+        const intent = INTENTS.find((item) => item.key === stage.intent)!;
+        return (
+          <section className="relative flex min-h-[calc(100vh-92px)] flex-col justify-center overflow-hidden">
+            <span aria-hidden className="pointer-events-none absolute -right-[320px] top-1/2 hidden -translate-y-1/2 opacity-[0.14] md:block">
+              {/* 意图决定水印：看人 → 八卦静盘；问事 → 牌扇 */}
+              {intent.key === "person" ? <BaguaRing size={780} /> : <TarotFan size={620} />}
+            </span>
+            <div className="relative mx-auto w-full max-w-[1120px] px-6 py-12 sm:px-10">
+              <button onClick={home}
+                      className="mb-6 block text-[11px] tracking-[0.2em] text-ink/35 transition-colors hover:text-[#8f241c]">
+                ← 返回
+              </button>
+              <h2 className="font-serif text-[2.1rem] tracking-[0.14em]">
+                <span className="mr-3 text-[1.4rem] text-[#8f241c]">{intent.cn}</span>
+                {intent.title}
+              </h2>
+              <p className="mt-4 font-serif text-[1.05rem] leading-[2] tracking-[0.2em] text-ink/70">
+                {intent.line}
+              </p>
+              <p className="mt-3 max-w-[46rem] text-[12.5px] leading-[2] text-ink/55">
+                {intent.desc}
+              </p>
+              <p className="mt-2 text-[11px] tracking-[0.18em] text-ink/30">选一种方式</p>
+
+              {/* 与首页同一套入场：entry-grid 要带 `in` 才会从隐藏态升上来
+                  （少了 in，卡片会停在 opacity:0 的初始态——snapshot 里看得出来） */}
+              <div className="entry-grid in grid gap-y-14 pt-8 sm:grid-cols-2">
+                {intent.methods.map((mode) => (
+                  <button
+                    key={mode}
+                    onClick={() => setStage({ name: "entry", mode })}
+                    className="entry-col group relative pt-7 text-left lg:px-10 lg:first:pl-0 lg:last:pr-0"
+                  >
+                    <span aria-hidden className="entry-fill" />
+                    <span className="entry-num" aria-hidden>{METHODS[mode].cn}</span>
+                    <span className="entry-title">{METHODS[mode].title}</span>
+                    <span className="entry-line">{METHODS[mode].line}</span>
+                    <span className="entry-desc">{METHODS[mode].desc}</span>
+                    {METHODS[mode].pair && (
+                      <span className="entry-pair">
+                        <span aria-hidden className="entry-pair-dot" />
+                        含合盘
+                      </span>
+                    )}
+                    <span className="entry-go">
+                      进入
+                      <span aria-hidden className="entry-arrow">→</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+        );
+      })()}
+
       {stage.name === "entry" && (
         <section className="relative flex min-h-[calc(100vh-92px)] flex-col justify-center overflow-hidden">
           {/* 水印对应体系：起盘与起卦同属八卦（静），星座用黄道盘（缓转） */}
@@ -264,9 +368,11 @@ export default function Page() {
               ? "grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_340px]"
               : ""}>
               <div>
-                <button onClick={home}
+                {/* 返回一级（回到意图页），不是直接回首页：用户改选方式比回首页更常见 */}
+                <button onClick={() => stage.name === "entry"
+                                  && setStage({ name: "chooser", intent: intentOf(stage.mode) })}
                         className="mb-6 block text-[11px] tracking-[0.2em] text-ink/35 transition-colors hover:text-[#8f241c]">
-                  ← 返回
+                  ← {INTENTS.find((item) => item.key === intentOf(stage.mode))?.title ?? "返回"}
                 </button>
                 <h2 className="font-serif text-[2.1rem] tracking-[0.14em]">
                   <span className="mr-3 text-[1.4rem] text-[#8f241c]">{entry?.cn}</span>

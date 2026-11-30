@@ -158,22 +158,32 @@ async function main() {
       { timeout: 30000, label: "首页渲染" });
     record("首页渲染", true);
 
-    // 1.5 首页是三个入口，先进「生辰起盘」
+    // 1.5 首页只有两层入口：先进「看这个人」，再点「生辰起盘」
     await waitFor(() => cdp.eval(`${HELPERS}
       const hit = [...document.querySelectorAll("button")]
-        .find((b) => (b.textContent || "").includes("生辰起盘"));
+        .find((b) => (b.textContent || "").includes("看这个人"));
       return hydrated(hit);
     `), { timeout: 30000, label: "首页水合" });
 
+    const intentCards = await cdp.eval(`
+      return [...document.querySelectorAll("button.entry-col")].length;
+    `);
+    record("首页只有两张意图卡（体系降为第二层）", intentCards === 2, `实际 ${intentCards} 张`);
+
     const entered = await cdp.eval(`${HELPERS}
+      const intent = [...document.querySelectorAll("button")]
+        .find((b) => (b.textContent || "").includes("看这个人"));
+      if (!intent) return "找不到「看这个人」意图卡";
+      intent.click();
+      await new Promise((r) => setTimeout(r, 900));
       const hit = [...document.querySelectorAll("button")]
         .find((b) => (b.textContent || "").includes("生辰起盘"));
-      if (!hit) return "找不到「生辰起盘」入口";
+      if (!hit) return "意图页里找不到「生辰起盘」";
       hit.click();
       await new Promise((r) => setTimeout(r, 1200));
       return document.querySelector('input[placeholder="1990-05-20"]') ? "ok" : "点了但表单没出来";
     `);
-    record("点「生辰起盘」进入表单", entered === "ok", entered === "ok" ? "" : String(entered));
+    record("看这个人 → 生辰起盘 → 表单", entered === "ok", entered === "ok" ? "" : String(entered));
 
     // 2. 填表
     const filled = await cdp.eval(`${HELPERS}
