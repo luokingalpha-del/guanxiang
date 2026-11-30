@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS sessions (
     charts      TEXT NOT NULL DEFAULT '{}',
     domain      TEXT,
     plan        TEXT,
+    client      TEXT,
     created_at  TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -40,7 +41,34 @@ CREATE TABLE IF NOT EXISTS messages (
     created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id, id);
+-- 反馈：一次解读的某一条建议，「做到 / 做了一部分 / 没做」。
+-- 只回答"这条对你有没有落地"，不回答"准不准"——准不准没有外部真值，
+-- 而落地与否是用户自己知道的事实（docs/32）。
+CREATE TABLE IF NOT EXISTS feedback (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id  TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    client      TEXT,
+    item_index  INTEGER NOT NULL,
+    verdict     TEXT NOT NULL,
+    note        TEXT,
+    created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at  TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(session_id, item_index)
+);
+CREATE INDEX IF NOT EXISTS idx_feedback_client ON feedback(client, session_id);
 """
+
+FEEDBACK_VERDICTS = ("done", "partial", "not_done")
+
+
+def _ensure_column(conn: sqlite3.Connection, table: str, column: str, decl: str) -> None:
+    """给既有库补列（`CREATE TABLE IF NOT EXISTS` 不会给老表加字段）。
+
+    线上库是既成事实：不能要求用户删库重建，也不能悄悄丢掉历史会话。
+    """
+    cols = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+    if column not in cols:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {decl}")
 
 
 class Store:
@@ -54,18 +82,23 @@ class Store:
         self._conn.execute("PRAGMA journal_mode=WAL")
         self._conn.execute("PRAGMA foreign_keys=ON")
         self._conn.executescript(SCHEMA)
+        # 老库补列：`sessions.client` 是本批次新增的（反馈要能串起同一个人的前后两次）
+        _ensure_column(self._conn, "sessions", "client", "TEXT")
         self._conn.commit()
 
     # ---------------------------------------------------------------- 会话
 
     def create_session(self, session_id: str | None = None,
-                       slots: dict | None = None) -> Session:
+                       slots: dict | None = None,
+                       client: str | None = None) -> Session:
         sid = session_id or f"s_{uuid.uuid4().hex[:12]}"
         session = Session(id=sid)
         with self._lock:
             self._conn.execute(
-                "INSERT OR IGNORE INTO sessions (id, state, slots, charts) VALUES (?,?,?,?)",
-                (sid, session.state, json.dumps({}, ensure_ascii=False), json.dumps({})),
+                "INSERT OR IGNORE INTO sessions (id, state, slots, charts, client) "
+                "VALUES (?,?,?,?,?)",
+                (sid, session.state, json.dumps({}, ensure_ascii=False), json.dumps({}),
+                 client),
             )
             self._conn.commit()
         return session
@@ -128,6 +161,68 @@ class Store:
         return [{"id": r["id"], "role": r["role"], "text": r["text"],
                  "events": json.loads(r["events"]) if r["events"] else None,
                  "created_at": r["created_at"]} for r in rows]
+
+    # ---------------------------------------------------------------- 反馈
+
+    def save_feedback(self, session_id: str, item_index: int, verdict: str,
+                      *, client: str | None = None, note: str | None = None) -> dict:
+        """记一条反馈。同一条建议再提交就覆盖——人会改答案，重复记会算成两次。
+
+        返回落库后的状态，便于接口直接回显（前端不用再拉一次）。
+        """
+        if verdict not in FEEDBACK_VERDICTS:
+            raise ValueError(f"未知的反馈取值：{verdict}")
+        with self._lock:
+            self._conn.execute(
+                """INSERT INTO feedback (session_id, client, item_index, verdict, note)
+                   VALUES (?,?,?,?,?)
+                   ON CONFLICT(session_id, item_index) DO UPDATE SET
+                     verdict=excluded.verdict,
+                     note=COALESCE(excluded.note, feedback.note),
+                     client=COALESCE(feedback.client, excluded.client),
+                     updated_at=datetime('now')""",
+                (session_id, client, item_index, verdict, note),
+            )
+            self._conn.commit()
+            row = self._conn.execute(
+                "SELECT * FROM feedback WHERE session_id = ? AND item_index = ?",
+                (session_id, item_index)).fetchone()
+        return dict(row) if row else {}
+
+    def feedback(self, session_id: str) -> dict[int, dict[str, Any]]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT item_index, verdict, note, updated_at FROM feedback "
+                "WHERE session_id = ? ORDER BY item_index", (session_id,)).fetchall()
+        return {int(r["item_index"]): {"verdict": r["verdict"], "note": r["note"],
+                                       "updated_at": r["updated_at"]} for r in rows}
+
+    def client_history(self, client: str, limit: int = 20) -> list[dict[str, Any]]:
+        """同一个人的历史会话，带各自的反馈与议题（新→旧）。
+
+        `client` 是浏览器本地生成的匿名 id，不是账户：换设备、清缓存就断了。
+        这一点在 docs/32 里写明，不假装有账户体系。
+        """
+        with self._lock:
+            rows = self._conn.execute(
+                """SELECT id, domain, plan, created_at, updated_at FROM sessions
+                   WHERE client = ? ORDER BY updated_at DESC, id DESC LIMIT ?""",
+                (client, limit)).fetchall()
+            out = []
+            for row in rows:
+                items = self._conn.execute(
+                    "SELECT item_index, verdict, note FROM feedback WHERE session_id = ?",
+                    (row["id"],)).fetchall()
+                out.append({
+                    "session_id": row["id"],
+                    "focus": row["domain"] or "overall",
+                    "plan": json.loads(row["plan"]) if row["plan"] else {},
+                    "created_at": row["created_at"],
+                    "feedback": {int(i["item_index"]): {"verdict": i["verdict"],
+                                                        "note": i["note"]}
+                                 for i in items},
+                })
+        return out
 
     def close(self) -> None:
         self._conn.close()

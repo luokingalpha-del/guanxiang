@@ -2,9 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  FOCUS_OPTIONS, PRIVACY_NOTE, TAROT_QUESTIONS_URL,
+  FOCUS_OPTIONS, FOCUS_LABEL, PRIVACY_NOTE, TAROT_QUESTIONS_URL,
   type Focus, type ReadingInput, type TarotQuestions, type TierOption,
 } from "@/lib/reading";
+import { VERDICT_LABEL, fetchCarryover, type Carryover } from "@/lib/api";
+import { clientId } from "@/lib/client";
 
 /* 符号取 Unicode 黄道十二宫标准符号；元素与宫位类型与 engine/zodiac/knowledge.py 同一口径 */
 const SIGNS: { name: string; glyph: string; range: string; element: string; modality: string }[] = [
@@ -95,6 +97,63 @@ function Submit({ disabled, onClick, children, tone = "cinnabar" }: {
 }
 
 /** 入口一：生辰 → 八字 + 紫微 + 本命盘 */
+/**
+ * 「承接上次」：上次那几条建议 + 你标的落地情况 + 这次先看哪块。
+ *
+ * 只有一处允许"因人而异"的地方，所以规则也写在这里给用户看：
+ * 反馈只决定**先看哪一块**，不会改盘面、不会改已经生成的字、不会把凶的说轻。
+ * 没有历史时整块不渲染——空壳会让人以为系统记住了什么。
+ */
+function CarryoverCard({ onPickFocus }: { onPickFocus: (focus: Focus) => void }) {
+  const [data, setData] = useState<Carryover | null>(null);
+
+  useEffect(() => {
+    const id = clientId();
+    if (!id) return;                       // 隐私模式：拿不到 id 就不假装有历史
+    let alive = true;
+    fetchCarryover(id).then((payload) => {
+      if (alive) setData(payload);
+    });
+    return () => { alive = false; };
+  }, []);
+
+  if (!data?.has_data || !data.advice.length) return null;
+  const marked = data.advice.filter((item) => item.verdict);
+  const next = data.next_focus as Focus;
+
+  return (
+    <div className="border-l-[3px] border-[#8f241c]/50 pl-5">
+      <p className="label">承接上次</p>
+      <p className="mt-2 text-[12.5px] leading-[1.9] text-ink/60">
+        上次（{FOCUS_LABEL[data.last_session?.focus as Focus] ?? "整体"}）给了
+        {data.advice.length} 条建议，你标了 {marked.length} 条落地情况。
+        {marked.length === 0 && " 这次会按原顺序来，标一下就能调整。"}
+      </p>
+      <ul className="mt-3 space-y-1.5">
+        {data.advice.slice(0, 3).map((item) => (
+          <li key={item.index} className="text-[11.5px] leading-[1.85] text-ink/50">
+            <span className="text-ink/70">{item.do}</span>
+            {item.verdict && (
+              <span className="ml-2 text-[10px] tracking-[0.1em] text-[#8f241c]/80">
+                {VERDICT_LABEL[item.verdict]}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+      {next && (
+        <p className="mt-3 text-[11px] leading-[1.9] text-ink/40">
+          {data.ranking[0]?.reason}
+          <button type="button" onClick={() => onPickFocus(next)}
+                  className="ml-2 border-b border-[#8f241c]/40 pb-0.5 text-[11px] tracking-[0.08em] text-[#8f241c] hover:border-[#8f241c]">
+            改为先看{FOCUS_LABEL[next]}
+          </button>
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function BirthEntry({ onSubmit, initial }: {
   onSubmit: (input: ReadingInput) => void;
   /** 「改出生地」回来时带回上次填的内容：只改错的那一格，其余不用重填 */
@@ -164,6 +223,8 @@ export function BirthEntry({ onSubmit, initial }: {
           </datalist>
         </Field>
       </div>
+
+      <CarryoverCard onPickFocus={setFocus} />
 
       <FocusRow value={focus} onChange={setFocus} />
 

@@ -7,6 +7,8 @@
  * 由后端 `engine/common/errors.py:describe` 生成（code/field/retryable/message/hint）。
  * 前端因此只有一套渲染逻辑，不必区分"流里失败的"和"根本没开流就失败的"。
  */
+import { clientId } from "@/lib/client";
+
 export type SseEvent = { type: string; data: any };
 
 export type ErrorPayload = {
@@ -16,6 +18,20 @@ export type ErrorPayload = {
   message: string;
   hint?: string | null;
 };
+
+/**
+ * 每次请求都带上本机匿名 id（P4 反馈回路）。
+ *
+ * 放在这一层而不是各个入口里：三个入口（生辰/星座/塔罗）都要带，
+ * 分散写会漏一个，而漏掉的那条解读就永远串不进"上次那三条做到了吗"。
+ * 拿不到存储（隐私模式）时字段为 undefined，后端按未登录处理。
+ */
+function withClient(body: unknown): unknown {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return body;
+  if ("client" in (body as Record<string, unknown>)) return body;
+  const id = clientId();
+  return id ? { ...(body as Record<string, unknown>), client: id } : body;
+}
 
 export async function streamChat(
   url: string,
@@ -32,7 +48,7 @@ export async function streamChat(
     resp = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-      body: JSON.stringify(body),
+      body: JSON.stringify(withClient(body)),
       signal: handlers.signal,
     });
   } catch (err) {

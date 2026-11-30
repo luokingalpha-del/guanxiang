@@ -13,10 +13,17 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+# 浏览器本地生成的匿名 id（不是账户）。限制字符集与长度，否则它可以被当成
+# 任意字符串载体塞进库/日志里；也不接受空串——空串会让所有"没登录"的人共用一个历史。
+CLIENT_PATTERN = r"^[A-Za-z0-9_-]{8,64}$"
+
 
 class SessionCreate(BaseModel):
     slots: dict[str, Any] | None = Field(
         default=None, description="可选的初始槽位（已有出生信息时先塞进来）")
+    client: str | None = Field(
+        default=None, pattern=CLIENT_PATTERN,
+        description="浏览器本地状态 id（匿名，用于串起同一个人的历史与反馈）")
 
 
 class SessionOut(BaseModel):
@@ -95,3 +102,36 @@ class ReadingIn(BaseModel):
         default=None,
         description="tarot 问题卡的 id。给了就以卡片文案为问题，并按其深度决定牌阵")
     tier: Literal["quick", "standard", "deep"] = "standard"
+    client: str | None = Field(
+        default=None, pattern=CLIENT_PATTERN,
+        description="浏览器本地状态 id（匿名，用于串起同一个人的历史与反馈）")
+
+
+class FeedbackIn(BaseModel):
+    """一条建议的落地反馈。只回答"做没做"，不回答"准不准"。"""
+
+    session_id: str = Field(min_length=1, max_length=64)
+    item_index: int = Field(ge=0, le=20,
+                            description="建议在报告「破局」段里的序号（0 起）")
+    verdict: Literal["done", "partial", "not_done"]
+    note: str | None = Field(default=None, max_length=120)
+    client: str | None = Field(default=None, pattern=CLIENT_PATTERN)
+
+
+class FeedbackOut(BaseModel):
+    session_id: str
+    item_index: int
+    verdict: str
+    note: str | None = None
+    updated_at: str | None = None
+
+
+class CarryoverOut(BaseModel):
+    """「承接上次」：上次的建议 + 你的标记 + 这次先看哪块。"""
+
+    has_data: bool = False
+    summary: dict[str, Any] = Field(default_factory=dict)
+    last_session: dict[str, Any] | None = None
+    advice: list[dict[str, Any]] = Field(default_factory=list)
+    next_focus: str = "overall"
+    ranking: list[dict[str, Any]] = Field(default_factory=list)

@@ -4,6 +4,9 @@ import { useEffect, useState } from "react";
 import AnchoredText from "@/components/AnchoredText";
 import ChartBody from "@/components/ChartBody";
 import { PRIVACY_NOTE } from "@/lib/reading";
+import { VERDICT_LABEL, fetchFeedback, postFeedback, type FeedbackMark,
+         type Verdict } from "@/lib/api";
+import { clientId } from "@/lib/client";
 import {
   fetchReport,
   knowledgeIndex,
@@ -127,7 +130,7 @@ export function ReportBody({ report }: { report: ReportPayload }) {
         {items.length > 0 && (
           <section>
             <SectionHead ordinal="三" title={advice?.title || "破局"} hint="时间窗 · 动作 · 自检" />
-            <AdviceList items={items} />
+            <AdviceList items={items} sessionId={report.meta.session_id} />
           </section>
         )}
 
@@ -380,28 +383,97 @@ function Evidence({ evidence }: { evidence?: EvidenceRow[] }) {
 
 /* ── 三、破局：编号清单，三要素分行 ───────────────────────── */
 
-function AdviceList({ items }: { items: ReportAdviceItem[] }) {
+function AdviceList({ items, sessionId }: { items: ReportAdviceItem[]; sessionId: string }) {
+  const [marks, setMarks] = useState<Record<string, FeedbackMark>>({});
+  const [pending, setPending] = useState<number | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+
+  // 刷新后恢复：标记存在服务端，但只在用户点了按钮时才写
+  useEffect(() => {
+    let alive = true;
+    fetchFeedback(sessionId).then((data) => {
+      if (alive) setMarks(data);
+    });
+    return () => { alive = false; };
+  }, [sessionId]);
+
+  async function submit(index: number, verdict: Verdict) {
+    setPending(index);
+    setNote(null);
+    try {
+      const mark = await postFeedback(sessionId, index, verdict, clientId());
+      setMarks((prev) => ({ ...prev, [String(index)]: mark }));
+    } catch (reason) {
+      setNote(reason instanceof Error ? reason.message : "没记上，稍后再试。");
+    } finally {
+      setPending(null);
+    }
+  }
+
   return (
-    <ol>
-      {items.map((item, index) => (
-        <li key={index} className="grid grid-cols-[2.1rem_minmax(0,1fr)] gap-x-4 border-b rule py-7 last:border-b-0">
-          <span className="pt-1 text-[10px] tabular-nums tracking-[0.16em] text-ink/30">
-            {String(index + 1).padStart(2, "0")}
-          </span>
-          <div>
-            {item.when && (
-              <p>
-                <span className="when">{item.when}</span>
+    <>
+      <ol>
+        {items.map((item, index) => (
+          <li key={item.index} className="grid grid-cols-[2.1rem_minmax(0,1fr)] gap-x-4 border-b rule py-7 last:border-b-0">
+            <span className="pt-1 text-[10px] tabular-nums tracking-[0.16em] text-ink/30">
+              {String(index + 1).padStart(2, "0")}
+            </span>
+            <div>
+              {item.when && (
+                <p>
+                  <span className="when">{item.when}</span>
+                </p>
+              )}
+              <p className={`text-[14.5px] leading-[2] text-ink/85 ${item.when ? "mt-3" : ""}`}>
+                {item.do}
               </p>
-            )}
-            <p className={`text-[14.5px] leading-[2] text-ink/85 ${item.when ? "mt-3" : ""}`}>
-              {item.do}
-            </p>
-            <p className="mt-2.5 text-[11.5px] leading-[1.9] text-ink/45">自检：{item.verify}</p>
-          </div>
-        </li>
-      ))}
-    </ol>
+              <p className="mt-2.5 text-[11.5px] leading-[1.9] text-ink/45">自检：{item.verify}</p>
+              <VerdictRow mark={marks[String(item.index)]} pending={pending === item.index}
+                          onPick={(verdict) => submit(item.index, verdict)} />
+            </div>
+          </li>
+        ))}
+      </ol>
+      {note && <p className="mt-4 text-[11px] text-[#8f241c]/80">{note}</p>}
+    </>
+  );
+}
+
+/**
+ * 「做到了吗」——产品里唯一一处向用户要信息的地方。
+ *
+ * 只问落地，不问准不准：准不准没有外部真值，问了也只是在收集客套话。
+ * 这三态的用途只有一个，就是决定**下次先看哪块**（`/api/carryover`）。
+ */
+function VerdictRow({ mark, pending, onPick }: {
+  mark?: FeedbackMark;
+  pending: boolean;
+  onPick: (verdict: Verdict) => void;
+}) {
+  return (
+    <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+      <span className="text-[10px] tracking-[0.18em] text-ink/30">做到了吗</span>
+      {(Object.keys(VERDICT_LABEL) as Verdict[]).map((verdict) => {
+        const active = mark?.verdict === verdict;
+        return (
+          <button
+            key={verdict}
+            type="button"
+            disabled={pending}
+            onClick={() => onPick(verdict)}
+            aria-pressed={active}
+            className={`border-b pb-0.5 text-[11px] tracking-[0.1em] transition-colors disabled:opacity-40 ${
+              active
+                ? "border-[#8f241c] text-[#8f241c]"
+                : "border-transparent text-ink/40 hover:border-ink/25 hover:text-ink/70"
+            }`}
+          >
+            {VERDICT_LABEL[verdict]}
+          </button>
+        );
+      })}
+      {mark && <span className="text-[10px] tracking-[0.1em] text-ink/25">已记下，可改</span>}
+    </div>
   );
 }
 

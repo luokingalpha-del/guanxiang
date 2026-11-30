@@ -85,8 +85,9 @@ def create_reading(req: ReadingIn) -> StreamingResponse:
         spread = spread_for(req.tier, card)
 
     store = get_store()
-    # 每次都新建会话：选择式入口没有"续聊"，复用 id 会让历史互相覆盖
-    session = store.create_session()
+    # 每次都新建会话：选择式入口没有"续聊"，复用 id 会让历史互相覆盖。
+    # `client` 只用于把同一个人的多次解读串起来（反馈回路），不是账号（docs/32）。
+    session = store.create_session(client=req.client)
     store.save_session(session)
 
     request = ReadingRequest(mode=req.mode, slots=req.slots,

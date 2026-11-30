@@ -83,4 +83,6 @@ class TestReportKeepsProseItems:
         assert len(rows) == 1
         assert rows[0]["when"].startswith("2026-11-27")
         assert rows[0]["verify"]
-        assert set(rows[0]) == {"when", "do", "verify"}
+        # `index` 是反馈要回写的原始序号（docs/32），别把它当多余字段删掉
+        assert set(rows[0]) == {"index", "when", "do", "verify"}
+        assert rows[0]["index"] == 0

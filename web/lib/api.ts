@@ -95,3 +95,81 @@ export function reportUrl(sessionId: string): string {
 export function reportJsonUrl(sessionId: string): string {
   return `${reportUrl(sessionId)}?format=json`;
 }
+
+/** 建议落地三态。只回答"做没做"，不回答"准不准"（准不准没有外部真值）。 */
+export type Verdict = "done" | "partial" | "not_done";
+
+export const VERDICT_LABEL: Record<Verdict, string> = {
+  done: "做到了",
+  partial: "做了一部分",
+  not_done: "没做",
+};
+
+export interface FeedbackMark {
+  verdict: Verdict;
+  note?: string | null;
+  updated_at?: string | null;
+}
+
+export interface CarryoverAdvice {
+  index: number;
+  when: string;
+  do: string;
+  verify: string;
+  verdict: Verdict | null;
+  note: string | null;
+}
+
+export interface Carryover {
+  has_data: boolean;
+  summary: {
+    sessions: number;
+    rated_items: number;
+    has_data: boolean;
+    by_focus: Record<string, { rated: number; done: number; partial: number;
+                               not_done: number; done_rate: number | null }>;
+  };
+  last_session: { session_id: string; focus: string; created_at: string } | null;
+  advice: CarryoverAdvice[];
+  next_focus: string;
+  ranking: { focus: string; label: string; reason: string }[];
+}
+
+/** 记一条反馈；重复提交同一 index 会覆盖（人会改答案）。 */
+export async function postFeedback(
+  sessionId: string,
+  itemIndex: number,
+  verdict: Verdict,
+  client: string | null,
+): Promise<FeedbackMark> {
+  const resp = await fetch(`${API_BASE}/api/feedback`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ session_id: sessionId, item_index: itemIndex,
+                           verdict, client: client ?? undefined }),
+  });
+  if (!resp.ok) {
+    const body = await resp.json().catch(() => ({}));
+    throw new Error(body.message ?? `提交失败（${resp.status}）`);
+  }
+  const data = await resp.json();
+  return { verdict: data.verdict, note: data.note, updated_at: data.updated_at };
+}
+
+/** 某个会话已有的反馈标记（刷新后恢复按钮状态）。 */
+export async function fetchFeedback(
+  sessionId: string,
+): Promise<Record<string, FeedbackMark>> {
+  const resp = await fetch(`${API_BASE}/api/session/${sessionId}/feedback`);
+  if (!resp.ok) return {};                       // 标记取不到不该挡住报告
+  const data = await resp.json().catch(() => ({}));
+  return (data.marks ?? {}) as Record<string, FeedbackMark>;
+}
+
+/** 「承接上次」：上次的建议 + 标记 + 这次先看哪块。没有历史时 `has_data=false`。 */
+export async function fetchCarryover(client: string): Promise<Carryover | null> {
+  const resp = await fetch(
+    `${API_BASE}/api/carryover?client=${encodeURIComponent(client)}`);
+  if (!resp.ok) return null;
+  return resp.json();
+}

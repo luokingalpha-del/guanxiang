@@ -267,14 +267,16 @@ def _evidence_rows(text: str, charts: dict | None) -> list[dict]:
 
 def _advice_items(suggestions: list[dict] | None) -> list[dict]:
     out = []
-    for item in suggestions or []:
+    for index, item in enumerate(suggestions or []):
         if not isinstance(item, dict):
             continue
         do = item.get("do") or ""
         verify = item.get("verify") or ""
         if not (do and verify):
             continue  # 三要素不全的不进报告：宁可少一条，也不放空话
-        out.append({"when": item.get("when") or "",
+        # `index` 是它在 `suggestion_items` 里的原始位置：反馈要按这个号回写，
+        # 用渲染后的数组下标会在"过滤掉不合规条目"之后错位（docs/32）。
+        out.append({"index": index, "when": item.get("when") or "",
                     "do": do, "verify": verify})
     return out
 

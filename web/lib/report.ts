@@ -66,6 +66,8 @@ export type ReportBaseBlock = ReportSummaryBlock | ReportQaBlock;
 
 /** 破局一条：三要素（时间窗 / 动作 / 自检），`when` 允许为空 */
 export interface ReportAdviceItem {
+  /** 在 `suggestion_items` 里的原始序号：反馈按它回写，不能用渲染下标 */
+  index: number;
   when: string;
   do: string;
   verify: string;
@@ -228,7 +230,8 @@ function normalizeAdvice(value: unknown): ReportAdviceItem[] {
     const doText = str(item.do);
     const verify = str(item.verify);
     if (!doText || !verify) continue;      // 缺三要素的条目后端已滤掉，这里再兜一次
-    out.push({ when: str(item.when), do: doText, verify });
+    const index = typeof item.index === "number" ? item.index : out.length;
+    out.push({ index, when: str(item.when), do: doText, verify });
   }
   return out;
 }

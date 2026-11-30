@@ -22,7 +22,7 @@ def _to_out(session) -> SessionOut:
 @router.post("/session", response_model=SessionOut)
 def create_session(payload: SessionCreate | None = None) -> SessionOut:
     store = get_store()
-    session = store.create_session()
+    session = store.create_session(client=(payload.client if payload else None))
     store.save_session(session)
     return _to_out(session)
 
