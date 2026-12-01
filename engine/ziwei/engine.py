@@ -336,7 +336,10 @@ def build_ziwei_chart(payload: dict) -> dict:
         "year_boundary": "lunar_new_year（农历正月初一换年，与八字的立春口径不同）",
         "month_basis": "农历月（非节气月）",
         "leap_month_rule": leap_rule,
-        "hour_system": "十二时辰；23:00 后归子时（晚子时），农历日不跳",
+        # 这里曾经写的是"农历日不跳"，与实现相反（L170 把日子 +1 之后才取农历）。
+        # 那不是措辞问题：照 ruleset 复现会得到另一张盘，属于口径说谎。
+        "hour_system": ("十二时辰；23:00 后归子时（晚子时），按紫微传统以次日起盘"
+                        "（日柱与农历日都进一位）"),
         "true_solar_time": bool(birth.options.get("true_solar_time")),
         "true_solar_time_source": str(birth.options.get("true_solar_time_source") or "explicit"),
         "true_solar_time_note": "与八字共用同一次换算：有出生地经度时自动开启",
@@ -370,8 +373,9 @@ def build_ziwei_chart(payload: dict) -> dict:
             "依据分「口诀」「通行说法」「本工具推演」三档"
         ),
         "knowledge_note": (
-            "全部条目的 citation.verified 为 false：本轮未核过任何原书影印，"
-            "因此报告不许把知识库说成「典籍原文」；每条断语附 counter（失效条件）"
+            "全部条目 status=cited（四档：draft/cited/corroborated/verified），"
+            "本轮未核过任何原书影印，因此报告不许把知识库说成「典籍原文」；"
+            "每条断语附 counter（失效条件）"
         ),
         "alignment_target": "iztro 2.6.5（MIT，仅测试期 oracle）",
         "out_of_scope": list(OUT_OF_SCOPE),

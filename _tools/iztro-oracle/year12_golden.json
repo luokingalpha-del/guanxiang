@@ -1,0 +1,1898 @@
+[
+ {
+  "date": "1984-03-15",
+  "chineseDate": "甲子 丁卯 戊申 壬子",
+  "yearZhi": "子",
+  "palaces": [
+   {
+    "branch": "寅",
+    "name": "兄弟",
+    "jiangqian12": "岁驿",
+    "suiqian12": "丧门"
+   },
+   {
+    "branch": "卯",
+    "name": "命宫",
+    "jiangqian12": "息神",
+    "suiqian12": "贯索"
+   },
+   {
+    "branch": "辰",
+    "name": "父母",
+    "jiangqian12": "华盖",
+    "suiqian12": "官符"
+   },
+   {
+    "branch": "巳",
+    "name": "福德",
+    "jiangqian12": "劫煞",
+    "suiqian12": "小耗"
+   },
+   {
+    "branch": "午",
+    "name": "田宅",
+    "jiangqian12": "灾煞",
+    "suiqian12": "大耗"
+   },
+   {
+    "branch": "未",
+    "name": "官禄",
+    "jiangqian12": "天煞",
+    "suiqian12": "龙德"
+   },
+   {
+    "branch": "申",
+    "name": "仆役",
+    "jiangqian12": "指背",
+    "suiqian12": "白虎"
+   },
+   {
+    "branch": "酉",
+    "name": "迁移",
+    "jiangqian12": "咸池",
+    "suiqian12": "天德"
+   },
+   {
+    "branch": "戌",
+    "name": "疾厄",
+    "jiangqian12": "月煞",
+    "suiqian12": "吊客"
+   },
+   {
+    "branch": "亥",
+    "name": "财帛",
+    "jiangqian12": "亡神",
+    "suiqian12": "病符"
+   },
+   {
+    "branch": "子",
+    "name": "子女",
+    "jiangqian12": "将星",
+    "suiqian12": "岁建"
+   },
+   {
+    "branch": "丑",
+    "name": "夫妻",
+    "jiangqian12": "攀鞍",
+    "suiqian12": "晦气"
+   }
+  ]
+ },
+ {
+  "date": "1984-09-08",
+  "chineseDate": "甲子 癸酉 乙巳 丙子",
+  "yearZhi": "子",
+  "palaces": [
+   {
+    "branch": "寅",
+    "name": "仆役",
+    "jiangqian12": "岁驿",
+    "suiqian12": "丧门"
+   },
+   {
+    "branch": "卯",
+    "name": "迁移",
+    "jiangqian12": "息神",
+    "suiqian12": "贯索"
+   },
+   {
+    "branch": "辰",
+    "name": "疾厄",
+    "jiangqian12": "华盖",
+    "suiqian12": "官符"
+   },
+   {
+    "branch": "巳",
+    "name": "财帛",
+    "jiangqian12": "劫煞",
+    "suiqian12": "小耗"
+   },
+   {
+    "branch": "午",
+    "name": "子女",
+    "jiangqian12": "灾煞",
+    "suiqian12": "大耗"
+   },
+   {
+    "branch": "未",
+    "name": "夫妻",
+    "jiangqian12": "天煞",
+    "suiqian12": "龙德"
+   },
+   {
+    "branch": "申",
+    "name": "兄弟",
+    "jiangqian12": "指背",
+    "suiqian12": "白虎"
+   },
+   {
+    "branch": "酉",
+    "name": "命宫",
+    "jiangqian12": "咸池",
+    "suiqian12": "天德"
+   },
+   {
+    "branch": "戌",
+    "name": "父母",
+    "jiangqian12": "月煞",
+    "suiqian12": "吊客"
+   },
+   {
+    "branch": "亥",
+    "name": "福德",
+    "jiangqian12": "亡神",
+    "suiqian12": "病符"
+   },
+   {
+    "branch": "子",
+    "name": "田宅",
+    "jiangqian12": "将星",
+    "suiqian12": "岁建"
+   },
+   {
+    "branch": "丑",
+    "name": "官禄",
+    "jiangqian12": "攀鞍",
+    "suiqian12": "晦气"
+   }
+  ]
+ },
+ {
+  "date": "1985-03-15",
+  "chineseDate": "乙丑 戊寅 癸丑 壬子",
+  "yearZhi": "丑",
+  "palaces": [
+   {
+    "branch": "寅",
+    "name": "命宫",
+    "jiangqian12": "劫煞",
+    "suiqian12": "晦气"
+   },
+   {
+    "branch": "卯",
+    "name": "父母",
+    "jiangqian12": "灾煞",
+    "suiqian12": "丧门"
+   },
+   {
+    "branch": "辰",
+    "name": "福德",
+    "jiangqian12": "天煞",
+    "suiqian12": "贯索"
+   },
+   {
+    "branch": "巳",
+    "name": "田宅",
+    "jiangqian12": "指背",
+    "suiqian12": "官符"
+   },
+   {
+    "branch": "午",
+    "name": "官禄",
+    "jiangqian12": "咸池",
+    "suiqian12": "小耗"
+   },
+   {
+    "branch": "未",
+    "name": "仆役",
+    "jiangqian12": "月煞",
+    "suiqian12": "大耗"
+   },
+   {
+    "branch": "申",
+    "name": "迁移",
+    "jiangqian12": "亡神",
+    "suiqian12": "龙德"
+   },
+   {
+    "branch": "酉",
+    "name": "疾厄",
+    "jiangqian12": "将星",
+    "suiqian12": "白虎"
+   },
+   {
+    "branch": "戌",
+    "name": "财帛",
+    "jiangqian12": "攀鞍",
+    "suiqian12": "天德"
+   },
+   {
+    "branch": "亥",
+    "name": "子女",
+    "jiangqian12": "岁驿",
+    "suiqian12": "吊客"
+   },
+   {
+    "branch": "子",
+    "name": "夫妻",
+    "jiangqian12": "息神",
+    "suiqian12": "病符"
+   },
+   {
+    "branch": "丑",
+    "name": "兄弟",
+    "jiangqian12": "华盖",
+    "suiqian12": "岁建"
+   }
+  ]
+ },
+ {
+  "date": "1985-09-08",
+  "chineseDate": "乙丑 甲申 庚戌 丙子",
+  "yearZhi": "丑",
+  "palaces": [
+   {
+    "branch": "寅",
+    "name": "迁移",
+    "jiangqian12": "劫煞",
+    "suiqian12": "晦气"
+   },
+   {
+    "branch": "卯",
+    "name": "疾厄",
+    "jiangqian12": "灾煞",
+    "suiqian12": "丧门"
+   },
+   {
+    "branch": "辰",
+    "name": "财帛",
+    "jiangqian12": "天煞",
+    "suiqian12": "贯索"
+   },
+   {
+    "branch": "巳",
+    "name": "子女",
+    "jiangqian12": "指背",
+    "suiqian12": "官符"
+   },
+   {
+    "branch": "午",
+    "name": "夫妻",
+    "jiangqian12": "咸池",
+    "suiqian12": "小耗"
+   },
+   {
+    "branch": "未",
+    "name": "兄弟",
+    "jiangqian12": "月煞",
+    "suiqian12": "大耗"
+   },
+   {
+    "branch": "申",
+    "name": "命宫",
+    "jiangqian12": "亡神",
+    "suiqian12": "龙德"
+   },
+   {
+    "branch": "酉",
+    "name": "父母",
+    "jiangqian12": "将星",
+    "suiqian12": "白虎"
+   },
+   {
+    "branch": "戌",
+    "name": "福德",
+    "jiangqian12": "攀鞍",
+    "suiqian12": "天德"
+   },
+   {
+    "branch": "亥",
+    "name": "田宅",
+    "jiangqian12": "岁驿",
+    "suiqian12": "吊客"
+   },
+   {
+    "branch": "子",
+    "name": "官禄",
+    "jiangqian12": "息神",
+    "suiqian12": "病符"
+   },
+   {
+    "branch": "丑",
+    "name": "仆役",
+    "jiangqian12": "华盖",
+    "suiqian12": "岁建"
+   }
+  ]
+ },
+ {
+  "date": "1986-03-15",
+  "chineseDate": "丙寅 辛卯 戊午 壬子",
+  "yearZhi": "寅",
+  "palaces": [
+   {
+    "branch": "寅",
+    "name": "兄弟",
+    "jiangqian12": "指背",
+    "suiqian12": "岁建"
+   },
+   {
+    "branch": "卯",
+    "name": "命宫",
+    "jiangqian12": "咸池",
+    "suiqian12": "晦气"
+   },
+   {
+    "branch": "辰",
+    "name": "父母",
+    "jiangqian12": "月煞",
+    "suiqian12": "丧门"
+   },
+   {
+    "branch": "巳",
+    "name": "福德",
+    "jiangqian12": "亡神",
+    "suiqian12": "贯索"
+   },
+   {
+    "branch": "午",
+    "name": "田宅",
+    "jiangqian12": "将星",
+    "suiqian12": "官符"
+   },
+   {
+    "branch": "未",
+    "name": "官禄",
+    "jiangqian12": "攀鞍",
+    "suiqian12": "小耗"
+   },
+   {
+    "branch": "申",
+    "name": "仆役",
+    "jiangqian12": "岁驿",
+    "suiqian12": "大耗"
+   },
+   {
+    "branch": "酉",
+    "name": "迁移",
+    "jiangqian12": "息神",
+    "suiqian12": "龙德"
+   },
+   {
+    "branch": "戌",
+    "name": "疾厄",
+    "jiangqian12": "华盖",
+    "suiqian12": "白虎"
+   },
+   {
+    "branch": "亥",
+    "name": "财帛",
+    "jiangqian12": "劫煞",
+    "suiqian12": "天德"
+   },
+   {
+    "branch": "子",
+    "name": "子女",
+    "jiangqian12": "灾煞",
+    "suiqian12": "吊客"
+   },
+   {
+    "branch": "丑",
+    "name": "夫妻",
+    "jiangqian12": "天煞",
+    "suiqian12": "病符"
+   }
+  ]
+ },
+ {
+  "date": "1986-09-08",
+  "chineseDate": "丙寅 丁酉 乙卯 丙子",
+  "yearZhi": "寅",
+  "palaces": [
+   {
+    "branch": "寅",
+    "name": "仆役",
+    "jiangqian12": "指背",
+    "suiqian12": "岁建"
+   },
+   {
+    "branch": "卯",
+    "name": "迁移",
+    "jiangqian12": "咸池",
+    "suiqian12": "晦气"
+   },
+   {
+    "branch": "辰",
+    "name": "疾厄",
+    "jiangqian12": "月煞",
+    "suiqian12": "丧门"
+   },
+   {
+    "branch": "巳",
+    "name": "财帛",
+    "jiangqian12": "亡神",
+    "suiqian12": "贯索"
+   },
+   {
+    "branch": "午",
+    "name": "子女",
+    "jiangqian12": "将星",
+    "suiqian12": "官符"
+   },
+   {
+    "branch": "未",
+    "name": "夫妻",
+    "jiangqian12": "攀鞍",
+    "suiqian12": "小耗"
+   },
+   {
+    "branch": "申",
+    "name": "兄弟",
+    "jiangqian12": "岁驿",
+    "suiqian12": "大耗"
+   },
+   {
+    "branch": "酉",
+    "name": "命宫",
+    "jiangqian12": "息神",
+    "suiqian12": "龙德"
+   },
+   {
+    "branch": "戌",
+    "name": "父母",
+    "jiangqian12": "华盖",
+    "suiqian12": "白虎"
+   },
+   {
+    "branch": "亥",
+    "name": "福德",
+    "jiangqian12": "劫煞",
+    "suiqian12": "天德"
+   },
+   {
+    "branch": "子",
+    "name": "田宅",
+    "jiangqian12": "灾煞",
+    "suiqian12": "吊客"
+   },
+   {
+    "branch": "丑",
+    "name": "官禄",
+    "jiangqian12": "天煞",
+    "suiqian12": "病符"
+   }
+  ]
+ },
+ {
+  "date": "1987-03-15",
+  "chineseDate": "丁卯 癸卯 癸亥 壬子",
+  "yearZhi": "卯",
+  "palaces": [
+   {
+    "branch": "寅",
+    "name": "兄弟",
+    "jiangqian12": "亡神",
+    "suiqian12": "病符"
+   },
+   {
+    "branch": "卯",
+    "name": "命宫",
+    "jiangqian12": "将星",
+    "suiqian12": "岁建"
+   },
+   {
+    "branch": "辰",
+    "name": "父母",
+    "jiangqian12": "攀鞍",
+    "suiqian12": "晦气"
+   },
+   {
+    "branch": "巳",
+    "name": "福德",
+    "jiangqian12": "岁驿",
+    "suiqian12": "丧门"
+   },
+   {
+    "branch": "午",
+    "name": "田宅",
+    "jiangqian12": "息神",
+    "suiqian12": "贯索"
+   },
+   {
+    "branch": "未",
+    "name": "官禄",
+    "jiangqian12": "华盖",
+    "suiqian12": "官符"
+   },
+   {
+    "branch": "申",
+    "name": "仆役",
+    "jiangqian12": "劫煞",
+    "suiqian12": "小耗"
+   },
+   {
+    "branch": "酉",
+    "name": "迁移",
+    "jiangqian12": "灾煞",
+    "suiqian12": "大耗"
+   },
+   {
+    "branch": "戌",
+    "name": "疾厄",
+    "jiangqian12": "天煞",
+    "suiqian12": "龙德"
+   },
+   {
+    "branch": "亥",
+    "name": "财帛",
+    "jiangqian12": "指背",
+    "suiqian12": "白虎"
+   },
+   {
+    "branch": "子",
+    "name": "子女",
+    "jiangqian12": "咸池",
+    "suiqian12": "天德"
+   },
+   {
+    "branch": "丑",
+    "name": "夫妻",
+    "jiangqian12": "月煞",
+    "suiqian12": "吊客"
+   }
+  ]
+ },
+ {
+  "date": "1987-09-08",
+  "chineseDate": "丁卯 戊申 庚申 丙子",
+  "yearZhi": "卯",
+  "palaces": [
+   {
+    "branch": "寅",
+    "name": "迁移",
+    "jiangqian12": "亡神",
+    "suiqian12": "病符"
+   },
+   {
+    "branch": "卯",
+    "name": "疾厄",
+    "jiangqian12": "将星",
+    "suiqian12": "岁建"
+   },
+   {
+    "branch": "辰",
+    "name": "财帛",
+    "jiangqian12": "攀鞍",
+    "suiqian12": "晦气"
+   },
+   {
+    "branch": "巳",
+    "name": "子女",
+    "jiangqian12": "岁驿",
+    "suiqian12": "丧门"
+   },
+   {
+    "branch": "午",
+    "name": "夫妻",
+    "jiangqian12": "息神",
+    "suiqian12": "贯索"
+   },
+   {
+    "branch": "未",
+    "name": "兄弟",
+    "jiangqian12": "华盖",
+    "suiqian12": "官符"
+   },
+   {
+    "branch": "申",
+    "name": "命宫",
+    "jiangqian12": "劫煞",
+    "suiqian12": "小耗"
+   },
+   {
+    "branch": "酉",
+    "name": "父母",
+    "jiangqian12": "灾煞",
+    "suiqian12": "大耗"
+   },
+   {
+    "branch": "戌",
+    "name": "福德",
+    "jiangqian12": "天煞",
+    "suiqian12": "龙德"
+   },
+   {
+    "branch": "亥",
+    "name": "田宅",
+    "jiangqian12": "指背",
+    "suiqian12": "白虎"
+   },
+   {
+    "branch": "子",
+    "name": "官禄",
+    "jiangqian12": "咸池",
+    "suiqian12": "天德"
+   },
+   {
+    "branch": "丑",
+    "name": "仆役",
+    "jiangqian12": "月煞",
+    "suiqian12": "吊客"
+   }
+  ]
+ },
+ {
+  "date": "1988-03-15",
+  "chineseDate": "戊辰 甲寅 己巳 甲子",
+  "yearZhi": "辰",
+  "palaces": [
+   {
+    "branch": "寅",
+    "name": "命宫",
+    "jiangqian12": "岁驿",
+    "suiqian12": "吊客"
+   },
+   {
+    "branch": "卯",
+    "name": "父母",
+    "jiangqian12": "息神",
+    "suiqian12": "病符"
+   },
+   {
+    "branch": "辰",
+    "name": "福德",
+    "jiangqian12": "华盖",
+    "suiqian12": "岁建"
+   },
+   {
+    "branch": "巳",
+    "name": "田宅",
+    "jiangqian12": "劫煞",
+    "suiqian12": "晦气"
+   },
+   {
+    "branch": "午",
+    "name": "官禄",
+    "jiangqian12": "灾煞",
+    "suiqian12": "丧门"
+   },
+   {
+    "branch": "未",
+    "name": "仆役",
+    "jiangqian12": "天煞",
+    "suiqian12": "贯索"
+   },
+   {
+    "branch": "申",
+    "name": "迁移",
+    "jiangqian12": "指背",
+    "suiqian12": "官符"
+   },
+   {
+    "branch": "酉",
+    "name": "疾厄",
+    "jiangqian12": "咸池",
+    "suiqian12": "小耗"
+   },
+   {
+    "branch": "戌",
+    "name": "财帛",
+    "jiangqian12": "月煞",
+    "suiqian12": "大耗"
+   },
+   {
+    "branch": "亥",
+    "name": "子女",
+    "jiangqian12": "亡神",
+    "suiqian12": "龙德"
+   },
+   {
+    "branch": "子",
+    "name": "夫妻",
+    "jiangqian12": "将星",
+    "suiqian12": "白虎"
+   },
+   {
+    "branch": "丑",
+    "name": "兄弟",
+    "jiangqian12": "攀鞍",
+    "suiqian12": "天德"
+   }
+  ]
+ },
+ {
+  "date": "1988-09-08",
+  "chineseDate": "戊辰 庚申 丙寅 戊子",
+  "yearZhi": "辰",
+  "palaces": [
+   {
+    "branch": "寅",
+    "name": "迁移",
+    "jiangqian12": "岁驿",
+    "suiqian12": "吊客"
+   },
+   {
+    "branch": "卯",
+    "name": "疾厄",
+    "jiangqian12": "息神",
+    "suiqian12": "病符"
+   },
+   {
+    "branch": "辰",
+    "name": "财帛",
+    "jiangqian12": "华盖",
+    "suiqian12": "岁建"
+   },
+   {
+    "branch": "巳",
+    "name": "子女",
+    "jiangqian12": "劫煞",
+    "suiqian12": "晦气"
+   },
+   {
+    "branch": "午",
+    "name": "夫妻",
+    "jiangqian12": "灾煞",
+    "suiqian12": "丧门"
+   },
+   {
+    "branch": "未",
+    "name": "兄弟",
+    "jiangqian12": "天煞",
+    "suiqian12": "贯索"
+   },
+   {
+    "branch": "申",
+    "name": "命宫",
+    "jiangqian12": "指背",
+    "suiqian12": "官符"
+   },
+   {
+    "branch": "酉",
+    "name": "父母",
+    "jiangqian12": "咸池",
+    "suiqian12": "小耗"
+   },
+   {
+    "branch": "戌",
+    "name": "福德",
+    "jiangqian12": "月煞",
+    "suiqian12": "大耗"
+   },
+   {
+    "branch": "亥",
+    "name": "田宅",
+    "jiangqian12": "亡神",
+    "suiqian12": "龙德"
+   },
+   {
+    "branch": "子",
+    "name": "官禄",
+    "jiangqian12": "将星",
+    "suiqian12": "白虎"
+   },
+   {
+    "branch": "丑",
+    "name": "仆役",
+    "jiangqian12": "攀鞍",
+    "suiqian12": "天德"
+   }
+  ]
+ },
+ {
+  "date": "1989-03-15",
+  "chineseDate": "己巳 丁卯 甲戌 甲子",
+  "yearZhi": "巳",
+  "palaces": [
+   {
+    "branch": "寅",
+    "name": "兄弟",
+    "jiangqian12": "劫煞",
+    "suiqian12": "天德"
+   },
+   {
+    "branch": "卯",
+    "name": "命宫",
+    "jiangqian12": "灾煞",
+    "suiqian12": "吊客"
+   },
+   {
+    "branch": "辰",
+    "name": "父母",
+    "jiangqian12": "天煞",
+    "suiqian12": "病符"
+   },
+   {
+    "branch": "巳",
+    "name": "福德",
+    "jiangqian12": "指背",
+    "suiqian12": "岁建"
+   },
+   {
+    "branch": "午",
+    "name": "田宅",
+    "jiangqian12": "咸池",
+    "suiqian12": "晦气"
+   },
+   {
+    "branch": "未",
+    "name": "官禄",
+    "jiangqian12": "月煞",
+    "suiqian12": "丧门"
+   },
+   {
+    "branch": "申",
+    "name": "仆役",
+    "jiangqian12": "亡神",
+    "suiqian12": "贯索"
+   },
+   {
+    "branch": "酉",
+    "name": "迁移",
+    "jiangqian12": "将星",
+    "suiqian12": "官符"
+   },
+   {
+    "branch": "戌",
+    "name": "疾厄",
+    "jiangqian12": "攀鞍",
+    "suiqian12": "小耗"
+   },
+   {
+    "branch": "亥",
+    "name": "财帛",
+    "jiangqian12": "岁驿",
+    "suiqian12": "大耗"
+   },
+   {
+    "branch": "子",
+    "name": "子女",
+    "jiangqian12": "息神",
+    "suiqian12": "龙德"
+   },
+   {
+    "branch": "丑",
+    "name": "夫妻",
+    "jiangqian12": "华盖",
+    "suiqian12": "白虎"
+   }
+  ]
+ },
+ {
+  "date": "1989-09-08",
+  "chineseDate": "己巳 癸酉 辛未 戊子",
+  "yearZhi": "巳",
+  "palaces": [
+   {
+    "branch": "寅",
+    "name": "仆役",
+    "jiangqian12": "劫煞",
+    "suiqian12": "天德"
+   },
+   {
+    "branch": "卯",
+    "name": "迁移",
+    "jiangqian12": "灾煞",
+    "suiqian12": "吊客"
+   },
+   {
+    "branch": "辰",
+    "name": "疾厄",
+    "jiangqian12": "天煞",
+    "suiqian12": "病符"
+   },
+   {
+    "branch": "巳",
+    "name": "财帛",
+    "jiangqian12": "指背",
+    "suiqian12": "岁建"
+   },
+   {
+    "branch": "午",
+    "name": "子女",
+    "jiangqian12": "咸池",
+    "suiqian12": "晦气"
+   },
+   {
+    "branch": "未",
+    "name": "夫妻",
+    "jiangqian12": "月煞",
+    "suiqian12": "丧门"
+   },
+   {
+    "branch": "申",
+    "name": "兄弟",
+    "jiangqian12": "亡神",
+    "suiqian12": "贯索"
+   },
+   {
+    "branch": "酉",
+    "name": "命宫",
+    "jiangqian12": "将星",
+    "suiqian12": "官符"
+   },
+   {
+    "branch": "戌",
+    "name": "父母",
+    "jiangqian12": "攀鞍",
+    "suiqian12": "小耗"
+   },
+   {
+    "branch": "亥",
+    "name": "福德",
+    "jiangqian12": "岁驿",
+    "suiqian12": "大耗"
+   },
+   {
+    "branch": "子",
+    "name": "田宅",
+    "jiangqian12": "息神",
+    "suiqian12": "龙德"
+   },
+   {
+    "branch": "丑",
+    "name": "官禄",
+    "jiangqian12": "华盖",
+    "suiqian12": "白虎"
+   }
+  ]
+ },
+ {
+  "date": "1990-03-15",
+  "chineseDate": "庚午 己卯 己卯 甲子",
+  "yearZhi": "午",
+  "palaces": [
+   {
+    "branch": "寅",
+    "name": "兄弟",
+    "jiangqian12": "指背",
+    "suiqian12": "白虎"
+   },
+   {
+    "branch": "卯",
+    "name": "命宫",
+    "jiangqian12": "咸池",
+    "suiqian12": "天德"
+   },
+   {
+    "branch": "辰",
+    "name": "父母",
+    "jiangqian12": "月煞",
+    "suiqian12": "吊客"
+   },
+   {
+    "branch": "巳",
+    "name": "福德",
+    "jiangqian12": "亡神",
+    "suiqian12": "病符"
+   },
+   {
+    "branch": "午",
+    "name": "田宅",
+    "jiangqian12": "将星",
+    "suiqian12": "岁建"
+   },
+   {
+    "branch": "未",
+    "name": "官禄",
+    "jiangqian12": "攀鞍",
+    "suiqian12": "晦气"
+   },
+   {
+    "branch": "申",
+    "name": "仆役",
+    "jiangqian12": "岁驿",
+    "suiqian12": "丧门"
+   },
+   {
+    "branch": "酉",
+    "name": "迁移",
+    "jiangqian12": "息神",
+    "suiqian12": "贯索"
+   },
+   {
+    "branch": "戌",
+    "name": "疾厄",
+    "jiangqian12": "华盖",
+    "suiqian12": "官符"
+   },
+   {
+    "branch": "亥",
+    "name": "财帛",
+    "jiangqian12": "劫煞",
+    "suiqian12": "小耗"
+   },
+   {
+    "branch": "子",
+    "name": "子女",
+    "jiangqian12": "灾煞",
+    "suiqian12": "大耗"
+   },
+   {
+    "branch": "丑",
+    "name": "夫妻",
+    "jiangqian12": "天煞",
+    "suiqian12": "龙德"
+   }
+  ]
+ },
+ {
+  "date": "1990-09-08",
+  "chineseDate": "庚午 甲申 丙子 戊子",
+  "yearZhi": "午",
+  "palaces": [
+   {
+    "branch": "寅",
+    "name": "迁移",
+    "jiangqian12": "指背",
+    "suiqian12": "白虎"
+   },
+   {
+    "branch": "卯",
+    "name": "疾厄",
+    "jiangqian12": "咸池",
+    "suiqian12": "天德"
+   },
+   {
+    "branch": "辰",
+    "name": "财帛",
+    "jiangqian12": "月煞",
+    "suiqian12": "吊客"
+   },
+   {
+    "branch": "巳",
+    "name": "子女",
+    "jiangqian12": "亡神",
+    "suiqian12": "病符"
+   },
+   {
+    "branch": "午",
+    "name": "夫妻",
+    "jiangqian12": "将星",
+    "suiqian12": "岁建"
+   },
+   {
+    "branch": "未",
+    "name": "兄弟",
+    "jiangqian12": "攀鞍",
+    "suiqian12": "晦气"
+   },
+   {
+    "branch": "申",
+    "name": "命宫",
+    "jiangqian12": "岁驿",
+    "suiqian12": "丧门"
+   },
+   {
+    "branch": "酉",
+    "name": "父母",
+    "jiangqian12": "息神",
+    "suiqian12": "贯索"
+   },
+   {
+    "branch": "戌",
+    "name": "福德",
+    "jiangqian12": "华盖",
+    "suiqian12": "官符"
+   },
+   {
+    "branch": "亥",
+    "name": "田宅",
+    "jiangqian12": "劫煞",
+    "suiqian12": "小耗"
+   },
+   {
+    "branch": "子",
+    "name": "官禄",
+    "jiangqian12": "灾煞",
+    "suiqian12": "大耗"
+   },
+   {
+    "branch": "丑",
+    "name": "仆役",
+    "jiangqian12": "天煞",
+    "suiqian12": "龙德"
+   }
+  ]
+ },
+ {
+  "date": "1991-03-15",
+  "chineseDate": "辛未 庚寅 甲申 甲子",
+  "yearZhi": "未",
+  "palaces": [
+   {
+    "branch": "寅",
+    "name": "命宫",
+    "jiangqian12": "亡神",
+    "suiqian12": "龙德"
+   },
+   {
+    "branch": "卯",
+    "name": "父母",
+    "jiangqian12": "将星",
+    "suiqian12": "白虎"
+   },
+   {
+    "branch": "辰",
+    "name": "福德",
+    "jiangqian12": "攀鞍",
+    "suiqian12": "天德"
+   },
+   {
+    "branch": "巳",
+    "name": "田宅",
+    "jiangqian12": "岁驿",
+    "suiqian12": "吊客"
+   },
+   {
+    "branch": "午",
+    "name": "官禄",
+    "jiangqian12": "息神",
+    "suiqian12": "病符"
+   },
+   {
+    "branch": "未",
+    "name": "仆役",
+    "jiangqian12": "华盖",
+    "suiqian12": "岁建"
+   },
+   {
+    "branch": "申",
+    "name": "迁移",
+    "jiangqian12": "劫煞",
+    "suiqian12": "晦气"
+   },
+   {
+    "branch": "酉",
+    "name": "疾厄",
+    "jiangqian12": "灾煞",
+    "suiqian12": "丧门"
+   },
+   {
+    "branch": "戌",
+    "name": "财帛",
+    "jiangqian12": "天煞",
+    "suiqian12": "贯索"
+   },
+   {
+    "branch": "亥",
+    "name": "子女",
+    "jiangqian12": "指背",
+    "suiqian12": "官符"
+   },
+   {
+    "branch": "子",
+    "name": "夫妻",
+    "jiangqian12": "咸池",
+    "suiqian12": "小耗"
+   },
+   {
+    "branch": "丑",
+    "name": "兄弟",
+    "jiangqian12": "月煞",
+    "suiqian12": "大耗"
+   }
+  ]
+ },
+ {
+  "date": "1991-09-08",
+  "chineseDate": "辛未 丁酉 辛巳 戊子",
+  "yearZhi": "未",
+  "palaces": [
+   {
+    "branch": "寅",
+    "name": "仆役",
+    "jiangqian12": "亡神",
+    "suiqian12": "龙德"
+   },
+   {
+    "branch": "卯",
+    "name": "迁移",
+    "jiangqian12": "将星",
+    "suiqian12": "白虎"
+   },
+   {
+    "branch": "辰",
+    "name": "疾厄",
+    "jiangqian12": "攀鞍",
+    "suiqian12": "天德"
+   },
+   {
+    "branch": "巳",
+    "name": "财帛",
+    "jiangqian12": "岁驿",
+    "suiqian12": "吊客"
+   },
+   {
+    "branch": "午",
+    "name": "子女",
+    "jiangqian12": "息神",
+    "suiqian12": "病符"
+   },
+   {
+    "branch": "未",
+    "name": "夫妻",
+    "jiangqian12": "华盖",
+    "suiqian12": "岁建"
+   },
+   {
+    "branch": "申",
+    "name": "兄弟",
+    "jiangqian12": "劫煞",
+    "suiqian12": "晦气"
+   },
+   {
+    "branch": "酉",
+    "name": "命宫",
+    "jiangqian12": "灾煞",
+    "suiqian12": "丧门"
+   },
+   {
+    "branch": "戌",
+    "name": "父母",
+    "jiangqian12": "天煞",
+    "suiqian12": "贯索"
+   },
+   {
+    "branch": "亥",
+    "name": "福德",
+    "jiangqian12": "指背",
+    "suiqian12": "官符"
+   },
+   {
+    "branch": "子",
+    "name": "田宅",
+    "jiangqian12": "咸池",
+    "suiqian12": "小耗"
+   },
+   {
+    "branch": "丑",
+    "name": "官禄",
+    "jiangqian12": "月煞",
+    "suiqian12": "大耗"
+   }
+  ]
+ },
+ {
+  "date": "1992-03-15",
+  "chineseDate": "壬申 癸卯 庚寅 丙子",
+  "yearZhi": "申",
+  "palaces": [
+   {
+    "branch": "寅",
+    "name": "兄弟",
+    "jiangqian12": "岁驿",
+    "suiqian12": "大耗"
+   },
+   {
+    "branch": "卯",
+    "name": "命宫",
+    "jiangqian12": "息神",
+    "suiqian12": "龙德"
+   },
+   {
+    "branch": "辰",
+    "name": "父母",
+    "jiangqian12": "华盖",
+    "suiqian12": "白虎"
+   },
+   {
+    "branch": "巳",
+    "name": "福德",
+    "jiangqian12": "劫煞",
+    "suiqian12": "天德"
+   },
+   {
+    "branch": "午",
+    "name": "田宅",
+    "jiangqian12": "灾煞",
+    "suiqian12": "吊客"
+   },
+   {
+    "branch": "未",
+    "name": "官禄",
+    "jiangqian12": "天煞",
+    "suiqian12": "病符"
+   },
+   {
+    "branch": "申",
+    "name": "仆役",
+    "jiangqian12": "指背",
+    "suiqian12": "岁建"
+   },
+   {
+    "branch": "酉",
+    "name": "迁移",
+    "jiangqian12": "咸池",
+    "suiqian12": "晦气"
+   },
+   {
+    "branch": "戌",
+    "name": "疾厄",
+    "jiangqian12": "月煞",
+    "suiqian12": "丧门"
+   },
+   {
+    "branch": "亥",
+    "name": "财帛",
+    "jiangqian12": "亡神",
+    "suiqian12": "贯索"
+   },
+   {
+    "branch": "子",
+    "name": "子女",
+    "jiangqian12": "将星",
+    "suiqian12": "官符"
+   },
+   {
+    "branch": "丑",
+    "name": "夫妻",
+    "jiangqian12": "攀鞍",
+    "suiqian12": "小耗"
+   }
+  ]
+ },
+ {
+  "date": "1992-09-08",
+  "chineseDate": "壬申 己酉 丁亥 庚子",
+  "yearZhi": "申",
+  "palaces": [
+   {
+    "branch": "寅",
+    "name": "仆役",
+    "jiangqian12": "岁驿",
+    "suiqian12": "大耗"
+   },
+   {
+    "branch": "卯",
+    "name": "迁移",
+    "jiangqian12": "息神",
+    "suiqian12": "龙德"
+   },
+   {
+    "branch": "辰",
+    "name": "疾厄",
+    "jiangqian12": "华盖",
+    "suiqian12": "白虎"
+   },
+   {
+    "branch": "巳",
+    "name": "财帛",
+    "jiangqian12": "劫煞",
+    "suiqian12": "天德"
+   },
+   {
+    "branch": "午",
+    "name": "子女",
+    "jiangqian12": "灾煞",
+    "suiqian12": "吊客"
+   },
+   {
+    "branch": "未",
+    "name": "夫妻",
+    "jiangqian12": "天煞",
+    "suiqian12": "病符"
+   },
+   {
+    "branch": "申",
+    "name": "兄弟",
+    "jiangqian12": "指背",
+    "suiqian12": "岁建"
+   },
+   {
+    "branch": "酉",
+    "name": "命宫",
+    "jiangqian12": "咸池",
+    "suiqian12": "晦气"
+   },
+   {
+    "branch": "戌",
+    "name": "父母",
+    "jiangqian12": "月煞",
+    "suiqian12": "丧门"
+   },
+   {
+    "branch": "亥",
+    "name": "福德",
+    "jiangqian12": "亡神",
+    "suiqian12": "贯索"
+   },
+   {
+    "branch": "子",
+    "name": "田宅",
+    "jiangqian12": "将星",
+    "suiqian12": "官符"
+   },
+   {
+    "branch": "丑",
+    "name": "官禄",
+    "jiangqian12": "攀鞍",
+    "suiqian12": "小耗"
+   }
+  ]
+ },
+ {
+  "date": "1993-03-15",
+  "chineseDate": "癸酉 乙卯 乙未 丙子",
+  "yearZhi": "酉",
+  "palaces": [
+   {
+    "branch": "寅",
+    "name": "兄弟",
+    "jiangqian12": "劫煞",
+    "suiqian12": "小耗"
+   },
+   {
+    "branch": "卯",
+    "name": "命宫",
+    "jiangqian12": "灾煞",
+    "suiqian12": "大耗"
+   },
+   {
+    "branch": "辰",
+    "name": "父母",
+    "jiangqian12": "天煞",
+    "suiqian12": "龙德"
+   },
+   {
+    "branch": "巳",
+    "name": "福德",
+    "jiangqian12": "指背",
+    "suiqian12": "白虎"
+   },
+   {
+    "branch": "午",
+    "name": "田宅",
+    "jiangqian12": "咸池",
+    "suiqian12": "天德"
+   },
+   {
+    "branch": "未",
+    "name": "官禄",
+    "jiangqian12": "月煞",
+    "suiqian12": "吊客"
+   },
+   {
+    "branch": "申",
+    "name": "仆役",
+    "jiangqian12": "亡神",
+    "suiqian12": "病符"
+   },
+   {
+    "branch": "酉",
+    "name": "迁移",
+    "jiangqian12": "将星",
+    "suiqian12": "岁建"
+   },
+   {
+    "branch": "戌",
+    "name": "疾厄",
+    "jiangqian12": "攀鞍",
+    "suiqian12": "晦气"
+   },
+   {
+    "branch": "亥",
+    "name": "财帛",
+    "jiangqian12": "岁驿",
+    "suiqian12": "丧门"
+   },
+   {
+    "branch": "子",
+    "name": "子女",
+    "jiangqian12": "息神",
+    "suiqian12": "贯索"
+   },
+   {
+    "branch": "丑",
+    "name": "夫妻",
+    "jiangqian12": "华盖",
+    "suiqian12": "官符"
+   }
+  ]
+ },
+ {
+  "date": "1993-09-08",
+  "chineseDate": "癸酉 庚申 壬辰 庚子",
+  "yearZhi": "酉",
+  "palaces": [
+   {
+    "branch": "寅",
+    "name": "迁移",
+    "jiangqian12": "劫煞",
+    "suiqian12": "小耗"
+   },
+   {
+    "branch": "卯",
+    "name": "疾厄",
+    "jiangqian12": "灾煞",
+    "suiqian12": "大耗"
+   },
+   {
+    "branch": "辰",
+    "name": "财帛",
+    "jiangqian12": "天煞",
+    "suiqian12": "龙德"
+   },
+   {
+    "branch": "巳",
+    "name": "子女",
+    "jiangqian12": "指背",
+    "suiqian12": "白虎"
+   },
+   {
+    "branch": "午",
+    "name": "夫妻",
+    "jiangqian12": "咸池",
+    "suiqian12": "天德"
+   },
+   {
+    "branch": "未",
+    "name": "兄弟",
+    "jiangqian12": "月煞",
+    "suiqian12": "吊客"
+   },
+   {
+    "branch": "申",
+    "name": "命宫",
+    "jiangqian12": "亡神",
+    "suiqian12": "病符"
+   },
+   {
+    "branch": "酉",
+    "name": "父母",
+    "jiangqian12": "将星",
+    "suiqian12": "岁建"
+   },
+   {
+    "branch": "戌",
+    "name": "福德",
+    "jiangqian12": "攀鞍",
+    "suiqian12": "晦气"
+   },
+   {
+    "branch": "亥",
+    "name": "田宅",
+    "jiangqian12": "岁驿",
+    "suiqian12": "丧门"
+   },
+   {
+    "branch": "子",
+    "name": "官禄",
+    "jiangqian12": "息神",
+    "suiqian12": "贯索"
+   },
+   {
+    "branch": "丑",
+    "name": "仆役",
+    "jiangqian12": "华盖",
+    "suiqian12": "官符"
+   }
+  ]
+ },
+ {
+  "date": "1994-03-15",
+  "chineseDate": "甲戌 丁卯 庚子 丙子",
+  "yearZhi": "戌",
+  "palaces": [
+   {
+    "branch": "寅",
+    "name": "兄弟",
+    "jiangqian12": "指背",
+    "suiqian12": "官符"
+   },
+   {
+    "branch": "卯",
+    "name": "命宫",
+    "jiangqian12": "咸池",
+    "suiqian12": "小耗"
+   },
+   {
+    "branch": "辰",
+    "name": "父母",
+    "jiangqian12": "月煞",
+    "suiqian12": "大耗"
+   },
+   {
+    "branch": "巳",
+    "name": "福德",
+    "jiangqian12": "亡神",
+    "suiqian12": "龙德"
+   },
+   {
+    "branch": "午",
+    "name": "田宅",
+    "jiangqian12": "将星",
+    "suiqian12": "白虎"
+   },
+   {
+    "branch": "未",
+    "name": "官禄",
+    "jiangqian12": "攀鞍",
+    "suiqian12": "天德"
+   },
+   {
+    "branch": "申",
+    "name": "仆役",
+    "jiangqian12": "岁驿",
+    "suiqian12": "吊客"
+   },
+   {
+    "branch": "酉",
+    "name": "迁移",
+    "jiangqian12": "息神",
+    "suiqian12": "病符"
+   },
+   {
+    "branch": "戌",
+    "name": "疾厄",
+    "jiangqian12": "华盖",
+    "suiqian12": "岁建"
+   },
+   {
+    "branch": "亥",
+    "name": "财帛",
+    "jiangqian12": "劫煞",
+    "suiqian12": "晦气"
+   },
+   {
+    "branch": "子",
+    "name": "子女",
+    "jiangqian12": "灾煞",
+    "suiqian12": "丧门"
+   },
+   {
+    "branch": "丑",
+    "name": "夫妻",
+    "jiangqian12": "天煞",
+    "suiqian12": "贯索"
+   }
+  ]
+ },
+ {
+  "date": "1994-09-08",
+  "chineseDate": "甲戌 癸酉 丁酉 庚子",
+  "yearZhi": "戌",
+  "palaces": [
+   {
+    "branch": "寅",
+    "name": "仆役",
+    "jiangqian12": "指背",
+    "suiqian12": "官符"
+   },
+   {
+    "branch": "卯",
+    "name": "迁移",
+    "jiangqian12": "咸池",
+    "suiqian12": "小耗"
+   },
+   {
+    "branch": "辰",
+    "name": "疾厄",
+    "jiangqian12": "月煞",
+    "suiqian12": "大耗"
+   },
+   {
+    "branch": "巳",
+    "name": "财帛",
+    "jiangqian12": "亡神",
+    "suiqian12": "龙德"
+   },
+   {
+    "branch": "午",
+    "name": "子女",
+    "jiangqian12": "将星",
+    "suiqian12": "白虎"
+   },
+   {
+    "branch": "未",
+    "name": "夫妻",
+    "jiangqian12": "攀鞍",
+    "suiqian12": "天德"
+   },
+   {
+    "branch": "申",
+    "name": "兄弟",
+    "jiangqian12": "岁驿",
+    "suiqian12": "吊客"
+   },
+   {
+    "branch": "酉",
+    "name": "命宫",
+    "jiangqian12": "息神",
+    "suiqian12": "病符"
+   },
+   {
+    "branch": "戌",
+    "name": "父母",
+    "jiangqian12": "华盖",
+    "suiqian12": "岁建"
+   },
+   {
+    "branch": "亥",
+    "name": "福德",
+    "jiangqian12": "劫煞",
+    "suiqian12": "晦气"
+   },
+   {
+    "branch": "子",
+    "name": "田宅",
+    "jiangqian12": "灾煞",
+    "suiqian12": "丧门"
+   },
+   {
+    "branch": "丑",
+    "name": "官禄",
+    "jiangqian12": "天煞",
+    "suiqian12": "贯索"
+   }
+  ]
+ },
+ {
+  "date": "1995-03-15",
+  "chineseDate": "乙亥 己卯 乙巳 丙子",
+  "yearZhi": "亥",
+  "palaces": [
+   {
+    "branch": "寅",
+    "name": "兄弟",
+    "jiangqian12": "亡神",
+    "suiqian12": "贯索"
+   },
+   {
+    "branch": "卯",
+    "name": "命宫",
+    "jiangqian12": "将星",
+    "suiqian12": "官符"
+   },
+   {
+    "branch": "辰",
+    "name": "父母",
+    "jiangqian12": "攀鞍",
+    "suiqian12": "小耗"
+   },
+   {
+    "branch": "巳",
+    "name": "福德",
+    "jiangqian12": "岁驿",
+    "suiqian12": "大耗"
+   },
+   {
+    "branch": "午",
+    "name": "田宅",
+    "jiangqian12": "息神",
+    "suiqian12": "龙德"
+   },
+   {
+    "branch": "未",
+    "name": "官禄",
+    "jiangqian12": "华盖",
+    "suiqian12": "白虎"
+   },
+   {
+    "branch": "申",
+    "name": "仆役",
+    "jiangqian12": "劫煞",
+    "suiqian12": "天德"
+   },
+   {
+    "branch": "酉",
+    "name": "迁移",
+    "jiangqian12": "灾煞",
+    "suiqian12": "吊客"
+   },
+   {
+    "branch": "戌",
+    "name": "疾厄",
+    "jiangqian12": "天煞",
+    "suiqian12": "病符"
+   },
+   {
+    "branch": "亥",
+    "name": "财帛",
+    "jiangqian12": "指背",
+    "suiqian12": "岁建"
+   },
+   {
+    "branch": "子",
+    "name": "子女",
+    "jiangqian12": "咸池",
+    "suiqian12": "晦气"
+   },
+   {
+    "branch": "丑",
+    "name": "夫妻",
+    "jiangqian12": "月煞",
+    "suiqian12": "丧门"
+   }
+  ]
+ },
+ {
+  "date": "1995-09-08",
+  "chineseDate": "乙亥 乙酉 壬寅 庚子",
+  "yearZhi": "亥",
+  "palaces": [
+   {
+    "branch": "寅",
+    "name": "仆役",
+    "jiangqian12": "亡神",
+    "suiqian12": "贯索"
+   },
+   {
+    "branch": "卯",
+    "name": "迁移",
+    "jiangqian12": "将星",
+    "suiqian12": "官符"
+   },
+   {
+    "branch": "辰",
+    "name": "疾厄",
+    "jiangqian12": "攀鞍",
+    "suiqian12": "小耗"
+   },
+   {
+    "branch": "巳",
+    "name": "财帛",
+    "jiangqian12": "岁驿",
+    "suiqian12": "大耗"
+   },
+   {
+    "branch": "午",
+    "name": "子女",
+    "jiangqian12": "息神",
+    "suiqian12": "龙德"
+   },
+   {
+    "branch": "未",
+    "name": "夫妻",
+    "jiangqian12": "华盖",
+    "suiqian12": "白虎"
+   },
+   {
+    "branch": "申",
+    "name": "兄弟",
+    "jiangqian12": "劫煞",
+    "suiqian12": "天德"
+   },
+   {
+    "branch": "酉",
+    "name": "命宫",
+    "jiangqian12": "灾煞",
+    "suiqian12": "吊客"
+   },
+   {
+    "branch": "戌",
+    "name": "父母",
+    "jiangqian12": "天煞",
+    "suiqian12": "病符"
+   },
+   {
+    "branch": "亥",
+    "name": "福德",
+    "jiangqian12": "指背",
+    "suiqian12": "岁建"
+   },
+   {
+    "branch": "子",
+    "name": "田宅",
+    "jiangqian12": "咸池",
+    "suiqian12": "晦气"
+   },
+   {
+    "branch": "丑",
+    "name": "官禄",
+    "jiangqian12": "月煞",
+    "suiqian12": "丧门"
+   }
+  ]
+ }
+]

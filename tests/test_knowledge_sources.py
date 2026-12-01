@@ -1,0 +1,306 @@
+"""出处状态机的守门测试。
+
+`tests/test_knowledge.py` 守的是"条目内容与形状"；本文件守的是**权威度这一栏能不能骗人**：
+
+1. 49 条条目在状态机下必须全部合法——也就是 `verified=False` 从"缺陷"变成"合法状态 cited"；
+2. 四档状态的前置条件真的会拦（构造违规样本，断言它报错，而不是靠人自觉）；
+3. **同书不同印次不算两个源**——这条是最容易被人情绕过的口子；
+4. `draft` 不许出站：直接对本层唯一的两个出口（`rules_for` / `match`）断言，
+   不另建一套出站管线；
+5. `to_dict()` 要带新字段，否则前端与报告读不到状态，等于白做。
+
+构造用例里的书名叫「测试样书甲/乙」，版本写明"构造用例，非真实出版物"：
+测试替身也必须诚实，否则下一个人会把它们当成真书。
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from engine import knowledge
+from engine.knowledge import sources
+from engine.knowledge.schema import (Citation, LEVEL_COMMON, LEVEL_DERIVED,
+                                     LEVEL_MNEMONIC, OUTBOUND_STATUSES, STATUSES,
+                                     STATUS_CITED, STATUS_CORROBORATED,
+                                     STATUS_DRAFT, STATUS_RANK, STATUS_VERIFIED,
+                                     Source)
+
+BOOK_A = "测试样书甲"
+BOOK_B = "测试样书乙"
+EDITION = "构造用例，非真实出版物"
+
+
+def _rules() -> tuple:
+    return knowledge.rules_for("ziwei") + knowledge.rules_for("bazi")
+
+
+def _src(book: str = BOOK_A, paragraph: str = "", retrieved: bool = True) -> Source:
+    return Source(book=book, edition=EDITION, paragraph=paragraph, retrieved=retrieved)
+
+
+def _citation(*sources_: Source, status: str = STATUS_CITED,
+              verified: bool = False) -> Citation:
+    """按规矩构造一条依据：book/paragraph 从主源派生，与 sources.cite() 同形。"""
+    primary = sources_[0]
+    return Citation(level=LEVEL_COMMON, text="测试用的可复现句子",
+                    book=primary.label, verified=verified,
+                    sources=tuple(sources_), status=status,
+                    paragraph=primary.paragraph)
+
+
+class TestEveryRuleIsLegal:
+    def test_all_entries_pass_validation(self):
+        """49 条全部合法：没有出处缺失，没有伪装成核过的。
+
+        条数与 docs/22 的 49 绑定。加条目要同时改 docs/22 与本行，
+        否则这里会红——这是有意的：状态机上线时先钉住存量。
+        """
+        rules = _rules()
+        assert len(rules) == 49, "条目数与 docs/22 记录不一致，先确认是加条目还是丢条目"
+        problems = {rule.id: rule.citation.validate() for rule in rules}
+        bad = {rid: why for rid, why in problems.items() if why}
+        assert not bad, f"这些条目的依据不合法：{bad}"
+
+    def test_nobody_is_above_cited(self):
+        """本轮一条都没核过影印本，所以没有任何条目能站在 cited 之上。
+
+        这条与 `test_knowledge.py::test_nobody_claims_to_have_verified_the_source`
+        是同一件事的两个面：那边看布尔，这边看状态机。
+        """
+        for rule in _rules():
+            assert rule.citation.status == STATUS_CITED, \
+                f"{rule.id} 自称 {rule.citation.status}，但本轮没有任何一条核过影印本"
+            assert rule.citation.verified is False, rule.id
+
+    def test_every_entry_carries_exactly_one_source(self):
+        """cited 档的实证：每条至少一个来源，且来源本身是诚实的（书写了、版本写了）。"""
+        for rule in _rules():
+            citation = rule.citation
+            assert citation.sources, f"{rule.id} 在 cited 档却没有 Source"
+            assert len(citation.sources) == 1, \
+                f"{rule.id} 只有一个出处，多余来源要按 corroborated 档申报"
+            for source in citation.sources:
+                assert source.validate() == [], (rule.id, source.to_dict())
+                assert source.retrieved is True or source.book in (sources.ZIWEI_QUANSHU.book,
+                                                                   sources.ZIPING_TONGXING.book), \
+                    f"{rule.id} 的来源 {source.book!r} 既没取到文本、也不是已知的待核书"
+
+    def test_level_matches_primary_source(self):
+        """依据档与主源必须一致：口诀挂口诀来源，推演挂自证来源。
+
+        这条防的是"档位说是口诀、来源却写成某书"这种悄悄抬高权威的做法。
+        """
+        expected = {
+            LEVEL_MNEMONIC: sources.SHENSHA_KOUJUE.book,
+            LEVEL_DERIVED: sources.SELF_DERIVATION.book,
+        }
+        for rule in _rules():
+            primary = rule.citation.sources[0]
+            if rule.citation.level == LEVEL_COMMON:
+                # 通行说法只能挂"书名在、文本不在"的那两本
+                assert primary.retrieved is False, rule.id
+                assert primary.book in (sources.ZIWEI_QUANSHU.book,
+                                        sources.ZIPING_TONGXING.book), rule.id
+            else:
+                assert primary.book == expected[rule.citation.level], \
+                    f"{rule.id} 的 {rule.citation.level} 档挂错了来源：{primary.book}"
+
+
+class TestStateMachineRejectsBluff:
+    """四档的前置条件必须真的会拦。每条断言都对着一个具体的编造路径。"""
+
+    def test_verified_with_one_source_is_rejected(self):
+        problems = _citation(_src(paragraph="卷一第 3 页"), status=STATUS_VERIFIED,
+                             verified=True).validate()
+        assert any("至少" in p for p in problems), problems
+
+    def test_verified_without_paragraphs_is_rejected(self):
+        problems = _citation(_src(BOOK_A), _src(BOOK_B), status=STATUS_VERIFIED,
+                             verified=True).validate()
+        assert any("段落定位" in p for p in problems), problems
+
+    def test_verified_without_retrieved_text_is_rejected(self):
+        """有段落号但没取到文本，等于给了一个自己都不确定的落点。"""
+        problems = _citation(_src(BOOK_A, paragraph="甲-1", retrieved=False),
+                             _src(BOOK_B, paragraph="乙-9"),
+                             status=STATUS_VERIFIED, verified=True).validate()
+        assert any("retrieved" in p for p in problems), problems
+
+    def test_two_printings_of_the_same_book_are_not_two_sources(self):
+        """同一本书的两个印次共享同一祖本讹误，互校等于自证——状态机直接拦。"""
+        problems = _citation(_src(BOOK_A, paragraph="甲-1"), _src(BOOK_A, paragraph="甲-2"),
+                             status=STATUS_CORROBORATED).validate()
+        assert any("两两不同书" in p for p in problems), problems
+
+        problems = _citation(_src(BOOK_A, paragraph="甲-1"), _src(BOOK_A, paragraph="甲-1"),
+                             status=STATUS_VERIFIED, verified=True).validate()
+        assert any("两两不同书" in p for p in problems), problems
+
+    def test_corroborated_needs_two_sources(self):
+        problems = _citation(_src(), status=STATUS_CORROBORATED).validate()
+        assert any("至少" in p for p in problems), problems
+
+    def test_corroborated_does_not_need_paragraphs(self):
+        """正向对照：两个独立书、无段落定位，corroborated 是合法的。
+
+        没有这条，上面的"会拦"就无法证明拦的是对的东西。
+        """
+        assert _citation(_src(BOOK_A), _src(BOOK_B),
+                         status=STATUS_CORROBORATED).validate() == []
+
+    def test_verified_with_two_independent_paragraphs_passes(self):
+        assert _citation(_src(BOOK_A, paragraph="甲-1"), _src(BOOK_B, paragraph="乙-9"),
+                         status=STATUS_VERIFIED, verified=True).validate() == []
+
+    def test_cited_needs_a_source(self):
+        problems = Citation(level=LEVEL_COMMON, text="只有说法，没有出处").validate()
+        assert any("至少要 1 个 Source" in p for p in problems), problems
+
+    def test_draft_needs_no_source_but_cannot_go_out(self):
+        draft = Citation(level=LEVEL_COMMON, text="还没落地出处的说法",
+                         status=STATUS_DRAFT)
+        assert draft.validate() == []
+        assert STATUS_DRAFT not in OUTBOUND_STATUSES
+        assert set(STATUSES) == set(OUTBOUND_STATUSES) | {STATUS_DRAFT}
+
+    def test_unknown_status_is_rejected(self):
+        problems = _citation(_src(), status="核过了").validate()
+        assert any("未知的 status" in p for p in problems), problems
+
+    def test_verified_flag_must_agree_with_status(self):
+        """`verified` 是快捷键，不是第二份事实：两边不一致就报错，不许各说各话。"""
+        assert any("自相矛盾" in p for p in
+                   _citation(_src(), status=STATUS_CITED, verified=True).validate())
+        assert any("自相矛盾" in p for p in
+                   _citation(_src(BOOK_A, paragraph="甲-1"), _src(BOOK_B, paragraph="乙-9"),
+                             status=STATUS_VERIFIED, verified=False).validate())
+
+    def test_hand_written_book_that_drifts_from_source_is_rejected(self):
+        """`book`/`paragraph` 必须由主源派生；手写成另一个书名的分裂要被拦。"""
+        citation = Citation(level=LEVEL_COMMON, text="句子", book="紫微斗数全书",
+                            sources=(_src(BOOK_A, paragraph="甲-1"),), status=STATUS_CITED)
+        problems = citation.validate()
+        assert any("主源 label" in p for p in problems), problems
+        assert any("主源 paragraph" in p for p in problems), problems
+
+    def test_source_without_edition_is_rejected(self):
+        """不写版本等于不说是哪个版本，而版本不同字句会不一样。"""
+        source = Source(book=BOOK_A)
+        assert source.validate()
+        assert any("edition" in p for p in
+                   _citation(source).validate())
+
+    def test_source_without_book_is_rejected(self):
+        assert Source(book="", edition=EDITION).validate()
+
+
+class TestDraftNeverGoesOut:
+    """`draft` 不许出站。判据直接挂在本层唯一的两个出口上，不另建管线。"""
+
+    def test_rules_for_has_no_draft(self):
+        for kind in ("ziwei", "bazi"):
+            rules = knowledge.rules_for(kind)
+            assert rules, kind
+            for rule in rules:
+                assert rule.citation.status in OUTBOUND_STATUSES, \
+                    f"{kind}:{rule.id} 是 {rule.citation.status} 档，不能被 rules_for 发出去"
+
+    def test_match_hits_have_no_draft(self, ziwei_chart, bazi_chart):
+        """出站给模型的命中条目（`chart["knowledge"]` 与 `match()` 同源）逐条查。"""
+        for kind, chart in (("ziwei", ziwei_chart), ("bazi", bazi_chart)):
+            hits = knowledge.match(kind, chart)
+            assert hits, kind
+            for hit in hits:
+                status = hit["evidence"]["status"]
+                assert status in OUTBOUND_STATUSES, f"{kind}:{hit['id']} 以 {status} 出站"
+
+    def test_stats_counts_statuses_not_zero_silently(self):
+        """统计从表里数出来：本轮全部 cited，若哪天出现 draft，这里先红。"""
+        stats = knowledge.stats()
+        for kind in ("ziwei", "bazi"):
+            by_status = stats[kind]["by_status"]
+            assert set(by_status) <= set(OUTBOUND_STATUSES), (kind, by_status)
+            assert by_status.get(STATUS_CITED) == stats[kind]["total"], (kind, by_status)
+
+
+class TestToDictCarriesTheMachine:
+    def test_citation_to_dict_has_new_fields(self):
+        data = _citation(_src(BOOK_A, paragraph="甲-1"),
+                         status=STATUS_CORROBORATED).to_dict()
+        for key in ("level", "text", "book", "verified", "status", "paragraph", "sources"):
+            assert key in data, key
+        assert data["status"] == STATUS_CORROBORATED
+        assert data["paragraph"] == "甲-1"
+        assert data["sources"][0]["book"] == BOOK_A
+        assert data["sources"][0]["edition"] == EDITION
+        assert data["sources"][0]["retrieved"] is True
+        assert data["sources"][0]["label"] == f"{BOOK_A}（{EDITION}）"
+
+    def test_rule_to_dict_evidence_has_status(self, ziwei_chart):
+        hit = knowledge.match("ziwei", ziwei_chart)[0]
+        evidence = hit["evidence"]
+        assert evidence["status"] == STATUS_CITED
+        assert evidence["sources"] and evidence["sources"][0]["edition"]
+        assert evidence["book"] == evidence["sources"][0]["label"]
+
+
+class TestCorpusLayerIsHonest:
+    """语料层不许把"手上没有"写成"有"。"""
+
+    def test_samples_are_wellformed(self):
+        for source in sources.SOURCES:
+            assert source.validate() == [], source.book
+
+    def test_books_we_do_not_own_are_marked_unretrieved(self):
+        """这两本只有书名：没有影印本，所以 retrieved=False、没有段落定位。"""
+        for source in (sources.ZIWEI_QUANSHU, sources.ZIPING_TONGXING):
+            assert source.retrieved is False, source.book
+            assert source.paragraph == "", source.book
+            assert "未校勘" in source.edition, source.book
+
+    def test_mnemonic_text_is_in_hand(self):
+        """口诀的文本在仓库里（表由它推出），所以 retrieved=True。"""
+        assert sources.SHENSHA_KOUJUE.retrieved is True
+        assert sources.SHENSHA_KOUJUE.paragraph
+
+    def test_mnemonic_factory_matches_the_sample(self):
+        """样板与工厂产物必须同形，否则样板迟早变成一句没人核的话。"""
+        assert sources.mnemonic_source(sources.SHENSHA_KOUJUE.paragraph) == sources.SHENSHA_KOUJUE
+        other = sources.mnemonic_source("申子辰马在寅")
+        assert other.book == sources.SHENSHA_KOUJUE.book
+        assert other.paragraph != sources.SHENSHA_KOUJUE.paragraph
+
+    def test_self_derivation_is_never_an_independent_source(self):
+        """出处是自己的东西不能凑成"两个独立源"——book 相同，validate 会拦。"""
+        problems = _citation(sources.SELF_DERIVATION, sources.SELF_DERIVATION,
+                             status=STATUS_CORROBORATED).validate()
+        assert any("两两不同书" in p for p in problems), problems
+
+    def test_no_volume_or_page_in_any_source(self):
+        """书名字段里不许出现卷次页码：写得出"某书某卷"却核不到，才是编造。"""
+        for rule in _rules():
+            assert not any(token in rule.citation.book for token in ("卷", "页", "第")), \
+                rule.id
+            for source in rule.citation.sources:
+                assert not any(token in source.book for token in ("卷", "页", "第")), rule.id
+
+    def test_status_rank_is_a_total_order(self):
+        assert [STATUS_RANK[s] for s in STATUSES] == sorted(STATUS_RANK.values())
+        assert STATUS_RANK[STATUS_DRAFT] == 0
+        assert STATUS_RANK[STATUS_VERIFIED] > STATUS_RANK[STATUS_CORROBORATED] \
+            > STATUS_RANK[STATUS_CITED]
+
+
+@pytest.mark.parametrize("kind", ["ziwei", "bazi"])
+def test_hits_keep_the_same_count_after_adding_fields(kind, ziwei_chart, bazi_chart):
+    """加字段不许改变命中行为：命中的 id 仍是 `rules_for` 里满足全部谓词的那些。
+
+    这里不重算谓词（那是 match.py 的事），只钉住"条数＝逐条 when 求值后为真的条数"，
+    这样新字段把某条悄悄挤掉时会立刻红。
+    """
+    from engine.knowledge.match import holds
+
+    chart = ziwei_chart if kind == "ziwei" else bazi_chart
+    expected = [rule.id for rule in knowledge.rules_for(kind)
+                if all(holds(chart, rule.system, pred) for pred in rule.when)]
+    assert [hit["id"] for hit in knowledge.match(kind, chart)] == expected

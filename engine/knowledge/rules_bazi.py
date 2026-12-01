@@ -7,23 +7,31 @@
 不写「命带七杀」这种不分位置的说法——那种写法既无法复核，也容易套到所有人身上。
 
 反例里经常要引用"某种说法"。引号统一用「」，避免与 Python 字符串定界符打架。
+
+出处状态（本轮补充）：这批条目的 `status` 一律是 `cited`。
+- 挂「子平通行读法（通行本，未校勘）」的：只有书名与版本印象，影印本不在手上 → `retrieved=False`；
+- 挂「神煞通行口诀」的：表就是由这些韵文推出来的，文本在仓库里 → `retrieved=True`，
+  但这只说明"这句话我们有"，不说明它出自哪本影印本，所以同样只是 `cited`；
+- 挂「本工具结构推演」的：出处就是我们自己，永远不是独立源。
+
+`verified=False` 因此从"缺陷"变成"合法状态"——想升到 `corroborated`/`verified`，
+必须先真拿到两个独立版本的文本（见 `engine/knowledge/schema.py` 的状态机表）。
 """
 
 from __future__ import annotations
 
-from engine.knowledge.schema import (Citation, Rule, STRENGTH_CORROBORATE,
-                                    STRENGTH_MAIN)
-
-_BOOK = "子平通行读法（未校勘原文）"
+from engine.knowledge.schema import Citation, Rule, STRENGTH_CORROBORATE, STRENGTH_MAIN
+from engine.knowledge.sources import ZIPING_TONGXING, common, derived, mnemonic
 
 
 def _c(text: str) -> Citation:
-    return Citation(level="通行说法", book=_BOOK, text=text, verified=False)
+    """通行说法：出处是子平一系通行读法，未校勘原文。"""
+    return common(text, ZIPING_TONGXING)
 
 
 def _mnemonic(text: str) -> Citation:
     """口诀档：本盘的神煞表就是由这句话推出来的，所以可复现。"""
-    return Citation(level="口诀", book="神煞通行口诀", text=text, verified=False)
+    return mnemonic(text)
 
 
 RULES: tuple[Rule, ...] = (
@@ -125,9 +133,7 @@ RULES: tuple[Rule, ...] = (
         when=(("关系", "六冲"),),
         claim="四柱内部存在对冲：同一时间要往两个方向使劲，是这张盘的常态节奏。",
         counter="本盘只报「有冲」不判强弱；年日冲与月日冲的实际张力差别很大，须逐对看 `relations` 里的 at 字段。",
-        citation=Citation(level="本工具推演", book="",
-                          text="四柱对冲即两股力量互逆——结构事实的直接推论，不是典籍原文",
-                          verified=False),
+        citation=derived("四柱对冲即两股力量互逆——结构事实的直接推论，不是典籍原文"),
         strength=STRENGTH_CORROBORATE, topic="性格",
     ),
     Rule(

@@ -1,0 +1,3002 @@
+[
+ {
+  "target": "1984-06-01",
+  "yearGanzhi": "甲子",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "巳"
+   },
+   {
+    "name": "流魁",
+    "branch": "丑"
+   },
+   {
+    "name": "流禄",
+    "branch": "寅"
+   },
+   {
+    "name": "流鸾",
+    "branch": "卯"
+   },
+   {
+    "name": "流马",
+    "branch": "寅"
+   },
+   {
+    "name": "流曲",
+    "branch": "酉"
+   },
+   {
+    "name": "流陀",
+    "branch": "丑"
+   },
+   {
+    "name": "流喜",
+    "branch": "酉"
+   },
+   {
+    "name": "流羊",
+    "branch": "卯"
+   },
+   {
+    "name": "流钺",
+    "branch": "未"
+   },
+   {
+    "name": "年解",
+    "branch": "戌"
+   }
+  ]
+ },
+ {
+  "target": "1985-06-01",
+  "yearGanzhi": "乙丑",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "午"
+   },
+   {
+    "name": "流魁",
+    "branch": "子"
+   },
+   {
+    "name": "流禄",
+    "branch": "卯"
+   },
+   {
+    "name": "流鸾",
+    "branch": "寅"
+   },
+   {
+    "name": "流马",
+    "branch": "亥"
+   },
+   {
+    "name": "流曲",
+    "branch": "申"
+   },
+   {
+    "name": "流陀",
+    "branch": "寅"
+   },
+   {
+    "name": "流喜",
+    "branch": "申"
+   },
+   {
+    "name": "流羊",
+    "branch": "辰"
+   },
+   {
+    "name": "流钺",
+    "branch": "申"
+   },
+   {
+    "name": "年解",
+    "branch": "酉"
+   }
+  ]
+ },
+ {
+  "target": "1986-06-01",
+  "yearGanzhi": "丙寅",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "申"
+   },
+   {
+    "name": "流魁",
+    "branch": "亥"
+   },
+   {
+    "name": "流禄",
+    "branch": "巳"
+   },
+   {
+    "name": "流鸾",
+    "branch": "丑"
+   },
+   {
+    "name": "流马",
+    "branch": "申"
+   },
+   {
+    "name": "流曲",
+    "branch": "午"
+   },
+   {
+    "name": "流陀",
+    "branch": "辰"
+   },
+   {
+    "name": "流喜",
+    "branch": "未"
+   },
+   {
+    "name": "流羊",
+    "branch": "午"
+   },
+   {
+    "name": "流钺",
+    "branch": "酉"
+   },
+   {
+    "name": "年解",
+    "branch": "申"
+   }
+  ]
+ },
+ {
+  "target": "1987-06-01",
+  "yearGanzhi": "丁卯",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "酉"
+   },
+   {
+    "name": "流魁",
+    "branch": "亥"
+   },
+   {
+    "name": "流禄",
+    "branch": "午"
+   },
+   {
+    "name": "流鸾",
+    "branch": "子"
+   },
+   {
+    "name": "流马",
+    "branch": "巳"
+   },
+   {
+    "name": "流曲",
+    "branch": "巳"
+   },
+   {
+    "name": "流陀",
+    "branch": "巳"
+   },
+   {
+    "name": "流喜",
+    "branch": "午"
+   },
+   {
+    "name": "流羊",
+    "branch": "未"
+   },
+   {
+    "name": "流钺",
+    "branch": "酉"
+   },
+   {
+    "name": "年解",
+    "branch": "未"
+   }
+  ]
+ },
+ {
+  "target": "1988-06-01",
+  "yearGanzhi": "戊辰",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "申"
+   },
+   {
+    "name": "流魁",
+    "branch": "丑"
+   },
+   {
+    "name": "流禄",
+    "branch": "巳"
+   },
+   {
+    "name": "流鸾",
+    "branch": "亥"
+   },
+   {
+    "name": "流马",
+    "branch": "寅"
+   },
+   {
+    "name": "流曲",
+    "branch": "午"
+   },
+   {
+    "name": "流陀",
+    "branch": "辰"
+   },
+   {
+    "name": "流喜",
+    "branch": "巳"
+   },
+   {
+    "name": "流羊",
+    "branch": "午"
+   },
+   {
+    "name": "流钺",
+    "branch": "未"
+   },
+   {
+    "name": "年解",
+    "branch": "午"
+   }
+  ]
+ },
+ {
+  "target": "1989-06-01",
+  "yearGanzhi": "己巳",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "酉"
+   },
+   {
+    "name": "流魁",
+    "branch": "子"
+   },
+   {
+    "name": "流禄",
+    "branch": "午"
+   },
+   {
+    "name": "流鸾",
+    "branch": "戌"
+   },
+   {
+    "name": "流马",
+    "branch": "亥"
+   },
+   {
+    "name": "流曲",
+    "branch": "巳"
+   },
+   {
+    "name": "流陀",
+    "branch": "巳"
+   },
+   {
+    "name": "流喜",
+    "branch": "辰"
+   },
+   {
+    "name": "流羊",
+    "branch": "未"
+   },
+   {
+    "name": "流钺",
+    "branch": "申"
+   },
+   {
+    "name": "年解",
+    "branch": "巳"
+   }
+  ]
+ },
+ {
+  "target": "1990-06-01",
+  "yearGanzhi": "庚午",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "亥"
+   },
+   {
+    "name": "流魁",
+    "branch": "丑"
+   },
+   {
+    "name": "流禄",
+    "branch": "申"
+   },
+   {
+    "name": "流鸾",
+    "branch": "酉"
+   },
+   {
+    "name": "流马",
+    "branch": "申"
+   },
+   {
+    "name": "流曲",
+    "branch": "卯"
+   },
+   {
+    "name": "流陀",
+    "branch": "未"
+   },
+   {
+    "name": "流喜",
+    "branch": "卯"
+   },
+   {
+    "name": "流羊",
+    "branch": "酉"
+   },
+   {
+    "name": "流钺",
+    "branch": "未"
+   },
+   {
+    "name": "年解",
+    "branch": "辰"
+   }
+  ]
+ },
+ {
+  "target": "1991-06-01",
+  "yearGanzhi": "辛未",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "子"
+   },
+   {
+    "name": "流魁",
+    "branch": "午"
+   },
+   {
+    "name": "流禄",
+    "branch": "酉"
+   },
+   {
+    "name": "流鸾",
+    "branch": "申"
+   },
+   {
+    "name": "流马",
+    "branch": "巳"
+   },
+   {
+    "name": "流曲",
+    "branch": "寅"
+   },
+   {
+    "name": "流陀",
+    "branch": "申"
+   },
+   {
+    "name": "流喜",
+    "branch": "寅"
+   },
+   {
+    "name": "流羊",
+    "branch": "戌"
+   },
+   {
+    "name": "流钺",
+    "branch": "寅"
+   },
+   {
+    "name": "年解",
+    "branch": "卯"
+   }
+  ]
+ },
+ {
+  "target": "1992-06-01",
+  "yearGanzhi": "壬申",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "寅"
+   },
+   {
+    "name": "流魁",
+    "branch": "卯"
+   },
+   {
+    "name": "流禄",
+    "branch": "亥"
+   },
+   {
+    "name": "流鸾",
+    "branch": "未"
+   },
+   {
+    "name": "流马",
+    "branch": "寅"
+   },
+   {
+    "name": "流曲",
+    "branch": "子"
+   },
+   {
+    "name": "流陀",
+    "branch": "戌"
+   },
+   {
+    "name": "流喜",
+    "branch": "丑"
+   },
+   {
+    "name": "流羊",
+    "branch": "子"
+   },
+   {
+    "name": "流钺",
+    "branch": "巳"
+   },
+   {
+    "name": "年解",
+    "branch": "寅"
+   }
+  ]
+ },
+ {
+  "target": "1993-06-01",
+  "yearGanzhi": "癸酉",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "卯"
+   },
+   {
+    "name": "流魁",
+    "branch": "卯"
+   },
+   {
+    "name": "流禄",
+    "branch": "子"
+   },
+   {
+    "name": "流鸾",
+    "branch": "午"
+   },
+   {
+    "name": "流马",
+    "branch": "亥"
+   },
+   {
+    "name": "流曲",
+    "branch": "亥"
+   },
+   {
+    "name": "流陀",
+    "branch": "亥"
+   },
+   {
+    "name": "流喜",
+    "branch": "子"
+   },
+   {
+    "name": "流羊",
+    "branch": "丑"
+   },
+   {
+    "name": "流钺",
+    "branch": "巳"
+   },
+   {
+    "name": "年解",
+    "branch": "丑"
+   }
+  ]
+ },
+ {
+  "target": "1994-06-01",
+  "yearGanzhi": "甲戌",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "巳"
+   },
+   {
+    "name": "流魁",
+    "branch": "丑"
+   },
+   {
+    "name": "流禄",
+    "branch": "寅"
+   },
+   {
+    "name": "流鸾",
+    "branch": "巳"
+   },
+   {
+    "name": "流马",
+    "branch": "申"
+   },
+   {
+    "name": "流曲",
+    "branch": "酉"
+   },
+   {
+    "name": "流陀",
+    "branch": "丑"
+   },
+   {
+    "name": "流喜",
+    "branch": "亥"
+   },
+   {
+    "name": "流羊",
+    "branch": "卯"
+   },
+   {
+    "name": "流钺",
+    "branch": "未"
+   },
+   {
+    "name": "年解",
+    "branch": "子"
+   }
+  ]
+ },
+ {
+  "target": "1995-06-01",
+  "yearGanzhi": "乙亥",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "午"
+   },
+   {
+    "name": "流魁",
+    "branch": "子"
+   },
+   {
+    "name": "流禄",
+    "branch": "卯"
+   },
+   {
+    "name": "流鸾",
+    "branch": "辰"
+   },
+   {
+    "name": "流马",
+    "branch": "巳"
+   },
+   {
+    "name": "流曲",
+    "branch": "申"
+   },
+   {
+    "name": "流陀",
+    "branch": "寅"
+   },
+   {
+    "name": "流喜",
+    "branch": "戌"
+   },
+   {
+    "name": "流羊",
+    "branch": "辰"
+   },
+   {
+    "name": "流钺",
+    "branch": "申"
+   },
+   {
+    "name": "年解",
+    "branch": "亥"
+   }
+  ]
+ },
+ {
+  "target": "1996-06-01",
+  "yearGanzhi": "丙子",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "申"
+   },
+   {
+    "name": "流魁",
+    "branch": "亥"
+   },
+   {
+    "name": "流禄",
+    "branch": "巳"
+   },
+   {
+    "name": "流鸾",
+    "branch": "卯"
+   },
+   {
+    "name": "流马",
+    "branch": "寅"
+   },
+   {
+    "name": "流曲",
+    "branch": "午"
+   },
+   {
+    "name": "流陀",
+    "branch": "辰"
+   },
+   {
+    "name": "流喜",
+    "branch": "酉"
+   },
+   {
+    "name": "流羊",
+    "branch": "午"
+   },
+   {
+    "name": "流钺",
+    "branch": "酉"
+   },
+   {
+    "name": "年解",
+    "branch": "戌"
+   }
+  ]
+ },
+ {
+  "target": "1997-06-01",
+  "yearGanzhi": "丁丑",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "酉"
+   },
+   {
+    "name": "流魁",
+    "branch": "亥"
+   },
+   {
+    "name": "流禄",
+    "branch": "午"
+   },
+   {
+    "name": "流鸾",
+    "branch": "寅"
+   },
+   {
+    "name": "流马",
+    "branch": "亥"
+   },
+   {
+    "name": "流曲",
+    "branch": "巳"
+   },
+   {
+    "name": "流陀",
+    "branch": "巳"
+   },
+   {
+    "name": "流喜",
+    "branch": "申"
+   },
+   {
+    "name": "流羊",
+    "branch": "未"
+   },
+   {
+    "name": "流钺",
+    "branch": "酉"
+   },
+   {
+    "name": "年解",
+    "branch": "酉"
+   }
+  ]
+ },
+ {
+  "target": "1998-06-01",
+  "yearGanzhi": "戊寅",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "申"
+   },
+   {
+    "name": "流魁",
+    "branch": "丑"
+   },
+   {
+    "name": "流禄",
+    "branch": "巳"
+   },
+   {
+    "name": "流鸾",
+    "branch": "丑"
+   },
+   {
+    "name": "流马",
+    "branch": "申"
+   },
+   {
+    "name": "流曲",
+    "branch": "午"
+   },
+   {
+    "name": "流陀",
+    "branch": "辰"
+   },
+   {
+    "name": "流喜",
+    "branch": "未"
+   },
+   {
+    "name": "流羊",
+    "branch": "午"
+   },
+   {
+    "name": "流钺",
+    "branch": "未"
+   },
+   {
+    "name": "年解",
+    "branch": "申"
+   }
+  ]
+ },
+ {
+  "target": "1999-06-01",
+  "yearGanzhi": "己卯",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "酉"
+   },
+   {
+    "name": "流魁",
+    "branch": "子"
+   },
+   {
+    "name": "流禄",
+    "branch": "午"
+   },
+   {
+    "name": "流鸾",
+    "branch": "子"
+   },
+   {
+    "name": "流马",
+    "branch": "巳"
+   },
+   {
+    "name": "流曲",
+    "branch": "巳"
+   },
+   {
+    "name": "流陀",
+    "branch": "巳"
+   },
+   {
+    "name": "流喜",
+    "branch": "午"
+   },
+   {
+    "name": "流羊",
+    "branch": "未"
+   },
+   {
+    "name": "流钺",
+    "branch": "申"
+   },
+   {
+    "name": "年解",
+    "branch": "未"
+   }
+  ]
+ },
+ {
+  "target": "2000-06-01",
+  "yearGanzhi": "庚辰",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "亥"
+   },
+   {
+    "name": "流魁",
+    "branch": "丑"
+   },
+   {
+    "name": "流禄",
+    "branch": "申"
+   },
+   {
+    "name": "流鸾",
+    "branch": "亥"
+   },
+   {
+    "name": "流马",
+    "branch": "寅"
+   },
+   {
+    "name": "流曲",
+    "branch": "卯"
+   },
+   {
+    "name": "流陀",
+    "branch": "未"
+   },
+   {
+    "name": "流喜",
+    "branch": "巳"
+   },
+   {
+    "name": "流羊",
+    "branch": "酉"
+   },
+   {
+    "name": "流钺",
+    "branch": "未"
+   },
+   {
+    "name": "年解",
+    "branch": "午"
+   }
+  ]
+ },
+ {
+  "target": "2001-06-01",
+  "yearGanzhi": "辛巳",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "子"
+   },
+   {
+    "name": "流魁",
+    "branch": "午"
+   },
+   {
+    "name": "流禄",
+    "branch": "酉"
+   },
+   {
+    "name": "流鸾",
+    "branch": "戌"
+   },
+   {
+    "name": "流马",
+    "branch": "亥"
+   },
+   {
+    "name": "流曲",
+    "branch": "寅"
+   },
+   {
+    "name": "流陀",
+    "branch": "申"
+   },
+   {
+    "name": "流喜",
+    "branch": "辰"
+   },
+   {
+    "name": "流羊",
+    "branch": "戌"
+   },
+   {
+    "name": "流钺",
+    "branch": "寅"
+   },
+   {
+    "name": "年解",
+    "branch": "巳"
+   }
+  ]
+ },
+ {
+  "target": "2002-06-01",
+  "yearGanzhi": "壬午",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "寅"
+   },
+   {
+    "name": "流魁",
+    "branch": "卯"
+   },
+   {
+    "name": "流禄",
+    "branch": "亥"
+   },
+   {
+    "name": "流鸾",
+    "branch": "酉"
+   },
+   {
+    "name": "流马",
+    "branch": "申"
+   },
+   {
+    "name": "流曲",
+    "branch": "子"
+   },
+   {
+    "name": "流陀",
+    "branch": "戌"
+   },
+   {
+    "name": "流喜",
+    "branch": "卯"
+   },
+   {
+    "name": "流羊",
+    "branch": "子"
+   },
+   {
+    "name": "流钺",
+    "branch": "巳"
+   },
+   {
+    "name": "年解",
+    "branch": "辰"
+   }
+  ]
+ },
+ {
+  "target": "2003-06-01",
+  "yearGanzhi": "癸未",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "卯"
+   },
+   {
+    "name": "流魁",
+    "branch": "卯"
+   },
+   {
+    "name": "流禄",
+    "branch": "子"
+   },
+   {
+    "name": "流鸾",
+    "branch": "申"
+   },
+   {
+    "name": "流马",
+    "branch": "巳"
+   },
+   {
+    "name": "流曲",
+    "branch": "亥"
+   },
+   {
+    "name": "流陀",
+    "branch": "亥"
+   },
+   {
+    "name": "流喜",
+    "branch": "寅"
+   },
+   {
+    "name": "流羊",
+    "branch": "丑"
+   },
+   {
+    "name": "流钺",
+    "branch": "巳"
+   },
+   {
+    "name": "年解",
+    "branch": "卯"
+   }
+  ]
+ },
+ {
+  "target": "2004-06-01",
+  "yearGanzhi": "甲申",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "巳"
+   },
+   {
+    "name": "流魁",
+    "branch": "丑"
+   },
+   {
+    "name": "流禄",
+    "branch": "寅"
+   },
+   {
+    "name": "流鸾",
+    "branch": "未"
+   },
+   {
+    "name": "流马",
+    "branch": "寅"
+   },
+   {
+    "name": "流曲",
+    "branch": "酉"
+   },
+   {
+    "name": "流陀",
+    "branch": "丑"
+   },
+   {
+    "name": "流喜",
+    "branch": "丑"
+   },
+   {
+    "name": "流羊",
+    "branch": "卯"
+   },
+   {
+    "name": "流钺",
+    "branch": "未"
+   },
+   {
+    "name": "年解",
+    "branch": "寅"
+   }
+  ]
+ },
+ {
+  "target": "2005-06-01",
+  "yearGanzhi": "乙酉",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "午"
+   },
+   {
+    "name": "流魁",
+    "branch": "子"
+   },
+   {
+    "name": "流禄",
+    "branch": "卯"
+   },
+   {
+    "name": "流鸾",
+    "branch": "午"
+   },
+   {
+    "name": "流马",
+    "branch": "亥"
+   },
+   {
+    "name": "流曲",
+    "branch": "申"
+   },
+   {
+    "name": "流陀",
+    "branch": "寅"
+   },
+   {
+    "name": "流喜",
+    "branch": "子"
+   },
+   {
+    "name": "流羊",
+    "branch": "辰"
+   },
+   {
+    "name": "流钺",
+    "branch": "申"
+   },
+   {
+    "name": "年解",
+    "branch": "丑"
+   }
+  ]
+ },
+ {
+  "target": "2006-06-01",
+  "yearGanzhi": "丙戌",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "申"
+   },
+   {
+    "name": "流魁",
+    "branch": "亥"
+   },
+   {
+    "name": "流禄",
+    "branch": "巳"
+   },
+   {
+    "name": "流鸾",
+    "branch": "巳"
+   },
+   {
+    "name": "流马",
+    "branch": "申"
+   },
+   {
+    "name": "流曲",
+    "branch": "午"
+   },
+   {
+    "name": "流陀",
+    "branch": "辰"
+   },
+   {
+    "name": "流喜",
+    "branch": "亥"
+   },
+   {
+    "name": "流羊",
+    "branch": "午"
+   },
+   {
+    "name": "流钺",
+    "branch": "酉"
+   },
+   {
+    "name": "年解",
+    "branch": "子"
+   }
+  ]
+ },
+ {
+  "target": "2007-06-01",
+  "yearGanzhi": "丁亥",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "酉"
+   },
+   {
+    "name": "流魁",
+    "branch": "亥"
+   },
+   {
+    "name": "流禄",
+    "branch": "午"
+   },
+   {
+    "name": "流鸾",
+    "branch": "辰"
+   },
+   {
+    "name": "流马",
+    "branch": "巳"
+   },
+   {
+    "name": "流曲",
+    "branch": "巳"
+   },
+   {
+    "name": "流陀",
+    "branch": "巳"
+   },
+   {
+    "name": "流喜",
+    "branch": "戌"
+   },
+   {
+    "name": "流羊",
+    "branch": "未"
+   },
+   {
+    "name": "流钺",
+    "branch": "酉"
+   },
+   {
+    "name": "年解",
+    "branch": "亥"
+   }
+  ]
+ },
+ {
+  "target": "2008-06-01",
+  "yearGanzhi": "戊子",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "申"
+   },
+   {
+    "name": "流魁",
+    "branch": "丑"
+   },
+   {
+    "name": "流禄",
+    "branch": "巳"
+   },
+   {
+    "name": "流鸾",
+    "branch": "卯"
+   },
+   {
+    "name": "流马",
+    "branch": "寅"
+   },
+   {
+    "name": "流曲",
+    "branch": "午"
+   },
+   {
+    "name": "流陀",
+    "branch": "辰"
+   },
+   {
+    "name": "流喜",
+    "branch": "酉"
+   },
+   {
+    "name": "流羊",
+    "branch": "午"
+   },
+   {
+    "name": "流钺",
+    "branch": "未"
+   },
+   {
+    "name": "年解",
+    "branch": "戌"
+   }
+  ]
+ },
+ {
+  "target": "2009-06-01",
+  "yearGanzhi": "己丑",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "酉"
+   },
+   {
+    "name": "流魁",
+    "branch": "子"
+   },
+   {
+    "name": "流禄",
+    "branch": "午"
+   },
+   {
+    "name": "流鸾",
+    "branch": "寅"
+   },
+   {
+    "name": "流马",
+    "branch": "亥"
+   },
+   {
+    "name": "流曲",
+    "branch": "巳"
+   },
+   {
+    "name": "流陀",
+    "branch": "巳"
+   },
+   {
+    "name": "流喜",
+    "branch": "申"
+   },
+   {
+    "name": "流羊",
+    "branch": "未"
+   },
+   {
+    "name": "流钺",
+    "branch": "申"
+   },
+   {
+    "name": "年解",
+    "branch": "酉"
+   }
+  ]
+ },
+ {
+  "target": "2010-06-01",
+  "yearGanzhi": "庚寅",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "亥"
+   },
+   {
+    "name": "流魁",
+    "branch": "丑"
+   },
+   {
+    "name": "流禄",
+    "branch": "申"
+   },
+   {
+    "name": "流鸾",
+    "branch": "丑"
+   },
+   {
+    "name": "流马",
+    "branch": "申"
+   },
+   {
+    "name": "流曲",
+    "branch": "卯"
+   },
+   {
+    "name": "流陀",
+    "branch": "未"
+   },
+   {
+    "name": "流喜",
+    "branch": "未"
+   },
+   {
+    "name": "流羊",
+    "branch": "酉"
+   },
+   {
+    "name": "流钺",
+    "branch": "未"
+   },
+   {
+    "name": "年解",
+    "branch": "申"
+   }
+  ]
+ },
+ {
+  "target": "2011-06-01",
+  "yearGanzhi": "辛卯",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "子"
+   },
+   {
+    "name": "流魁",
+    "branch": "午"
+   },
+   {
+    "name": "流禄",
+    "branch": "酉"
+   },
+   {
+    "name": "流鸾",
+    "branch": "子"
+   },
+   {
+    "name": "流马",
+    "branch": "巳"
+   },
+   {
+    "name": "流曲",
+    "branch": "寅"
+   },
+   {
+    "name": "流陀",
+    "branch": "申"
+   },
+   {
+    "name": "流喜",
+    "branch": "午"
+   },
+   {
+    "name": "流羊",
+    "branch": "戌"
+   },
+   {
+    "name": "流钺",
+    "branch": "寅"
+   },
+   {
+    "name": "年解",
+    "branch": "未"
+   }
+  ]
+ },
+ {
+  "target": "2012-06-01",
+  "yearGanzhi": "壬辰",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "寅"
+   },
+   {
+    "name": "流魁",
+    "branch": "卯"
+   },
+   {
+    "name": "流禄",
+    "branch": "亥"
+   },
+   {
+    "name": "流鸾",
+    "branch": "亥"
+   },
+   {
+    "name": "流马",
+    "branch": "寅"
+   },
+   {
+    "name": "流曲",
+    "branch": "子"
+   },
+   {
+    "name": "流陀",
+    "branch": "戌"
+   },
+   {
+    "name": "流喜",
+    "branch": "巳"
+   },
+   {
+    "name": "流羊",
+    "branch": "子"
+   },
+   {
+    "name": "流钺",
+    "branch": "巳"
+   },
+   {
+    "name": "年解",
+    "branch": "午"
+   }
+  ]
+ },
+ {
+  "target": "2013-06-01",
+  "yearGanzhi": "癸巳",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "卯"
+   },
+   {
+    "name": "流魁",
+    "branch": "卯"
+   },
+   {
+    "name": "流禄",
+    "branch": "子"
+   },
+   {
+    "name": "流鸾",
+    "branch": "戌"
+   },
+   {
+    "name": "流马",
+    "branch": "亥"
+   },
+   {
+    "name": "流曲",
+    "branch": "亥"
+   },
+   {
+    "name": "流陀",
+    "branch": "亥"
+   },
+   {
+    "name": "流喜",
+    "branch": "辰"
+   },
+   {
+    "name": "流羊",
+    "branch": "丑"
+   },
+   {
+    "name": "流钺",
+    "branch": "巳"
+   },
+   {
+    "name": "年解",
+    "branch": "巳"
+   }
+  ]
+ },
+ {
+  "target": "2014-06-01",
+  "yearGanzhi": "甲午",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "巳"
+   },
+   {
+    "name": "流魁",
+    "branch": "丑"
+   },
+   {
+    "name": "流禄",
+    "branch": "寅"
+   },
+   {
+    "name": "流鸾",
+    "branch": "酉"
+   },
+   {
+    "name": "流马",
+    "branch": "申"
+   },
+   {
+    "name": "流曲",
+    "branch": "酉"
+   },
+   {
+    "name": "流陀",
+    "branch": "丑"
+   },
+   {
+    "name": "流喜",
+    "branch": "卯"
+   },
+   {
+    "name": "流羊",
+    "branch": "卯"
+   },
+   {
+    "name": "流钺",
+    "branch": "未"
+   },
+   {
+    "name": "年解",
+    "branch": "辰"
+   }
+  ]
+ },
+ {
+  "target": "2015-06-01",
+  "yearGanzhi": "乙未",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "午"
+   },
+   {
+    "name": "流魁",
+    "branch": "子"
+   },
+   {
+    "name": "流禄",
+    "branch": "卯"
+   },
+   {
+    "name": "流鸾",
+    "branch": "申"
+   },
+   {
+    "name": "流马",
+    "branch": "巳"
+   },
+   {
+    "name": "流曲",
+    "branch": "申"
+   },
+   {
+    "name": "流陀",
+    "branch": "寅"
+   },
+   {
+    "name": "流喜",
+    "branch": "寅"
+   },
+   {
+    "name": "流羊",
+    "branch": "辰"
+   },
+   {
+    "name": "流钺",
+    "branch": "申"
+   },
+   {
+    "name": "年解",
+    "branch": "卯"
+   }
+  ]
+ },
+ {
+  "target": "2016-06-01",
+  "yearGanzhi": "丙申",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "申"
+   },
+   {
+    "name": "流魁",
+    "branch": "亥"
+   },
+   {
+    "name": "流禄",
+    "branch": "巳"
+   },
+   {
+    "name": "流鸾",
+    "branch": "未"
+   },
+   {
+    "name": "流马",
+    "branch": "寅"
+   },
+   {
+    "name": "流曲",
+    "branch": "午"
+   },
+   {
+    "name": "流陀",
+    "branch": "辰"
+   },
+   {
+    "name": "流喜",
+    "branch": "丑"
+   },
+   {
+    "name": "流羊",
+    "branch": "午"
+   },
+   {
+    "name": "流钺",
+    "branch": "酉"
+   },
+   {
+    "name": "年解",
+    "branch": "寅"
+   }
+  ]
+ },
+ {
+  "target": "2017-06-01",
+  "yearGanzhi": "丁酉",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "酉"
+   },
+   {
+    "name": "流魁",
+    "branch": "亥"
+   },
+   {
+    "name": "流禄",
+    "branch": "午"
+   },
+   {
+    "name": "流鸾",
+    "branch": "午"
+   },
+   {
+    "name": "流马",
+    "branch": "亥"
+   },
+   {
+    "name": "流曲",
+    "branch": "巳"
+   },
+   {
+    "name": "流陀",
+    "branch": "巳"
+   },
+   {
+    "name": "流喜",
+    "branch": "子"
+   },
+   {
+    "name": "流羊",
+    "branch": "未"
+   },
+   {
+    "name": "流钺",
+    "branch": "酉"
+   },
+   {
+    "name": "年解",
+    "branch": "丑"
+   }
+  ]
+ },
+ {
+  "target": "2018-06-01",
+  "yearGanzhi": "戊戌",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "申"
+   },
+   {
+    "name": "流魁",
+    "branch": "丑"
+   },
+   {
+    "name": "流禄",
+    "branch": "巳"
+   },
+   {
+    "name": "流鸾",
+    "branch": "巳"
+   },
+   {
+    "name": "流马",
+    "branch": "申"
+   },
+   {
+    "name": "流曲",
+    "branch": "午"
+   },
+   {
+    "name": "流陀",
+    "branch": "辰"
+   },
+   {
+    "name": "流喜",
+    "branch": "亥"
+   },
+   {
+    "name": "流羊",
+    "branch": "午"
+   },
+   {
+    "name": "流钺",
+    "branch": "未"
+   },
+   {
+    "name": "年解",
+    "branch": "子"
+   }
+  ]
+ },
+ {
+  "target": "2019-06-01",
+  "yearGanzhi": "己亥",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "酉"
+   },
+   {
+    "name": "流魁",
+    "branch": "子"
+   },
+   {
+    "name": "流禄",
+    "branch": "午"
+   },
+   {
+    "name": "流鸾",
+    "branch": "辰"
+   },
+   {
+    "name": "流马",
+    "branch": "巳"
+   },
+   {
+    "name": "流曲",
+    "branch": "巳"
+   },
+   {
+    "name": "流陀",
+    "branch": "巳"
+   },
+   {
+    "name": "流喜",
+    "branch": "戌"
+   },
+   {
+    "name": "流羊",
+    "branch": "未"
+   },
+   {
+    "name": "流钺",
+    "branch": "申"
+   },
+   {
+    "name": "年解",
+    "branch": "亥"
+   }
+  ]
+ },
+ {
+  "target": "2020-06-01",
+  "yearGanzhi": "庚子",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "亥"
+   },
+   {
+    "name": "流魁",
+    "branch": "丑"
+   },
+   {
+    "name": "流禄",
+    "branch": "申"
+   },
+   {
+    "name": "流鸾",
+    "branch": "卯"
+   },
+   {
+    "name": "流马",
+    "branch": "寅"
+   },
+   {
+    "name": "流曲",
+    "branch": "卯"
+   },
+   {
+    "name": "流陀",
+    "branch": "未"
+   },
+   {
+    "name": "流喜",
+    "branch": "酉"
+   },
+   {
+    "name": "流羊",
+    "branch": "酉"
+   },
+   {
+    "name": "流钺",
+    "branch": "未"
+   },
+   {
+    "name": "年解",
+    "branch": "戌"
+   }
+  ]
+ },
+ {
+  "target": "2021-06-01",
+  "yearGanzhi": "辛丑",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "子"
+   },
+   {
+    "name": "流魁",
+    "branch": "午"
+   },
+   {
+    "name": "流禄",
+    "branch": "酉"
+   },
+   {
+    "name": "流鸾",
+    "branch": "寅"
+   },
+   {
+    "name": "流马",
+    "branch": "亥"
+   },
+   {
+    "name": "流曲",
+    "branch": "寅"
+   },
+   {
+    "name": "流陀",
+    "branch": "申"
+   },
+   {
+    "name": "流喜",
+    "branch": "申"
+   },
+   {
+    "name": "流羊",
+    "branch": "戌"
+   },
+   {
+    "name": "流钺",
+    "branch": "寅"
+   },
+   {
+    "name": "年解",
+    "branch": "酉"
+   }
+  ]
+ },
+ {
+  "target": "2022-06-01",
+  "yearGanzhi": "壬寅",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "寅"
+   },
+   {
+    "name": "流魁",
+    "branch": "卯"
+   },
+   {
+    "name": "流禄",
+    "branch": "亥"
+   },
+   {
+    "name": "流鸾",
+    "branch": "丑"
+   },
+   {
+    "name": "流马",
+    "branch": "申"
+   },
+   {
+    "name": "流曲",
+    "branch": "子"
+   },
+   {
+    "name": "流陀",
+    "branch": "戌"
+   },
+   {
+    "name": "流喜",
+    "branch": "未"
+   },
+   {
+    "name": "流羊",
+    "branch": "子"
+   },
+   {
+    "name": "流钺",
+    "branch": "巳"
+   },
+   {
+    "name": "年解",
+    "branch": "申"
+   }
+  ]
+ },
+ {
+  "target": "2023-06-01",
+  "yearGanzhi": "癸卯",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "卯"
+   },
+   {
+    "name": "流魁",
+    "branch": "卯"
+   },
+   {
+    "name": "流禄",
+    "branch": "子"
+   },
+   {
+    "name": "流鸾",
+    "branch": "子"
+   },
+   {
+    "name": "流马",
+    "branch": "巳"
+   },
+   {
+    "name": "流曲",
+    "branch": "亥"
+   },
+   {
+    "name": "流陀",
+    "branch": "亥"
+   },
+   {
+    "name": "流喜",
+    "branch": "午"
+   },
+   {
+    "name": "流羊",
+    "branch": "丑"
+   },
+   {
+    "name": "流钺",
+    "branch": "巳"
+   },
+   {
+    "name": "年解",
+    "branch": "未"
+   }
+  ]
+ },
+ {
+  "target": "2024-06-01",
+  "yearGanzhi": "甲辰",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "巳"
+   },
+   {
+    "name": "流魁",
+    "branch": "丑"
+   },
+   {
+    "name": "流禄",
+    "branch": "寅"
+   },
+   {
+    "name": "流鸾",
+    "branch": "亥"
+   },
+   {
+    "name": "流马",
+    "branch": "寅"
+   },
+   {
+    "name": "流曲",
+    "branch": "酉"
+   },
+   {
+    "name": "流陀",
+    "branch": "丑"
+   },
+   {
+    "name": "流喜",
+    "branch": "巳"
+   },
+   {
+    "name": "流羊",
+    "branch": "卯"
+   },
+   {
+    "name": "流钺",
+    "branch": "未"
+   },
+   {
+    "name": "年解",
+    "branch": "午"
+   }
+  ]
+ },
+ {
+  "target": "2025-06-01",
+  "yearGanzhi": "乙巳",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "午"
+   },
+   {
+    "name": "流魁",
+    "branch": "子"
+   },
+   {
+    "name": "流禄",
+    "branch": "卯"
+   },
+   {
+    "name": "流鸾",
+    "branch": "戌"
+   },
+   {
+    "name": "流马",
+    "branch": "亥"
+   },
+   {
+    "name": "流曲",
+    "branch": "申"
+   },
+   {
+    "name": "流陀",
+    "branch": "寅"
+   },
+   {
+    "name": "流喜",
+    "branch": "辰"
+   },
+   {
+    "name": "流羊",
+    "branch": "辰"
+   },
+   {
+    "name": "流钺",
+    "branch": "申"
+   },
+   {
+    "name": "年解",
+    "branch": "巳"
+   }
+  ]
+ },
+ {
+  "target": "2026-06-01",
+  "yearGanzhi": "丙午",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "申"
+   },
+   {
+    "name": "流魁",
+    "branch": "亥"
+   },
+   {
+    "name": "流禄",
+    "branch": "巳"
+   },
+   {
+    "name": "流鸾",
+    "branch": "酉"
+   },
+   {
+    "name": "流马",
+    "branch": "申"
+   },
+   {
+    "name": "流曲",
+    "branch": "午"
+   },
+   {
+    "name": "流陀",
+    "branch": "辰"
+   },
+   {
+    "name": "流喜",
+    "branch": "卯"
+   },
+   {
+    "name": "流羊",
+    "branch": "午"
+   },
+   {
+    "name": "流钺",
+    "branch": "酉"
+   },
+   {
+    "name": "年解",
+    "branch": "辰"
+   }
+  ]
+ },
+ {
+  "target": "2027-06-01",
+  "yearGanzhi": "丁未",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "酉"
+   },
+   {
+    "name": "流魁",
+    "branch": "亥"
+   },
+   {
+    "name": "流禄",
+    "branch": "午"
+   },
+   {
+    "name": "流鸾",
+    "branch": "申"
+   },
+   {
+    "name": "流马",
+    "branch": "巳"
+   },
+   {
+    "name": "流曲",
+    "branch": "巳"
+   },
+   {
+    "name": "流陀",
+    "branch": "巳"
+   },
+   {
+    "name": "流喜",
+    "branch": "寅"
+   },
+   {
+    "name": "流羊",
+    "branch": "未"
+   },
+   {
+    "name": "流钺",
+    "branch": "酉"
+   },
+   {
+    "name": "年解",
+    "branch": "卯"
+   }
+  ]
+ },
+ {
+  "target": "2028-06-01",
+  "yearGanzhi": "戊申",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "申"
+   },
+   {
+    "name": "流魁",
+    "branch": "丑"
+   },
+   {
+    "name": "流禄",
+    "branch": "巳"
+   },
+   {
+    "name": "流鸾",
+    "branch": "未"
+   },
+   {
+    "name": "流马",
+    "branch": "寅"
+   },
+   {
+    "name": "流曲",
+    "branch": "午"
+   },
+   {
+    "name": "流陀",
+    "branch": "辰"
+   },
+   {
+    "name": "流喜",
+    "branch": "丑"
+   },
+   {
+    "name": "流羊",
+    "branch": "午"
+   },
+   {
+    "name": "流钺",
+    "branch": "未"
+   },
+   {
+    "name": "年解",
+    "branch": "寅"
+   }
+  ]
+ },
+ {
+  "target": "2029-06-01",
+  "yearGanzhi": "己酉",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "酉"
+   },
+   {
+    "name": "流魁",
+    "branch": "子"
+   },
+   {
+    "name": "流禄",
+    "branch": "午"
+   },
+   {
+    "name": "流鸾",
+    "branch": "午"
+   },
+   {
+    "name": "流马",
+    "branch": "亥"
+   },
+   {
+    "name": "流曲",
+    "branch": "巳"
+   },
+   {
+    "name": "流陀",
+    "branch": "巳"
+   },
+   {
+    "name": "流喜",
+    "branch": "子"
+   },
+   {
+    "name": "流羊",
+    "branch": "未"
+   },
+   {
+    "name": "流钺",
+    "branch": "申"
+   },
+   {
+    "name": "年解",
+    "branch": "丑"
+   }
+  ]
+ },
+ {
+  "target": "2030-06-01",
+  "yearGanzhi": "庚戌",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "亥"
+   },
+   {
+    "name": "流魁",
+    "branch": "丑"
+   },
+   {
+    "name": "流禄",
+    "branch": "申"
+   },
+   {
+    "name": "流鸾",
+    "branch": "巳"
+   },
+   {
+    "name": "流马",
+    "branch": "申"
+   },
+   {
+    "name": "流曲",
+    "branch": "卯"
+   },
+   {
+    "name": "流陀",
+    "branch": "未"
+   },
+   {
+    "name": "流喜",
+    "branch": "亥"
+   },
+   {
+    "name": "流羊",
+    "branch": "酉"
+   },
+   {
+    "name": "流钺",
+    "branch": "未"
+   },
+   {
+    "name": "年解",
+    "branch": "子"
+   }
+  ]
+ },
+ {
+  "target": "2031-06-01",
+  "yearGanzhi": "辛亥",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "子"
+   },
+   {
+    "name": "流魁",
+    "branch": "午"
+   },
+   {
+    "name": "流禄",
+    "branch": "酉"
+   },
+   {
+    "name": "流鸾",
+    "branch": "辰"
+   },
+   {
+    "name": "流马",
+    "branch": "巳"
+   },
+   {
+    "name": "流曲",
+    "branch": "寅"
+   },
+   {
+    "name": "流陀",
+    "branch": "申"
+   },
+   {
+    "name": "流喜",
+    "branch": "戌"
+   },
+   {
+    "name": "流羊",
+    "branch": "戌"
+   },
+   {
+    "name": "流钺",
+    "branch": "寅"
+   },
+   {
+    "name": "年解",
+    "branch": "亥"
+   }
+  ]
+ },
+ {
+  "target": "2032-06-01",
+  "yearGanzhi": "壬子",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "寅"
+   },
+   {
+    "name": "流魁",
+    "branch": "卯"
+   },
+   {
+    "name": "流禄",
+    "branch": "亥"
+   },
+   {
+    "name": "流鸾",
+    "branch": "卯"
+   },
+   {
+    "name": "流马",
+    "branch": "寅"
+   },
+   {
+    "name": "流曲",
+    "branch": "子"
+   },
+   {
+    "name": "流陀",
+    "branch": "戌"
+   },
+   {
+    "name": "流喜",
+    "branch": "酉"
+   },
+   {
+    "name": "流羊",
+    "branch": "子"
+   },
+   {
+    "name": "流钺",
+    "branch": "巳"
+   },
+   {
+    "name": "年解",
+    "branch": "戌"
+   }
+  ]
+ },
+ {
+  "target": "2033-06-01",
+  "yearGanzhi": "癸丑",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "卯"
+   },
+   {
+    "name": "流魁",
+    "branch": "卯"
+   },
+   {
+    "name": "流禄",
+    "branch": "子"
+   },
+   {
+    "name": "流鸾",
+    "branch": "寅"
+   },
+   {
+    "name": "流马",
+    "branch": "亥"
+   },
+   {
+    "name": "流曲",
+    "branch": "亥"
+   },
+   {
+    "name": "流陀",
+    "branch": "亥"
+   },
+   {
+    "name": "流喜",
+    "branch": "申"
+   },
+   {
+    "name": "流羊",
+    "branch": "丑"
+   },
+   {
+    "name": "流钺",
+    "branch": "巳"
+   },
+   {
+    "name": "年解",
+    "branch": "酉"
+   }
+  ]
+ },
+ {
+  "target": "2034-06-01",
+  "yearGanzhi": "甲寅",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "巳"
+   },
+   {
+    "name": "流魁",
+    "branch": "丑"
+   },
+   {
+    "name": "流禄",
+    "branch": "寅"
+   },
+   {
+    "name": "流鸾",
+    "branch": "丑"
+   },
+   {
+    "name": "流马",
+    "branch": "申"
+   },
+   {
+    "name": "流曲",
+    "branch": "酉"
+   },
+   {
+    "name": "流陀",
+    "branch": "丑"
+   },
+   {
+    "name": "流喜",
+    "branch": "未"
+   },
+   {
+    "name": "流羊",
+    "branch": "卯"
+   },
+   {
+    "name": "流钺",
+    "branch": "未"
+   },
+   {
+    "name": "年解",
+    "branch": "申"
+   }
+  ]
+ },
+ {
+  "target": "2035-06-01",
+  "yearGanzhi": "乙卯",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "午"
+   },
+   {
+    "name": "流魁",
+    "branch": "子"
+   },
+   {
+    "name": "流禄",
+    "branch": "卯"
+   },
+   {
+    "name": "流鸾",
+    "branch": "子"
+   },
+   {
+    "name": "流马",
+    "branch": "巳"
+   },
+   {
+    "name": "流曲",
+    "branch": "申"
+   },
+   {
+    "name": "流陀",
+    "branch": "寅"
+   },
+   {
+    "name": "流喜",
+    "branch": "午"
+   },
+   {
+    "name": "流羊",
+    "branch": "辰"
+   },
+   {
+    "name": "流钺",
+    "branch": "申"
+   },
+   {
+    "name": "年解",
+    "branch": "未"
+   }
+  ]
+ },
+ {
+  "target": "2036-06-01",
+  "yearGanzhi": "丙辰",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "申"
+   },
+   {
+    "name": "流魁",
+    "branch": "亥"
+   },
+   {
+    "name": "流禄",
+    "branch": "巳"
+   },
+   {
+    "name": "流鸾",
+    "branch": "亥"
+   },
+   {
+    "name": "流马",
+    "branch": "寅"
+   },
+   {
+    "name": "流曲",
+    "branch": "午"
+   },
+   {
+    "name": "流陀",
+    "branch": "辰"
+   },
+   {
+    "name": "流喜",
+    "branch": "巳"
+   },
+   {
+    "name": "流羊",
+    "branch": "午"
+   },
+   {
+    "name": "流钺",
+    "branch": "酉"
+   },
+   {
+    "name": "年解",
+    "branch": "午"
+   }
+  ]
+ },
+ {
+  "target": "2037-06-01",
+  "yearGanzhi": "丁巳",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "酉"
+   },
+   {
+    "name": "流魁",
+    "branch": "亥"
+   },
+   {
+    "name": "流禄",
+    "branch": "午"
+   },
+   {
+    "name": "流鸾",
+    "branch": "戌"
+   },
+   {
+    "name": "流马",
+    "branch": "亥"
+   },
+   {
+    "name": "流曲",
+    "branch": "巳"
+   },
+   {
+    "name": "流陀",
+    "branch": "巳"
+   },
+   {
+    "name": "流喜",
+    "branch": "辰"
+   },
+   {
+    "name": "流羊",
+    "branch": "未"
+   },
+   {
+    "name": "流钺",
+    "branch": "酉"
+   },
+   {
+    "name": "年解",
+    "branch": "巳"
+   }
+  ]
+ },
+ {
+  "target": "2038-06-01",
+  "yearGanzhi": "戊午",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "申"
+   },
+   {
+    "name": "流魁",
+    "branch": "丑"
+   },
+   {
+    "name": "流禄",
+    "branch": "巳"
+   },
+   {
+    "name": "流鸾",
+    "branch": "酉"
+   },
+   {
+    "name": "流马",
+    "branch": "申"
+   },
+   {
+    "name": "流曲",
+    "branch": "午"
+   },
+   {
+    "name": "流陀",
+    "branch": "辰"
+   },
+   {
+    "name": "流喜",
+    "branch": "卯"
+   },
+   {
+    "name": "流羊",
+    "branch": "午"
+   },
+   {
+    "name": "流钺",
+    "branch": "未"
+   },
+   {
+    "name": "年解",
+    "branch": "辰"
+   }
+  ]
+ },
+ {
+  "target": "2039-06-01",
+  "yearGanzhi": "己未",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "酉"
+   },
+   {
+    "name": "流魁",
+    "branch": "子"
+   },
+   {
+    "name": "流禄",
+    "branch": "午"
+   },
+   {
+    "name": "流鸾",
+    "branch": "申"
+   },
+   {
+    "name": "流马",
+    "branch": "巳"
+   },
+   {
+    "name": "流曲",
+    "branch": "巳"
+   },
+   {
+    "name": "流陀",
+    "branch": "巳"
+   },
+   {
+    "name": "流喜",
+    "branch": "寅"
+   },
+   {
+    "name": "流羊",
+    "branch": "未"
+   },
+   {
+    "name": "流钺",
+    "branch": "申"
+   },
+   {
+    "name": "年解",
+    "branch": "卯"
+   }
+  ]
+ },
+ {
+  "target": "2040-06-01",
+  "yearGanzhi": "庚申",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "亥"
+   },
+   {
+    "name": "流魁",
+    "branch": "丑"
+   },
+   {
+    "name": "流禄",
+    "branch": "申"
+   },
+   {
+    "name": "流鸾",
+    "branch": "未"
+   },
+   {
+    "name": "流马",
+    "branch": "寅"
+   },
+   {
+    "name": "流曲",
+    "branch": "卯"
+   },
+   {
+    "name": "流陀",
+    "branch": "未"
+   },
+   {
+    "name": "流喜",
+    "branch": "丑"
+   },
+   {
+    "name": "流羊",
+    "branch": "酉"
+   },
+   {
+    "name": "流钺",
+    "branch": "未"
+   },
+   {
+    "name": "年解",
+    "branch": "寅"
+   }
+  ]
+ },
+ {
+  "target": "2041-06-01",
+  "yearGanzhi": "辛酉",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "子"
+   },
+   {
+    "name": "流魁",
+    "branch": "午"
+   },
+   {
+    "name": "流禄",
+    "branch": "酉"
+   },
+   {
+    "name": "流鸾",
+    "branch": "午"
+   },
+   {
+    "name": "流马",
+    "branch": "亥"
+   },
+   {
+    "name": "流曲",
+    "branch": "寅"
+   },
+   {
+    "name": "流陀",
+    "branch": "申"
+   },
+   {
+    "name": "流喜",
+    "branch": "子"
+   },
+   {
+    "name": "流羊",
+    "branch": "戌"
+   },
+   {
+    "name": "流钺",
+    "branch": "寅"
+   },
+   {
+    "name": "年解",
+    "branch": "丑"
+   }
+  ]
+ },
+ {
+  "target": "2042-06-01",
+  "yearGanzhi": "壬戌",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "寅"
+   },
+   {
+    "name": "流魁",
+    "branch": "卯"
+   },
+   {
+    "name": "流禄",
+    "branch": "亥"
+   },
+   {
+    "name": "流鸾",
+    "branch": "巳"
+   },
+   {
+    "name": "流马",
+    "branch": "申"
+   },
+   {
+    "name": "流曲",
+    "branch": "子"
+   },
+   {
+    "name": "流陀",
+    "branch": "戌"
+   },
+   {
+    "name": "流喜",
+    "branch": "亥"
+   },
+   {
+    "name": "流羊",
+    "branch": "子"
+   },
+   {
+    "name": "流钺",
+    "branch": "巳"
+   },
+   {
+    "name": "年解",
+    "branch": "子"
+   }
+  ]
+ },
+ {
+  "target": "2043-06-01",
+  "yearGanzhi": "癸亥",
+  "stars": [
+   {
+    "name": "流昌",
+    "branch": "卯"
+   },
+   {
+    "name": "流魁",
+    "branch": "卯"
+   },
+   {
+    "name": "流禄",
+    "branch": "子"
+   },
+   {
+    "name": "流鸾",
+    "branch": "辰"
+   },
+   {
+    "name": "流马",
+    "branch": "巳"
+   },
+   {
+    "name": "流曲",
+    "branch": "亥"
+   },
+   {
+    "name": "流陀",
+    "branch": "亥"
+   },
+   {
+    "name": "流喜",
+    "branch": "戌"
+   },
+   {
+    "name": "流羊",
+    "branch": "丑"
+   },
+   {
+    "name": "流钺",
+    "branch": "巳"
+   },
+   {
+    "name": "年解",
+    "branch": "亥"
+   }
+  ]
+ }
+]

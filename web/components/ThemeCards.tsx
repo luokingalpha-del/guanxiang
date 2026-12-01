@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 
 import AnchoredText from "@/components/AnchoredText";
+import { EVIDENCE_TIER_NOTE } from "@/lib/evidence";
 
 
 /**
@@ -183,17 +184,28 @@ function CardBlock({ card, sessionId, depth }: {
         </div>
 
         {(openEvidence || depth === "expert") && evidence.length > 0 && (
-          <ul className="mt-3 space-y-1 rounded-sm bg-[#fbf7ec]/60 px-4 py-3">
-            {evidence.map((row, index) => (
-              <li key={index} className="flex flex-wrap items-baseline gap-x-2 text-[12px]
-                                         leading-[1.8] text-ink/60">
-                <span className="text-ink/40">{row.system}</span>
-                <span className="text-ink/75">{row.field}</span>
-                <span className="text-[#8f241c]/75">{row.value}</span>
-                {row.detail && <span className="text-ink/40">{row.detail}</span>}
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul className="mt-3 space-y-1 rounded-sm bg-[#fbf7ec]/60 px-4 py-3">
+              {evidence.map((row, index) => (
+                <li key={index} className="flex flex-wrap items-baseline gap-x-2 text-[12px]
+                                           leading-[1.8] text-ink/60">
+                  <span className="text-ink/40">{row.system}</span>
+                  <span className="text-ink/75">{row.field}</span>
+                  <span className="text-[#8f241c]/75">{row.value}</span>
+                  {row.detail && <span className="text-ink/40">{row.detail}</span>}
+                </li>
+              ))}
+            </ul>
+
+            {/* 依据档位：这句属于"较真的人才需要"的元信息，所以跟依据一起折叠——
+                不展开就不占常规阅读的版面（普通读者先看说中他没有）。
+                文案取自 lib/evidence.ts，与报告页「核对依据」同一句：
+                依据只到通行说法、我们没核过影印原文，两处说法必须一致，
+                否则读者会以为其中一处更权威（docs/22 的分档只有三档）。 */}
+            <p className="mt-1.5 text-[11.5px] leading-[1.8] text-ink/40">
+              {EVIDENCE_TIER_NOTE}
+            </p>
+          </>
         )}
       </div>
     </li>

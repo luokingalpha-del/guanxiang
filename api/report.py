@@ -438,8 +438,36 @@ def build_report_sections(*, session_id: str, slots: dict, charts: dict,
              "from": line["from"], "note": GOLDEN_NOTE if line["text"] else ""},
         ],
         "appendix": {"charts": charts or {}, "views": _views_of(charts)},
+        # 本次用到哪几格能力（docs/56 §2）：报告是会被截图转发的产物，
+        # 它得自己说清"这些结论背后是哪些技法、哪些只是旁证"。
+        "capabilities": _capability_rows(charts),
         "disclaimer": DISCLAIMER,
     }
+
+
+KIND_TO_SYSTEM = {"bazi": "bazi", "ziwei": "ziwei", "astro": "astro",
+                  "tarot": "tarot", "gua": "gua", "zodiac": "cross"}
+
+
+def _capability_rows(charts: dict | None) -> list[dict]:
+    """把"这次用到的技法"按体系列出来，只列 implemented 的格子。
+
+    `out_of_scope` 不进报告：报告是这次阅读的产物，不是能力清单；
+    不做的东西在能力地图页（`/capability`）说明，免得每份报告都扛一遍免责。
+    但 `computable`（只能作旁证）要进来——它正是读者最该警惕的那类结论。
+    """
+    from engine import capability as cap
+
+    systems = {KIND_TO_SYSTEM.get(kind, kind) for kind in (charts or {})}
+    rows: list[dict] = []
+    for item in cap.CAPABILITIES:
+        if item.system not in systems:
+            continue
+        if item.state not in (cap.IMPLEMENTED, cap.COMPUTABLE):
+            continue
+        rows.append({"id": item.id, "name": item.name, "state": item.state,
+                     "spec": item.spec, "reason": item.reason})
+    return rows
 
 
 def _views_of(charts: dict | None) -> dict[str, dict]:

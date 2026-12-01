@@ -79,7 +79,8 @@ def bazi_ruleset(late_zi_rule: str, true_solar_time: bool, tz_offset_hours: floa
             "依据分「口诀」「通行说法」「本工具推演」三档"
         ),
         "knowledge_note": (
-            "全部条目的 citation.verified 为 false：本轮未核过任何原书影印，"
+            "全部条目 status=cited（四档：draft/cited/corroborated/verified；"
+            "verified 需 ≥2 个独立来源且逐字核过），本轮未核过任何原书影印，"
             "因此报告不许把知识库说成「典籍原文」；每条断语附 counter（失效条件），不写反例即不合格"
         ),
     }

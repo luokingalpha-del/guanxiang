@@ -13,8 +13,8 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from api.routes import (chart, draw, feedback, followup, gua, places, questions, reading, report,
-                        session, synastry, synastry_reading)
+from api.routes import (capability, chart, draw, feedback, followup, gua, places, questions,
+                        reading, report, session, synastry, synastry_reading)
 from engine.common.errors import (ChartInputError, EngineUnavailableError,
                                   describe, error_payload)
 
@@ -50,6 +50,7 @@ def create_app() -> FastAPI:
     app.include_router(gua.router, prefix="/api")
     app.include_router(followup.router, prefix="/api")
     app.include_router(synastry_reading.router, prefix="/api")
+    app.include_router(capability.router, prefix="/api")
 
     @app.get("/api/health")
     def health() -> dict:

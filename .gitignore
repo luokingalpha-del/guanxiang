@@ -17,6 +17,20 @@ _tools/iztro-oracle/*
 !_tools/iztro-oracle/*.cjs
 !_tools/iztro-oracle/package.json
 !_tools/iztro-oracle/package-lock.json
+# iztro 金样本本身（oracle 输出）必须入库。
+# 理由：tests/test_ziwei_alignment.py 等对齐测试拿它当**外部真值**；
+# 只入库生成器、不入库产物，等于"提交信息写可复现，clone 下来却无据可查"——
+# 换台机器就分不清"我们对齐了 iztro"和"我们对齐了上次那版被改过的 JSON"。
+# 放行范围刻意窄：只放该目录下的 *.json（当前 5 个），
+# node_modules/ 及其余临时产物仍被上面的 `_tools/iztro-oracle/*` 挡住。
+!_tools/iztro-oracle/*.json
+# 金样本的来源说明 + sha256 校验清单（防悄悄改动），两条都必须入库
+!_tools/iztro-oracle/README.md
+!_tools/iztro-oracle/golden.sha256
+# 流年金样本的 oracle 原始输出：tests/fixtures/ziwei_liunian_golden.json 的来源。
+# 但注意 `_tools/iztro-oracle/gen_liunian.cjs` 写的是**硬编码绝对路径**，
+# 换机器要先改该文件里的输出目录（见 _tools/iztro-oracle/README.md 的已知缺口）。
+!_tools/ziwei_liunian_golden_raw.json
 
 _ref/
 __pycache__/

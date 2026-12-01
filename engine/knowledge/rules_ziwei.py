@@ -10,20 +10,23 @@
    但**没有核过影印原文**，所以 `verified=False`，也不写卷次。
 4. **不写本命以外的推运。** 流年/流月层面的读法不进这批。
 
+出处状态（本轮补充）：挂《紫微斗数全书》通行本的条目一律是 `status="cited"`——
+书名与"通行本"都在，影印本不在（见 `engine/knowledge/sources.py`），
+所以它到不了 `corroborated`，更到不了 `verified`。**这不是缺陷，是当前的真实档位。**
+
 引号统一用「」，因为条目里经常要引用"某个词"，用 ASCII 引号会与 Python
 字符串定界符打架——这一批第一版就是这么写崩的。
 """
 
 from __future__ import annotations
 
-from engine.knowledge.schema import (Citation, Rule, STRENGTH_CORROBORATE,
-                                    STRENGTH_MAIN)
-
-_BOOK = "紫微斗数全书（通行本，未校勘）"
+from engine.knowledge.schema import Citation, Rule, STRENGTH_CORROBORATE, STRENGTH_MAIN
+from engine.knowledge.sources import ZIWEI_QUANSHU, common, derived
 
 
 def _c(text: str) -> Citation:
-    return Citation(level="通行说法", book=_BOOK, text=text, verified=False)
+    """紫微侧的通行说法：出处是《紫微斗数全书》通行本，未校勘。"""
+    return common(text, ZIWEI_QUANSHU)
 
 
 RULES: tuple[Rule, ...] = (
@@ -160,9 +163,7 @@ RULES: tuple[Rule, ...] = (
         when=(("宫无主星", "命宫"),),
         claim="命宫无主星，主题随环境与对宫迁移：底色是在关系与外部反馈里长出来的，不容易被一句话概括。",
         counter="本盘不排对宫借星，此条只说「变」，不说「借来哪一颗」——要对宫取象须另按迁移宫主星谈。",
-        citation=Citation(level="本工具推演", book="",
-                          text="命宫无主星时以迁移宫为对宫取象——这是本盘的结构事实，不是典籍原文",
-                          verified=False),
+        citation=derived("命宫无主星时以迁移宫为对宫取象——这是本盘的结构事实，不是典籍原文"),
         strength=STRENGTH_CORROBORATE, topic="性格",
     ),
     # ---------------- 辅星、煞星 ----------------

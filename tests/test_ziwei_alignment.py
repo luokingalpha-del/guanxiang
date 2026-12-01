@@ -1,7 +1,9 @@
 """紫微斗数与 iztro 金样本的字段级对齐测试。
 
 金样本来源：iztro 2.6.5（MIT）在 Node 侧生成，仅作**测试期 oracle**，不进运行时。
-生成脚本：`_tools/iztro-oracle/gen_golden.mjs`（不进版本库）。
+生成脚本：`_tools/iztro-oracle/gen_golden.mjs`；产物 `_tools/iztro-oracle/ziwei_golden.json`
+与 `tests/fixtures/ziwei_golden.json` 字节一致，两者都已入库，sha256 见
+`_tools/iztro-oracle/golden.sha256`（说明见同目录 README.md）。
 
 对齐范围（v1，已在 ruleset.out_of_scope 里声明不复现的部分不参与比对）：
 - 农历日期（含闰月标记）
@@ -22,8 +24,39 @@ import pytest
 
 from engine.ziwei.engine import build_ziwei_chart
 
+REPO_ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = Path(__file__).parent / "fixtures"
-GOLDEN = json.loads((FIXTURES / "ziwei_golden.json").read_text(encoding="utf-8"))["cases"]
+
+# 本模块要读取的全部金样本。`tests/test_golden_manifest.py` 直接 import 这份常量
+# 来断言"校验清单覆盖了测试真正用到的文件"——覆盖率只有这一处真源，不硬编码两份。
+GOLDEN_FILE = FIXTURES / "ziwei_golden.json"
+GOLDEN_FILES: tuple[Path, ...] = (GOLDEN_FILE,)
+
+
+def _rel(path: Path) -> str:
+    """仓库内相对路径（posix 风格），用于跳过理由里点名具体文件。"""
+    try:
+        return path.resolve().relative_to(REPO_ROOT).as_posix()
+    except ValueError:  # 不在仓库内时退回绝对路径，理由照样可读
+        return str(path)
+
+
+MISSING_GOLDEN: tuple[Path, ...] = tuple(p for p in GOLDEN_FILES if not p.is_file())
+
+# 缺金样本时**显式 skip 并点名缺哪个文件**，绝不静默通过。
+# 改前行为：模块级 read_text 直接抛 FileNotFoundError → 整份模块 collection error，
+# 信息是"某个文件没找到"，既没说清是金样本、也没给生成方式。
+# 真正的守门人是 tests/test_golden_manifest.py：它断言清单里每个文件都存在，
+# 所以金样本被误删/被悄悄改时，那里仍然是红的，不会变成一片绿。
+if MISSING_GOLDEN:
+    GOLDEN: list[dict] = []
+    pytestmark = pytest.mark.skip(
+        reason="金样本缺失，无法与 iztro oracle 对齐，缺："
+        + "、".join(_rel(p) for p in MISSING_GOLDEN)
+        + "；生成与校验方式见 _tools/iztro-oracle/README.md"
+    )
+else:
+    GOLDEN = json.loads(GOLDEN_FILE.read_text(encoding="utf-8"))["cases"]
 
 ZIWEI_IDX = {c["input"]["solarDate"] + str(c["input"]["timeIndex"]): i for i, c in enumerate(GOLDEN)}
 

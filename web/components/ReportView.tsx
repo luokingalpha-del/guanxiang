@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import AnchoredText from "@/components/AnchoredText";
 import ChartBody from "@/components/ChartBody";
 import { PRIVACY_NOTE } from "@/lib/reading";
+import { EVIDENCE_TIER_NOTE } from "@/lib/evidence";
 import { VERDICT_LABEL, fetchFeedback, postFeedback, type FeedbackMark,
          type Verdict } from "@/lib/api";
 import { clientId } from "@/lib/client";
@@ -103,6 +104,10 @@ export function ReportBody({ report }: { report: ReportPayload }) {
   // 能画的盘：八字/紫微/星盘。塔罗与星座不是"盘"，其数据在解读正文里。
   const drawn = ["bazi", "ziwei", "astro"].filter((kind) => kind in views);
   const disclaimer = report.disclaimer.replace(/^>\s*/, "").trim();
+  // 本次用到哪几格技法：报告会被截图转发，它得自己交代"这些结论背后是什么"。
+  // 只列 implemented / computable——不做的格子归能力地图页，不在这里铺免责。
+  const capabilities = report.capabilities ?? [];
+  const provisional = capabilities.filter((item) => item.state === "computable");
   const hasNothing = !rows.length && !blocks.length && !items.length && !lineText
     && drawn.length === 0;
 
@@ -177,7 +182,41 @@ export function ReportBody({ report }: { report: ReportPayload }) {
               </pre>
             </Fold>
           )}
-          {disclaimer && (
+          {capabilities.length > 0 && (
+          <section className="mt-14 border-t rule pt-6">
+            <p className="label">本次用到的技法</p>
+            <p className="mt-3 max-w-2xl text-[11.5px] leading-[2] text-ink/45">
+              共 {capabilities.length} 格。其中
+              <span className="text-[#8a6a2a]/85"> {provisional.length} 格只能作旁证</span>
+              （规则确定，但命理没有外部真值可对，不能当唯一标准答案）：
+              {provisional.length > 0
+                ? provisional.map((item) => item.name).join("、")
+                : "无"}
+              。
+            </p>
+            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5">
+              {capabilities.map((item) => (
+                <span key={item.id}
+                      title={item.state === "computable" ? item.reason : item.spec}
+                      className={`border px-2 py-0.5 text-[11px] tracking-[0.04em] ${
+                        item.state === "computable"
+                          ? "border-[#8a6a2a]/30 text-[#8a6a2a]/85"
+                          : "border-ink/20 text-ink/55"
+                      }`}>
+                  {item.name}
+                </span>
+              ))}
+            </div>
+            <p className="mt-3 text-[11px] leading-[1.9] text-ink/30">
+              完整账本（含明确不做的部分与理由）见
+              <a href="/capability" className="ml-1 border-b border-ink/20 pb-px hover:text-[#8f241c]">
+                能力地图
+              </a>
+            </p>
+          </section>
+        )}
+
+        {disclaimer && (
             <Fold summary="免责声明">
               <p className="max-w-2xl text-[11.5px] leading-[2] text-ink/50">{disclaimer}</p>
             </Fold>
@@ -377,6 +416,11 @@ function Evidence({ evidence }: { evidence?: EvidenceRow[] }) {
           ))}
         </tbody>
       </table>
+      {/* 同一个档位说明（卡片外的依据位置）：主题卡与这里必须说同一句话。
+          注意这里的行是「正文锚点 vs 盘面值」，证明的是"这句话引用的字段确实在盘里"，
+          不是出处；所以档位说明跟在表后，不冒充表里某一列。
+          文案来自 lib/evidence.ts，两处漂移就会让读者以为哪一处更权威。 */}
+      <p className="mt-2.5 text-[11.5px] leading-[1.8] text-ink/40">{EVIDENCE_TIER_NOTE}</p>
     </details>
   );
 }

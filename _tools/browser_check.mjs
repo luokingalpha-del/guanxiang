@@ -9,10 +9,12 @@
  * 1. 起 Chrome headless + 远程调试端口（用 Node 24 自带的 WebSocket，不装 puppeteer/playwright）；
  * 2. 用 Runtime.evaluate 填表（日期/时刻/性别/省市区三级下拉）→ 点「起 盘」；
  * 3. 等流式结果出来，逐项断言 DOM：确认卡、洞察、卡片、边界、时间窗口；
- * 4. 点「盘面依据」→ 断言溯源行出现；点「专业」→ 断言依据默认展开；
- * 5. 点「不太像」→ 断言按钮进入选中态并真的 POST 了 /api/feedback；
- * 6. 点「原始数据」→ 断言引擎 JSON 出现在 <pre> 里；
- * 7. 截图落盘 `_tools/browser_check.png`，供人眼复核。
+ * 4. 点「盘面依据」→ 断言溯源行出现；同时断言出现「依据档位」说明（P0-5），
+ *    并扫描全文不得含「典籍原文」这类禁用词（档位只有口诀/通行说法/本工具推演）；
+ * 5. 点「专业」→ 断言依据默认展开；再断言档位说明仍在、仍无禁用词；
+ * 6. 点「不太像」→ 断言按钮进入选中态并真的 POST 了 /api/feedback；
+ * 7. 点「原始数据」→ 断言引擎 JSON 出现在 <pre> 里；
+ * 8. 截图落盘 `_tools/browser_check.png`，供人眼复核。
  *
  * 用法（API 与 WEB 都要在跑）：
  *   D:\nodejs\node.exe _tools\browser_check.mjs [--keep-open] [--focus=career]
@@ -29,6 +31,13 @@ const SHOT = resolve(HERE, "browser_check.png");
 const CHROME = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const PORT = 9223;
 const APP = "http://127.0.0.1:3000/";
+
+/**
+ * 界面禁用词：docs/22 的依据档位只有「口诀 / 通行说法 / 本工具推演」三档，
+ * 而且一条影印原文都没核过。这三个词一旦出现在页面文案里，就是把通行读法
+ * 说成有出处——会被考据当场打脸，所以列成清单让回归测试一直盯着。
+ */
+const BANNED_WORDS = ["典籍原文", "古籍记载", "有据可查"];
 
 const results = [];
 const record = (name, ok, detail = "") => {
@@ -253,6 +262,8 @@ async function main() {
           .filter((label) => body.includes(label)).length,
         folds: ["术语与出处", "原始数据"].filter((label) => body.includes(label)).length,
         depth: ["简洁", "标准", "专业"].filter((label) => body.includes(label)).length,
+        // 档位说明只在展开依据/专业档时出现：此刻还是「标准」且全部折叠，应为 false
+        tierNote: body.includes("依据档位"),
       };
     `);
     record("出生信息确认卡", structure.subjectCard);
@@ -275,8 +286,10 @@ async function main() {
     record("反馈按钮（3 个/fixture）", structure.feedback === 3, `${structure.feedback}`);
     record("术语与原始数据折叠", structure.folds === 2, `${structure.folds}`);
     record("简洁/标准/专业三档", structure.depth === 3, `${structure.depth}`);
+    // 不展开就不该有档位说明：它是给"较真的人"的元信息，常驻会给普通读者加噪声
+    record("收起态不显示依据档位说明", !structure.tierNote);
 
-    // 5. 展开依据 → 断言溯源行
+    // 5. 展开依据 → 断言溯源行 + 档位说明（P0-5）
     const evidence = await cdp.eval(`
       const button = [...document.querySelectorAll("button")]
         .find((b) => (b.textContent || "").includes("盘面依据"));
@@ -286,21 +299,39 @@ async function main() {
       const rows = [...document.querySelectorAll("li")]
         .map((li) => li.textContent.trim()).filter((text) => text.length > 2);
       const body = document.body.innerText;
+      // 禁用词清单与主脚本里那份一致：文案一旦把通行读法说成有出处就必须红
+      const banned = ${JSON.stringify(BANNED_WORDS)}.filter((word) => body.includes(word));
       return { body: body.slice(0, 200), rows: rows.slice(0, 6),
-               expanded: button.textContent.includes("收起") };
+               expanded: button.textContent.includes("收起"),
+               tierNote: body.includes("依据档位") && body.includes("未核校影印原文"),
+               banned };
     `);
     record("点开依据 → 溯源行出现",
       Boolean(evidence?.expanded) && (evidence?.rows?.length ?? 0) > 0,
       (evidence?.rows ?? []).join(" | ").slice(0, 80));
+    record("展开依据 → 出现依据档位说明", Boolean(evidence?.tierNote));
+    record("页面文案不含「典籍原文」类禁用词（展开态）",
+      (evidence?.banned?.length ?? 1) === 0,
+      (evidence?.banned ?? ["未取到扫描结果"]).join("、"));
 
     // 6. 三档：专业 → 依据默认展开
     const expert = await cdp.eval(`${HELPERS}
       clickText("专业");
       await new Promise((r) => setTimeout(r, 600));
       const pre = [...document.querySelectorAll("ul li")].map((li) => li.textContent).join(" ");
-      return { expert: document.body.innerText.includes("专业"), evidenceVisible: pre.includes("·") };
+      const body = document.body.innerText;
+      const banned = ${JSON.stringify(BANNED_WORDS)}.filter((word) => body.includes(word));
+      return { expert: body.includes("专业"), evidenceVisible: pre.includes("·"),
+               tierNotes: (body.match(/依据档位/g) || []).length, banned };
     `);
     record("切到「专业」档", Boolean(expert?.expert));
+    // 专业档不点也要看得见档位说明（要求：展开依据或专业档二选一都要有）
+    record("专业档不展开也见依据档位说明", (expert?.tierNotes ?? 0) >= 1,
+      `出现 ${expert?.tierNotes ?? 0} 次`);
+    // 全部依据展开后重扫一遍：这是页面文本最长、最可能漏进禁用词的状态
+    record("页面文案不含「典籍原文」类禁用词（专业档全文）",
+      Boolean(expert) && expert.banned?.length === 0,
+      (expert?.banned ?? ["未取到扫描结果"]).join("、"));
 
     // 7. 反馈：点「不太像」→ 说明原因 → 收到回执（只变颜色等于把反馈吞了）
     const feedback = await cdp.eval(`${HELPERS}

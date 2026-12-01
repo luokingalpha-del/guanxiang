@@ -124,6 +124,14 @@ export interface LineSection {
 
 export type ReportSection = OverviewSection | BaseSection | AdviceSection | LineSection;
 
+export interface ReportCapability {
+  id: string;
+  name: string;
+  state: "implemented" | "computable" | "deprecated";
+  spec: string;
+  reason: string;
+}
+
 export interface ReportPayload {
   meta: ReportMeta;
   /** 出生信息，后端给的是 Markdown 列表行：`- 出生日期：1990-05-20` */
@@ -132,6 +140,9 @@ export interface ReportPayload {
   /** `charts` 是盘面原始数据（审计用）；`views` 是可画版本，与 `/api/chart` 同一套视图模型。
    *  `views` 缺省时只是不画盘，不影响正文——老会话没有它。 */
   appendix: { charts: Record<string, unknown>; views: Record<string, unknown> };
+  /** 本次用到的技法格子（docs/56）：implemented 可作主证，computable 只能作旁证。
+   *  老会话没有这段，缺省按空数组处理——不补造。 */
+  capabilities?: ReportCapability[];
   disclaimer: string;
   markdown: string;
   /** 后端返回的是消息条数（数字），不是消息数组 */
