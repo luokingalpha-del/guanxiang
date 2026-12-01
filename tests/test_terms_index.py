@@ -24,6 +24,7 @@ from pathlib import Path
 import pytest
 
 from engine.knowledge import canon, rules_for
+from engine.knowledge.provenance import GUA_TERMS
 from engine.knowledge.schema import QUOTE_LIMIT
 from engine.reading.lexicon import GLOSSARY
 
@@ -32,7 +33,9 @@ TERMS_PATH = ROOT / "engine" / "knowledge" / "data" / "canon" / "terms.json"
 BUILD_PY = ROOT / "_tools" / "build_terms_index.py"
 METRICS_PY = ROOT / "_tools" / "knowledge_metrics.py"
 
-BOOKS = ("紫微斗數全書", "三命通會", "淵海子平")
+# 书单只从生成器取：测试自己抄一份，就是"两份真源迟早分叉"的样子。
+# 注意它定义在加载 `builder` 之后，见 `_load()` 之后的那行赋值。
+BOOKS: tuple[str, ...] = ()
 WIKISOURCE = "https://zh.wikisource.org/wiki/"
 
 
@@ -44,6 +47,7 @@ def _load(name: str, path: Path):
 
 
 builder = _load("build_terms_index", BUILD_PY)
+BOOKS = tuple(builder.BOOKS)
 metrics = _load("knowledge_metrics_terms", METRICS_PY)
 
 
@@ -86,11 +90,22 @@ def test_json_is_exactly_what_the_generator_produces(terms):
     assert TERMS_PATH.read_text(encoding="utf-8") == builder.render(rebuilt)
 
 
-def test_every_term_is_a_glossary_entry(terms):
-    """键与 `GLOSSARY` 一字不差——分子必须是分母的子集。"""
-    missing = [term for term in terms if term not in GLOSSARY]
+def test_every_term_belongs_to_a_metrics_denominator(terms):
+    """每个键都必须是**某个指标**的分母成员——分子各自 ⊆ 自己的分母。
+
+    P5-16 之前这张表只为 K5 服务，所以判据是"键必须在 GLOSSARY 里"。
+    卦板块的 12 个术语进来之后，判据必须按指标分家，否则要么漏（卦词永远挂不上：
+    GLOSSARY 里根本没有"卦"这一组），要么混（把卦词塞进 GLOSSARY，K5 分母白涨 12）。
+    现在的表述：
+
+    - 在 `GLOSSARY` 里的词算 K5 一家（八字/紫微/占星），分子分母都在那张表；
+    - 在 `provenance.GUA_TERMS` 里的词算 K5b 卦一家，分母就是那 12 个；
+    - 两边都不在 → 仍然报错：它会被算进某个分子却永远不在任何分母里。
+    """
+    missing = [term for term in terms
+               if term not in GLOSSARY and term not in GUA_TERMS]
     assert not missing, (
-        f"这些键不在 engine.reading.lexicon.GLOSSARY 里：{missing}；"
+        f"这些键既不在 engine.reading.lexicon.GLOSSARY、也不在 provenance.GUA_TERMS 里：{missing}；"
         "它们会被算进 K5 的分子、却不在分母里（比率会失真），"
         "而且报告永远不要求翻这个词：等于为指标而挂")
 
@@ -136,6 +151,14 @@ NOTED_TERMS = {
     "六冲": "论冲击",
     "驿马": "四局",
     "空亡": "未可便为凶论",
+    # ── P5-16：卦的 12 个术语里带 note 的 7 条 ──
+    "本卦": "不在索引的 12 个段位",
+    "变卦": "逐字截取",
+    "动爻": "不在索引的 12 个段位",
+    "用生体": "共用这一句",
+    "体生用": "共用这一句",
+    "体克用": "共用这一句",
+    "用克体": "共用这一句",
 }
 
 
@@ -270,13 +293,21 @@ class TestFalsification:
 
 # ── K5 真的数到了 ──────────────────────────────────────────────────────────
 
-def test_k5_mounted_equals_the_number_of_terms(terms):
-    """K5 的分子就是这张表；数不到说明记录缺字段（book/juan/quote/url/revision）。"""
+def test_k5_mounted_equals_the_number_of_k5_terms(terms):
+    """K5 的分子 = 表里属于 K5 那一家的词（P5-16 起表里还混着 K5b 的卦词）。
+
+    两边必须严格相等：少了说明记录缺字段（book/juan/quote/url/revision）被跳过，
+    多了说明有卦词偷偷算进了 K5。
+    """
     report = metrics.compute()
-    assert report["K5"]["mounted"] == len(terms), (
-        f"K5 只数到 {report['K5']['mounted']} 个，表里有 {len(terms)} 个；"
+    k5_terms = [term for term in terms if term in GLOSSARY]
+    assert report["K5"]["mounted"] == len(k5_terms), (
+        f"K5 数到 {report['K5']['mounted']} 个，属于 K5 的词有 {len(k5_terms)} 个；"
         f"问题清单：{report['canon']['problems']}")
     assert report["K5"]["glossary"] >= report["K5"]["mounted"]
+    gua_terms = [term for term in terms if term in GUA_TERMS]
+    assert len(gua_terms) == len(GUA_TERMS), (
+        f"卦的术语只挂上 {len(gua_terms)} / {len(GUA_TERMS)} 个：{sorted(set(GUA_TERMS) - set(gua_terms))}")
 
 
 def test_no_term_shows_up_in_the_problem_list(terms):
@@ -302,7 +333,9 @@ def test_mounted_terms_are_used_by_the_rules(terms):
     assert len(lower_bound) == report["K5"]["terms_in_rules"], (
         "下界算出来与指标脚本不一致：两边的口径分叉了")
 
-    unused = sorted(set(terms) - lower_bound)
+    # 只查 K5 那一家：卦的 12 个术语服务的是卦板块的读法，不在 49 条文案里，
+    # 它们该不该挂由 K5b 的分母决定，不由这份文案决定。
+    unused = sorted((set(terms) & set(GLOSSARY)) - lower_bound)
     assert not unused, (
         f"这些术语在 49 条文案里根本没出现，挂上去不解决任何读者的困惑：{unused}")
 
