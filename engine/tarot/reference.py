@@ -254,10 +254,22 @@ def provenance(card: str) -> dict:
     """
     entry = alignment(card)
     status = entry["status"]
+    support = (_quotes_index().get(card) or {}).get("english_support")
     if status in ("divergent", "adaptive") or status == "adapted" or status == "unknown":
+        # P5-15 之后 adapted 也有引文了，所以"没有原典支撑"这句话不能一律照说：
+        # `partial` 的牌是"原句只支持其中一层"，`weak` 的牌才是"原句说的是另一回事"。
+        # 档位一样（都是本盘自撰，因为 P4-5 的门槛是三个关键词至少两个能指到），
+        # 但理由必须说实话，否则读者点开引文会看到与说明相反的东西。
+        if status == "adapted" and support == "partial":
+            return {"card": card, "provenance": LABEL_SELF, "why":
+                    "校对状态 adapted：原句只支持其中一层，其余来自画面与现代读法；"
+                    "按「至少两个关键词可指到」的门槛仍算本盘自撰"}
+        if status == "adapted" and support == "weak":
+            return {"card": card, "provenance": LABEL_SELF, "why":
+                    "校对状态 adapted：原句讲的是另一回事（引文照留，便于读者自己对照），"
+                    "读法出自本盘"}
         return {"card": card, "provenance": LABEL_SELF, "why":
                 f"校对状态 {status}：关键词没有原典支撑（或原典反着说），读法出自本盘"}
-    support = (_quotes_index().get(card) or {}).get("english_support")
     if support == "strong":
         return {"card": card, "provenance": LABEL_VERBATIM, "why":
                 "原句直接说了这句读法的意思"}

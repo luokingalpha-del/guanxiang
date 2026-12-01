@@ -11,8 +11,9 @@
 3. 页面账：`pages` 里每一页都有 url / 正整数 revision / 带 Z 的时间戳，且
    **快照里的分隔符 `<!--source-page: "页名" revid=N -->` 与索引记的 revid 一致**
    —— 这一条是「revision 与页面快照登记一致」的落地形式；
-4. 牌级覆盖：有引文的牌 = 55 张 aligned + 4 张 divergent；19 张 adapted（self-authored
-   且不在 DIVERGENT 里）**一条引文都不许有**；
+4. 牌级覆盖：78 张**全部**要有引文（P5-15 起）。adapted 也可以有引文——
+   但那正是它要证明的东西：引文在，而我们的关键词指不到它（`english_support` 只能是
+   partial/weak，`strong` 就等于 P4-5 判错，该改 source 而不是留着 adapted 标 strong）；
 5. 每条的 `card` 在 `meanings.MEANINGS` 里，`page_role` 在允许值内；
 6. `section` / `page` 与 `card_pages` 一致（大牌条目跨页时允许 page 前移一页，但必须在
    `note` 里写明，且两页属于同一份快照）；
@@ -189,15 +190,11 @@ def verify(document: dict | None = None) -> list[str]:
     aligned = {c for c in MEANINGS if MEANINGS[c]["source"] == SOURCE_WAITE}
     adapted = {c for c in MEANINGS
                if MEANINGS[c]["source"] == SOURCE_SELF and c not in DIVERGENT}
-    expected = aligned | set(DIVERGENT)
+    expected = aligned | set(DIVERGENT) | adapted
 
-    for card in sorted(adapted):
-        if card in cards:
-            problems.append(f"{card} 是 self-authored（adapted）：**一条引文都不许有**，"
-                            "给它配原典引文等于把自撰说成原典")
     for card in sorted(expected - set(cards)):
-        problems.append(f"{card} 没有引文：55 张 aligned 必须全覆盖，"
-                        "缺一张就是漏（divergent 只是允许引，不是必须）")
+        problems.append(f"{card} 没有引文：78 张必须全覆盖（P5-15 起 adapted 也要有引文，"
+                        "否则'keyword 指不到'这句话没有可核对的依据）")
     for card in sorted(set(cards) - set(MEANINGS)):
         problems.append(f"cards 里的 {card!r} 不在 meanings.MEANINGS 里：牌名写错了？")
     for card in sorted(set(cards) - expected):
@@ -214,12 +211,18 @@ def verify(document: dict | None = None) -> list[str]:
         if entry.get("page_role") not in PAGE_ROLES:
             problems.append(f"{card} 的 page_role={entry.get('page_role')!r} 不在 {PAGE_ROLES} 内")
 
-        wanted_alignment = "divergent" if card in DIVERGENT else "aligned"
+        # alignment 的**唯一真源**是 reference.alignment()：这里不重新判一遍，
+        # 否则"数据说 aligned、代码说 adapted"这种分裂永远查不出来。
+        from engine.tarot.reference import alignment as _alignment
+
+        wanted_alignment = _alignment(card)["status"]
         if entry.get("alignment") != wanted_alignment:
             problems.append(f"{card} 的 alignment={entry.get('alignment')!r}，"
-                            f"按 reference.DIVERGENT 应该是 {wanted_alignment!r}")
-        if entry.get("alignment") == "divergent" and card not in DIVERGENT:
-            problems.append(f"{card} 标了 divergent，但 reference.DIVERGENT 里没有它")
+                            f"按 reference.alignment() 应该是 {wanted_alignment!r}")
+        if wanted_alignment == "adapted" and entry.get("english_support") == "strong":
+            problems.append(f"{card} 是 adapted 却标 english_support=strong："
+                            "strong 意味着至少两个关键词能在原句里指到，"
+                            "那 P4-5 就判错了，该把 source 改回 waite-1911")
 
         known = card_pages.get(card)
         if known is None:

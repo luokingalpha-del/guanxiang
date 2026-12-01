@@ -232,9 +232,14 @@ class TestTarotKeepsItsOwnCoordinates:
             assert tally[grade] == stated[grade], grade
 
     def test_locators_are_correction_pages_and_never_paragraphs(self):
+        """78 张牌全部有校对页坐标（P5-15 起；之前是 59 张）。
+
+        **校对页不是书页级段落定位**：这条断言没变，也不许变——
+        塔罗的坐标是 PDF 校对页，不是某书某卷某段，所以 `locates_page` 恒 False。
+        """
         located = [entry for entry in _entries(prov.BOARD_TAROT)
                    if entry.locator_kind != prov.LOCATOR_NONE]
-        assert len(located) == 59, "有逐字引文的牌是 59 张（78 张里 19 张 adapted 一条引文都没有）"
+        assert len(located) == 78, "78 张牌全部有引文（P5-15 把 19 张 adapted 的判语也抽了进来）"
         for entry in located:
             assert entry.locator_kind == prov.LOCATOR_PAGE
             assert entry.locator.startswith("Page:The Pictorial Key to the Tarot.pdf/")
@@ -258,12 +263,20 @@ class TestTarotKeepsItsOwnCoordinates:
         assert all(entry.text_coordinate for entry in entries)
         assert prov.summary()["tarot"]["text_coordinates"] == 78
 
-    def test_adapted_cards_have_no_quote_and_no_locator(self):
+    def test_adapted_cards_have_a_quote_but_still_read_as_our_own(self):
+        """19 张 adapted：**有**校对页坐标，但**仍然是**本工具推演。
+
+        这是 P5-15 之后最容易被误解的一格，所以要单独立一条：
+        "有引文"与"原典支持"是两件事。引文的作用是让读者看见原句讲的是什么、
+        我们多说了哪一层；档位仍由 P4-5 的口径（三个正位关键词至少两个能指到）决定，
+        而这 19 张一条也没到。
+        """
         for card in reference.coverage()["adapted_cards"]:
             entry = next(item for item in _entries(prov.BOARD_TAROT)
                          if item.entry_id == f"tarot.{card}")
-            assert entry.locator_kind == prov.LOCATOR_NONE, card
+            assert entry.locator_kind == prov.LOCATOR_PAGE, card
             assert entry.grade == prov.GRADE_DERIVED, card
+            assert entry.layer == prov.LAYER_L2, card
 
 
 class TestGuaIsHonestAboutWhatItHas:

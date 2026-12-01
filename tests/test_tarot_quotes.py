@@ -116,27 +116,41 @@ def _quotes_from_reversed_section(index: dict) -> list[str]:
 
 
 class TestIndexShape:
-    def test_the_index_exists_and_covers_54_plus_5(self, index):
-        """有引文的牌 = 关键词出自 PKT 的 54 张 ∪ 5 张 divergent，共 59 条。
+    def test_the_index_exists_and_covers_all_78(self, index):
+        """78 张牌**全部**有引文（P5-15 起）。
 
-        数字从 55+4 变成 54+5：**宝剑九** 2026-12-01 从 `aligned` 升成 `divergent`
-        （PKT 说事情坏了，本盘读当事人睡不着，方向不同），同时它的关键词来源也从
-        `waite-1911` 改判 `self-authored`（那句读法本来就来自画面，不是 Waite 的判断）。
-        所以现在两者相等：54 张 aligned、5 张 divergent、共 59 条引文。
+        历史：P5-4 时是 59 条（54 aligned + 5 divergent），19 张 adapted 没有引文。
+        P5-15 把那 19 张的 PKT 判语也抽了进来——不是为了给它们升档，
+        而是为了让"关键词指不到"这句话**有可核对的依据**：引文在，读者自己看得见
+        原句讲的是什么、我们多说了哪一层。
         """
         cards = index["cards"]
-        assert set(cards) == set(_aligned_cards()) | set(reference.DIVERGENT)
+        assert set(cards) == set(_aligned_cards()) | set(reference.DIVERGENT) \
+            | set(_adapted_cards())
         assert len(_aligned_cards()) == 54
         assert len(reference.DIVERGENT) == 5
+        assert len(_adapted_cards()) == 19
         aligned = [c for c in cards if cards[c]["alignment"] == "aligned"]
         assert len(aligned) == 54
-        assert len(cards) == 59
+        assert len(cards) == 78
 
-    def test_adapted_cards_carry_no_canon_quote(self, index):
-        """19 张 adapted 一条引文都没有：这不是"还没做"，是"不许有"。"""
+    def test_adapted_cards_carry_a_quote_but_never_a_strong_one(self, index):
+        """19 张 adapted 现在**必须**有引文，而且绝不能标 `strong`。
+
+        两半都是硬约束：
+        - 没有引文 → "关键词在原书里指不到"就只是我们的一面之词；
+        - 标 `strong` → 等于说"至少两个关键词能在原句里指到"，那 P4-5 当初就该判
+          `waite-1911`，而不是留着 `self-authored`。两者不能同时真。
+        """
         adapted = _adapted_cards()
         assert len(adapted) == 19
-        assert [c for c in adapted if c in index["cards"]] == []
+        missing = [c for c in adapted if c not in index["cards"]]
+        assert missing == [], f"这些 adapted 牌没有引文：{missing}"
+        strong = [c for c in adapted if index["cards"][c]["english_support"] == "strong"]
+        assert strong == [], f"这些 adapted 牌标了 strong：{strong}"
+        wrong = [c for c in adapted if index["cards"][c]["english_support"]
+                 not in ("partial", "weak")]
+        assert wrong == [], f"这些 adapted 牌的 english_support 不在 partial/weak：{wrong}"
 
     def test_every_quote_recomputes(self, index):
         """每条引文：sha 对得上、且能在**它自己那一页**里逐字找到。"""
@@ -281,14 +295,24 @@ class TestFalsification:
         problems = verifier.verify(doctored)
         assert any(victim in p and "不在它自己那一页" in p for p in problems), problems
 
-    def test_quote_for_a_self_authored_card_is_reported(self, verifier, doctored):
-        """给 adapted 的牌加一条引文 = 把自撰说成原典，必须报。"""
+    def test_adapted_card_claiming_strong_is_reported(self, verifier, doctored):
+        """把 adapted 的牌标成 `english_support=strong` = 声称原句支持了它没支持的读法，必须报。
+
+        这是 P5-15 之后真正的造假方式：引文本来就有（不再靠"没有引文"来证明指不到），
+        所以造假只能发生在**档位上**。
+        """
         victim = _adapted_cards()[0]
-        assert victim not in doctored["cards"]
-        donor = doctored["cards"]["魔术师"]
-        doctored["cards"][victim] = dict(donor, card=victim)
+        assert victim in doctored["cards"]
+        doctored["cards"][victim]["english_support"] = "strong"
         problems = verifier.verify(doctored)
-        assert any(victim in p and "一条引文都不许有" in p for p in problems), problems
+        assert any(victim in p and "strong" in p for p in problems), problems
+
+    def test_deleting_an_adapted_quote_is_reported(self, verifier, doctored):
+        """反过来：把 adapted 的引文删掉也要报——那会让"指不到"变成不可核对的一面之词。"""
+        victim = _adapted_cards()[0]
+        doctored["cards"].pop(victim)
+        problems = verifier.verify(doctored)
+        assert any(victim in p and "没有引文" in p for p in problems), problems
 
     def test_missing_snapshot_is_reported(self, verifier, doctored, monkeypatch, tmp_path):
         """快照没入仓时，「能在快照里找到」这句话必须塌掉，而不是静默通过。"""
