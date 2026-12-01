@@ -81,6 +81,43 @@
 来源，两个来源各有自己的 lineage，存到 `Citation` 上就只存得下一个值——那这条规矩
 就永远落不了地。
 
+## 标注式收录：`book` 写泛称、`independent=False`（D2）
+
+有一类条目，原书**确实没有**论断段（明刊本该卷只有安星法，无入命入限吉凶诀，
+记录见 docs/66 §6.4）。对这类星曜，本项目的口径不是"不许收"，而是**标注式收录**：
+收条目，但把出处写成一句如实的标注，而不是借某本具体的书名。
+
+它由 `Source.attributed_common=True` 表达，与另外两条工厂路径的区别是**它声明的东西不同**：
+
+| 路径 | 它声明什么 | `independent` | 能不能提供段落定位 |
+|---|---|---|---|
+| `canonical()` / `from_index()` | 「我取过这一版，能凭 url+revision 重取到这段原文」 | True | 能，而且必须给 |
+| `common(text, ZIPING_TONGXING)` | 「这一系通常这么讲，但我手上只有书名」 | True（八字侧的待核书） | 不能（`retrieved=False`） |
+| `attributed_common(text)` | 「原书未收这条论断，我引用的是通行读法，书名只能写泛称」 | **False** | **不许给** |
+
+为什么它永远不能升档（`validate()` 逐条拦，不靠人自觉）：
+
+1. **它不是第二个来源**。`corroborated` / `verified` 要求 ≥2 个 `independent` 来源；
+   标注式来源 `independent=False`，所以"一条标注式 + 一本真书"永远凑不出 2 个独立来源。
+   若允许它是独立源，那么"两个泛称"（紫微系通行说法 + 子平通行读法）就能互证出一条
+   `corroborated`——那正是本项目定义的自证。
+2. **它不许有落点**。`paragraph` / `quote` 必须为空，`is_canonical` 必须为 False。
+   K1 的分子判据是「`paragraph` 非空且不等于引文」——给它一个段落键，它就会混进 K1。
+   它恰恰是"查过、原书里没有"的那一类，给它坐标等于把"没有"写成"有"。
+3. **它只能是「通行说法」档**。改成口诀或推演会让它从 K6 的「通行说法但无落点」
+   清点里消失，而 K6 存在的唯一目的就是让它**可见**。
+4. **它必须独占来源链**。混进一个真实来源，主源会把 `book`/`paragraph` 指向那本书，
+   K1 照常计数、K6 却看不见这条——两头都被美化。
+
+为什么 `book` 必须泛称：书名是读者唯一能顺着查的东西。写《紫微斗數全書》就是替那本书
+认领一句它没说过的话（这类说法在 P4 里已经出现过一次，见 `sources.ZIWEI_TONGXING` 的
+注释）。机器判据是 `ATTRIBUTION_MARKERS`——**一本具体的书不会自称「通行说法」**，
+所以书名里没有这几个字，就说明它想冒充某本具体的典籍。
+
+判据挂在 `Source` 上、不挂在工厂上，是有意的：工厂可以被绕开（`cite()` / `common()` /
+`cite_many()` 都能造 `Citation`），字段绕不过。所以无论哪条路径造出来的依据，
+只要来源带着这个标记，`validate()` 就会按上面四条审它。
+
 ## 兼容字段与派生关系（不要两套各说各话）
 
 `verified`（布尔）、`book`、`paragraph` 都保留，但它们的地位是**快捷键**：
@@ -137,6 +174,12 @@ COLLATION_ELECTRONIC = "電子本"  # 志愿者录入的电子文本，未与影
 COLLATION_UNCHECKED = "未校勘"   # 知道有这书、没有任何可对校的底本
 COLLATIONS = (COLLATION_PRINT, COLLATION_ELECTRONIC, COLLATION_UNCHECKED)
 
+# 「泛称」的机器判据（D2 标注式收录）。为什么用字符串标记而不是白名单：
+# 白名单要靠数据层（`canon.SLUG_BY_BOOK`）才能判，而 schema 这一层不该依赖数据层；
+# 而"一本具体的书不会自称通行说法"这件事本身就是判据——具体书名里不会出现这几个字，
+# 想冒充就必然要写出来，一写出来就与"泛称"自相矛盾。详见模块 docstring 的"标注式收录"。
+ATTRIBUTION_MARKERS = ("通行说法", "通行读法")
+
 # 单条引文上限（docs/62 §6-1 决策 2）：整卷快照进仓，但**条目里只放自己那一条短引文**。
 # 超过这个长度基本就是把书搬进 ruleset —— 那等于把整本古籍喂给模型，
 # 与"事实层只给字段"的架构冲突（而且展示/出站都会失控）。
@@ -174,6 +217,13 @@ class Source:
       当成"两个独立来源"——可前者是我们自己编的册子，拿它互校仍是自证。
       判据放在字段上而不是书名白名单上，是因为白名单每加一本原典都得改代码，
       而"这是不是独立来源"本来就是这条来源自己的属性。
+    - `attributed_common`：**标注式收录**（D2，见模块 docstring）。它说的是
+      「原书未收这条论断，这条说法引用的是通行读法，书名只能写泛称」。
+      它与 `common()` 的区别不是强弱，而是**声明的内容不同**：`common()` 说"这一系通常
+      这么讲"（`book` 仍是可回指的对象，八字侧那本待核书 `independent=True`）；
+      本字段说的是"这本书里没有，我只能指到泛称"。
+      为什么必须由字段表达而不能只靠注释：升档判定要在 `validate()` 里跑，
+      注释跑不了；而"永远不会被升档"这种话，只有落到字段上才有人替它守。
     """
 
     book: str
@@ -187,6 +237,7 @@ class Source:
     lineage: str = ""
     quote: str = ""
     independent: bool = True
+    attributed_common: bool = False
 
     @property
     def label(self) -> str:
@@ -236,6 +287,42 @@ class Source:
                 problems.append(
                     "申报了原典落点却 retrieved=False：能写出 revision id 就说明文本取到过，"
                     "这两件事不能同时为真")
+
+        # 标注式收录（D2）：判定挂在 Source 上而不是工厂上——工厂可以被绕开
+        # （`cite()` / `common()` / `cite_many()` 都能造 Citation），字段绕不过。
+        # 所以下面六条是"它能不能升档/能不能进 K1"唯一的机器判据，与调用方是谁无关。
+        if self.attributed_common:
+            if self.independent:
+                problems.append(
+                    "标注式收录（attributed_common=True）的 independent 必须为 False："
+                    "它是「通行说法」的泛称归属，不是第二个独立来源；"
+                    "留着 True，一条标注式来源加一本真书就能凑出 corroborated，"
+                    "两条泛称还能互相作证")
+            if not any(marker in self.book for marker in ATTRIBUTION_MARKERS):
+                problems.append(
+                    f"标注式收录的 book 必须是泛称（须含 {ATTRIBUTION_MARKERS} 之一），"
+                    f"现有 {self.book!r}：写具体书名就是替那本书认领一句它没说过的话")
+            if self.is_canonical:
+                problems.append(
+                    "标注式收录不许申报原典落点（url / revision / retrieved_at / collation "
+                    "任一非空）：它恰恰是「查过、原书里没有」的那一类，挂坐标就变成了原典")
+            if self.paragraph.strip():
+                problems.append(
+                    f"标注式收录不许有段落定位（paragraph={self.paragraph!r}）："
+                    "K1 的书页级定位判据就是「paragraph 非空且不等于引文」，"
+                    "给它一个段落键，它就会混进 K1 分子")
+            if self.quote.strip():
+                problems.append(
+                    "标注式收录不许有 quote：泛称没有原文可引，引一句就成了「某书这么说」")
+            if self.retrieved:
+                problems.append(
+                    "标注式收录的 retrieved 必须为 False：泛称没有「文本在手上」这回事，"
+                    "写 True 会让它看起来像一本取到过的底本")
+            if self.lineage.strip():
+                problems.append(
+                    f"标注式收录不许写 lineage（现有 {self.lineage!r}）："
+                    "lineage 是「这本书属于哪个文本谱系」的属性，而泛称不是一本书；"
+                    "写了谱系，它就会被当成一个可互校的版本")
         return problems
 
     def to_dict(self) -> dict:
@@ -251,6 +338,7 @@ class Source:
             "lineage": self.lineage,
             "quote": self.quote,
             "independent": self.independent,
+            "attributed_common": self.attributed_common,
             "is_canonical": self.is_canonical,
             "label": self.label,
         }
@@ -304,6 +392,26 @@ class Citation:
                     f"{primary.paragraph!r} 不一致：段落定位只能挂在具体来源上")
         elif self.paragraph:
             problems.append("没有 sources 却写了 paragraph：段落定位必须挂在一个来源上")
+
+        # 标注式收录（D2）的三条**跨字段**判据。Source 那一侧已经保证"泛称 + 非独立 +
+        # 无段落 + 无坐标"，这里守的是"它在依据上能被搬去的地方"：档位、状态、来源链长度。
+        # 为什么这三条不放进 Source：它们说的不是来源自己的属性，而是"这条依据还能不能升档"。
+        attributed = [source for source in self.sources if source.attributed_common]
+        if attributed:
+            if self.level != LEVEL_COMMON:
+                problems.append(
+                    f"标注式收录必须是「{LEVEL_COMMON}」档，现有 level={self.level!r}："
+                    "改成口诀或推演会让它从 K6 的「通行说法但无落点」清点里消失，"
+                    "而 K6 存在的唯一目的就是让它可见")
+            if self.status in (STATUS_CORROBORATED, STATUS_VERIFIED):
+                problems.append(
+                    f"标注式收录与 {self.status} 不相容：泛称不是独立来源，"
+                    "连第二个来源都算不上，不能参与互校")
+            if len(self.sources) != 1:
+                problems.append(
+                    f"标注式收录的来源必须独占来源链（现有 {len(self.sources)} 个）："
+                    "混进一个真实来源，主源就把 book/paragraph 指向那本书，"
+                    "K1 会照常计数、K6 里却再也看不见这条——两头都被美化")
 
         books = [source.book for source in self.sources if source.book.strip()]
         distinct_books = set(books)

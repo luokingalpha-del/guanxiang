@@ -35,8 +35,10 @@ def _load_metrics():
 metrics = _load_metrics()
 
 from engine.knowledge import rules_for, stats  # noqa: E402
+from engine.knowledge import provenance as prov  # noqa: E402
 from engine.knowledge.schema import (LEVEL_COMMON, LEVEL_DERIVED,  # noqa: E402
                                      STATUS_VERIFIED, Source)
+from engine.reading.lexicon import GLOSSARY  # noqa: E402
 
 
 def _rules():
@@ -191,5 +193,97 @@ def test_cli_json_is_parseable(capsys):
     assert metrics.main(["--json"]) == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["total"] == len(_rules())
-    for key in ("K1", "K2", "K3", "K4", "K5", "K6"):
+    for key in ("K1", "K2", "K3", "K4", "K5", "K6", "K5b"):
         assert key in payload
+
+
+# ── K5b：塔罗/卦两条分开的分母（D3），与 K5 不许混算 ──────────────────────
+
+def _k5_denominator() -> set[str]:
+    """K5 的分母（独立算一遍，保证测的是脚本的实际口径而不是它自己的说法）。"""
+    glossary = dict(GLOSSARY)
+    return set(prov.split_terms(glossary)[0])
+
+
+def test_k5b_has_two_separate_denominators():
+    report = metrics.compute()
+    boards = report["K5b"]["boards"]
+    assert set(boards) == set(prov.K5B_BOARDS) == {"tarot", "gua"}
+    for board, part in boards.items():
+        assert part["terms"] == len(prov.board_terms(board))
+        assert len(part["denominator_ids"]) == part["terms"] == len(set(part["denominator_ids"]))
+        assert 0 <= part["mounted"] <= part["terms"]
+        assert all(name in part["denominator_ids"] for name in part["ids"])
+
+
+def test_k5b_denominators_do_not_overlap_k5():
+    """分母**不相交**：同一个词不能在 K5 与 K5b 里各算一次（D3 的实质）。"""
+    report = metrics.compute()
+    k5_denominator = _k5_denominator()
+    assert report["K5"]["glossary"] == len(k5_denominator)
+    for board, part in report["K5b"]["boards"].items():
+        overlap = set(part["denominator_ids"]) & k5_denominator
+        assert not overlap, f"{board} 的术语还在 K5 分母里：{sorted(overlap)}"
+    assert report["K5"]["glossary_all"] - report["K5"]["excluded_from_k5"] == \
+        report["K5"]["glossary"]
+    # 反证：不是"碰巧不相交"——K5b 的两条分母加起来确实有词
+    assert sum(part["terms"] for part in report["K5b"]["boards"].values()) > 0
+
+
+def test_k5b_numerator_reads_the_same_term_table():
+    terms, problems = metrics.load_term_index()
+    assert not problems
+    report = metrics.compute()
+    for board, part in report["K5b"]["boards"].items():
+        expected = sorted(name for name in part["denominator_ids"] if name in terms)
+        assert part["ids"] == expected, board
+        assert part["mounted"] == len(expected), board
+
+
+def test_mounting_a_tarot_term_moves_k5b_only(canon_dir):
+    """反证：往术语对照表里挂一个塔罗词，K5 必须一动不动，K5b 塔罗必须 +1。
+
+    这是"两条分母分开"唯一的硬证据：同一个分子事件只影响它自己那条比率。
+    如果 K5 也跟着涨，说明塔罗词还留在 K5 的分母里，D3 没落地。
+    """
+    before = metrics.compute(canon_dir)
+    assert before["K5"]["mounted"] == 0 and before["K5b"]["boards"]["tarot"]["mounted"] == 0
+
+    record = {"book": "The Pictorial Key to the Tarot", "juan": "Part III §2",
+              "quote": "The Suit of Wands is the suit of action.",
+              "url": "https://en.wikisource.org/wiki/Page:x/1", "revision": 1}
+    (canon_dir / "terms.json").write_text(
+        json.dumps({"terms": {"权杖": record}}, ensure_ascii=False), encoding="utf-8")
+
+    after = metrics.compute(canon_dir)
+    assert after["K5b"]["boards"]["tarot"]["mounted"] == 1
+    assert after["K5b"]["boards"]["tarot"]["ids"] == ["权杖"]
+    assert after["K5"]["mounted"] == before["K5"]["mounted"], (
+        "挂了一个塔罗术语，K5 的分子却动了——说明它还在 K5 的分母里")
+    assert after["K5"]["glossary"] == before["K5"]["glossary"]
+
+
+def test_mounting_a_gua_term_moves_k5b_only(canon_dir):
+    """同上，卦侧：`本卦` 是卦术语（在 `GUA_TERMS` 里），不是 K5 的东西。"""
+    record = {"book": "梅花易數", "juan": "卷二·占卜總決",
+              "quote": "次看卦之體用，以論五行生克。",
+              "url": "https://zh.wikisource.org/wiki/梅花易數/卷二", "revision": 1441921}
+    (canon_dir / "terms.json").write_text(
+        json.dumps({"terms": {"本卦": record}}, ensure_ascii=False), encoding="utf-8")
+
+    report = metrics.compute(canon_dir)
+    assert report["K5b"]["boards"]["gua"]["mounted"] == 1
+    assert report["K5b"]["boards"]["gua"]["ids"] == ["本卦"]
+    assert report["K5"]["mounted"] == 0
+    assert "本卦" not in _k5_denominator()
+
+
+def test_render_prints_k5b_as_absolute_over_denominator():
+    """打印格式与 K1–K6 一致：绝对数 / 分母 / 百分比，且两条分母分行出现。"""
+    text = metrics.render(metrics.compute())
+    report = metrics.compute()
+    for board, part in report["K5b"]["boards"].items():
+        pct = f"{part['mounted'] * 100 // part['terms']}%"
+        row = (f"| K5b | {part['name']}术语挂载率（分母独立） | "
+               f"{part['mounted']} / {part['terms']} | {pct} |")
+        assert row in text, f"K5b 的 {board} 行不见了或格式变了"

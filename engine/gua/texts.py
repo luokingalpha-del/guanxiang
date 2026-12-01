@@ -47,6 +47,16 @@ def entry(name: str) -> dict | None:
     return _by_name().get(name)
 
 
+def hexagram_names() -> tuple[str, ...]:
+    """全部卦名（数据文件次序，即通行卦序）。
+
+    为什么要这个出口：出处协议（`engine.knowledge.provenance`）要**逐卦**问
+    "这一卦的原文坐标在不在手上"，而逐卦清单只能从数据层来——
+    让协议层自己去读 `yijing.json` 的形状，等于把数据文件的内部结构当接口。
+    """
+    return tuple(item["name"] for item in _payload().get("hexagrams") or [])
+
+
 def line_texts(name: str, positions: list[int] | None = None) -> list[dict]:
     """取爻辞。`positions` 是动爻位置（1–6，自下而上）；不给就返回全部。
 

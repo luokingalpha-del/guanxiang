@@ -31,6 +31,10 @@
 `SELF_DERIVATION` 这一类"出处就是自己"）。神煞口诀的韵文每颗不同，所以条目侧走
 `mnemonic_source(韵文)` 逐条实例化；`SHENSHA_KOUJUE` 里的 `paragraph` 是节引
 （带省略号），只作样板，`tests/test_knowledge_sources.py` 会核对它与工厂产物同形。
+
+第五类样板 `ZIWEI_TONGXING` 是**标注式收录**（D2）：原书确实没有论断段的星，
+出处只能写泛称，且它永远不能充当独立来源。这一类由工厂 `attributed_common()` 造，
+判据落在 `Source.attributed_common` 字段上（详见 `schema.py` 的"标注式收录"一节）。
 """
 
 from __future__ import annotations
@@ -58,6 +62,15 @@ ZIPING_TONGXING = Source(
     book="子平通行读法",
     edition="通行本，未校勘",
     retrieved=False,
+    # `independent=False` 是 P5-8 之后补的，原来默认 True。理由：书名是**泛称**
+    # （"子平通行读法"指不出任何一本著作），而 K2「独立来源分布」问的是
+    # "这条断语有几本**独立著作**撑腰"——泛称既指不出著作，就不该记成"1 部"。
+    # 副作用是挂它的条目（当前只有 `bz.sanhe.huo`）从「1 部」落到「0 部」，
+    # 而那是实话：这条断语一本可指的著作都没有。
+    # 与 `ZIWEI_TONGXING`（紫微通行说法）是同一类东西；那边由 `attributed_common()`
+    # 工厂 + `attributed_common=True` 字段把话说死，这边只改 `independent`，
+    # 因为 `bz.sanhe.huo` 的 level 与字段还不满足标注式的全部判据（见 schema.py）。
+    independent=False,
 )
 
 # ── 样板三：口诀，表由它推出（文本在仓库里，但没有影印本可校） ──────────────
@@ -78,7 +91,7 @@ SELF_DERIVATION = Source(
 )
 
 # ── 样板五：紫微侧「原书没有这段论断」的星 ──────────────────────────────────
-# 孤辰 / 紅鸞 / 空亡 / 天刑 这四条以前把出处写成《紫微斗數全書》，且 `independent=True`。
+# 孤辰 / 紅鸞 / 空亡 这三条以前把出处写成《紫微斗數全書》，且 `independent=True`。
 # 查证结果（P4 回填轮，两层都查了）：
 #   ① 維基文庫《紫微斗數全書》卷一/二/三 电子本：孤辰 0 次、紅鸞 0 次（只有同形词）；
 #      空亡有 38 处但全是安星与赋句，没有论断段；天刑有专段但通篇是孤刑凶断。
@@ -88,16 +101,28 @@ SELF_DERIVATION = Source(
 # 结论：这三颗星的"论述"在原书里不存在，我们引的其实是**通行读法**。
 # 所以书名如实写成"紫微斗數系通行说法"，并标 `independent=False`——
 # 它不能充当第二个独立来源，也不该被 K2 数成"1 部独立来源"。
+#
+# **D2（标注式收录）把这件事从注释升级成字段**：`attributed_common=True`。
+# 以前"永远不能升档"只写在注释里，而注释判不了档；现在 `Source.validate()` 与
+# `Citation.validate()` 会拦住六条升档路径（独立源、具体书名、坐标、段落、引文、
+# retrieved、lineage），见 `schema.py` 模块 docstring 的"标注式收录"一节。
 ZIWEI_TONGXING = Source(
     book="紫微斗數系通行说法",
     edition="通行读法；《紫微斗數全書》未见这些星的独立论断段",
     retrieved=False,
     independent=False,
+    attributed_common=True,
 )
 
 # 语料层的全部样板。测试逐条 validate，新增样板必须能被同一条规矩审。
 SOURCES = (ZIWEI_QUANSHU, ZIPING_TONGXING, SHENSHA_KOUJUE, SELF_DERIVATION,
            ZIWEI_TONGXING)
+
+# 泛称来源的登记表：只有登记在这里的 `book` 才配 `attributed_common=True`。
+# 为什么还要一张表：`ATTRIBUTION_MARKERS`（schema 侧）只挡"没写通行说法"的冒充，
+# 挡不住"紫微斗數系通行说法（據紫微斗數全書）"这种**把具体书名塞进泛称**的写法。
+# 白名单放在这一层（而非 schema）是因为它要数 SOURCES，而 schema 不该反过来依赖语料层。
+ATTRIBUTED_BOOKS = tuple(source.book for source in SOURCES if source.attributed_common)
 
 
 def mnemonic_source(paragraph: str) -> Source:
@@ -141,7 +166,47 @@ def cite_many(text: str, level: str, *sources_: Source,
 
 
 def common(text: str, source: Source = ZIPING_TONGXING) -> Citation:
-    """通行说法档的简写（八字侧默认子平，紫微侧显式传紫微那本）。"""
+    """通行说法档的简写（八字侧默认子平，紫微侧显式传紫微那本）。
+
+    它声明的是「这一系通常这么讲」：`book` 仍是可回指的对象（哪怕只是一本待核书）。
+    **若原书根本没有这条论断**（书名只能写泛称、且永不算独立来源），别用这个函数，
+    走 `attributed_common()`：两者档位相同（都是「通行说法」），但声明的东西不同，
+    判据也不同（后者带 `attributed_common=True`，由 `Source.validate()` 逐条拦升档）。
+    """
+    return cite(text, LEVEL_COMMON, source)
+
+
+def attributed_common(text: str, source: Source = ZIWEI_TONGXING) -> Citation:
+    """**标注式收录**（D2）：原书确实没有论断段的星，出处写泛称、并标明它不是独立来源。
+
+    与另外两条路径的区别（**声明的内容不同，不是强弱不同**）：
+
+    - `canonical()` / `from_index()`：声明「我取过这一版，能凭 url+revision 重取到这段原文」，
+      `independent=True`，**必须**给段落定位。适用于原文确实说了这句话的地方。
+    - `common()`：声明「这一系通常这么讲，我手上只有书名」。
+    - 本函数：声明「**原书未收**这条论断（该卷只有安星法，无入命入限吉凶诀），
+      我引用的是通行读法，所以书名只能写泛称」。
+
+    为什么它永远升不了档：`source.attributed_common=True` 会触发
+    `Source.validate()` 的六条判据（`independent` 必须 False、`book` 必须含泛称标记、
+    不许有坐标/段落/引文、`retrieved` 必须 False、不许写 lineage）与
+    `Citation.validate()` 的三条（只能是「通行说法」档、不许 corroborated/verified、
+    必须独占来源链）。也就是说"拿一条标注式来源当第二个源"这条路在 `validate()` 就断了，
+    而不是靠谁记得别这么干。
+
+    为什么 `book` 必须泛称：书名是读者唯一能顺着查的东西。写《紫微斗數全書》就是替
+    那本书认领一句它没说过的话——P4 之前这三条正是这么挂的，回填轮才查明原书没有。
+    所以这里**不接受书名参数**：调用方连"填一个具体书名"的机会都没有；传别的来源也会
+    当场炸（见下面的检查），免得有人拿它包一条真书来源来假装"标注式"。
+
+    `text` 只写说法本身（`Citation.text`），**不要**在这里写原书引文——泛称没有原文可引，
+    这是"原书未收"这一事实的自然结果，不是疏忽。
+    """
+    if not source.attributed_common:
+        raise ValueError(
+            f"来源 {source.book!r} 不是标注式收录（attributed_common=False）："
+            "这个工厂只给「原书未收这条论断」的泛称来源用；原书真有这段就走 "
+            "canonical()/from_index()，只有书名就写 common()")
     return cite(text, LEVEL_COMMON, source)
 
 

@@ -1,4 +1,4 @@
-r"""知识权威性指标 K1–K6（P4-0：把 docs/62 §4 的六行表格变成能重跑的数）。
+r"""知识权威性指标 K1–K6 + K5b（P4-0：把 docs/62 §4 的六行表格变成能重跑的数）。
 
 跑法：
     & '.\_tools\python311\python.exe' _tools\knowledge_metrics.py            # 人读
@@ -8,7 +8,10 @@ r"""知识权威性指标 K1–K6（P4-0：把 docs/62 §4 的六行表格变成
 为什么要有这个脚本：`docs/62 §4` 的六项指标如果不落成脚本事，它们就只是文档里的形容词。
 "我们的知识很丰富"必须能被数出来，而且**数法写在代码里**，不能每次换一种数法。
 
-## 六项定义（这里的定义是唯一口径，文档只是转载）
+## 六项定义 + 一条补项（这里的定义是唯一口径，文档只是转载）
+
+K5b 不是 K1–K6 里的第七项，而是 D3 为"塔罗/卦的术语不进 K5 那个分母"单开的两条分母；
+它排在 K5 后面是因为它只回答 K5 回答不了的那半个问题。
 
 **K1 书页级定位率** = `paragraph` 非空且 `paragraph != text` 的条目 / 条目总数。
   为什么要求 `paragraph != text`：口诀档把韵文本身当段落定位（`paragraph` 等于引文），
@@ -34,9 +37,39 @@ r"""知识权威性指标 K1–K6（P4-0：把 docs/62 §4 的六行表格变成
   报告里被要求翻成白话的词就是这些），分子是术语↔原典对照表里已挂载 L0 落点的术语数。
   另给下界：49 条知识条目文案里**实际出现**的术语数——那是"实际用到"的硬下界，
   防止分母比实际需要大得离谱（分母虚高会让这个比率永远看起来很低，也是一种骗）。
+  **分母剔除塔罗/卦术语**（D3 决策）：这两类词的口径与八字/紫微不同源（PKT 是英文底本、
+  卦的术语连对照表都还没有），混进同一个分母等于让两种证据标准共用一个比率。
+  剔除后它们仍在报表里，只是挪到 K5b 的两条独立分母上（见下）。
+
+**K5b 塔罗/卦术语挂载率** = 两条**分开**的分母，各给分子：
+
+  - 塔罗：分母＝报告口径术语表里 `group="塔罗"` 的词（塔罗真正会外发、且要求翻白话的黑话）；
+  - 卦：分母＝卦板块真实外发的结构词（`本卦/互卦/变卦/动爻/体/用/体用`）
+    ＋体用五关系（`比和/用生体/体生用/体克用/用克体`，直接取自
+    `engine.gua.meihua.RELATION_TONE` 的键）。
+
+  分子＝这些词里已经挂上原典落点的数量（口径与 K5 同一个术语↔原典对照表 `terms.json`）。
+
+  **K5b 与 K5 的口径差别（不许混算，D3）**：
+  1. 分母**不相交**：术语表里凡属塔罗/卦的词，K5 分母一律剔除（`provenance.split_terms()`
+     一处定义，本脚本只调用）。所以同一个词不会同时在两条比率里出现；
+  2. 分子同一张表：两处都读 `terms.json`，差别只在分母——这样 K5b 涨的时候能立刻分清是
+     "塔罗/卦刚挂了原典"还是"八字/紫微分母变了"；
+  3. 不合并成一条：把两个小分母并进 228 会让 K5 看起来"掉了几个点"，而那几个点代表的是
+     **另一个板块的底本状态**，不是八字/紫微的退步；
+  4. 为什么不干脆不算塔罗/卦：不算就等于"这两个板块有没有依据"永远只能靠读代码回答，
+     而它们恰好是"底本/坐标好、读法完全没接线"的两个板块（docs/65 §0）——最该被量化的就是它们。
 
 **K6 自撰与无落点显式化** = (`本工具推演` 条目数, `通行说法` 但 `paragraph` 为空的条目数)。
   两个数都必须逐条可见（`--verbose` 给 id），不许在页面上平均成一句"多数条目为通行说法"。
+
+## K1 的分母为什么走出处协议（`engine.knowledge.provenance`）
+
+K1 的分子/分母现在由 `provenance.counted(..., METRIC_K1)` 给出，而不是在本脚本里
+再写一遍"遍历 ziwei/bazi"：塔罗与卦的条目**在协议层就按 `counts_in_k1` 字段被过滤掉**，
+本脚本没有机会把它们算进去（D3）。塔罗的坐标是校对页、卦只有 64 卦的文本层坐标，
+两者都不产生 `paragraph`，所以它们即便被误传进来也不会出现在 K1 的分子里——
+但"不会算错"不等于"不会算进去"，字段过滤管的是分母。
 
 ## L0 落点的判据（`canon_hit`）
 
@@ -70,6 +103,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from engine.knowledge import canon                         # noqa: E402
+from engine.knowledge import provenance as kb_provenance    # noqa: E402
 from engine.knowledge import rules_for                      # noqa: E402
 from engine.knowledge import sources as kb_sources          # noqa: E402
 from engine.knowledge.schema import (LEVEL_COMMON, LEVEL_DERIVED,  # noqa: E402
@@ -90,6 +124,7 @@ PLAN = {
     "K3": "3（八字 3 条，collation=電子本）",
     "K4": "出基线后逐批抬高",
     "K5": "首版 30 个术语",
+    "K5b": "D3：两条分开的分母，先出基线（不做计划值）",
     "K6": "2 / 39 逐条可见",
 }
 
@@ -176,10 +211,10 @@ def compute(canon_dir: Path | None = None) -> dict:
     terms, term_problems = load_term_index(canon_dir)
     rules = _all_rules()
 
-    # K1 ── 书页级定位率
-    k1_hits = [r.id for _, r in rules
-               if r.citation.paragraph.strip()
-               and r.citation.paragraph.strip() != r.citation.text.strip()]
+    # K1 ── 书页级定位率。分子分母都来自出处协议：塔罗/卦按 `counts_in_k1` 字段被过滤，
+    # 这里没有"记得别把塔罗传进去"这种机会（D3）。
+    k1_entries = kb_provenance.counted(kb_provenance.entries(), kb_provenance.METRIC_K1)
+    k1_hits = [entry.entry_id for entry in k1_entries if entry.locates_page]
 
     # K2 ── 独立来源分布
     bucket_count = Counter(_buckets(r) for _, r in rules)
@@ -208,7 +243,7 @@ def compute(canon_dir: Path | None = None) -> dict:
             rule_hits += 1
             slice_hit.add(slice_key)
 
-    # K5 ── 术语挂载率
+    # K5 ── 术语挂载率；K5b ── 塔罗/卦各一条独立分母（D3：两条不相交）
     glossary: dict[str, dict] = {}
     glossary_note = ""
     try:
@@ -216,8 +251,24 @@ def compute(canon_dir: Path | None = None) -> dict:
         glossary = dict(GLOSSARY)
     except Exception as exc:                      # noqa: BLE001 —— 术语表坏了要喊，不能静默成 0
         glossary_note = f"术语表导入失败（{exc}）：K5 分母按 0 算，本行数字不可信"
+    # 分母口径只在一处定义：`split_terms()` 把塔罗/卦的词从 K5 里剔除，
+    # 同时给出 K5b 的两条分母。这里只调用、不另判。
+    glossary_for_k5, k5b_terms = kb_provenance.split_terms(glossary)
     rule_text = "\n".join(f"{r.citation.text}\n{r.claim}\n{r.counter}" for _, r in rules)
-    terms_in_rules = sorted(t for t in glossary if t and t in rule_text)
+    terms_in_rules = sorted(t for t in glossary_for_k5 if t and t in rule_text)
+    k5_mounted = sorted(term for term in terms if term in glossary_for_k5)
+    mounted_all = set(terms)
+    k5b_boards = {}
+    for board, names in k5b_terms.items():
+        hit = sorted(name for name in names if name in mounted_all)
+        k5b_boards[board] = {
+            "name": kb_provenance.BOARD_NAMES[board],
+            "mounted": len(hit),
+            "terms": len(names),
+            "ids": hit,
+            # 分母逐词可见：不给词表，"0 / 9" 里的 9 是哪些词就只能靠读代码
+            "denominator_ids": list(names),
+        }
 
     # K6 ── 自撰与无落点
     derived = [r.id for _, r in rules if r.citation.level == LEVEL_DERIVED]
@@ -235,7 +286,7 @@ def compute(canon_dir: Path | None = None) -> dict:
         "total": len(rules),
         "K1": {
             "hit": len(k1_hits),
-            "total": len(rules),
+            "total": len(k1_entries),
             "ids": sorted(k1_hits),
         },
         "K2": {
@@ -258,11 +309,20 @@ def compute(canon_dir: Path | None = None) -> dict:
             "rule_level_total": len(rules),
         },
         "K5": {
-            "mounted": len(terms),
-            "glossary": len(glossary),
+            "mounted": len(k5_mounted),
+            "glossary": len(glossary_for_k5),
+            "glossary_all": len(glossary),
+            "excluded_from_k5": len(glossary) - len(glossary_for_k5),
             "terms_in_rules": len(terms_in_rules),
             "terms_sample": terms_in_rules[:20],
             "note": glossary_note,
+        },
+        # K5b：塔罗与卦的术语，两条**分开**的分母。分子与 K5 同一张对照表
+        # （`terms.json`），但分母不相交——所以两行的比率可以各自解读，不会互相污染。
+        "K5b": {
+            "boards": k5b_boards,
+            "excluded_from_k5": len(glossary) - len(glossary_for_k5),
+            "note": "D3：塔罗/卦术语不进 K5 分母，改为这里的两条独立分母（口径见模块说明）",
         },
         "K6": {
             "derived": len(derived),
@@ -276,6 +336,10 @@ def compute(canon_dir: Path | None = None) -> dict:
             "snapshot_bytes": snapshot_bytes,
             "problems": canon_problems + term_problems,
         },
+        # 四板块的出处账面（`engine.knowledge.provenance` 现算）。K1/K5b 只覆盖"能计入"的
+        # 那些板块；把**每个**板块的落点率与文本坐标分开列出来，才不会出现
+        # "卦 64/64 有坐标"被读成"卦 64/64 有依据"这种误读。
+        "provenance": kb_provenance.summary(kb_provenance.entries()),
         # docs/62 §6-2：引文四件套（url + revision + retrieved_at + sha256）的落地率。
         # P4-0 只看现状（schema 还没有这三列，所以恒为 0/缺列），P4-1 之后才有意义。
         "quadruple": _quadruple(rules),
@@ -322,12 +386,13 @@ def _pct(hit: int, total: int) -> str:
 def render(report: dict, verbose: bool = False) -> str:
     k1, k2, k3, k4 = report["K1"], report["K2"], report["K3"], report["K4"]
     k5, k6, canon = report["K5"], report["K6"], report["canon"]
+    k5b = report["K5b"]
     quad = report["quadruple"]
     lines: list[str] = []
 
-    lines.append("## K1–K6 现状（现算，无手写常量）")
+    lines.append("## K1–K6 + K5b 现状（现算，无手写常量）")
     lines.append("")
-    lines.append("| # | 指标 | 当前 | 占比 | docs/62 §4 计划值 |")
+    lines.append("| # | 指标 | 当前 | 占比 | 计划值 |")
     lines.append("|---|---|---|---|---|")
     lines.append(f"| K1 | 书页级定位率 | {k1['hit']} / {k1['total']} | "
                  f"{_pct(k1['hit'], k1['total'])} | {PLAN['K1']} |")
@@ -337,9 +402,13 @@ def render(report: dict, verbose: bool = False) -> str:
     lines.append(f"| K4 | 原典覆盖率（主题×体系切片） | {k4['slices_hit']} / "
                  f"{k4['slices_total']} | {_pct(k4['slices_hit'], k4['slices_total'])} | "
                  f"{PLAN['K4']} |")
-    lines.append(f"| K5 | 术语挂载率 | {k5['mounted']} / {k5['glossary']}（下界 "
+    lines.append(f"| K5 | 术语挂载率（八字/紫微/占星） | {k5['mounted']} / {k5['glossary']}（下界 "
                  f"{k5['terms_in_rules']}） | {_pct(k5['mounted'], k5['glossary'])} | "
                  f"{PLAN['K5']} |")
+    for board, part in k5b["boards"].items():
+        lines.append(f"| K5b | {part['name']}术语挂载率（分母独立） | "
+                     f"{part['mounted']} / {part['terms']} | "
+                     f"{_pct(part['mounted'], part['terms'])} | {PLAN['K5b']} |")
     lines.append(f"| K6 | 自撰 / 通行无落点 | {k6['derived']} / {k6['common_no_locator']} | — | "
                  f"{PLAN['K6']} |")
     lines.append("")
@@ -361,11 +430,40 @@ def render(report: dict, verbose: bool = False) -> str:
     lines.append(f"- 已挂载原典：{k5['mounted']}")
     lines.append(f"- 报告口径术语表：{k5['glossary']} 个词条"
                  if k5["glossary"] else "- 报告口径术语表：0（见下方问题）")
+    if k5["excluded_from_k5"]:
+        lines.append(f"- 分母已按 D3 剔除塔罗/卦术语 {k5['excluded_from_k5']} 个"
+                     f"（全表 {k5['glossary_all']} → {k5['glossary']}）：它们在 K5b 里单独量，"
+                     "两条分母不相交")
     sample = "、".join(k5["terms_sample"]) or "（无）"
-    lines.append(f"- 49 条文案里实际出现的术语（下界 {k5['terms_in_rules']}）：{sample}"
+    lines.append(f"- {report['total']} 条文案里实际出现的术语（下界 {k5['terms_in_rules']}）：{sample}"
                  + ("…" if k5["terms_in_rules"] > len(k5["terms_sample"]) else ""))
     if k5["note"]:
         lines.append(f"- ⚠ {k5['note']}")
+    lines.append("")
+
+    lines.append("### K5b 塔罗/卦术语（两条分母，不与 K5 混算）")
+    for board, part in k5b["boards"].items():
+        sample = "、".join(part["ids"]) or "（无）"
+        lines.append(f"- {part['name']}：已挂载 {part['mounted']} / {part['terms']}"
+                     f"（{_pct(part['mounted'], part['terms'])}）；已挂的词：{sample}")
+    lines.append(f"- 两条分母相加 = {sum(part['terms'] for part in k5b['boards'].values())} 个词，"
+                 "**不并入** K5 的分母（D3）")
+    lines.append(f"- {k5b['note']}")
+    lines.append("")
+
+    lines.append("### 四板块出处账面（出处协议现算：有坐标 ≠ 有读法落点）")
+    for board, part in report["provenance"].items():
+        layers = "／".join(f"{layer} {part['by_layer'][layer]}"
+                          for layer in kb_provenance.LAYERS if part["by_layer"][layer])
+        statuses = "／".join(f"{status} {part['by_status'][status]}"
+                            for status in kb_provenance.STATUSES if part["by_status"][status])
+        gate = []
+        gate.append("进 K1" if part["counts_in_k1"] else "不进 K1")
+        gate.append("进 K5" if part["counts_in_k5"] else "不进 K5（在 K5b）")
+        lines.append(
+            f"- {part['name']}：条目 {part['entries']}；{layers or '（无）'}；"
+            f"有读法落点 {part['reading_locators']}（其中书页级段落 {part['page_locators']}）；"
+            f"文本层坐标 {part['text_coordinates']}；{'、'.join(gate)}；{statuses or '（无）'}")
     lines.append("")
 
     lines.append("### K6 逐条（页面上也必须逐条可见，不许平均成一句）")
@@ -405,7 +503,7 @@ def render(report: dict, verbose: bool = False) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="知识权威性指标 K1–K6")
+    parser = argparse.ArgumentParser(description="知识权威性指标 K1–K6 + K5b")
     parser.add_argument("--json", action="store_true", help="输出 JSON")
     parser.add_argument("--verbose", action="store_true", help="逐条列条目 id")
     args = parser.parse_args(argv)

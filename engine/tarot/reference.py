@@ -217,6 +217,27 @@ def _quotes_index() -> dict:
 _QUOTES_CACHE: dict | None = None
 
 
+def quote_coordinate(card: str) -> dict:
+    """这张牌**逐字引文**的坐标：校对页、章节、引文本身、以及它支持到哪一层。
+
+    为什么要有这个公开出口：引文账（`_quotes_index()`）是校对产物，但"这张牌的引文落在
+    哪一页、支持到什么程度"是**对外要回答的问题**（报告层要点名，出处协议
+    `engine.knowledge.provenance` 要按页记落点）。让调用方自己去摸私有缓存，
+    等于把内部形状当接口，下次改缓存结构就会在两处各炸一次。
+
+    没有引文的牌返回空字段——不是"取不到"，是这张牌本来就没有引文（`adapted`）。
+    """
+    entry = _quotes_index().get(card) or {}
+    return {
+        "page": str(entry.get("page") or ""),
+        "section": str(entry.get("section") or ""),
+        "url": str(entry.get("url") or ""),
+        "revision": entry.get("revision", ""),
+        "quote": str(entry.get("quote") or ""),
+        "english_support": str(entry.get("english_support") or ""),
+    }
+
+
 def provenance(card: str) -> dict:
     """这张牌的**中文读法**是谁给的：原典直引 / 原典部分支持 / 本工具推演。
 
