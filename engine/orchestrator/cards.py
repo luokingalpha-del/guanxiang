@@ -207,19 +207,38 @@ def parse_cards(text: str) -> CardsDoc:
 
 
 def _anchor_problems(card: Card, charts: dict) -> list[dict]:
-    from engine.reading.verify import check_anchors
+    from engine.reading.verify import KIND_BY_PREFIX, anchor_view, check_anchors
 
-    prefix_to_kind = {"八字": "bazi", "紫微": "ziwei", "星盘": "astro", "占星": "astro"}
+    # 前缀→模块名**只从 verify 取**。这里原先自己抄了一份四前缀字典（八字/紫微/星盘/占星），
+    # 于是「卦」的锚点全部走到下面的 `chart is None → continue`：卡片要求必须有锚点，
+    # 却从不核对锚点值——模型写 `[卦.本卦=火水未济]` 也能进报告，信任链在卦这一格是断的。
     problems: list[dict] = []
     for anchor in card.anchors:
         prefix = ANCHOR_RE.match(anchor)
-        kind = prefix_to_kind.get(prefix.group("prefix")) if prefix else None
+        kind = KIND_BY_PREFIX.get(prefix.group("prefix")) if prefix else None
         chart = charts.get(kind) if kind else None
         if chart is None:
             continue
-        for finding in check_anchors(anchor, chart):
-            if str(finding.get("kind", "")).startswith("anchor"):
-                problems.append(finding)
+        for finding in check_anchors(anchor, anchor_view(kind, chart)):
+            # `check_anchors` 返回的是 `{anchor, reason, detail, suggest}`——**没有 `kind`**。
+            # 这里原先却按 `finding.get("kind","").startswith("anchor")` 过滤，
+            # 于是每条结果都被丢掉：卡片要求"必须有锚点"，而锚点从来没被核对过
+            # （八个板块全都如此，不只是卦）。现在按本仓段级校验的同一形状重写：
+            # `kind="anchor"` + `code=<reason>`，`value_mismatch` 与 `path_not_found` 分开可判。
+            problems.append({
+                "kind": "anchor",
+                "code": finding.get("reason"),
+                "reason": f"锚点校验失败：{finding.get('reason')}",
+                "detail": finding.get("detail") or anchor,
+                "anchor": anchor,
+                # 严重性按"值错"与"字段名错"分开，与段级校验同一条口径
+                # （`segment_check.py` 的注释：`path_not_found` 不该判死整段）。
+                # 值错 = 对盘面断言了一个不存在的事实，卡片进 `blocked` 标待核；
+                # 字段名错 = 写法问题，进 `quality` 即可。
+                "severity": "fatal" if finding.get("reason") == "value_mismatch"
+                            else "advisory",
+                "card": card.title,
+            })
     return problems
 
 

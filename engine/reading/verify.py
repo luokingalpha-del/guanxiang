@@ -27,6 +27,21 @@ ANCHOR_RE = re.compile(
 # 锚点前缀 → 盘面模块名。段级校验与"为什么这么说"面板共用一份，避免两处各写一套。
 KIND_BY_PREFIX = {"八字": "bazi", "紫微": "ziwei", "星盘": "astro", "占星": "astro",
                   "星座": "zodiac", "塔罗": "tarot", "合盘": "synastry", "卦": "gua"}
+
+
+def anchor_view(kind: str, chart: dict) -> dict:
+    """给锚点路径准备"根"：卦要包一层，别的板块不用。
+
+    为什么只有卦特殊：`GUA_ALIASES` 的路径是 `["gua", "anchors", 名]`，而
+    `GuaRecord.to_dict()` 的顶层是 `cast / texts / anchors / …`，**没有 `gua` 这个键**。
+    所以拿 record 本体去 `check_anchors`，连正确锚点都会被判 `path_not_found`
+    （实测：正确值报 path_not_found 并建议"你可能想用的是：本卦"）。
+    八字/紫微/占星的盘顶层就是自己的字段，不需要包。
+
+    这个函数存在的意义是：让"要不要包"只有一处判断。两处各判一次，
+    迟早出现"卡片路径包了、段级路径没包"，而那种错只会表现为"锚点莫名其妙全错"。
+    """
+    return {kind: chart} if kind == "gua" else chart
 # 盘面模块名 → 该体系可用的锚点前缀（提示词白名单按"本会话有哪几张盘"过滤用）。
 PREFIX_BY_KIND = {"bazi": "八字", "ziwei": "紫微", "astro": "占星",
                   "zodiac": "星座", "tarot": "塔罗", "synastry": "合盘", "gua": "卦"}

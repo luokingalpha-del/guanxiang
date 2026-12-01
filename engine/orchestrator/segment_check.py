@@ -19,15 +19,19 @@ import re
 from engine.reading.barnum import TIME_WINDOW_RE, scan_barnum
 from engine.reading.verify import (
     ANCHOR_RE,
+    KIND_BY_PREFIX,
     check_anchors,
     check_entities,
     missing_namespaces,
 )
 
-PREFIX_TO_KIND = {"八字": "bazi", "紫微": "ziwei", "星盘": "astro", "占星": "astro",
-                  "星座": "zodiac", "塔罗": "tarot", "合盘": "synastry"}
-# 只抓前缀，不管值——用来判断"这段在讲哪个体系"
-ANCHOR_PREFIX_RE = re.compile(r"\[(八字|紫微|星盘|占星|星座|塔罗|合盘)\.")
+# 前缀→模块名与"有哪些前缀"都**只从 verify 取**：此前这里各写一份，
+# 两边都漏了「卦」，于是卦的锚点匹配得到却路由不到盘（等于不校验）。
+PREFIX_TO_KIND = KIND_BY_PREFIX
+# 只抓前缀，不管值——用来判断"这段在讲哪个体系"；前缀清单从同一处派生，
+# 免得以后再出现"verify 认、这里不认"。
+ANCHOR_PREFIX_RE = re.compile(
+    r"\[(" + "|".join(KIND_BY_PREFIX) + r")\.")
 
 SUGGESTION_RE = re.compile(
     r"^\s*(?:\d+[.、)）]|[-*])?\s*"
@@ -123,7 +127,9 @@ def _anchors_of(text: str, charts: dict) -> list[dict]:
         chart = (charts or {}).get(kind) if kind else None
         if chart is None:
             continue                       # 由 missing_namespaces 单独报（带改写建议）
-        errors.extend(check_anchors(match.group(0), chart))
+        from engine.reading.verify import anchor_view
+
+        errors.extend(check_anchors(match.group(0), anchor_view(kind, chart)))
     return errors
 
 
