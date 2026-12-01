@@ -2,10 +2,19 @@
 # 它们不是代码，不参与行级 diff——否则每次重抓都会产生几 MB 的噪声 diff，
 # 真正被改动的那一行（如果有）反而看不见。
 # 同时标 linguist-vendored：那是别人数字化过的文本，不该计入本仓库的语言统计。
-engine/knowledge/data/canon/snapshots/** -diff linguist-vendored
+#
+# `-text` 是**必须**的，不是顺手加的：`snapshots.sha256` 记的是**磁盘字节**的摘要，
+# 只要换行被任何一端的 eol 规则改一次（本机 CRLF、CI LF），全仓快照就会「全被改过」，
+# 而 `-diff` 让这件事在 review 里看不见。2026-12-01 提交时 git 已经对
+# `canon/*.json` 报过 "LF will be replaced by CRLF"——同一台机器上，
+# 快照只差一行规则就会重演同一件事。
+engine/knowledge/data/canon/snapshots/** -diff -text linguist-vendored
 
 # 索引是数据、但**要能** diff：改了哪条引文、哪个 revision，必须一眼看得见。
-engine/knowledge/data/canon/*.json text
+# `eol=lf` 钉住换行：这些文件由 Python 以 LF 写出，若 checkout 时按本机改成 CRLF，
+# 下一次 `git diff` 会把**整份文件**都显示成改过（而内容一个字没变）。
+engine/knowledge/data/canon/*.json text eol=lf
+engine/knowledge/data/canon/snapshots.sha256 text eol=lf
 
 # 刻意**不**写全局 `* text=auto`：本仓库既有文件里 CRLF/LF 混杂，
 # 一条全局规则会把整个仓库的换行重排一遍，把真正的改动埋进几万行噪声里。
