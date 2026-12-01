@@ -6,7 +6,14 @@
 
 这一层只做两件事：
 1. `parse_cards()` 把流式文本切成 `{洞察, 卡[], 边界[]}`；
-2. `check_cards()` 给每张卡一组 finding（缺字段、场景太少、没锚点、恐吓词、通用文案、绝对化）。
+2. `check_cards()` 给每张卡一组 finding（缺字段、场景太少、没锚点、恐吓词、通用文案、
+   绝对化、锚点值错 / 锚点引用了本会话没排的体系、正文里的黑话没翻成白话）。
+
+两条与段级校验（`segment_check.py`）对齐的判据，卡片路径此前只做了一半，这里补齐：
+「锚点引用了本会话没排的体系」（`verify.missing_namespaces` → `namespace_absent`）与
+「正文里的术语没翻成白话」（`lexicon.scan` 的 `untranslated`）。前一条卡片路径遇到时
+静默 `continue`，后一条从来没跑过——而卡片的锚点是**强制**要写的，
+等于强制写、却从不核对它指向哪张盘。
 
 它与三段式那套（`segment_check.py`）并存：卡路径只用于 `chart` 模式，
 星座 / 塔罗 / 合盘仍走三段——它们凑不出 3 张有生活场景的卡，硬凑就是编。
@@ -218,6 +225,12 @@ def _anchor_problems(card: Card, charts: dict) -> list[dict]:
         kind = KIND_BY_PREFIX.get(prefix.group("prefix")) if prefix else None
         chart = charts.get(kind) if kind else None
         if chart is None:
+            # 体系不在场。段级路径在这里由 `verify.missing_namespaces` 报
+            # `namespace_absent`（segment_check.py:308-315），卡片路径此前是静默放过：
+            # 卦会话里写 `[八字.日主=甲]`，值可能对，但它引用的那张盘本会话根本没排
+            # （docs/34 §2.3）。而卡片偏偏"必须有锚点"——强制写、却不核对引用指向哪张盘，
+            # 正是这一格最该补的地方。
+            problems.extend(_absent_namespace(anchor, charts, card))
             continue
         for finding in check_anchors(anchor, anchor_view(kind, chart)):
             # `check_anchors` 返回的是 `{anchor, reason, detail, suggest}`——**没有 `kind`**。
@@ -240,6 +253,133 @@ def _anchor_problems(card: Card, charts: dict) -> list[dict]:
                 "card": card.title,
             })
     return problems
+
+
+def _absent_namespace(anchor: str, charts: dict, card: Card) -> list[dict]:
+    """锚点引用了本会话没排的体系 → `kind="anchor"` / `code="namespace_absent"`。
+
+    形状与段级校验一字不差（`segment_check.py:309-315`），共用同一个真源函数
+    `verify.missing_namespaces`，连 `detail` 的措辞（缺的是哪套数据 + 能改用哪个）都是
+    同一份 `namespace_hint`——两处各写一段"本会话没有这套数据"，迟早会漂移。
+
+    严重性 **advisory**，三条可复核的理由：
+    1. 同一个 code 在两条路径必须同判。报告路径的白名单 `answer._is_fatal` 明确把
+       `namespace_absent` 与 `path_not_found` 放在同一档（answer.py:227-229）：
+       "值往往是对的（处女确实是处女），只是引错了数据源"，该做的是改写，不是判死。
+    2. 卡片路径已经把 `path_not_found`（字段名写错）判成 advisory（见上面那段注释）。
+       若把"体系不存在"升成 fatal，同一类"引用写法不对"会出现两个判法：
+       字段名写错只记质量、整个体系写错就标待核。
+    3. 卡片路径里 fatal 的语义是"对盘面断言了一个不存在的事实"（`value_mismatch`）
+       或"根本没有锚点、信任链断"（`card:no_anchor`）。跨体系引用两者都不是：它没有
+       与盘面矛盾，只是无法核对——所以进卡片的 `quality` 列表，不进 `blocked`（待核）。
+    反方（记下来，供复核时推翻）：`card:no_anchor` 判 fatal 的理由是"依据折叠会是空的"，
+    而一条 `namespace_absent` 同样会让依据折叠里出现一条核不到的引用，按信任链口径
+    它们本该同级。本轮按"同一 code 两条路径同判"取 advisory；若台账要它进 `blocked`，
+    改这一个字段即可，代价是与 `answer._is_fatal` 对同一 finding 不同判。
+    """
+    from engine.reading.verify import missing_namespaces
+
+    # `charts` 为空 = 调用方没给盘面上下文（无盘自检 / 离线脚本），不是"模型引用了不存在的
+    # 体系"：判据"本会话排了哪几张盘"在这种调用里没有定义，逐条报出来全是误报。
+    # 真实入口不会走到这里——chart / 星座 / 塔罗 / 卦 / 合盘每条路径都必然带盘
+    # （oneshot.py:159-170）。段级路径没有这个分支，因为它的调用方在 chart 模式恒有盘。
+    if not charts:
+        return []
+    return [
+        {
+            "kind": "anchor",
+            "code": "namespace_absent",
+            "reason": f"锚点引用了本会话没有的体系：{item['anchor']}",
+            "detail": item["detail"],
+            "anchor": item["anchor"],
+            "severity": "advisory",
+            "card": card.title,
+        }
+        for item in missing_namespaces(anchor, charts)
+    ]
+
+
+# 读者真正会读到的正文字段。术语白话只在这些字段上要求：
+# **不含「依据」**——那是机器语法（锚点），`verify.fact_check` 扫之前也先把锚点剔掉，
+# 否则 `[八字.日主.强弱=身弱]` 会被算成"术语没翻译"（verify.py:1406-1412）。
+PROSE_FIELDS = ("observe", "scenes", "tension", "attempt", "reflect")
+
+# 术语扫描用哪个体系的 kind：`lexicon.scan(text, kind)` 里的 kind 只影响"同名不同体系"的
+# 词条（`太阳`/`火星`/`文昌`：紫微星曜要翻译、占星行星是日常词，见
+# `lexicon._SYSTEM_BOUND_TERMS`）。取值口径不自己编：这里写的就是 charts 的模块名，
+# 也就是 `verify.KIND_BY_PREFIX` 的值域、`lexicon._KIND_ALIAS` 认得的那套。
+# 一次会话只用一个 kind——报告路径就是这么做的（`fact_check` 的 kind 是会话级参数，
+# 三盘合参取 bazi，见 `oneshot._description` 里的 `{"tarot","zodiac","gua"}.get(mode,"bazi")`）。
+# 卡片路径拿不到 `ctx["kind"]`，所以按下面这个顺序取第一个"在场"的体系：chart 模式恒有
+# bazi/ziwei/astro 三张盘（`oneshot.CHART_KINDS`），首位取到 bazi，与报告路径同一个 kind；
+# 星座/塔罗/卦/合盘每次只有一张盘，取到的就是它自己。
+_SCAN_KINDS = ("bazi", "ziwei", "astro", "zodiac", "tarot", "gua", "synastry")
+
+# 单字术语不报：五行（木火土金水）在中文里到处都是——「救火」「金属」「土气」，
+# 按字匹配等于每一条生活场景都判成黑话。口径与 `lexicon` 收词时同源：`_DIGNITY` 与
+# `_GUA` 的注释都写着"只收两字以上的词形，单字匹配会把每一句都判成黑话"。
+_JARGON_MIN_LEN = 2
+
+
+def _prose_text(card: Card) -> str:
+    """把读者会读的字段拼成一段（列表字段逐条展开）。
+
+    为什么要拼成一段而不是逐字段扫：`lexicon._explained` 判的是"术语**前后** `WINDOW` 字
+    内有没有白话"，逐字段扫会把跨字段的那半句白话切掉，凭空多出一堆"没翻译"。
+    """
+    parts: list[str] = []
+    for name in PROSE_FIELDS:
+        value = getattr(card, name)
+        parts.extend(value if isinstance(value, list) else [value])
+    return "\n".join(part for part in parts if part)
+
+
+def _scan_kind(charts: dict) -> str | None:
+    for kind in _SCAN_KINDS:
+        if kind in (charts or {}):
+            return kind
+    # 没有盘（无盘自检）时不限定体系：那正是"审计全表"的用法（`lexicon._kinds_of`）。
+    return None
+
+
+def _jargon_problems(card: Card, charts: dict) -> list[dict]:
+    """卡片正文里的黑话有没有紧跟一句白话（`lexicon.scan` 的 `untranslated`）。
+
+    卡片路径此前只有洞察句那一层自己写的词表（`insight:jargon`，见 `check_cards`），
+    正文从来没跑过术语表：卦的卡片里写「用生体」「本卦」而不给一句白话，自检完全看不出来——
+    而 `lexicon` 里 `group="卦"` 的 12 条词条正是为这件事加的（P5-17）。
+    一张卡只扫一遍（扫拼好的那一段），`scan` 自身按术语去重，同一条 finding 不会报两次。
+    """
+    from engine.reading.lexicon import scan
+    # 要的是 `verify.ANCHOR_RE`（带前缀白名单的那条），不是本文件的 `ANCHOR_RE`
+    # （它只按"方括号里有等号"切，`[随便.什么=值]` 也算）。别名刻上 `VERIFY_`：
+    # 同名变量遮蔽正是"两套口径"最容易出的事故。
+    from engine.reading.verify import ANCHOR_RE as VERIFY_ANCHOR_RE
+
+    # 锚点是机器语法、不是给人读的散文，先剔掉再扫（与 `fact_check` 同一条处理）。
+    body = VERIFY_ANCHOR_RE.sub("", _prose_text(card))
+    if not body.strip():
+        return []
+    findings: list[dict] = []
+    for hit in scan(body, _scan_kind(charts))["untranslated"]:
+        if len(hit["term"]) < _JARGON_MIN_LEN:
+            continue
+        findings.append({
+            "kind": "card:jargon",
+            "code": "untranslated",
+            "term": hit["term"],
+            # `reason` 直接接 `scan` 那句（它自带白话答案），界面上可以照着改。
+            "reason": f"「{card.title}」正文有没翻成白话的术语：{hit['reason']}",
+            "detail": hit["snippet"],
+            # advisory：术语没翻成白话是**风格级**，不是编造。`lexicon.py` 开头的三类词
+            # 边界写得很直白——只有 FORBIDDEN 才算事实错误、要重写；GLOSSARY 只记一条质量
+            # 提示，"把风格问题混进事实校验会让重写循环永远退不出来"（lexicon.py:11-13）。
+            # 报告路径同样只在 `fact_check` 里把 `untranslated` 收进 `jargon`、
+            # 不影响 `ok`（verify.py:1408-1433）。卡片这边对应 `quality`，不进 `blocked`。
+            "severity": "advisory",
+            "card": card.title,
+        })
+    return findings
 
 
 def check_card(card: Card, charts: dict) -> list[dict]:
@@ -293,6 +433,7 @@ def check_card(card: Card, charts: dict) -> list[dict]:
             break
 
     findings.extend(_anchor_problems(card, charts))
+    findings.extend(_jargon_problems(card, charts))
     return findings
 
 
