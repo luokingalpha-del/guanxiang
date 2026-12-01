@@ -171,12 +171,27 @@ class TestBaziAndZiweiReadTheExistingCitation:
         assert sorted(entry.entry_id for entry in counted if entry.locates_page) == sorted(literal)
 
     def test_grades_come_from_level_and_canonical_locator(self):
+        """有原典坐标的条目：档位由**同向性判定**定，没判过的才退回「原典有落点」。
+
+        P5-15 之前这条断言写的是"有一律 `原典有落点`"——那时八字/紫微的 61 条
+        一条都没判过同向性。现在判过了（`docs/67`），档位跟着判定走：
+        `支持`→原典直引、`弱支持`→原典部分支持、`反向`→反证入仓、`无对应`→落点不对题。
+        断言改成"有判定就用判定、没判定退回 anchored"——**不是放宽**，是把
+        "判定必须被用上"这件事钉住。
+        """
+        from engine.knowledge import direction
+
+        judged_grades = {prov.GRADE_VERBATIM, prov.GRADE_PARTIAL,
+                         prov.GRADE_REVERSE, prov.GRADE_OFFTOPIC}
         by_id = {entry.entry_id: entry for entry in
                  _entries(prov.BOARD_BAZI) + _entries(prov.BOARD_ZIWEI)}
         for rule in [r for kind in ("bazi", "ziwei") for r in rules_for(kind)]:
             entry = by_id[rule.id]
             if any(source.is_canonical for source in rule.citation.sources):
-                assert entry.grade == prov.GRADE_ANCHORED
+                expected = direction.grade_for(rule.id) or prov.GRADE_ANCHORED
+                assert entry.grade == expected, rule.id
+                if direction.grade_for(rule.id):
+                    assert entry.grade in judged_grades, rule.id
                 assert entry.layer == prov.LAYER_L0
                 assert entry.locator_kind == prov.LOCATOR_PARAGRAPH
             else:

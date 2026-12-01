@@ -105,3 +105,26 @@ def provenance_line(kind: str) -> str:
     if rest:
         parts.append(f"其余 {rest} 条只有书名与口径、指不到具体段落")
     return "；".join(parts)
+
+
+def grade_line(kind: str) -> str:
+    """一句**现算**的依据分档，给 ruleset 与导出的口径总表共用。
+
+    为什么要新加一个，而不是继续在 ruleset 里写「依据分三档」：P5-5 起协议就有七档
+    （原典直引/原典部分支持/反证入仓/落点不对题/原典有落点/口诀/通行说法/本工具推演），
+    而 `knowledge_source` 那句话还停在「口诀、通行说法、本工具推演」——**它已经是假话**
+    （`原典直引` 这一档从那时起就存在）。硬写档位名单等于把会变的东西冻进三处文案，
+    所以改成现算：档位名单与每档条数都从 `provenance.entries()` 数出来，只列非零档。
+    """
+    from engine.knowledge import provenance
+
+    counts: dict[str, int] = {}
+    for entry in provenance.entries():
+        if entry.board != kind:
+            continue
+        counts[entry.grade] = counts.get(entry.grade, 0) + 1
+    if not counts:
+        return "依据分档：暂无可计入条目"
+    ordered = [grade for grade in provenance.GRADES if counts.get(grade)]
+    detail = "、".join(f"{grade} {counts[grade]} 条" for grade in ordered)
+    return f"依据分档（现算）：{detail}"

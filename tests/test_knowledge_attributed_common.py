@@ -290,11 +290,13 @@ class TestMetricsStayHonest:
         assert not (counted & attributed_ids), (
             f"这些标注式条目被算进 K1 了：{sorted(counted & attributed_ids)}")
 
-        # 现算的恒等式：K1 分子 = 分母里"段落非空且不等于引文"的那些。
-        # 不写 56 这样的字面数——数字会随批次变，判据不会。
+        # 现算的恒等式：K1 分子 = 分母里"段落非空且不等于引文、且同向性判定不是不对题"的那些。
+        # 不写 56/52 这样的字面数——数字会随批次变，判据不会。
+        offtopic = set(report["K1"]["offtopic"])
         expected = {rule.id for rule in _rules()
                     if rule.citation.paragraph.strip()
-                    and rule.citation.paragraph.strip() != rule.citation.text.strip()}
+                    and rule.citation.paragraph.strip() != rule.citation.text.strip()
+                    and rule.id not in offtopic}
         assert counted == expected
         assert report["K1"]["total"] == len(_rules())
 

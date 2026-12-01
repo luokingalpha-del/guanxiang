@@ -419,7 +419,7 @@ def build_ziwei_chart(payload: dict) -> dict:
         ),
         "knowledge_source": (
             "engine/knowledge/rules_ziwei.py：条件由代码对盘求值，模型只接线；"
-            "依据分「口诀」「通行说法」「本工具推演」三档"
+            f"{knowledge.grade_line('ziwei')}"
         ),
         # 现算，不写死：这句话是发给模型看的，写死就会在数据升档后变成假话
         # （P4 之前这里写着"全部条目 status=cited"，紫微挂上卷次定位后即失效）。

@@ -67,6 +67,18 @@ def _knowledge_provenance(kind: str) -> str:
     return knowledge.provenance_line(kind)
 
 
+def _knowledge_grade_line(kind: str) -> str:
+    """依据分档的现算一句话（档位名单与条数都从出处协议数出来）。
+
+    与 `_knowledge_provenance` 同一个理由：档位是会变的（P5-5 起有七档，
+    P5-14 判完同向性后 `原典直引`/`反证入仓`/`落点不对题` 各有条数），
+    写死名单就是在文案里冻一份会过期的快照。
+    """
+    from engine import knowledge
+
+    return knowledge.grade_line(kind)
+
+
 def bazi_ruleset(late_zi_rule: str, true_solar_time: bool, tz_offset_hours: float,
                  true_solar_time_source: str = "explicit") -> dict:
     rule = LATE_ZI_RULES[late_zi_rule]
@@ -128,9 +140,11 @@ def bazi_ruleset(late_zi_rule: str, true_solar_time: bool, tz_offset_hours: floa
         ),
         "shensha_out_of_scope": _as_declaration(SHENSHA_OUT_OF_SCOPE),
         # 知识库：命中的传统读法。分档写明，不美化。
+        # 档位名单**现算**（`knowledge.grade_line`）：这句话是发给模型看的，
+        # 写死过一版「三档」，协议升到七档后它就成了假话。
         "knowledge_source": (
             "engine/knowledge/rules_bazi.py：条件由代码对盘求值，模型只接线；"
-            "依据分「口诀」「通行说法」「本工具推演」三档"
+            f"{_knowledge_grade_line('bazi')}"
         ),
         "knowledge_note": (
             f"{_knowledge_provenance('bazi')}。四档状态机 draft→cited→corroborated→verified"

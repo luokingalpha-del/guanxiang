@@ -46,16 +46,28 @@ def _rules():
 
 
 def test_k1_is_the_literal_definition():
-    """K1＝paragraph 非空且 paragraph != text。口诀档的 `paragraph == text` 不算。"""
+    """K1＝有段落坐标，**且同向性判定不认为该段落不对题**。
+
+    这条断言在 P5-15 改过一次：原来它只查「paragraph 非空且 paragraph != text」，
+    那等于默认"指得到段落"就等于"指对了段落"。判完 56 对之后发现 4 对的段落
+    根本不在讲这件事（`docs/67`），于是分子要再过滤一层。
+    **分母不动**（仍是 61）——这是刻意的：判定只该让分子掉分，不该让分母缩水，
+    否则"判之前/判之后"不可比。
+    """
     report = metrics.compute()
-    expected = [
+    literal = [
         rule.id for rule in _rules()
         if rule.citation.paragraph.strip()
         and rule.citation.paragraph.strip() != rule.citation.text.strip()
     ]
+    offtopic = set(report["K1"]["offtopic"])
+    expected = [rule_id for rule_id in literal if rule_id not in offtopic]
     assert report["K1"]["hit"] == len(expected)
     assert sorted(report["K1"]["ids"]) == sorted(expected)
     assert report["K1"]["total"] == len(_rules())
+    # 不对题的那几条必须**在**分母里、**不在**分子里：这正是 §5 写死的口径。
+    assert offtopic <= set(literal)
+    assert not (offtopic & set(report["K1"]["ids"]))
 
     # 口诀档现在把韵文当段落定位；它们必须**不**被算成书页级定位。
     # 这条不是"数字对"，是"口径对"：谁哪天把 paragraph==text 也算进去，这里就红。

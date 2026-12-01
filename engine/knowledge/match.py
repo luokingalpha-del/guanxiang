@@ -140,9 +140,19 @@ def match(chart: dict, rules) -> list[dict]:
 
     命中即"盘上确实有这个结构"，所以这里不需要模型参与；
     也正因为如此，报告里每一句基于知识库的话都能回指到一个可复算的 id。
+
+    每条命中带一个 `origin`：**同向性判定**（`docs/67`）。为什么在命中层拼、而不是写进
+    条目的 `citation`：判定会随回查影印本而变，写进条目就等于把"判定"冻进数据，
+    改一次判定要改 50 处文本；拼在这里，改登记表一处，提示词与报告同时变。
     """
+    from engine.knowledge import direction
+
     hits: list[dict] = []
     for rule in rules:
         if all(holds(chart, rule.system, pred) for pred in rule.when):
-            hits.append(rule.to_dict())
+            item = rule.to_dict()
+            origin = direction.payload(rule.id)
+            if origin:
+                item["origin"] = origin
+            hits.append(item)
     return hits

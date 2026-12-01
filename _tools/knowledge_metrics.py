@@ -104,6 +104,7 @@ if str(ROOT) not in sys.path:
 
 from engine.knowledge import canon                         # noqa: E402
 from engine.knowledge import provenance as kb_provenance    # noqa: E402
+from engine.knowledge import direction as kb_direction      # noqa: E402
 from engine.knowledge import rules_for                      # noqa: E402
 from engine.knowledge import sources as kb_sources          # noqa: E402
 from engine.knowledge.schema import (LEVEL_COMMON, LEVEL_DERIVED,  # noqa: E402
@@ -214,7 +215,12 @@ def compute(canon_dir: Path | None = None) -> dict:
     # K1 ── 书页级定位率。分子分母都来自出处协议：塔罗/卦按 `counts_in_k1` 字段被过滤，
     # 这里没有"记得别把塔罗传进去"这种机会（D3）。
     k1_entries = kb_provenance.counted(kb_provenance.entries(), kb_provenance.METRIC_K1)
-    k1_hits = [entry.entry_id for entry in k1_entries if entry.locates_page]
+    # 分子认 `credits_k1` 而不是 `locates_page`：同向性判定为 `落点不对题` 的条目
+    # 段落指得到、但那一段并不在讲这件事，算它就是给假落点记分（`docs/67 §5`）。
+    # 分母不变（仍是 61），所以判定带来的净效果是"分子掉 4 分"，而不是"分母缩水"。
+    k1_hits = [entry.entry_id for entry in k1_entries if entry.credits_k1]
+    k1_offtopic = [entry.entry_id for entry in k1_entries
+                   if entry.locates_page and not entry.credits_k1]
 
     # K2 ── 独立来源分布
     bucket_count = Counter(_buckets(r) for _, r in rules)
@@ -288,7 +294,11 @@ def compute(canon_dir: Path | None = None) -> dict:
             "hit": len(k1_hits),
             "total": len(k1_entries),
             "ids": sorted(k1_hits),
+            # 段落指得到、但同向性判定为 `无对应` 的条目：它们**不**算命中。
+            # 单列出来是为了让"判之前是 56、判之后是 52，差的 4 条在这"可当场对上。
+            "offtopic": sorted(k1_offtopic),
         },
+        "K7": kb_direction.coverage(),
         "K2": {
             "buckets": {k: bucket_count.get(k, 0) for k in ("0", "1", "2+")},
             "independent_2plus": independent_2plus,
@@ -409,6 +419,11 @@ def render(report: dict, verbose: bool = False) -> str:
         lines.append(f"| K5b | {part['name']}术语挂载率（分母独立） | "
                      f"{part['mounted']} / {part['terms']} | "
                      f"{_pct(part['mounted'], part['terms'])} | {PLAN['K5b']} |")
+    k7 = report["K7"]
+    lines.append(f"| K7 | 同向性判定覆盖率（K1 的落点判过没有） | "
+                 f"{k7['covered']} / {k7['total']} | — | "
+                 f"支持 {k7['counts']['支持']}、弱支持 {k7['counts']['弱支持']}、"
+                 f"反向 {k7['counts']['反向']}、无对应 {k7['counts']['无对应']} |")
     lines.append(f"| K6 | 自撰 / 通行无落点 | {k6['derived']} / {k6['common_no_locator']} | — | "
                  f"{PLAN['K6']} |")
     lines.append("")

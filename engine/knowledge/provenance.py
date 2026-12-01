@@ -128,16 +128,29 @@ LAYERS = (LAYER_L0, LAYER_L1, LAYER_L2)
 
 GRADE_VERBATIM = "原典直引"
 GRADE_PARTIAL = "原典部分支持"
+GRADE_REVERSE = "反证入仓"
+GRADE_OFFTOPIC = "落点不对题"
 GRADE_ANCHORED = "原典有落点"
 GRADE_MNEMONIC = "口诀"
 GRADE_COMMON = "通行说法"
 GRADE_DERIVED = "本工具推演"
-GRADES = (GRADE_VERBATIM, GRADE_PARTIAL, GRADE_ANCHORED, GRADE_MNEMONIC,
-          GRADE_COMMON, GRADE_DERIVED)
+GRADES = (GRADE_VERBATIM, GRADE_PARTIAL, GRADE_REVERSE, GRADE_OFFTOPIC, GRADE_ANCHORED,
+          GRADE_MNEMONIC, GRADE_COMMON, GRADE_DERIVED)
 
+# `反证入仓`：所引段落确实在讲这件事，但**方向与我们相反**（`docs/67` 判定 `反向`）。
+# `落点不对题`：段落指得到、引文也不假，但那一段**不在讲这件事**（判定 `无对应`）。
+#   两者必须分开：反证是"原文说了反话"（这是证据），不对题是"原文没说这个"（不是证据）。
+#   混成一个档位，等于把"我引错了"说成"原文反对我"。
+# 两者都不是"支持"，所以不在 `CANON_GRADES` 里。
 # 声称"原文给了这句读法"的档位：必须有原典坐标 + 至少一个独立来源，
 # 否则它就只是一句没有坐标的自我评价。
 CANON_GRADES = (GRADE_VERBATIM, GRADE_PARTIAL, GRADE_ANCHORED)
+
+# K1 分子认可的档位：只要原文**在讲这件事**（支持/部分支持/反证）就算指到了落点。
+# `落点不对题` 不在里面——假落点不该拿页级定位的分。
+# 分母仍按 `counts_in_k1` 走（61 条不变），所以这一条只降分子，不缩分母，
+# 与 `docs/67 §5` 写死的口径一致。
+LOCATING_GRADES = (GRADE_VERBATIM, GRADE_PARTIAL, GRADE_REVERSE, GRADE_ANCHORED)
 
 # 八字/紫微的 `level` → 档位。**没有把 `level` 直接当档位用**：两套词表混用会让
 # "档位"这个字段一半是证据强度、一半是依据类型，汇总时就无法比较。
@@ -242,6 +255,20 @@ class Entry:
         """
         return self.locator_kind == LOCATOR_PARAGRAPH and bool(self.locator.strip())
 
+    @property
+    def credits_k1(self) -> bool:
+        """**这条能不能拿 K1 的分**：在分母里、有段落坐标、且档位在 `LOCATING_GRADES`。
+
+        为什么与 `counts_in_k1` 分开：两者答的不是同一个问题。
+        `counts_in_k1` 答"这个板块该不该进 K1"（政策层，D3 定的）；
+        `credits_k1` 答"这一条算不算命中"（证据层：同向性判为 `落点不对题` 的段落
+        虽然指得到，但不在讲这件事，算它就是给假落点记分）。
+        合在一起会让**分母**随判定而漂移，那样"判之前 56/61"与"判之后 56/61"就不再可比——
+        而我恰恰要让人看见判定让分子掉了多少。
+        """
+        return (self.counts_in_k1 and self.locates_page
+                and self.grade in LOCATING_GRADES)
+
     def validate(self) -> list[str]:
         """返回违规原因，空列表＝这条出处的申报自洽。"""
         problems: list[str] = []
@@ -280,6 +307,18 @@ class Entry:
                     "声称原文直说/部分支持，就必须能指到那一页或那一段")
             if self.independent_sources < 1:
                 problems.append(f"grade={self.grade} 却没有独立来源：引文不可能来自零本书")
+        if self.grade in (GRADE_REVERSE, GRADE_OFFTOPIC):
+            # 这两个档位目前只由同向性判定产出（`docs/67`），而判定只跑在八字/紫微的
+            # 原典索引键上——所以它们**必须**是段落键。放宽成"校对页也行"就等于允许
+            # 给塔罗编一个同向性判定，而塔罗的判定是 `reference.provenance()` 在做的事。
+            if self.layer != LAYER_L0:
+                problems.append(f"grade={self.grade} 必须在 L0，现在是 {self.layer}")
+            if self.locator_kind != LOCATOR_PARAGRAPH:
+                problems.append(
+                    f"grade={self.grade} 的落点必须是段落键（原典索引的键），"
+                    f"现在是 {self.locator_kind}：反证/不对题都要指得出是哪一段")
+            if self.independent_sources < 1:
+                problems.append(f"grade={self.grade} 却没有独立来源：引文不可能来自零本书")
         if self.grade == GRADE_ANCHORED:
             if self.layer != LAYER_L0:
                 problems.append(f"grade={self.grade} 必须在 L0，现在是 {self.layer}")
@@ -302,8 +341,14 @@ class Entry:
         if self.locator_kind != LOCATOR_NONE and not self.locator.strip():
             problems.append(f"locator_kind={self.locator_kind} 却给了空 locator")
 
-        # D3：可计入标志必须等于板块政策。**这条就是"用字段而不是约定"的落点**：
+        # D3：可计入标志不得超出板块政策。**这条就是"用字段而不是约定"的落点**：
         # 谁把塔罗标成 counts_in_k1=True，这里当场红，而不是让 K1 多算一条。
+        #
+        # 注意是"不得超出"，不是"必须相等"：同向性判定为 `无对应` 的条目，
+        # 段落虽然指得到、但那一段并不在讲这件事 —— 它的档位落成 `本工具推演`，
+        # 而假落点不该拿 K1 的分（`docs/67 §5`）。于是 `counts_in_k1` 允许为假，
+        # **但只允许在 grade=本工具推演 时为假**，其余为假一律红（防止有人靠改这个布尔
+        # 悄悄把某条从分子里剔除来粉饰分母）。
         want_k1, want_k5 = STATS_POLICY[self.board]
         if self.counts_in_k1 != want_k1:
             problems.append(
@@ -348,6 +393,11 @@ def _entry(board: str, kind: str, entry_id: str, **rest) -> Entry:
     """唯一的构造口：可计入标志从 `STATS_POLICY` 派生，调用方没有机会传错。
 
     公开签名里**没有** `counts_in_k1` / `counts_in_k5`——不是"记得别传"，是"传不进来"。
+
+    唯一的例外也是派生的：档位是 `本工具推演` 的条目不计入 K1。
+    这一条不是给人留的后门——它对应一个具体事实：**同向性判定为 `无对应` 时档位就是
+    `本工具推演`**（`docs/67 §5`），而"引的段落并不在讲这件事"不该拿页级定位的分。
+    调用方仍然传不进来，因为它由 `grade` 推出，而 `grade` 由登记表推出。
     """
     in_k1, in_k5 = STATS_POLICY[board]
     return Entry(board=board, kind=kind, entry_id=entry_id,
@@ -361,6 +411,18 @@ def counts_flag(entry: Entry, metric: str) -> bool:
     if metric == METRIC_K5:
         return entry.counts_in_k5
     raise ProvenanceError(f"未知指标 {metric!r}：只允许 {METRICS}")
+
+
+def direction_grade(rule_id: str) -> str | None:
+    """同向性判定 → 档位（没判过返回 None）。
+
+    函数级导入而不是模块级：`engine.knowledge.direction` 会读典籍索引（`canon`），
+    而索引读取依赖包初始化完成——模块级导入会把"包还没装好就先去读盘"这一步带进来，
+    P5-12 那次 import 死锁就是这么来的。
+    """
+    from engine.knowledge import direction
+
+    return direction.grade_for(rule_id)
 
 
 # ── 适配器：八字 / 紫微 ─────────────────────────────────────────────────────
@@ -380,8 +442,14 @@ def _rule_entries(board: str) -> tuple[Entry, ...]:
     for rule in rules_for(board):
         citation = rule.citation
         canonical = [source for source in citation.sources if source.is_canonical]
-        grade = GRADE_ANCHORED if canonical else _GRADE_BY_LEVEL.get(
-            citation.level, GRADE_DERIVED)
+        # 档位优先取同向性登记表（`engine.knowledge.direction`）：
+        # 判 `支持`→原典直引、`弱支持`→原典部分支持、`反向`→反证入仓、`无对应`→本工具推演。
+        # **没判过的条目退回 `原典有落点`**——那正是它现在的真实处境："有落点，但没判同向"，
+        # 不许它冒充"直引"。这条 fallback 就是 P5-5 当初不给八字/紫微「原典直引」的理由，
+        # 现在有了判定就直接用判定。
+        verdict_grade = direction_grade(rule.id)
+        grade = verdict_grade or (GRADE_ANCHORED if canonical else _GRADE_BY_LEVEL.get(
+            citation.level, GRADE_DERIVED))
         paragraph = citation.paragraph.strip()
         located = bool(paragraph) and paragraph != citation.text.strip()
         independent = {source.book.strip() for source in citation.sources
