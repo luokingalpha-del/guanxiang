@@ -209,7 +209,10 @@ class TestNoScore:
 
     def test_ruleset_pins_the_scope(self):
         assert RULESET["engine"] == "synastry-diff"
-        assert RULESET["version"]
+        # 这是口径改名，不是放宽断言：版本号键全仓统一为 `engine_version`（P2），
+        # 旧键 `version` 已删，两个键不许并存（那会变成两份真相）。
+        assert RULESET["engine_version"]
+        assert "version" not in RULESET
         assert "匹配度" in " ".join(RULESET["not_computed"])
 
 

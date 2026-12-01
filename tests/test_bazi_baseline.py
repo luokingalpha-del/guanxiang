@@ -182,8 +182,12 @@ def test_dayun_start_offset_is_consistent_with_start_solar():
 def test_ruleset_declares_all_required_caliber():
     chart = build_bazi_chart(_payload(1990, 5, 20, 14, 30, "male"))
     rs = chart["ruleset"]
-    for key in ("engine", "version", "year_boundary", "month_boundary",
+    # `version` → `engine_version` 是口径改名（P2 全仓统一），不是放宽断言：
+    # 同时断言旧键已不存在，防止"两个键并存"变成两份真相。
+    for key in ("engine", "engine_version", "year_boundary", "month_boundary",
                 "late_zi_rule", "true_solar_time", "day_pillar_policy"):
         assert key in rs, key
+    assert "version" not in rs
     assert rs["year_boundary"] == "lichun"
     assert rs["month_boundary"] == "solar_term"
+    assert "lunar_new_year" not in rs["year_boundary"]

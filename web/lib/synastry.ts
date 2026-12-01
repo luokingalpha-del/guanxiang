@@ -31,7 +31,9 @@ export interface BranchRelation {
 
 export interface SynastryResult {
   chart_source: string;
-  ruleset: { engine: string; version: string; scope: string;
+  // 键名与后端 ruleset 同名（P2 全仓统一为 `engine_version`）：TS 这边写 `version`
+  // 就等于在类型层面重命名一次，运行时取到的永远是 undefined。
+  ruleset: { engine: string; engine_version: string; scope: string;
              not_computed: string[]; reproduce: string; upstream: string };
   parties: Record<"a" | "b", { label: string; gender: string | null;
                               time_precision: string | null;
@@ -139,7 +141,7 @@ export type ZodiacResult = {
   chart_source: string;
   ruleset: {
     engine: string;
-    version: string;
+    engine_version: string;
     upstream: string;
     scope: string;
     not_computed: string[];

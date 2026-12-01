@@ -63,8 +63,12 @@ def local(payload: dict) -> dict:
 
 
 def recompute(record: dict) -> dict:
-    """用记录里的原始输入重算一遍：这是"事实层可核对"的唯一硬证据。"""
-    method = record["method"]
+    """用记录里的原始输入重算一遍：这是"事实层可核对"的唯一硬证据。
+
+    起卦方式只在 `declaration` 里存一份（record 顶层不再有副本）：
+    这里取错位置会直接 KeyError，而不是悄悄用 None 去重算另一条路径。
+    """
+    method = record["declaration"]["method"]
     raw = record["raw"]
     when = record["when"]["civil"]
     place = (record.get("place") or {}).get("typed") or None
@@ -96,7 +100,7 @@ def check(record: dict, original: dict) -> list[tuple[str, bool, str]]:
     rows.append(("同记录重算两次相同", twice == forever, ""))
 
     # 记录完整性
-    method = record["method"]
+    method = record["declaration"]["method"]
     raw = record.get("raw") or {}
     if method == "数字卦":
         ok = isinstance(raw.get("numbers"), list) and len(raw["numbers"]) in (2, 3)

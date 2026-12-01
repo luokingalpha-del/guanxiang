@@ -21,7 +21,11 @@ from engine.astro.backend import (
 from engine.common.birth import normalize
 from engine.common.errors import ChartInputError
 
-ENGINE_VERSION = "0.1.0"
+# 0.2.0（P2）：ruleset 契约变更——`out_of_scope` 由"清单"改成"条目→理由"。
+# 口径本身（宫制/相位/容许度）一字未动，但 ruleset 的形态变了：沿用 0.1.0 会让
+# "旧报告是哪一版算的"失去判别力。行运位置层（engine/astro/transits.py）有独立的
+# ENGINE_VERSION，它的口径没有变，不跟着升。
+ENGINE_VERSION = "0.2.0"
 
 # 相位只对北交点计算：南北交点恒为对冲，两者同时参与会让每一条相位重复出现两次
 _ASPECT_BODIES = K.PLANETS + ("北交点",) + ("上升", "天顶")
@@ -315,7 +319,8 @@ def build_astro_chart(payload: dict, backend: AstroBackend | None = None) -> dic
         "orbs": {label: orb for label, _, orb in K.ASPECTS},
         "dignity_schema": "传统七曜（三王星不判尊贵）",
         "time_basis": "民用时 + 时区偏移换算 UT；不做真太阳时校正（真太阳时属八字口径）",
-        "out_of_scope": list(K.OUT_OF_SCOPE),
+        # 派生自 constants.OUT_OF_SCOPE 的映射（条目 → 为什么不算），改口径只改常量一处。
+        "out_of_scope": dict(K.OUT_OF_SCOPE),
     }
 
     return {

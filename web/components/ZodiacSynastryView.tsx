@@ -123,7 +123,7 @@ export default function ZodiacSynastryView({ result, onReset }: {
       <footer className="border-t rule pt-5 text-[10.5px] leading-[1.9] text-ink/30">
         <p>{result.ruleset.scope}</p>
         <p className="mt-1">
-          口径 {result.ruleset.engine} v{result.ruleset.version}　·　可复现：
+          口径 {result.ruleset.engine} v{result.ruleset.engine_version}　·　可复现：
           <code className="ml-1 text-ink/45">{result.ruleset.reproduce}</code>
         </p>
       </footer>

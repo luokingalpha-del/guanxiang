@@ -151,6 +151,11 @@ def _gua_rows(record: dict) -> list[dict]:
 
     `raw` 必须进报告：时间卦要能看出取数的四个数字、数字卦要看到原始数、
     摇卦要看到六次结果；否则报告只有结论、没有来由，谁也没法复核。
+
+    「起卦」那一行读的是 `anchors`，不是另找一套：锚点是模型引用与报告共用的
+    扁平块，而它的「体系」「起卦方式」两条由 `record._anchors()` **从
+    `declaration` 派生**——报告行与起卦声明卡因此不可能各说各话
+    （`tests/test_gua_record_shape.py` 钉住这条派生关系）。
     """
     cast = record.get("cast") or {}
     anchors = record.get("anchors") or {}

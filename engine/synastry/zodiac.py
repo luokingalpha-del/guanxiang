@@ -16,7 +16,8 @@ from engine.zodiac.knowledge import SIGNS
 
 RULESET = {
     "engine": "zodiac-diff",
-    "version": "1.0.0",
+    # 同 engine/synastry/engine.py：键名统一为 `engine_version`，值不因改名而升。
+    "engine_version": "1.0.0",
     "upstream": "无外部实现。星座属性复用 engine/zodiac/knowledge.py 的 SIGNS 表。",
     "scope": "两个太阳星座的交叉：星座距离与相位角、四元素关系、三形态、阴阳",
     "not_computed": [

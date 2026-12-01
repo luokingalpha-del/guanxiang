@@ -41,7 +41,10 @@ from engine.ziwei.engine import build_ziwei_chart
 
 RULESET = {
     "engine": "synastry-diff",
-    "version": "1.0.0",
+    # 键名统一为 `engine_version`（P2）。值仍是 1.0.0 且不因改名而升：
+    # 交叉口径一字未动，新旧报告的区别由键名即可判定；为了改名而升版会让
+    # "版本号跟踪口径变化"这条规则变成"版本号跟踪编辑次数"。
+    "engine_version": "1.0.0",
     "upstream": (
         "无外部实现。表与口径全部复用本项目：地支关系取自 engine/bazi/relations.py，"
         "五行生克取自 engine/common/calendar.py，相位角与容许度取自 "

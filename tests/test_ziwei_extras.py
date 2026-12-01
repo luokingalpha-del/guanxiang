@@ -1,7 +1,9 @@
 """紫微杂曜与十二神：不变量、锚点、提示词可见性。
 
-外部正确性不在这里锁（要联网比对 BaziQA/iztro），由 `_tools/crosscheck_baziqa_ziwei.py`
-与 `_tools/crosscheck_shishen12.py` 负责，两者当前都是全中。
+外部正确性不在这里锁（要比对 BaziQA/iztro），分工是：
+- 博士十二神 / 长生十二神与 iztro 的逐宫对齐 → `tests/test_ziwei_shishen12.py`
+  （读 `_tools/iztro-oracle/shishen12_golden.json`，在 pytest 里跑）；
+- 杂曜与其余各层的联网复核 → `_tools/crosscheck_baziqa_ziwei.py` 等手工脚本。
 这里锁的是"再怎么改也不会静默坏掉"的那几条性质。
 """
 

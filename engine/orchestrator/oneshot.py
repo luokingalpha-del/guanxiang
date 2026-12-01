@@ -260,9 +260,12 @@ def _gua_subject(record: dict) -> dict:
     declaration = record.get("declaration") or {}
     cast = record.get("cast") or {}
     return {
+        # `system` 是这张卡的**判别位**（界面靠它走另一套渲染），不是体系名；
+        # 体系名在 `label`，与 `method` 一样从 `declaration` 取——record 顶层
+        # 已经没有同值副本了，这里若自己写一份字面量，等于把去重又撤回去。
         "system": "gua",
-        "label": "梅花易数",
-        "method": record.get("method"),
+        "label": declaration.get("system"),
+        "method": declaration.get("method"),
         "method_source": declaration.get("method_source"),
         "reading": declaration.get("reading"),
         "note": declaration.get("note"),

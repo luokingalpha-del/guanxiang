@@ -7,8 +7,9 @@
 
 1. 清单里列出的文件**都存在**（金样本被误删/漏提交 → 红）；
 2. 每个文件的 sha256 **与清单一致**（金样本被悄悄改 → 红）；
-3. 清单**覆盖了对齐测试真正读取的文件**——覆盖关系从
-   `test_ziwei_alignment.py` 的 `GOLDEN_FILES` 常量取，不在这里硬编码第二份。
+3. 清单**覆盖了测试真正读取的文件**——覆盖关系从每个读取金样本的测试模块自己
+   声明的 `GOLDEN_FILES` 常量取（`test_ziwei_alignment.py`、`test_ziwei_shishen12.py`），
+   不在这里硬编码第二份路径：新增金样本时只改被测模块，这里自动把清单逼齐。
 
 清单格式与 `sha256sum` 兼容：每行 `<64 位小写 hex><两个空格><仓库根相对路径>`。
 在仓库根目录执行 `sha256sum -c _tools/iztro-oracle/golden.sha256` 可等价复核。
@@ -22,9 +23,14 @@ from pathlib import Path
 
 import pytest
 
-# 覆盖关系取自被测模块本身：新增金样本时只要改测试里的 GOLDEN_FILES，
-# 这里会自动要求清单同步，不需要在两个地方各写一遍路径。
-from test_ziwei_alignment import GOLDEN_FILES
+# 覆盖关系取自读取金样本的测试模块本身：新增金样本时只要改那边的 GOLDEN_FILES，
+# 这里会自动要求清单同步，不需要在第三个地方再写一遍路径。
+from test_ziwei_alignment import GOLDEN_FILES as ALIGNMENT_GOLDEN_FILES
+from test_ziwei_shishen12 import GOLDEN_FILES as SHISHEN12_GOLDEN_FILES
+
+# 「测试读到的全部金样本」= 各模块声明之并集。加一个模块就多一条来源，
+# 不是在这里加一个新常量——清单覆盖率这件事仍然只有一个真源。
+GOLDEN_FILES: tuple[Path, ...] = ALIGNMENT_GOLDEN_FILES + SHISHEN12_GOLDEN_FILES
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = REPO_ROOT / "_tools" / "iztro-oracle" / "golden.sha256"
@@ -66,7 +72,7 @@ def _id(entry: tuple[str, str]) -> str:
 def test_manifest_is_not_empty():
     """空清单会让后面每条断言都"因为没东西可查"而通过——先钉死它非空。"""
     assert len(MANIFEST_ENTRIES) >= len(GOLDEN_FILES), (
-        f"清单只有 {len(MANIFEST_ENTRIES)} 条，少于对齐测试需要的 {len(GOLDEN_FILES)} 个文件"
+        f"清单只有 {len(MANIFEST_ENTRIES)} 条，少于测试读到的 {len(GOLDEN_FILES)} 个金样本"
     )
 
 
@@ -104,17 +110,17 @@ def test_listed_hash_matches(entry):
     )
 
 
-def test_manifest_covers_alignment_golden_files():
-    """③ 清单必须覆盖 `test_ziwei_alignment.py` 需要读取的所有文件。
+def test_manifest_covers_golden_files_declared_by_tests():
+    """③ 清单必须覆盖**测试模块从 `GOLDEN_FILES` 声明的全部金样本**。
 
-    路径来自该模块的 `GOLDEN_FILES` 常量（单一真源）。覆盖不上就意味着
-    对齐测试读的那份金样本没人校验哈希——被改了也没人发现。
+    路径来自各测试模块自己的常量（单一真源，本文件只是把几份并起来）。
+    覆盖不上就意味着某个测试读的金样本没人校验哈希——被改了也没人发现。
     """
     listed = {rel for _, rel in MANIFEST_ENTRIES}
     needed = {p.resolve().relative_to(REPO_ROOT).as_posix() for p in GOLDEN_FILES}
     missing = sorted(needed - listed)
     assert missing == [], (
-        f"清单没有覆盖对齐测试要读的金样本：{missing}。"
+        f"清单没有覆盖测试要读的金样本：{missing}。"
         "补进 _tools/iztro-oracle/golden.sha256 后重跑"
     )
 

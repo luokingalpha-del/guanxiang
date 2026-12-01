@@ -171,10 +171,12 @@ ZIWEI = (
     Capability("ziwei.minor_stars", "ziwei", "38 杂曜 + 长生/博士/将前/岁前十二神", IMPLEMENTED,
                spec="ruleset.adjective_stars_scope / changsheng_12_rule / boshi_12_rule /"
                     " jiangqian_12_rule / suiqian_12_rule / year12_source",
-               oracle=("BaziQA 116 例 × 12 宫 = 1392/1392；岁前十二神 288 宫全对",
-                       "_tools/crosscheck_baziqa_ziwei.py、_tools/crosscheck_shishen12.py"),
+               oracle=("BaziQA 116 例 × 12 宫 = 1392/1392；岁前十二神 288 宫全对；"
+                       "长生/博士十二神 iztro 金样本 195 例 × 12 宫 = 2340/2340",
+                       "_tools/crosscheck_baziqa_ziwei.py、_tools/crosscheck_shishen12.py"
+                       "（手工探针，自动化版是 tests/test_ziwei_shishen12.py）"),
                tests=("tests/test_ziwei_extras.py", "tests/test_ziwei_year12.py",
-                      "tests/test_ziwei_surrounded.py"),
+                      "tests/test_ziwei_surrounded.py", "tests/test_ziwei_shishen12.py"),
                note="中州派独有的龙德/截空/劫杀/大耗不排（走 iztro default 口径）"),
     Capability("ziwei.brightness", "ziwei", "星曜亮度（七档）", IMPLEMENTED,
                spec="ruleset.brightness_scale / brightness_source / brightness_note",
@@ -321,7 +323,9 @@ CROSS = (
                spec="engine/knowledge/schema.py 四条进表要求",
                tests=("tests/test_knowledge.py",),
                reason="49 条全部 verified=False：**一条原文都没核过**（docs/22）",
-               note="状态机 draft→cited→corroborated→verified 见 docs/56 §3，升级需要原文互校"),
+               note="状态机 draft→cited→corroborated→verified 见 docs/56 §3，升级需要原文互校；"
+                    "现状与缺口已公开在 /knowledge（GET /api/knowledge）：0 条能指到书页段落、"
+                    "0 条有第二个独立来源，这些数字由条目数据现算，不是写死的文案"),
     Capability("cross.fusion", "cross", "跨体系融合（三盘互证）", IMPLEMENTED,
                spec="engine/fusion/contracts.py",
                oracle=("同一天同一时刻三张盘可各自复现",),

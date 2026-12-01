@@ -241,11 +241,17 @@ export default function Page() {
               ))}
             </div>
             {/* 能力地图入口：把"我们会什么、不会什么"放在选之前，
-                而不是等读者读到不满再解释（docs/56 §2）。 */}
+                而不是等读者读到不满再解释（docs/56 §2）。
+                知识库清单是同一件事的另一半：能力地图说"会不会"，
+                清单说"引的是哪本书、核到哪一步"——想挑错的人从这里进。 */}
             <p className="mt-12 text-center text-[11.5px] tracking-[0.12em] text-ink/35">
               排盘口径、证据与不做的部分 ——{" "}
               <a href="/capability" className="border-b border-ink/20 pb-px hover:text-[#8f241c]">
                 能力地图
+              </a>
+              {" · "}
+              <a href="/knowledge" className="border-b border-ink/20 pb-px hover:text-[#8f241c]">
+                知识库清单
               </a>
             </p>
             </div>

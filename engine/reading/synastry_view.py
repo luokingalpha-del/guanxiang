@@ -172,7 +172,7 @@ def prompt_view(result: dict) -> dict:
     ]
     # 禁止项与数据同处一张表：写在别处的禁令，模型读到时已经离生成很远了。
     view["禁止"] = list(ruleset.get("not_computed") or [])
-    view["口径"] = {"版本": ruleset.get("version"), "范围": ruleset.get("scope")}
+    view["口径"] = {"版本": ruleset.get("engine_version"), "范围": ruleset.get("scope")}
     return view
 
 

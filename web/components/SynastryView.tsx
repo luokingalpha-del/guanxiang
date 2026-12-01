@@ -99,7 +99,7 @@ export default function SynastryView({ result, onReset }: {
         </p>
         <p className="mt-1.5 text-[11px] leading-[1.9] text-ink/40">
           下面每一行都是两人盘交叉算出来的；口径版本{" "}
-          <span className="num">{result.ruleset.engine}@{result.ruleset.version}</span>。
+          <span className="num">{result.ruleset.engine}@{result.ruleset.engine_version}</span>。
         </p>
         <details className="mt-2">
           <summary className="cursor-pointer text-[11px] tracking-[0.16em] text-ink/40 hover:text-[#8f241c]">

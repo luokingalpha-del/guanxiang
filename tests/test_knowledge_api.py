@@ -1,0 +1,233 @@
+"""知识库台账端点（`GET /api/knowledge`）：页面内容必须与 `engine/knowledge` 的真表一致。
+
+这条测试防两种退化，两种都会让这一页从台账变成宣传页：
+
+1. **清单被抄成常量**：49 条、39 通行说法、8 口诀……一旦在别处另写一份，
+   改了真表页面也不会变，于是"我们的现状"变成一句谁都不用负责的话。
+   所以这里的每个数字都与 `knowledge.rules_for()` / `knowledge.stats()` 现算比对。
+2. **缺口被写死成一句免责声明**："尚未核校原文"这种固定句，在真补上第二个独立来源那天
+   仍然会显示——于是没人知道该更新哪一行。所以最后一条断言：**改一条条目的出处状态，
+   缺口数字与状态分布必须同时变化**（构造样例喂纯函数 `build_payload`，不动真表）。
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+import pytest
+from fastapi.testclient import TestClient
+
+from api.main import create_app
+from api.routes.knowledge import build_payload
+from engine import knowledge
+from engine.knowledge.schema import (Citation, LEVELS, STATUSES, STATUS_RANK,
+                                     STATUS_VERIFIED, Source)
+
+BANNED = ("典籍原文", "古籍记载", "有据可查")
+
+# 构造用例的书名必须一眼看出是假的：否则下一个人会把它们当成真书去核对
+BOOK_A = "测试样书甲"
+BOOK_B = "测试样书乙"
+EDITION = "构造用例，非真实出版物"
+
+KINDS = ("ziwei", "bazi")
+
+
+def _all_rules() -> tuple:
+    return tuple(rule for kind in KINDS for rule in knowledge.rules_for(kind))
+
+
+def _rules_by_system() -> dict[str, tuple]:
+    return {kind: knowledge.rules_for(kind) for kind in KINDS}
+
+
+def _src(book: str, paragraph: str = "") -> Source:
+    return Source(book=book, edition=EDITION, paragraph=paragraph, retrieved=True)
+
+
+@pytest.fixture()
+def client():
+    return TestClient(create_app())
+
+
+@pytest.fixture()
+def payload(client):
+    response = client.get("/api/knowledge")
+    assert response.status_code == 200
+    return response.json()
+
+
+class TestEveryEntryIsOnThePage:
+    def test_no_entry_is_dropped_or_duplicated(self, payload):
+        """49 条一条不漏，且没有一条被登记两次。"""
+        returned = [item["id"] for item in payload["items"]]
+        assert sorted(returned) == sorted(rule.id for rule in _all_rules())
+        assert len(returned) == len(set(returned))
+
+    def test_counts_match_engine_stats(self, payload):
+        """按体系的计数必须等于 `knowledge.stats()`：同一个数不许有两种说法。"""
+        assert payload["counts"]["by_system"] == knowledge.stats()
+
+    def test_total_equals_the_sum_of_both_dimensions(self, payload):
+        total = payload["counts"]["total"]
+        assert total == sum(payload["counts"]["by_level"].values())
+        assert total == sum(payload["counts"]["by_status"].values())
+        assert total == sum(row["total"] for row in payload["counts"]["by_system"].values())
+
+    def test_cross_tab_sums_back_to_the_totals(self, payload):
+        """三层交叉（体系 × 档位 × 状态）不能自己长腿：加回来必须等于总计。"""
+        counted = sum(value
+                      for levels in payload["counts"]["cross"].values()
+                      for statuses in levels.values()
+                      for value in statuses.values())
+        assert counted == payload["counts"]["total"]
+
+    def test_status_and_level_meta_cover_every_tier(self, payload):
+        """四档状态与三档依据各有一份口径说明；少一档前台就会出现没有解释的标签。"""
+        assert [entry["value"] for entry in payload["statuses"]] == list(STATUSES)
+        assert [entry["value"] for entry in payload["levels"]] == list(LEVELS)
+        for entry in payload["statuses"] + payload["levels"]:
+            assert entry["criteria"].strip(), entry["value"]
+            assert entry["count"] >= 0
+
+    def test_status_rank_and_outbound_come_from_the_state_machine(self, payload):
+        for entry in payload["statuses"]:
+            assert entry["rank"] == STATUS_RANK[entry["value"]]
+            assert entry["outbound"] is (entry["value"] != "draft")
+
+
+class TestItemFieldsAreCheckable:
+    def test_every_item_carries_a_human_readable_condition(self, payload):
+        """命中条件必须是人话：谓词名漏翻译时 `_when_label` 会抛错，这里兜住空串。"""
+        for item in payload["items"]:
+            assert item["when_summary"].strip(), item["id"]
+            assert "(" not in item["when_summary"], item["id"]   # 不许漏出谓词元组
+            assert item["claim"].strip() and item["counter"].strip(), item["id"]
+
+    def test_item_sources_come_from_the_citation(self, payload):
+        """来源链是 `Citation.sources` 的逐字快照，不许在接口层另编一份。"""
+        by_id = {rule.id: rule for rule in _all_rules()}
+        for item in payload["items"]:
+            rule = by_id[item["id"]]
+            assert item["level"] == rule.citation.level
+            assert item["status"] == rule.citation.status
+            assert item["status_rank"] == STATUS_RANK[rule.citation.status]
+            assert [source["label"] for source in item["sources"]] == \
+                [source.label for source in rule.citation.sources]
+
+
+class TestSourceListIsDeduped:
+    def test_one_row_per_book_and_edition(self, payload):
+        keys = [(row["book"], row["edition"]) for row in payload["sources"]]
+        assert len(keys) == len(set(keys))
+
+    def test_rows_cover_exactly_the_books_in_the_table(self, payload):
+        expected = {(source.book, source.edition)
+                    for rule in _all_rules() for source in rule.citation.sources}
+        returned = {(row["book"], row["edition"]) for row in payload["sources"]}
+        assert returned == expected
+
+    def test_each_row_lists_the_entries_that_cite_it(self, payload):
+        rules = _all_rules()
+        for row in payload["sources"]:
+            expected = [rule.id for rule in rules
+                        if any(source.book == row["book"] and source.edition == row["edition"]
+                               for source in rule.citation.sources)]
+            assert sorted(row["items"]) == sorted(expected), row["book"]
+            assert row["count"] == len(expected)
+
+    def test_rows_sum_to_one_row_per_citation(self, payload):
+        """每条条目恰好有 1 个来源（本轮即为真），所以行引用数之和应等于条目数。"""
+        citations = sum(len(rule.citation.sources) for rule in _all_rules())
+        assert sum(row["count"] for row in payload["sources"]) == citations
+
+    def test_books_without_text_have_no_paragraph(self, payload):
+        """没拿到文本的书不可能有段落落点——有的话就是编的。"""
+        for row in payload["sources"]:
+            if not row["retrieved"]:
+                assert row["paragraphs"] == [], row["book"]
+            if row["paragraph_is_text"]:
+                # 段落等于正文本身：那是口诀的韵文，不是书页，仍算不上落点
+                assert row["paragraphs"], row["book"]
+
+
+class TestGapsAreComputed:
+    def test_every_gap_states_a_fact_with_a_number(self, payload):
+        assert payload["gaps"], "缺口是这一页最重要的字段，不许为空"
+        for gap in payload["gaps"]:
+            assert gap["title"].strip() and gap["need"].strip(), gap["key"]
+            assert any(char.isdigit() for char in gap["statement"]), gap["key"]
+
+    def test_gap_numbers_are_recounted_from_the_table(self, payload):
+        """把缺口数字在测试里独立数一遍：接口里的数若是手写的，这里就对不上。"""
+        rules = _all_rules()
+        total = len(rules)
+        gaps = {gap["key"]: gap for gap in payload["gaps"]}
+
+        with_locator = sum(1 for rule in rules
+                           if any(source.paragraph.strip()
+                                  and source.paragraph != rule.citation.text
+                                  for source in rule.citation.sources))
+        single = sum(1 for rule in rules if len(rule.citation.sources) == 1)
+        pending = sum(1 for rule in rules
+                      if any(not source.retrieved for source in rule.citation.sources))
+
+        assert gaps["page_locator"]["counts"]["with_locator"] == with_locator
+        assert f"{with_locator}/{total}" in gaps["page_locator"]["statement"]
+        assert gaps["single_source"]["counts"]["single_source"] == single
+        assert gaps["unretrieved_books"]["counts"]["pending_items"] == pending
+        assert gaps["independent_sources"]["counts"]["total"] == total
+
+    def test_gaps_follow_the_data(self):
+        """核心断言：把一条改成「已核原文」，缺口与分布必须一起变。
+
+        用构造样例喂纯函数 `build_payload`，不 monkeypatch 真表——
+        真表被改过就该是不可见的副作用，这类测试不该有。
+        """
+        before = {gap["key"]: gap for gap in build_payload(_rules_by_system())["gaps"]}
+
+        original = knowledge.rules_for("ziwei")[0]
+        confirmed = replace(original, citation=Citation(
+            level=original.citation.level,
+            text=original.citation.text,
+            book=_src(BOOK_A).label,
+            verified=True,
+            sources=(_src(BOOK_A, "甲-1"), _src(BOOK_B, "乙-9")),
+            status=STATUS_VERIFIED,
+            paragraph="甲-1",
+        ))
+        # 构造的样例自己也必须过状态机：否则测的是"伪造的 verified"
+        assert confirmed.citation.validate() == []
+
+        patched = _rules_by_system()
+        patched["ziwei"] = (confirmed,) + knowledge.rules_for("ziwei")[1:]
+        after_payload = build_payload(patched)
+        after = {gap["key"]: gap for gap in after_payload["gaps"]}
+
+        assert before["independent_sources"]["counts"]["with_two_books"] == 0
+        assert after["independent_sources"]["counts"]["with_two_books"] == 1
+
+        assert before["page_locator"]["counts"]["with_locator"] == 0
+        assert after["page_locator"]["counts"]["with_locator"] == 1
+
+        assert before["single_source"]["counts"]["single_source"] == after["single_source"]["counts"]["total"]
+        assert after["single_source"]["counts"]["single_source"] == \
+            before["single_source"]["counts"]["single_source"] - 1
+
+        # 状态分布与最高档位同样跟着动，而不是只改一句话
+        assert before["status_ceiling"]["counts"][STATUS_VERIFIED] == 0
+        assert after["status_ceiling"]["counts"][STATUS_VERIFIED] == 1
+        assert after_payload["counts"]["by_status"][STATUS_VERIFIED] == 1
+        # 条目数没变，只是其中一条的出处状态变了
+        assert after_payload["counts"]["total"] == sum(before["status_ceiling"]["counts"].values())
+
+
+class TestCopyHasNoSelfPraise:
+    def test_meta_copy_avoids_banned_words(self, payload):
+        """口径与缺口都是我们自己的措辞，一个禁用词都不许有（数据字段另论）。"""
+        copy = [entry["criteria"] for entry in payload["statuses"] + payload["levels"]]
+        for gap in payload["gaps"]:
+            copy += [gap["title"], gap["statement"], gap["need"]]
+        for text in copy:
+            for word in BANNED:
+                assert word not in text, (word, text)

@@ -24,7 +24,7 @@
 | `flow_golden.json` | `tests/fixtures/ziwei_flow_golden.json` | `gen_flow.mjs` | `tests/test_ziwei_flow.py` |
 | `year12_golden.json` | `tests/fixtures/ziwei_year12_golden.json` | `gen_year12.mjs` | `tests/test_ziwei_year12.py` |
 | `ziwei_table.json` | `tests/fixtures/ziwei_table.json` | `coverage.mjs` | `tests/test_ziwei_rules.py` |
-| `shishen12_golden.json` | 无 | `gen_shishen12.mjs` | **当前无测试消费**（见「已知缺口」） |
+| `shishen12_golden.json` | 无（测试直读本目录，不另存副本） | `gen_shishen12.mjs` | `tests/test_ziwei_shishen12.py` |
 
 另有一份不在本目录：
 
@@ -99,8 +99,9 @@ $env:PYTHONIOENCODING='utf-8'; $env:PYTHONUTF8='1'
 
 2. **测试复核（推荐，CI 里就是这么跑的）**：`tests/test_golden_manifest.py` 断言
    ①清单里每个文件都存在 ②每个文件 sha256 与清单一致 ③清单覆盖了
-   `tests/test_ziwei_alignment.py` 从 `GOLDEN_FILES` 常量声明的全部金样本
-   （覆盖关系只有一个真源，不在测试里写两份路径）。
+   **各测试模块从自己的 `GOLDEN_FILES` 常量声明的全部金样本**
+   （`test_ziwei_alignment.py` 与 `test_ziwei_shishen12.py`；本文件只把几份并起来，
+   不在清单测试里写第二份路径），④本目录下所有 `*.json`（除 npm 的 `package*`）都登记。
 
 3. **重算清单**（合法重新生成之后，工作区干净时执行）：
 
@@ -140,10 +141,16 @@ $env:PYTHONIOENCODING='utf-8'; $env:PYTHONUTF8='1'
 1. **`gen_liunian.cjs` 写死绝对路径**：`fs.writeFileSync('D:/DeepSeek/紫薇斗数/_tools/ziwei_liunian_golden_raw.json', …)`。
    换机器/换盘符会直接失败或写到旧仓库。修法是把该行换成 `new URL('../ziwei_liunian_golden_raw.json', import.meta.url)`
    （其余生成脚本都是这么写的）。本轮只记录、未改，避免擅自改动生成逻辑。
-2. **`shishen12_golden.json` 无消费者**：`gen_shishen12.mjs` 在、数据在，但没有任何测试读它
-   （`tests/test_ziwei_extras.py` 的注释提到 `_tools/crosscheck_shishen12.py`，该文件不存在）。
-   它已登记进 `golden.sha256`（哈希锁住，防止悄悄改），但**覆盖率为零**——
-   要么补一条消费它的对齐测试，要么明确废弃并删除。
+2. ~~**`shishen12_golden.json` 无消费者**~~ **已解决**（`tests/test_ziwei_shishen12.py`）。
+   经过核实的原状比上一版记录更糟也更有意思：`_tools/crosscheck_shishen12.py`
+   **是存在的**（上一版记录说它不存在，是错的），但它只是个手工脚本、不在 pytest 里，
+   跑了也没人看见输出；而 `golden.sha256` 只保证"文件没被悄悄改"，不保证
+   "引擎还跟它对得上"。现在两份都留着，分工写清：
+   - `tests/test_ziwei_shishen12.py`：pytest 里的正式对齐（2340 个宫位格，
+     长生/博士十二神逐宫比对），引擎口径一变就红；
+   - `_tools/crosscheck_shishen12.py`：手工探针，可随时本地重跑看逐条差异。
+     它用的是 `hour = idx*2`（近似）而不是 `test_ziwei_alignment._hour_from_time_index`
+     的正式映射，两者落在同一时辰内所以结果相同；要改口径请改测试那份，别跟着改它。
 3. **oracle → fixture 的同步没有脚本**：第 3 节那几条 `Copy-Item` 是手工步骤，
    漏拷一份就会出现「oracle 已重生成、fixture 还是旧的」，此时 `golden.sha256` 里两行哈希不同——
    这是当前唯一的自动告警，靠人看。要彻底消除，得写一个 `sync_fixtures.py` 一并重算清单。

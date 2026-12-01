@@ -1,9 +1,22 @@
-"""口径声明构造：所有排盘结果都必须携带，供报告层与审计层消费。"""
+"""口径声明构造：所有排盘结果都必须携带，供报告层与审计层消费。
+
+为什么这里要 import 两个 bazi 子模块（而不是再抄一份清单）：`relations_out_of_scope`
+与 `shensha_out_of_scope` 曾经是本文件手抄的第二份文本，与 `engine/bazi/relations.py`、
+`engine/bazi/shensha.py` 里的常量各改各的，措辞迟早不同步。真源留在离实现最近的模块，
+ruleset 只做汇总——依赖方向是"汇总方依赖来源"，不是"来源复制一份给汇总方"。
+"""
 
 from __future__ import annotations
 
+from engine.bazi.relations import OUT_OF_SCOPE as RELATIONS_OUT_OF_SCOPE
+from engine.bazi.shensha import OUT_OF_SCOPE as SHENSHA_OUT_OF_SCOPE
+
 BAZI_ENGINE = "bazi-engine"
-BAZI_ENGINE_VERSION = "0.1.0"
+# 0.2.0（P2）：ruleset 契约变更——版本号键由 `version` 改名 `engine_version`、
+# `relations/shensha_out_of_scope` 改由各自模块派生、新增 `tz_offset_note`。
+# 沿用 0.1.0 会让"旧报告是新版还是旧版算的"失去判别力（同号不同形态），
+# 所以升版；这不是为改而改，旧报告的 ruleset 键集与新报告互不相认。
+BAZI_ENGINE_VERSION = "0.2.0"
 
 TAROT_ENGINE = "tarot-draw"
 TAROT_ENGINE_VERSION = "1.0.0"  # 对应 tarot-skill draw.py 的行为版本
@@ -30,12 +43,25 @@ DEFAULT_OPTIONS = {
 }
 
 
+def _as_declaration(items: tuple[str, ...]) -> str:
+    """把"不做清单"的条目拼成一句可读声明。
+
+    为什么是字符串而不是列表：八字这一次 `*_out_of_scope` 一向是一句可以直接贴进
+    报告与提示词的声明（`docs/57` 的「值」列、`prompts/bazi_system.md` 都按整句引用），
+    改成列表会让"引用这一句"退化成"拼这个列表"。条目本身仍以「；」分隔，
+    结构断言（逐条长度、空话黑名单）照样做得出来。
+    """
+    return "；".join(items)
+
+
 def bazi_ruleset(late_zi_rule: str, true_solar_time: bool, tz_offset_hours: float,
                  true_solar_time_source: str = "explicit") -> dict:
     rule = LATE_ZI_RULES[late_zi_rule]
     return {
         "engine": BAZI_ENGINE,
-        "version": BAZI_ENGINE_VERSION,
+        # 键名与紫微/占星/塔罗/合盘统一为 `engine_version`：一个"读版本号"的调用方
+        # 不该为"这是哪套体系"写分支（P2 之前的 `version` 已经全仓改净）。
+        "engine_version": BAZI_ENGINE_VERSION,
         "year_boundary": "lichun",
         "year_boundary_note": "以立春为界换年，不以正月初一。",
         "month_boundary": "solar_term",
@@ -51,6 +77,22 @@ def bazi_ruleset(late_zi_rule: str, true_solar_time: bool, tz_offset_hours: floa
             "off": "未指定且无出生地经度，保持关闭",
         }.get(true_solar_time_source, true_solar_time_source),
         "tz_offset_hours": tz_offset_hours,
+        # 裸数字会被外部复算的人当成"时区填错了"：9.0 与 8.0 都是对的值，
+        # 差别在**出生日期落没落在 1986–1991 年中国夏令时窗口里**。
+        # 这条同时解释跨体系看到的 8.0（卦那张盘起卦于 11 月）——不同时刻的盘，
+        # 不是两个引擎对同一时刻给出了两套结果。
+        #
+        # 说明里**不许出现具体出生日期或地名**：ruleset 会整份发给第三方模型
+        # （engine/reading/prompt_builder.py），写进日期就等于把原始输入发出去
+        # （tests/test_outbound_payload.py 钉住这一条）。所以这里写"窗口内 → 9.0"
+        # 的条件式，而不是"本盘日期 X 落在窗口内"。
+        "tz_offset_note": (
+            "这是**含历史夏令时的民用时偏移**，不是时区写错：中国 1986–1991 年实行夏令时"
+            "（每年 4 月中旬至 9 月中旬钟表 +1 小时），出生时刻落在这个窗口内，本键就是 9.0，"
+            "窗口之外是 8.0。卦的真太阳时明细里同名键为 8.0 不构成矛盾——"
+            "那是起卦时刻（11 月）的偏移，两次是不同时刻的盘。"
+            "偏移随出生日期与地点变，所以它必须在盘上，不能写死。"
+        ),
         "wuxing_weighting": "v1：天干各 1.0；地支藏干本气 1.0 / 中气 0.5 / 余气 0.25；月支整体 ×1.5",
         "day_pillar_policy": "儒略日连续 60 甲子（day_index = (JDN + 49) % 60）",
         "calendar_lib": "lunar_python",
@@ -62,11 +104,7 @@ def bazi_ruleset(late_zi_rule: str, true_solar_time: bool, tz_offset_hours: floa
             "半合＝三合局缺一支且缺的不是中神（子午卯酉），拱合＝缺的正是中神、两头俱在，"
             "两类分开报、不合并（合并后读者看不出「合有主」与「虚拱」的差别）"
         ),
-        "relations_out_of_scope": (
-            "暗合（取法从藏干穷推（66 对里有 30 对成立）到只认固定四对（子巳/寅丑/卯申/午亥）不等，"
-            "差一个量级且无原文可核，列了就等于替读者选了一派却不声明）；"
-            "合化成立与否（化气需月令与时序条件）；天干戊己相冲；刑的单向关系（谁刑谁）"
-        ),
+        "relations_out_of_scope": _as_declaration(RELATIONS_OUT_OF_SCOPE),
         "shensha_source": (
             "通行口诀（《渊海子平》《三命通会》系统），共 19 颗；"
             "每颗在 body 里写明查的是哪个字（日干/月支/年支/日支/日柱）"
@@ -75,9 +113,7 @@ def bazi_ruleset(late_zi_rule: str, true_solar_time: bool, tz_offset_hours: floa
             "神煞只作旁证，不得作为某段结论的唯一依据；"
             "阴干羊刃各派取法不一，本盘只对阳干出羊刃"
         ),
-        "shensha_out_of_scope": (
-            "阴干羊刃；十恶大败、阴阳差错、童子煞、血刃、流霞、红艳煞；神煞的吉凶判词"
-        ),
+        "shensha_out_of_scope": _as_declaration(SHENSHA_OUT_OF_SCOPE),
         # 知识库：命中的传统读法。分档写明，不美化。
         "knowledge_source": (
             "engine/knowledge/rules_bazi.py：条件由代码对盘求值，模型只接线；"
@@ -95,7 +131,10 @@ def bazi_ruleset(late_zi_rule: str, true_solar_time: bool, tz_offset_hours: floa
 def tarot_ruleset() -> dict:
     return {
         "engine": TAROT_ENGINE,
-        "version": TAROT_ENGINE_VERSION,
+        # 键名同样统一为 `engine_version`；值仍是 1.0.0 且**不因改名而升**——
+        # 它跟踪的是上游 tarot-skill draw.py 的行为版本（见 TAROT_ENGINE_VERSION 注释），
+        # 本次只动键名、抽牌行为一字未改，升版会说谎。旧报告与新报告的区别由键名即可判定。
+        "engine_version": TAROT_ENGINE_VERSION,
         "upstream": "daman-ovo-0404/tarot-skill (MIT) scripts/draw.py，未修改",
         "reproduce": "同一 seed + time_factor + spread + question 四者齐备才能逐字复现",
         "upright_rule": "位置标记 upright=1 时正位率 0.7，否则 0.6（上游设计，非缺陷）",

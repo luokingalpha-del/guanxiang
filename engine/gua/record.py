@@ -23,6 +23,10 @@ from engine.orchestrator.slots import city_coords
 
 METHODS = ("时间卦", "数字卦", "摇卦")
 
+# 体系名只在这里写一次。声明块（给读者/报告/提示词看）与锚点（给引用核对用）
+# 都从它派生——两处各写一个字面量"梅花易数"，改名那天必然漏一处。
+SYSTEM = "梅花易数"
+
 # 交节前后多少分钟算"可能落在边界上"。传统上判月建要精确到节气时刻，
 # 而我们只能在分钟级说明"这一项不确定"，不该假装能算到秒。
 SOLAR_TERM_WINDOW_MINUTES = 120
@@ -125,10 +129,14 @@ class GuaRecord:
     warnings: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
+        # 顶层**不**放 `system`/`method`：这两个事实的真源是 `declaration`。
+        # 曾经的写法是顶层与声明块各写一份同值字段，于是同一件事有了两个入口——
+        # 下游迟早各读一个，而两份值一旦不等（改起卦方式时漏改一处），
+        # 谁也不知道该信哪个。键集与"顶层不得与声明块同值"由
+        # `tests/test_gua_record_shape.py` 钉住：增删键都会红，逼后来者做决定。
+        declaration = self._declaration()
         return {
-            "system": "梅花易数",
-            "method": self.request.method,
-            "declaration": self._declaration(),
+            "declaration": declaration,
             "when": {
                 "civil": self.civil.strftime("%Y-%m-%d %H:%M"),
                 "tz": self.tz_zone,
@@ -141,26 +149,29 @@ class GuaRecord:
             "raw": self._raw(),
             "cast": self.cast.to_dict(),
             "texts": self.texts,
-            "anchors": self._anchors(),
+            "anchors": self._anchors(declaration),
             "uncertain": list(self.uncertain),
             "textual": list(self.textual),
             "warnings": list(self.warnings),
         }
 
-    def _anchors(self) -> dict:
+    def _anchors(self, declaration: dict) -> dict:
         """锚点值：模型只能引用这里列出的短标量，与 `verify.GUA_ALIASES` 逐字对应。
 
-        为什么不直接让锚点指向 `cast` 的嵌套字段：变卦在六爻皆静时是 `None`，
+        为什么不让锚点指向 `cast` 的嵌套字段：变卦在六爻皆静时是 `None`，
         `[卦.变卦=无变卦]` 会因路径取不到而被判"编造"。扁平块把"没有变卦"
         也写成可取到的字符串——既能核对，也逼模型把话说全。
+
+        「体系」「起卦方式」这两条**从声明块取**，不再写第二份字面量：
+        报告的总览行读的是锚点、起卦声明卡读的是声明块，两处必须是同一个事实。
         """
         cast = self.cast
         relation = cast.body_use.get("relation") or {}
         body = cast.body_use.get("body") or {}
         use = cast.body_use.get("use") or {}
         return {
-            "体系": "梅花易数",
-            "起卦方式": self.request.method,
+            "体系": declaration["system"],
+            "起卦方式": declaration["method"],
             "起卦时间": self.civil.strftime("%Y-%m-%d %H:%M"),
             "起卦地点": str(self.place.get("label") or self.place.get("typed") or "未解析"),
             "真太阳时": str(self.true_solar.get("corrected") or "未校正"),
@@ -179,6 +190,10 @@ class GuaRecord:
     # --- 声明与原始输入（规范第 1、2 条：先说清体系与起卦方式） ---
 
     def _declaration(self) -> dict:
+        """声明块：**起卦方式与解读体系这两件事的唯一真源**（顶层不再有副本）。
+
+        读者、报告、提示词都读这里；改口径只改这一处，锚点会跟着派生。
+        """
         method = self.request.method
         if method == "时间卦":
             source = "时间卦（梅花本门：农历年支序 + 农历月 + 农历日 + 时支序）"
@@ -187,7 +202,7 @@ class GuaRecord:
         else:
             source = "摇卦（六爻式六次记录）；注意这是六爻的起卦法，不是梅花本门"
         return {
-            "system": "梅花易数",
+            "system": SYSTEM,
             "method": method,
             "method_source": source,
             "reading": "体用生克 + 互卦/变卦（只用梅花术语；不谈六亲、六神、世应）",

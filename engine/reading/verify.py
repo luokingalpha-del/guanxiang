@@ -268,9 +268,11 @@ SYNASTRY_ALIASES = {
     "乙.夫妻宫": ["ziwei", "spouse", "b", "branch"],
     "甲.夫妻宫主星": ["ziwei", "spouse", "a", "major_stars"],
     "乙.夫妻宫主星": ["ziwei", "spouse", "b", "major_stars"],
-    # —— 口径本身也是可核对的事实（哪套算了、哪套没算、版本号）
+    # 口径本身也是可核对的事实（哪套算了、哪套没算、版本号）。
+    # 版本号键名全仓统一为 `engine_version`（P2）：这里是一条给模型的通用取值路径，
+    # 若各体系各叫一套，模型每次引用都要先问"这是哪个体系"。
     "已算体系": ["systems_computed"],
-    "口径版本": ["ruleset", "version"],
+    "口径版本": ["ruleset", "engine_version"],
 }
 
 ASTRO_PLANET_FIELDS = {

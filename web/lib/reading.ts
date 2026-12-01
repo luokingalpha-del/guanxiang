@@ -346,10 +346,16 @@ export interface GuaTexts {
  *
  * 它是 `SubjectCard` 的**兄弟**而不是它的扩展：字段完全不同，
  * 混在一张卡上「起卦时间」会和「出生时间」互相冒充。
+ *
+ * `label`（体系名）与 `method`（起卦方式）都由后端从卦记录的 `declaration` 取，
+ * 前端**没有第二个来源**可读：界面上照抄的那句话与解读提示词里模型看到的是同一字段。
+ * `system` 在这张卡上是判别位（恒为 `"gua"`），不是体系名，别把它当体系名显示。
  */
 export interface GuaSubject {
   system?: "gua";
+  /** 体系名（后端取自 `record.declaration.system`） */
   label?: string;
+  /** 起卦方式：时间卦 / 数字卦 / 摇卦（后端取自 `record.declaration.method`） */
   method?: string;
   method_source?: string;
   reading?: string;
