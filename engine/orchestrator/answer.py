@@ -60,9 +60,11 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
             ready = min(ready, limit)           # 契约上限：多写的直接不发
             while sent_cards < ready:
                 candidate = doc.cards[sent_cards]
-                # 只发**自检干净**的卡：字段还没到齐就发，界面上会先出现一张
-                # 半张卡（实测见过"尝试：空"），然后被最终版本覆盖——闪一下比晚一点更糟
-                if check_card(candidate, charts):
+                # 只挡"还没写完"的卡：字段没到齐就发，界面上会先出现一张半张卡
+                # （实测见过「尝试：空」），然后被最终版本覆盖——闪一下比晚一点更糟。
+                # **内容提示不挡**：张力只写一面、缺金句这类 advisory 是"写完但可以更好"，
+                # 拿它们当门槛的后果是整篇卡都留到最后一次性冒出来（实测过）。
+                if _incomplete(candidate):
                     break
                 yield _card_event(candidate, sent_cards, charts, check_card)
                 sent_signature[sent_cards] = _signature(candidate)
@@ -88,9 +90,11 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
             continue
         yield _card_event(card, index, charts, check_card)
         sent_signature[index] = _signature(card)
-    while sent_cards < len(doc.cards):          # 收尾时把最后一张补齐
-        yield _card_event(doc.cards[sent_cards], sent_cards, charts, check_card)
-        sent_cards += 1
+    # 这里原来还有一个 `while sent_cards < len(doc.cards)` 的"补齐"循环。
+    # 它是死代码：上面的 for 已经把每个 index 都处理过，但**不推进 sent_cards**，
+    # 所以只要流式阶段一张卡都没发（例如每张卡都带 advisory），while 就会把
+    # 全部卡再发一遍——事件数是卡数两倍（docs/55 §8 实测）。删掉。
+    sent_cards = len(doc.cards)
     boundary = list(doc.boundary)
     if extra_cards:
         boundary.append(f"这次模型多写了 {extra_cards} 张卡，已按契约只展示前 {limit} 张。")
@@ -113,6 +117,18 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
 
 # 契约「3–5 张」的上限：一张卡是一个主题，超过五张不是更丰富，是拆碎了说
 CARD_LIMIT = 5
+
+
+def _incomplete(card) -> bool:
+    """卡片是否还"没写完"：字段缺、没锚点、场景不够。
+
+    只看结构，不看语气/内容提示——那些是写完之后的评价，不该挡住流式。
+    """
+    from engine.orchestrator.cards import REQUIRED_FIELDS, SCENE_MIN
+    if not card.anchors or len(card.scenes) < SCENE_MIN:
+        return True
+    return any(not getattr(card, {"观察": "observe", "场景": "scenes", "张力": "tension",
+                                  "尝试": "attempt"}[name]) for name in REQUIRED_FIELDS)
 
 
 def _signature(card) -> tuple:

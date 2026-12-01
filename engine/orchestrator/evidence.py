@@ -36,6 +36,76 @@ FIELD_LABEL = {
 
 KIND_OF = {"八字": "bazi", "紫微": "ziwei", "星盘": "astro", "占星": "astro"}
 
+# 人话翻译：读者点开「盘面依据」，看到的不能只是「水星 · 土星 · 四分」。
+# 这里只解释**术语本身**（确定性事实），不解释"这对你意味着什么"——
+# 后者是解读，归模型；两者混在一起就成了"公式套出你的性格"（docs/55 §6）。
+PLAIN_FIELD = {
+    "太阳": "太阳＝你想成为什么样的人",
+    "月亮": "月亮＝你想要什么、怎么被安抚",
+    "水星": "水星＝你怎么想、怎么说",
+    "金星": "金星＝你觉得什么好看、什么值得",
+    "火星": "火星＝你怎么起手、怎么生气",
+    "木星": "木星＝你在哪里敢放大",
+    "土星": "土星＝你在哪里设限、哪里慢熟",
+    "上升": "上升＝你进门时的样子",
+    "天顶": "天顶＝你希望被看见的位置",
+    "日主": "日主＝你自己的底色",
+    "主星": "命宫主星＝你在别人眼里的样子",
+    "命宫": "命宫＝你的性格底子与身位",
+    "夫妻": "夫妻宫＝你怎么看亲密关系",
+    "官禄": "官禄宫＝你怎么看事业位置",
+    "财帛": "财帛宫＝你怎么看钱",
+    "田宅": "田宅宫＝你怎么安顿自己的窝",
+}
+PLAIN_ASPECT = {
+    "合相": "合相（0°）＝两件事绑在一起，分不开",
+    "四分": "刑（90°）＝两股力气互相顶，需要有人先让一步",
+    "对分": "冲（180°）＝两头拉你，容易同时答应又反悔",
+    "三分": "拱（120°）＝顺手，几乎不费力",
+    "六分": "六分（60°）＝机会型配合，要主动才用得上",
+}
+# 宫位：只给"这一宫管什么"，不给吉凶（吉凶是解读，不归这张表）
+PLAIN_HOUSE = {
+    "1": "第 1 宫＝你给人的第一印象", "2": "第 2 宫＝你怎么看待自己的东西",
+    "3": "第 3 宫＝你日常怎么说、怎么学", "4": "第 4 宫＝你回到家的样子",
+    "5": "第 5 宫＝你怎么玩、怎么表达喜欢", "6": "第 6 宫＝你怎么做事、怎么照顾人",
+    "7": "第 7 宫＝一对一的关系", "8": "第 8 宫＝你怎么面对共享与失去",
+    "9": "第 9 宫＝你在哪里想得更远", "10": "第 10 宫＝你要被看见的位置",
+    "11": "第 11 宫＝你在什么人群里自在", "12": "第 12 宫＝你独自消化什么",
+}
+PLAIN_GUA = {
+    "体用": "体用＝你（体）与这件事（用）谁在推谁",
+    "本卦": "本卦＝这件事现在的样子",
+    "互卦": "互卦＝它内部正在发生什么",
+    "变卦": "变卦＝它往下走会变成什么",
+    "动爻": "动爻＝这件事的着力点",
+}
+
+
+def _plain(path: str, value: str, prefix: str = "") -> str:
+    """短句人话。只翻译术语，不替读者下结论；翻不出就返回空串（不猜）。
+
+    相位类锚点要**三样都翻**：两颗星各自管什么 + 这个相位是什么关系。
+    只翻一颗星就成了"你以为的依据"——读者点开看见「水星 · 相位 · 土星」却不知道
+    这三段合起来在说什么，比不展开更伤信任（docs/55 §6）。
+    """
+    parts = [part for part in path.split(".") if part]
+    pieces: list[str] = []
+    for part in parts:
+        text = PLAIN_FIELD.get(part)
+        if text and text not in pieces:
+            pieces.append(text)
+        if part == "宫位" and value in PLAIN_HOUSE:
+            pieces.append(PLAIN_HOUSE[value])
+    aspect = PLAIN_ASPECT.get(value)
+    if aspect:
+        pieces.append(aspect)
+    if prefix == "卦" and parts:
+        gua = PLAIN_GUA.get(parts[-1], "")
+        if gua and gua not in pieces:
+            pieces.append(gua)
+    return "；".join(pieces)
+
 
 def _field(path: str) -> str:
     parts = [part for part in path.split(".") if part]
@@ -79,7 +149,8 @@ def explain(anchors: list[str], charts: dict | None = None) -> list[dict]:
             continue
         prefix, path, value = match.group("prefix"), match.group("path"), match.group("value")
         chart = charts.get(KIND_OF.get(prefix, "")) or {}
-        detail = _aspect_detail(path, chart) if chart else ""
+        pieces = [_plain(path, value, prefix), _aspect_detail(path, chart) if chart else ""]
+        detail = "；".join(piece for piece in pieces if piece)
         rows.append({"system": SYSTEM_LABEL.get(prefix, prefix),
                      "field": _field(path),
                      "value": value.replace(",", " · "),

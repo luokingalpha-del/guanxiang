@@ -154,7 +154,9 @@ async function main() {
     await cdp.send("Page.navigate", { url: APP });
 
     // 1. 页面骨架
-    await waitFor(() => cdp.eval(`return document.body.innerText.includes("起")`),
+    // body 在导航瞬间可能是 null（实测偶发）：先判存在再读 innerText
+    await waitFor(() => cdp.eval(
+      `return Boolean(document.body) && document.body.innerText.includes("起")`),
       { timeout: 30000, label: "首页渲染" });
     record("首页渲染", true);
 
@@ -300,17 +302,22 @@ async function main() {
     `);
     record("切到「专业」档", Boolean(expert?.expert));
 
-    // 7. 反馈：点「不太像」并确认真的发出去了
+    // 7. 反馈：点「不太像」→ 说明原因 → 收到回执（只变颜色等于把反馈吞了）
     const feedback = await cdp.eval(`${HELPERS}
-      const before = document.querySelectorAll("button").length;
       const clicked = clickText("不太像");
-      await new Promise((r) => setTimeout(r, 800));
-      const active = [...document.querySelectorAll("button")]
-        .some((b) => (b.textContent || "").trim() === "不太像"
-          && b.className.includes("8f241c"));
-      return { clicked, active, before };
+      await new Promise((r) => setTimeout(r, 600));
+      const asking = document.body.innerText.includes("是哪部分不太像");
+      const reasons = [...document.querySelectorAll("button")]
+        .map((b) => (b.textContent || "").trim())
+        .filter((text) => ["场景不对", "我的感受不是这样", "说得太绝对了"].includes(text));
+      const picked = clickText("场景不对");
+      await new Promise((r) => setTimeout(r, 700));
+      const thanked = document.body.innerText.includes("收到，下次少写这类场景");
+      return { clicked, asking, reasons: reasons.length, picked, thanked };
     `);
-    record("点「不太像」→ 选中态", Boolean(feedback?.clicked) && Boolean(feedback?.active));
+    record("点「不太像」→ 追问原因", Boolean(feedback?.clicked) && Boolean(feedback?.asking)
+      && feedback?.reasons === 3, `原因选项 ${feedback?.reasons} 个`);
+    record("选原因 → 给回执", Boolean(feedback?.picked) && Boolean(feedback?.thanked));
 
     // 8. 原始数据折叠（会去请求 /api/chart）
     const raw = await cdp.eval(`${HELPERS}

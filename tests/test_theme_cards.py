@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import pytest
 
+from engine.orchestrator.evidence import explain
 from engine.orchestrator.cards import (CardsDoc, check_cards, metrics, parse_cards)
 
 GOOD = """<<<洞察>>>
@@ -23,31 +24,34 @@ GOOD = """<<<洞察>>>
 
 <<<主题>>>
 ## 表达方式
+金句：话到嘴边先替对方想一遍。
 观察：你说话前会先替对方想好怎么接，结果常把真正的意思磨掉一半。
 场景：
 - 开会时你提了方案，被追问两句就改口说"也行，按你们的来"
 - 争到一半你突然去讲道理，把情绪咽回去，事后自己憋着
-张力：这让你显得好相处、不惹事；但代价是别人容易把你的退让当成没意见。
+张力：这让你显得好相处、不惹事，也让你成为团队里最少踩雷的那个；但代价是别人容易把你的退让当成没意见。
 尝试：下次被追问时，先重复一遍自己的原话再补充理由，别急着改口。
 反思：你上一次说"都行"，真正想说的是什么？
 依据：[八字.日主.强弱=身弱]
 
 ## 关系中的安全感
+金句：你先照顾别人，才轮到自己。
 观察：你在关系里习惯先照顾对方的节奏，自己的需求排在后面才敢提。
 场景：
 - 对方情绪不好时，你立刻收起自己的事去哄
 - 你会在心里推演"如果我说了会不会吵架"，推演到最后一句话也没说
-张力：你给得出很稳的陪伴；但自己那份没被接住的情绪会攒着。
+张力：你给得出很稳的陪伴，这让你成为对方遇事第一个想到的人；但自己那份没被接住的情绪会攒着。
 尝试：下次想忍的时候，先说一句"我现在有点不舒服，等我缓一下再说"。
 反思：你希望对方怎么接住你，有没有真的告诉过对方？
 依据：[紫微.命宫.五行局=土五局]
 
 ## 工作节奏
+金句：先冲出去，再回头找方向。
 观察：你做事靠一股劲往前冲，冲完才发现方向要调。
 场景：
 - 接到任务你先动手做，做到一半才去问需求，然后大改
 - 你不太愿意在群里同步进度，觉得说了像邀功
-张力：你上手快、能扛事；但不同步，功劳容易被算到会汇报的人头上。
+张力：你上手快、能扛事，这让你成为救火时第一个被点名的人；但不同步，功劳容易被算到会汇报的人头上。
 尝试：下次开工前，先在群里发一句"我先按 A 方向做，两小时后同步"。
 反思：你是怕说了麻烦别人，还是怕说了被否定？
 依据：[八字.格局=伤官格]
@@ -140,7 +144,7 @@ class TestCheck:
         assert "insight:jargon" in kinds
 
     def test_too_many_cards_is_flagged(self):
-        extra = "\n\n".join(["## 主题\n观察：x\n场景：\n- a\n- b\n张力：y\n尝试：z\n"
+        extra = "\n\n".join(["## 主题\n金句：k\n观察：x\n场景：\n- a\n- b\n张力：y\n尝试：z\n"
                              "反思：q？\n依据：[八字.格局=伤官格]"] * 3)
         text = GOOD.replace("<<<边界>>>", extra + "\n<<<边界>>>", 1)
         kinds = {f["kind"] for f in check_cards(parse_cards(text), {})}
@@ -173,7 +177,7 @@ class TestCardLimit:
     @staticmethod
     def _writer(count: int):
         body = "".join(
-            f"\n## 主题{i}\n观察：第 {i} 张的观察，够具体到能对号入座。\n场景：\n"
+            f"\n## 主题{i}\n金句：第 {i} 张的金句。\n观察：第 {i} 张的观察，够具体到能对号入座。\n场景：\n"
             f"- 场景一\n- 场景二\n张力：有得有失，代价说清楚。\n"
             f"尝试：先做一件小事。\n反思：你自己怎么看？\n依据：[八字.格局=伤官格]\n"
             for i in range(count))
@@ -220,6 +224,42 @@ class TestCardLimit:
         assert len(cards) == 5
         assert any("多写了 3 张" in item for item in boundary), "多写的张数必须说明白"
 
+    def test_advisory_only_cards_are_not_emitted_twice(self):
+        """每张卡都带 advisory 时，曾经会整份重发一遍（事件数 = 卡数 × 2）。
+
+        原因是收尾的 for 循环不推进 `sent_cards`，而它后面那段 while 又照着
+        `sent_cards` 补发——流式阶段一张都没发，就被补发了两轮。docs/55 §8。
+        """
+        cards, _boundary, facts = self._collect(self._writer(3))
+        titles = [card.get("title") for card in cards]
+        assert len(titles) == len(set(titles)) == 3
+        assert facts["cards_emitted"] == facts["cards"] == 3
+
+    def test_finished_card_streams_even_with_content_advisory(self):
+        """内容提示（缺金句/张力一面）不该把卡扣到最后：扣了就没有流式手感。"""
+        from engine.orchestrator.answer import stream_cards
+
+        class Writer:
+            name = "fake"
+
+            def stream_cards(self, ctx):
+                yield ("<<<洞察>>>\n一句话。\n\n<<<主题>>>\n"
+                       "## 主题0\n观察：观察内容。\n场景：\n- 场景一\n- 场景二\n"
+                       "张力：只有代价没有好处。\n尝试：先做一件小事。\n"
+                       "反思：你怎么看？\n依据：[八字.格局=伤官格]\n")
+                yield "\n<<<边界>>>\n- 边界一条\n"
+
+        seen = []
+        generator = stream_cards(Writer(), {"charts": {}}, charts={})
+        while True:
+            try:
+                event = next(generator)
+            except StopIteration:
+                break
+            if event.type == "card":
+                seen.append(event.data.get("title"))
+        assert seen == ["主题0"], seen
+
     def test_every_card_in_doc_is_emitted(self):
         """有 advisory finding 的卡也必须发：卡片带「待核」比整张消失好。
 
@@ -242,3 +282,64 @@ class TestCardLimit:
         # metrics 是平铺的：cards=实际张数，cards_written=模型原始写了多少张
         assert facts["cards"] == 5
         assert facts["cards_written"] == 7
+
+
+class TestTakeaway:
+    """金句：慢读者一秒抓重点，扫读者滑过去也知道这张卡在说什么（docs/55）。"""
+
+    def _doc(self, takeaway_line: str) -> str:
+        return (
+            "<<<洞察>>>\n你开口前会先把自己筛一遍。\n\n<<<主题>>>\n"
+            "## 表达方式\n"
+            f"{takeaway_line}\n"
+            "观察：你常在开口前把话在心里改三遍。\n"
+            "场景：\n- 开会时想到一个问题又咽回去\n- 和家人分歧时说听你的\n"
+            "张力：这让你成为很少说错话的人，代价是判断被当成没意见。\n"
+            "尝试：先把那句话写在便签上；如果太难，会后发给一个同事看一眼。\n"
+            "反思：如果只提一个很小的需求，你最希望对方怎么回应？\n"
+            "依据：[八字.日主.强弱=身弱]\n"
+            "<<<边界>>>\n- 出生时间精度 L1\n"
+        )
+
+    def test_takeaway_is_parsed_and_exposed(self):
+        doc = parse_cards(self._doc("金句：话到嘴边，先过自己这一关。"))
+        assert doc.cards[0].takeaway == "话到嘴边，先过自己这一关。"
+        assert doc.cards[0].to_dict()["takeaway"] == "话到嘴边，先过自己这一关。"
+
+    def test_missing_takeaway_is_advisory_not_fatal(self):
+        findings = check_cards(parse_cards(self._doc("观察：缺金句的卡")), {})
+        kinds = {(item["kind"], item["severity"]) for item in findings}
+        assert ("card:no_takeaway", "advisory") in kinds
+
+    def test_one_sided_tension_is_flagged(self):
+        text = self._doc("金句：先过自己这一关。").replace(
+            "张力：这让你成为很少说错话的人，代价是判断被当成没意见。",
+            "张力：这让你错过很多机会，也让别人低估你。")
+        findings = check_cards(parse_cards(text), {})
+        assert any(item["kind"] == "card:one_sided_tension" for item in findings)
+
+    def test_fear_framed_reflection_is_flagged(self):
+        text = self._doc("金句：先过自己这一关。").replace(
+            "反思：如果只提一个很小的需求，你最希望对方怎么回应？",
+            "反思：如果这次再咽下去，最坏会怎样？")
+        findings = check_cards(parse_cards(text), {})
+        assert any(item["kind"] == "reflection:fear" for item in findings)
+
+
+class TestEvidenceGloss:
+    """依据折叠里必须有人话：点开是「水星 · 相位 · 土星 · 四分」等于没有解释。"""
+
+    def test_aspect_is_translated_on_both_ends(self):
+        rows = explain(["[星盘.水星.相位.土星=四分]"])
+        detail = rows[0]["detail"]
+        assert "水星＝你怎么想、怎么说" in detail
+        assert "土星＝你在哪里设限" in detail
+        assert "刑（90°）" in detail
+
+    def test_house_is_translated(self):
+        rows = explain(["[星盘.月亮.宫位=7]"])
+        assert "第 7 宫" in rows[0]["detail"]
+
+    def test_unknown_field_stays_empty_not_guessed(self):
+        rows = explain(["[星盘.计都.星座=双鱼]"])
+        assert rows[0]["detail"] == ""

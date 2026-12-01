@@ -107,7 +107,7 @@ function CardBlock({ card, sessionId, depth }: {
   const warn = (card.quality ?? []).length > 0 || (card.blocked ?? []).length > 0;
 
   return (
-    <li className="grid grid-cols-[auto_1fr] gap-x-5 border-b rule pb-7">
+    <li className="grid grid-cols-[auto_1fr] gap-x-5 border-b rule pb-9">
       <span className="num pt-1">{String(card.index + 1).padStart(2, "0")}</span>
       <div>
         <h3 className="font-serif text-[1.05rem] tracking-[0.06em] text-ink/85">
@@ -119,7 +119,17 @@ function CardBlock({ card, sessionId, depth }: {
           )}
         </h3>
 
-        <p className="mt-2 text-[15px] leading-[1.95] text-ink/85">
+        {/* 金句：慢读者靠它一秒抓重点，扫读者滑过去也知道这张卡在说什么。
+            放卡头而不是卡尾——它是"骨头"，不是总结。 */}
+        {card.takeaway && (
+          <p className="mt-2.5 font-serif text-[1.12rem] leading-[1.75] tracking-[0.04em] text-ink/75">
+            <span aria-hidden className="mr-2 text-[#8f241c]/70">「</span>
+            {card.takeaway}
+            <span aria-hidden className="ml-0.5 text-[#8f241c]/70">」</span>
+          </p>
+        )}
+
+        <p className="mt-3 text-[15px] leading-[1.95] text-ink/85">
           <AnchoredText text={card.observe} />
         </p>
 
@@ -200,27 +210,49 @@ function Feedback({ sessionId, index, verdict, onPick }: {
   sessionId: string | null; index: number; verdict: string;
   onPick: (next: string) => void;
 }) {
+  /** "不太像"之后要问一句为什么：只变个颜色，读者会觉得反馈被吞了（docs/55 §7）。 */
+  const [asking, setAsking] = useState(false);
+  const [thanks, setThanks] = useState("");
+
+  const send = async (verdictKey: string, note?: string) => {
+    if (!sessionId) return;
+    try {
+      await fetch(`${process.env.NEXT_PUBLIC_API_BASE ?? "http://127.0.0.1:8000"}/api/feedback`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session_id: sessionId, item_index: index,
+                               verdict: verdictKey === "think" ? "partial" : verdictKey,
+                               target: "card", note }),
+      });
+    } catch {
+      /* 记不上不影响阅读；下次仍会显示可点 */
+    }
+  };
+
   const options: [string, string][] = [
     ["done", "符合我"], ["partial", "不太像"], ["think", "想深入"],
   ];
+  const reasons: [string, string, string][] = [
+    ["scene", "场景不对", "收到，下次少写这类场景。"],
+    ["feel", "我的感受不是这样", "收到，下次换成别的说法试试。"],
+    ["harsh", "说得太绝对了", "收到，下次把话说轻一点。"],
+  ];
+
+  if (thanks) {
+    return <span className="text-[11.5px] text-[#8f241c]/80">{thanks}</span>;
+  }
+
   return (
-    <span className="flex items-baseline gap-3">
-      {options.map(([key, label]) => (
+    <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
+      {!asking && options.map(([key, label]) => (
         <button key={key} type="button"
                 onClick={async () => {
                   onPick(key);
-                  if (!sessionId) return;
-                  try {
-                    await fetch(`${process.env.NEXT_PUBLIC_API_BASE ?? "http://127.0.0.1:8000"}/api/feedback`, {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ session_id: sessionId, item_index: index,
-                                             verdict: key === "think" ? "partial" : key,
-                                             target: "card" }),
-                    });
-                  } catch {
-                    /* 记不上不影响阅读；下次仍会显示可点 */
+                  if (key === "partial") {
+                    setAsking(true);
+                    return;
                   }
+                  await send(key);
                 }}
                 className={`transition-colors ${
                   verdict === key ? "text-[#8f241c]" : "text-ink/45 hover:text-ink/80"
@@ -228,6 +260,23 @@ function Feedback({ sessionId, index, verdict, onPick }: {
           {label}
         </button>
       ))}
+      {asking && (
+        <>
+          <span className="text-[11.5px] text-ink/40">是哪部分不太像？</span>
+          {reasons.map(([key, label, reply]) => (
+            <button key={key} type="button"
+                    onClick={async () => {
+                      setAsking(false);
+                      setThanks(reply);
+                      await send("partial", label);
+                    }}
+                    className="border-b border-dashed border-ink/25 pb-px text-[11.5px]
+                               text-ink/45 transition-colors hover:text-[#8f241c]">
+              {label}
+            </button>
+          ))}
+        </>
+      )}
     </span>
   );
 }

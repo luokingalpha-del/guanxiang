@@ -26,7 +26,7 @@ MARKER_RE = re.compile(r"^\s*(?:<{2,4}\s*(洞察|主题|边界)\s*>{2,4})\s*$", 
 # 卡片标题：`## 表达方式` / `## 关系中的安全感`
 CARD_HEAD_RE = re.compile(r"^##\s+(?P<title>.+?)\s*$", re.MULTILINE)
 # 字段行：`观察：…` `张力：…` `尝试：…` `依据：…`
-FIELD_RE = re.compile(r"^\s*(?P<key>观察|场景|张力|尝试|反思|依据)\s*[：:]\s*(?P<value>.*)$")
+FIELD_RE = re.compile(r"^\s*(?P<key>金句|观察|场景|张力|尝试|反思|依据)\s*[：:]\s*(?P<value>.*)$")
 BULLET_RE = re.compile(r"^\s*(?:[-·•*]|\d+[.、)])\s+(?P<text>.+)$")
 ANCHOR_RE = re.compile(r"\[(?P<prefix>[^\[\].]+)\.[^\[\]]+?=(?P<value>[^\[\]]*)\]")
 
@@ -62,6 +62,18 @@ CARD_MIN, CARD_MAX = 3, 5
 # 正好撞上规范里"全领域覆盖导致重点消失"那条禁项。下限放到 2：两张说透胜过三张注水。
 GUA_CARD_RANGE = (2, 3)
 
+# 反思问题里的灾难化开头：它让读者预演最坏结果，而不是想象想要的结果
+FEAR_WORDS = ("最坏", "万一", "如果失败", "要是…怎么办", "会不会重演", "崩了",
+              "失去", "被讨厌", "最糟")
+
+# 张力两面都要落地（启发式，advisory）：**能力面**要能被别人看见，
+# **代价面**要说得出失去什么。「也」「但」这类连接词不算——它们只证明有转折，
+# 不证明转出了好处（实测：「也让别人低估你」两头都是代价）。
+BENEFIT_MARKERS = ("好处", "优势", "让你成为", "让你能", "让你在", "换来的",
+                   "反而", "很少", "擅长", "得力", "别人知道", "信得过", "托得住")
+COST_MARKERS = ("代价", "但", "不过", "可是", "然而", "失去", "错过", "久了",
+                "攒", "咽", "沉", "牺牲")
+
 
 def card_range(charts: dict | None = None) -> tuple[int, int]:
     """本会话的卡片张数契约：(下限, 上限)。"""
@@ -74,6 +86,10 @@ class Card:
     """一张主题卡。缺哪一项就留空——**不补默认值**，让自检看得见缺口。"""
 
     title: str
+    # 金句：≤16 字，能被单独摘出来的那一句。慢读者靠它一秒抓重点，
+    # 也是将来分享卡的核心（docs/55）。缺了不算不合格——先在 advisory 里
+    # 记着，等真模型稳定产出之后再决定要不要升级成硬字段。
+    takeaway: str = ""
     observe: str = ""
     scenes: list[str] = field(default_factory=list)
     tension: str = ""
@@ -83,7 +99,8 @@ class Card:
     raw: str = ""
 
     def to_dict(self) -> dict:
-        return {"title": self.title, "observe": self.observe, "scenes": self.scenes,
+        return {"title": self.title, "takeaway": self.takeaway,
+                "observe": self.observe, "scenes": self.scenes,
                 "tension": self.tension, "attempt": self.attempt,
                 "reflect": self.reflect, "anchors": self.anchors}
 
@@ -130,7 +147,9 @@ def _parse_card(block: str) -> Card:
         if field_hit:
             key, value = field_hit.group("key"), field_hit.group("value").strip()
             current = key
-            if key == "观察":
+            if key == "金句":
+                card.takeaway = value
+            elif key == "观察":
                 card.observe = value
             elif key == "张力":
                 card.tension = value
@@ -224,6 +243,22 @@ def check_card(card: Card, charts: dict) -> list[dict]:
         add("card:no_anchor", f"「{card.title}」没有引用任何盘面字段，无法溯源", "fatal")
     if not card.reflect:
         add("card:no_reflection", f"「{card.title}」没有反思问题")
+    if not card.takeaway:
+        add("card:no_takeaway", f"「{card.title}」没有金句（读者扫读时抓不到重点）")
+    if card.reflect:
+        # 灾难化问法把"自省"变成"预演最坏结果"，焦虑的人读完会更紧（docs/55 §3）。
+        for question in card.reflect:
+            if any(word in question for word in FEAR_WORDS):
+                add("reflection:fear", f"「{card.title}」的反思问题在预演最坏结果：{question[:20]}")
+                break
+    if card.tension:
+        # 只写代价不写能力，三张连着读就是"我好委屈"——张力两面都要落地（docs/55 §1）
+        has_benefit = any(word in card.tension for word in BENEFIT_MARKERS)
+        has_cost = any(word in card.tension for word in COST_MARKERS)
+        if not (has_benefit and has_cost):
+            missing_side = "能力面" if not has_benefit else "代价面"
+            add("card:one_sided_tension",
+                f"「{card.title}」的张力缺{missing_side}：读者带走的是标签，不是判断")
 
     body = " ".join([card.observe, card.tension, card.attempt, *card.scenes])
     harsh = [word for word in HARSH_WORDS if word in body]

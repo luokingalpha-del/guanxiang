@@ -160,6 +160,8 @@ export interface Suggestion {
 export interface ReadingCard {
   index: number;
   title: string;
+  /** 金句：≤16 字，这张卡的骨头。缺了后端会在自检里记一条 advisory。 */
+  takeaway?: string;
   observe: string;
   scenes: string[];
   tension: string;
