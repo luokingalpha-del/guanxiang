@@ -112,6 +112,22 @@ def _source(rule):
     return located[0]
 
 
+def _referenced_in_new_juan() -> set[str]:
+    """**全部**条目（不只本批）在 卷二/卷三 引用到的段落键。
+
+    为什么不复用 `_source()`：那个是按"必须恰好一个原典源"写的，而口诀档与
+    「通行说法无落点」的条目**没有**原典源，一律调用会直接炸。这里只挑有坐标的那些。
+    """
+    keys: set[str] = set()
+    for rule in _by_id().values():
+        for source in rule.citation.sources:
+            paragraph = (source.paragraph or "").strip()
+            if source.is_canonical and paragraph:
+                keys.add(paragraph)
+    return {key for key in keys
+            if key.startswith(tuple(f"{juan}·" for juan in NEW_JUANS))}
+
+
 # ── 1. 落点：三方核对 ＋ 不许跨段拼接 ────────────────────────────────────────
 
 @pytest.mark.parametrize("rule_id", NEW_RULE_IDS)
@@ -181,19 +197,24 @@ def test_term_only_key_verifies_and_points_at_the_right_volume(key):
 
 
 def test_new_keys_and_new_rules_stay_in_step():
-    """索引里的 卷二/卷三 键 = 新条目引用的键 ∪ 术语专用键，两边必须一一对上。
+    """索引里的 卷二/卷三 键 = 全部条目引用到的键 ∪ 术语专用键，两边必须一一对上。
 
     防的是一种看着很美的凑数：往索引里塞几个谁都不引用的键（K1 的分子不动，
     看起来"索引更全了"），或者条目里写一个索引里没有的键（渲染时才炸）。
     术语专用的 6 个键是有正当理由的例外（见 `TERM_ONLY_KEYS`），其余一律不许留余量。
+
+    **P5-1 之后改成"全部条目"而不是"本批新条目"**：那时新加的 `卷二·论咸池` 与
+    `卷三·论天月德（天德）` 是被**存量**条目（桃花、天德）引用的。判据不变（键必须有人引用），
+    只是把"有人"的范围改对了——若照旧只认本批新条目，正确的接线会被判成凑数，
+    那就只能靠往白名单里堆例外来消红，白名单一长，这条测试就形同虚设。
     """
     indexed = {key for key in _index_entries()
                if key.startswith(tuple(f"{juan}·" for juan in NEW_JUANS))}
-    claimed = {_source(rule).paragraph for rule in _new()} | set(TERM_ONLY_KEYS)
+    referenced = _referenced_in_new_juan()
+    claimed = referenced | set(TERM_ONLY_KEYS)
     assert indexed == claimed, {
         "索引里有但既没条目引用、也不是术语键（凑数）": sorted(indexed - claimed),
-        "条目引用了但索引里没有（编造的键）": sorted(
-            {_source(rule).paragraph for rule in _new()} - indexed),
+        "条目引用了但索引里没有（编造的键）": sorted(referenced - indexed),
         "登记为术语键但索引里没有": sorted(set(TERM_ONLY_KEYS) - indexed),
     }
 

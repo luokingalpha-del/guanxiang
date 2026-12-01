@@ -89,8 +89,13 @@ class TestSchema:
         stats = knowledge.stats()
         assert stats["ziwei"]["total"] >= 20
         assert stats["bazi"]["total"] >= 15
-        # 口诀档只给"表就是由这句推出来的"那些条目
-        assert stats["bazi"]["by_level"].get("口诀", 0) >= 5
+        # 口诀档只给"表就是由这句推出来的、且找不到原典落点"的条目。
+        # P5-1 把 6 条神煞（天乙/驿马/华盖/孤辰/桃花/天德）从口诀档迁到了「通行说法 + 原典落点」，
+        # 口诀退回 counter（起法仍在，只是不再冒充出处），于是这一档从 8 条掉到 2 条。
+        # **判据由"至少 5 条"改成点名**：数字下限只会随批次漂移，点名才挡得住
+        # "为了让下限成立而把某条留在口诀档"这种反向操作。
+        assert {rule.id for rule in _rules()
+                if rule.citation.level == "口诀"} == {"bz.yangren", "bz.kuigang"}
 
 
 class TestPredicates:
