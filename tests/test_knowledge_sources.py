@@ -19,7 +19,8 @@ import pytest
 
 from engine import knowledge
 from engine.knowledge import sources
-from engine.knowledge.schema import (Citation, LEVEL_COMMON, LEVEL_DERIVED,
+from engine.knowledge.schema import (COLLATION_ELECTRONIC, COLLATION_PRINT,
+                                     Citation, LEVEL_COMMON, LEVEL_DERIVED,
                                      LEVEL_MNEMONIC, OUTBOUND_STATUSES, STATUSES,
                                      STATUS_CITED, STATUS_CORROBORATED,
                                      STATUS_DRAFT, STATUS_RANK, STATUS_VERIFIED,
@@ -50,7 +51,8 @@ def _src(book: str = BOOK_A, paragraph: str = "", retrieved: bool = True,
     return Source(book=book, edition=EDITION, paragraph=paragraph,
                   url=f"https://example.invalid/{book}", retrieved=retrieved,
                   revision="1001", retrieved_at="2026-01-01T00:00:00Z",
-                  collation="電子本", lineage=f"{book}系")
+                  collation="電子本", lineage=f"{book}系",
+                  quote="測試用原文，非任何真實古籍。")
 
 
 def _citation(*sources_: Source, status: str = STATUS_CITED,
@@ -77,48 +79,64 @@ class TestEveryRuleIsLegal:
         assert not bad, f"这些条目的依据不合法：{bad}"
 
     def test_nobody_is_above_cited(self):
-        """本轮一条都没核过影印本，所以没有任何条目能站在 cited 之上。
+        """档位不许超过来源链能支撑的档，且没人声称核过影印本。
 
-        这条与 `test_knowledge.py::test_nobody_claims_to_have_verified_the_source`
-        是同一件事的两个面：那边看布尔，这边看状态机。
+        P3 时这条是"一条都不许 above cited"——那时全部只有书名，升档无从谈起。
+        P4 起可以升（决策 1：电子本可算 verified），但升档的代价是一整套坐标：
+        `validate()` 已经逐条拦，这里再加两道数据侧的：
+        没有任何来源的 collation 是影印本；verified 的来源只能是電子本。
         """
         for rule in _rules():
-            assert rule.citation.status == STATUS_CITED, \
-                f"{rule.id} 自称 {rule.citation.status}，但本轮没有任何一条核过影印本"
-            assert rule.citation.verified is False, rule.id
+            assert rule.citation.validate() == [], rule.id
+            for source in rule.citation.sources:
+                assert source.collation != COLLATION_PRINT, rule.id
+                if rule.citation.status == STATUS_VERIFIED:
+                    assert source.collation == COLLATION_ELECTRONIC, rule.id
+            if rule.citation.status == STATUS_VERIFIED:
+                assert rule.citation.verified is True, rule.id
 
-    def test_every_entry_carries_exactly_one_source(self):
-        """cited 档的实证：每条至少一个来源，且来源本身是诚实的（书写了、版本写了）。"""
+    def test_every_entry_carries_the_sources_its_status_needs(self):
+        """来源数必须与档位匹配：cited 恰好 1 个，corroborated/verified 至少 2 个。
+
+        P3 时这条写死"恰好 1 个"，因为那时全部是 cited。P4 起紫微仍是 1 个来源（决策 4：
+        上限就是 cited+卷次），八字那几条要凑两个独立来源才能升 verified——
+        所以判据从"数字等于 1"改成"数字与档位一致"，否则升档要么被这条挡住，
+        要么就得悄悄放宽。
+        """
         for rule in _rules():
             citation = rule.citation
             assert citation.sources, f"{rule.id} 在 cited 档却没有 Source"
-            assert len(citation.sources) == 1, \
-                f"{rule.id} 只有一个出处，多余来源要按 corroborated 档申报"
+            if citation.status == STATUS_CITED:
+                assert len(citation.sources) == 1, \
+                    f"{rule.id} 是 cited 却有 {len(citation.sources)} 个来源：" \
+                    "多余来源要么按 corroborated 申报，要么就是没核对过的堆积"
+            else:
+                assert len(citation.sources) >= 2, rule.id
             for source in citation.sources:
                 assert source.validate() == [], (rule.id, source.to_dict())
                 assert source.retrieved is True or source.book in (sources.ZIWEI_QUANSHU.book,
                                                                    sources.ZIPING_TONGXING.book), \
                     f"{rule.id} 的来源 {source.book!r} 既没取到文本、也不是已知的待核书"
 
-    def test_level_matches_primary_source(self):
-        """依据档与主源必须一致：口诀挂口诀来源，推演挂自证来源。
+    def test_level_matches_source_chain(self):
+        """档位与来源链必须自洽：口诀挂韵文，推演挂自证，通行说法挂典籍。
 
         这条防的是"档位说是口诀、来源却写成某书"这种悄悄抬高权威的做法。
+        P4 起主源可以是原典（电子本），所以判据改成看**整条来源链**：
+        口诀档里必须有那句韵文的来源，推演档里必须有自证来源，
+        通行说法档的主源不许是这两种"非独立来源"。
         """
-        expected = {
-            LEVEL_MNEMONIC: sources.SHENSHA_KOUJUE.book,
-            LEVEL_DERIVED: sources.SELF_DERIVATION.book,
-        }
         for rule in _rules():
+            books = {source.book for source in rule.citation.sources}
             primary = rule.citation.sources[0]
-            if rule.citation.level == LEVEL_COMMON:
-                # 通行说法只能挂"书名在、文本不在"的那两本
-                assert primary.retrieved is False, rule.id
-                assert primary.book in (sources.ZIWEI_QUANSHU.book,
-                                        sources.ZIPING_TONGXING.book), rule.id
-            else:
-                assert primary.book == expected[rule.citation.level], \
-                    f"{rule.id} 的 {rule.citation.level} 档挂错了来源：{primary.book}"
+            if rule.citation.level == LEVEL_MNEMONIC:
+                assert sources.SHENSHA_KOUJUE.book in books, rule.id
+            elif rule.citation.level == LEVEL_DERIVED:
+                assert sources.SELF_DERIVATION.book in books, rule.id
+            elif rule.citation.level == LEVEL_COMMON:
+                assert primary.book not in (sources.SELF_DERIVATION.book,
+                                            sources.SHENSHA_KOUJUE.book), rule.id
+                assert primary.edition.strip(), rule.id
 
 
 class TestStateMachineRejectsBluff:
@@ -232,12 +250,13 @@ class TestDraftNeverGoesOut:
                 assert status in OUTBOUND_STATUSES, f"{kind}:{hit['id']} 以 {status} 出站"
 
     def test_stats_counts_statuses_not_zero_silently(self):
-        """统计从表里数出来：本轮全部 cited，若哪天出现 draft，这里先红。"""
+        """统计从表里数出来：各状态计数之和必须等于条目数，且没有 draft 混进来。"""
         stats = knowledge.stats()
         for kind in ("ziwei", "bazi"):
             by_status = stats[kind]["by_status"]
             assert set(by_status) <= set(OUTBOUND_STATUSES), (kind, by_status)
-            assert by_status.get(STATUS_CITED) == stats[kind]["total"], (kind, by_status)
+            assert sum(by_status.values()) == stats[kind]["total"], (kind, by_status)
+            assert by_status.get(STATUS_DRAFT, 0) == 0, (kind, by_status)
 
 
 class TestToDictCarriesTheMachine:

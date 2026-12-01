@@ -49,7 +49,8 @@ def _src(book: str, paragraph: str = "") -> Source:
     return Source(book=book, edition=EDITION, paragraph=paragraph,
                   url=f"https://example.invalid/{book}", retrieved=True,
                   revision="1001", retrieved_at="2026-01-01T00:00:00Z",
-                  collation="電子本", lineage=f"{book}系")
+                  collation="電子本", lineage=f"{book}系",
+                  quote="測試用原文，非任何真實古籍。")
 
 
 @pytest.fixture()
@@ -192,6 +193,10 @@ class TestGapsAreComputed:
         真表被改过就该是不可见的副作用，这类测试不该有。
         """
         before = {gap["key"]: gap for gap in build_payload(_rules_by_system())["gaps"]}
+        # P4 起可能有条目已经有两条来源（八字 verified 那几条），所以先按真表现算基线，
+        # 不写死 0——写死就等于宣布"我们永远只有一本书"，那正是 P4 要改的事。
+        baseline = sum(1 for rule in _all_rules()
+                       if len({source.book for source in rule.citation.sources}) >= 2)
 
         original = knowledge.rules_for("ziwei")[0]
         confirmed = replace(original, citation=Citation(
@@ -211,8 +216,8 @@ class TestGapsAreComputed:
         after_payload = build_payload(patched)
         after = {gap["key"]: gap for gap in after_payload["gaps"]}
 
-        assert before["independent_sources"]["counts"]["with_two_books"] == 0
-        assert after["independent_sources"]["counts"]["with_two_books"] == 1
+        assert before["independent_sources"]["counts"]["with_two_books"] == baseline
+        assert after["independent_sources"]["counts"]["with_two_books"] == baseline + 1
 
         assert before["page_locator"]["counts"]["with_locator"] == 0
         assert after["page_locator"]["counts"]["with_locator"] == 1

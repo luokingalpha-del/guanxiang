@@ -18,7 +18,8 @@ import pytest
 from engine import knowledge
 from engine.bazi.shensha import SHENSHA_NAMES
 from engine.knowledge.match import PredicateError, holds
-from engine.knowledge.schema import LEVELS, STRENGTHS
+from engine.knowledge.schema import (COLLATION_PRINT, LEVELS, STATUS_VERIFIED,
+                                     STRENGTHS)
 from engine.reading.prompt_builder import prompt_view
 from engine.reading.verify import check_anchors
 from engine.ziwei import constants as ZK
@@ -54,13 +55,23 @@ class TestSchema:
             assert rule.system in ("ziwei", "bazi")
 
     def test_nobody_claims_to_have_verified_the_source(self):
-        """依据栏的诚实性：一条都不许标 verified。
+        """依据栏的诚实性：谁都没核过影印本。
 
-        这条会挡住"某人顺手把 verified 改成 True"——一旦标了 True，
-        报告就有资格说"典籍原文如此"，而本轮没有任何一条核过影印。
+        P3 时这条写的是"一条都不许标 verified"，因为那时全部只有书名。
+        P4 起允许 verified（决策 1：电子本可算），但**只能是電子本**——
+        声称核过影印本等于声称我们手里有扫描件，而我们没有。所以这条改成两层：
+        一是没有任何来源的 `collation` 是 `影印本`，二是 verified 的条目必须逐条合规。
+        它仍然挡住"某人顺手把 verified 改成 True"：改了就过不了 validate。
         """
         for rule in _rules():
-            assert rule.citation.verified is False, f"{rule.id} 声称核过原文"
+            for source in rule.citation.sources:
+                assert source.collation != COLLATION_PRINT, \
+                    f"{rule.id} 声称与影印本对过校，但本轮没有任何扫描件"
+            assert rule.citation.validate() == [], rule.id
+            if rule.citation.status == STATUS_VERIFIED:
+                assert all(source.collation == COLLATION_ELECTRONIC
+                           for source in rule.citation.sources), \
+                    f"{rule.id} 升了 verified，但来源不是電子本"
             for token in ("卷", "页", "第"):
                 assert token not in rule.citation.book, \
                     f"{rule.id} 的书名带了卷次页码：{rule.citation.book}"

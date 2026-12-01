@@ -49,11 +49,12 @@
 所以 `retrieved=False`。这不是偷懒，是这一轮的真实状态（见 docs/22、docs/56）。
 `verified` 档要求每个来源 `retrieved=True`，因为没拿到文本就谈不上逐字核。
 
-## 原典落点：四件套（P4-1 起）
+## 原典落点：可重取的坐标（P4-1 起）
 
 **引文必须可凭字段重取**，所以一条"我指到某书某卷某段"的来源要带齐
-`url` + `revision` + `retrieved_at` + 段落定位，再加 `collation` 说明这是什么本子
-（`影印本` / `電子本` / `未校勘`，见 `COLLATIONS`）。判据落在 `Source.validate()`。
+`url` + `revision` + `retrieved_at` + 段落定位 + 原文引文（`quote`，≤ `QUOTE_LIMIT` 字），
+再加 `collation` 说明这是什么本子（`影印本` / `電子本` / `未校勘`，见 `COLLATIONS`）。
+判据落在 `Source.validate()`。
 
 **这里与 docs/62 §8 第 1 条的字面写法有一处刻意的偏离，写在这里免得下一个人以为漏了**：
 §8-1 写的是"`retrieved=True` → `url`、`revision` 非空"，照字面实现会让 9 条口诀来源
@@ -62,8 +63,8 @@
 定义成前者。所以真正的守则换成两条，合起来比字面写法更严：
 
 1. **凡申报了原典落点**（`url` / `revision` / `retrieved_at` / `collation` 任一非空）
-   的来源，四件套与 `collation` 必须齐——不许"只填 url 不填 revision"这种半张证据；
-2. **`verified` 要求每个来源都申报原典落点**——所以想升 `verified` 就一定绕不开四件套。
+   的来源，坐标与原文引文必须齐——不许"只填 url 不填 revision"这种半张证据；
+2. **`verified` 要求每个来源都申报原典落点**——所以想升 `verified` 就一定绕不开坐标。
 
 于是 `retrieved=True` 的口诀来源仍然合法（它没申报页面落点），而任何想装成
 "某书某页"的条目都必须交出可重取的坐标。`tests/test_knowledge_schema_p41.py`
@@ -136,6 +137,11 @@ COLLATION_ELECTRONIC = "電子本"  # 志愿者录入的电子文本，未与影
 COLLATION_UNCHECKED = "未校勘"   # 知道有这书、没有任何可对校的底本
 COLLATIONS = (COLLATION_PRINT, COLLATION_ELECTRONIC, COLLATION_UNCHECKED)
 
+# 单条引文上限（docs/62 §6-1 决策 2）：整卷快照进仓，但**条目里只放自己那一条短引文**。
+# 超过这个长度基本就是把书搬进 ruleset —— 那等于把整本古籍喂给模型，
+# 与"事实层只给字段"的架构冲突（而且展示/出站都会失控）。
+QUOTE_LIMIT = 300
+
 
 @dataclass(frozen=True)
 class Source:
@@ -156,6 +162,12 @@ class Source:
       "版本"可能是"中华書局 1936 年影印本"这种文字；用字符串才装得下两种。
     - `lineage`：这本书属于哪个文本谱系（`三命通會系`、`紫微斗數全書系`……）。
       同谱系的两个来源互校等于自证，见模块 docstring 末节。
+    - `quote`：**这本书里那句话的原文**（≤ `QUOTE_LIMIT` 字），逐字照录、不改标点。
+      为什么引文挂在 Source 上、而不是只留 `Citation.text` 一句：一条依据可以有两个来源，
+      两个来源的原文往往**字句不同**（同一个说法在两本书里的措辞不一样）。
+      把两段原文挤进一个字段，就只能存一段，另一段的"核过"无处可放——
+      `verified` 也就退化成一个自我评价。`Citation.text` 仍是这条依据的主表述
+      （口诀条目里就是那句韵文），`Source.quote` 是"这本书怎么说的"。
     """
 
     book: str
@@ -167,6 +179,7 @@ class Source:
     retrieved_at: str = ""
     collation: str = ""
     lineage: str = ""
+    quote: str = ""
 
     @property
     def label(self) -> str:
@@ -201,12 +214,17 @@ class Source:
             for name, value in (("url", self.url), ("revision", self.revision),
                                 ("retrieved_at", self.retrieved_at),
                                 ("paragraph", self.paragraph),
-                                ("collation", self.collation)):
+                                ("collation", self.collation),
+                                ("quote", self.quote)):
                 if not value.strip():
                     problems.append(
                         f"申报了原典落点却缺 {name}："
-                        "url + revision + retrieved_at + 段落定位 + collation 要一起给，"
-                        "给一半等于把「可核」变成「看起来可核」")
+                        "url + revision + retrieved_at + 段落定位 + collation + 原文引文"
+                        "要一起给，给一半等于把「可核」变成「看起来可核」")
+            if len(self.quote.strip()) > QUOTE_LIMIT:
+                problems.append(
+                    f"引文 {len(self.quote.strip())} 字超过 {QUOTE_LIMIT} 字上限："
+                    "整卷快照另存 snapshots/，条目里只放自己那一条短引文")
             if not self.retrieved:
                 problems.append(
                     "申报了原典落点却 retrieved=False：能写出 revision id 就说明文本取到过，"
@@ -224,6 +242,7 @@ class Source:
             "retrieved_at": self.retrieved_at,
             "collation": self.collation,
             "lineage": self.lineage,
+            "quote": self.quote,
             "is_canonical": self.is_canonical,
             "label": self.label,
         }

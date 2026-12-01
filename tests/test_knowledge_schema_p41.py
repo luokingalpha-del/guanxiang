@@ -43,11 +43,12 @@ AT = "2026-01-01T00:00:00Z"
 
 def _canonical(book: str = BOOK_A, paragraph: str = "卷一·甲之一",
                lineage: str = "甲系", **over) -> Source:
-    """一条四件套齐的来源。`over` 用来逐项抽掉一件，验证"缺一件就拦"。"""
+    """一条坐标齐的来源。`over` 用来逐项抽掉一件，验证"缺一件就拦"。"""
     fields = dict(book=book, edition=EDITION, paragraph=paragraph,
                   url=f"https://example.invalid/{book}", retrieved=True,
                   revision="1001", retrieved_at=AT,
-                  collation=COLLATION_ELECTRONIC, lineage=lineage)
+                  collation=COLLATION_ELECTRONIC, lineage=lineage,
+                  quote="甲書云：此說通行。")
     fields.update(over)
     return Source(**fields)
 
@@ -64,7 +65,7 @@ class TestQuadrupleIsAllOrNothing:
     """申报了落点就必须交出整张坐标：给一半等于把"可核"变成"看起来可核"。"""
 
     @pytest.mark.parametrize("dropped", ["url", "revision", "retrieved_at",
-                                         "paragraph", "collation"])
+                                         "paragraph", "collation", "quote"])
     def test_each_missing_coordinate_is_rejected(self, dropped):
         source = _canonical(**{dropped: ""})
         problems = source.validate()
@@ -175,10 +176,20 @@ class TestDictsCarryTheNewFields:
                          _canonical(BOOK_B, lineage="乙系"),
                          status=STATUS_VERIFIED).to_dict()
         assert data["lineage"] == "甲系/乙系"
-        for key in ("revision", "retrieved_at", "collation", "lineage", "is_canonical"):
+        for key in ("revision", "retrieved_at", "collation", "lineage", "quote",
+                    "is_canonical"):
             assert key in data["sources"][0], key
         assert data["sources"][0]["collation"] == COLLATION_ELECTRONIC
         assert data["sources"][0]["is_canonical"] is True
+        assert data["sources"][0]["quote"] == "甲書云：此說通行。"
+
+    def test_two_sources_keep_their_own_quotes(self):
+        """两个来源的原文各存一份：挤进 `Citation.text` 就只能留一段，另一段无处可核。"""
+        citation = _citation(_canonical(BOOK_A, quote="甲書原文。"),
+                             _canonical(BOOK_B, quote="乙書原文，字句不同。"),
+                             status=STATUS_VERIFIED)
+        assert [source.quote for source in citation.sources] == \
+            ["甲書原文。", "乙書原文，字句不同。"]
 
     def test_lineage_is_derived_from_sources_not_stored_on_citation(self):
         """`Citation.lineage` 是派生快照：改来源的 lineage，它就跟着变。"""

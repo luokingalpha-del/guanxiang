@@ -53,7 +53,7 @@ def test_every_declared_locator_has_an_index_entry():
 
 
 def test_every_quote_verifies_against_index_and_snapshot():
-    """三方核对：键在索引里 + sha256 对得上 + 引文能在快照里 find 到。"""
+    """三方核对：键在索引里 + sha256 对得上 + `Source.quote` 能在快照里 find 到。"""
     checked = 0
     problems: list[str] = []
     for rule, source in _located_sources():
@@ -62,7 +62,7 @@ def test_every_quote_verifies_against_index_and_snapshot():
         checked += 1
         problems.extend(f"{rule.id}：{p}"
                         for p in canon.verify_entry(source.book, source.paragraph,
-                                                    rule.citation.text))
+                                                    source.quote))
     if not checked:
         pytest.skip("还没有可回查的原典条目（P4-2/P4-3 之前）")
     assert not problems, problems
@@ -70,8 +70,8 @@ def test_every_quote_verifies_against_index_and_snapshot():
 
 def test_quotes_within_300_chars():
     """条目里只放自己那一条短引文（决策 2 的另一半：整卷进快照，不进入条目）。"""
-    over = [f"{rule.id}：{len(rule.citation.text)} 字"
-            for rule, _ in _located_sources() if len(rule.citation.text) > 300]
+    over = [f"{rule.id}/{source.book}：{len(source.quote)} 字"
+            for rule, source in _located_sources() if len(source.quote) > 300]
     assert not over, over
 
 

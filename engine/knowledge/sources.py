@@ -36,7 +36,8 @@ from __future__ import annotations
 from engine.knowledge.schema import (COLLATION_ELECTRONIC, COLLATION_PRINT,
                                      COLLATION_UNCHECKED, COLLATIONS, Citation,
                                      LEVEL_COMMON, LEVEL_DERIVED, LEVEL_MNEMONIC,
-                                     STATUS_CITED, STATUS_VERIFIED, Source)
+                                     QUOTE_LIMIT as _QUOTE_LIMIT, STATUS_CITED,
+                                     STATUS_VERIFIED, Source)
 
 # ── 样板一：只有书名，没有校勘本 ────────────────────────────────────────────
 ZIWEI_QUANSHU = Source(
@@ -132,8 +133,9 @@ EDITION_BY_COLLATION = {
     COLLATION_UNCHECKED: "未见底本，未校勘",
 }
 
-# 条目里的引文上限（docs/62 §6-1 决策 2：整卷快照入仓，但条目内仍只存自己那一条短引文）
-QUOTE_LIMIT = 300
+# 单条引文上限（docs/62 §6-1 决策 2）：整卷快照进仓，条目里只放自己那一条短引文。
+# 真值定义在 schema.QUOTE_LIMIT，这里只做转出口——两处各写一个数字，迟早一边改另一边不动。
+QUOTE_LIMIT = _QUOTE_LIMIT
 
 
 def canonical(book: str, juan: str, quote: str, url: str, revision: str | int,
@@ -144,19 +146,19 @@ def canonical(book: str, juan: str, quote: str, url: str, revision: str | int,
     - `juan` 是"卷次＋段"的定位键（如 `卷一·論太極星`），它会成为 `Source.paragraph`。
       docs/62 §8 第 6 条要求条目里的段落必须能在 `data/canon/<书>.json` 里找到同名键，
       所以定位键不许自由发挥：索引里有什么键，这里才能写什么。
-    - `quote` 不进 `Source`：它落在条目正文（`Citation.text`）与 canon 索引的 `sha256`
-      两处。这里接它只为一件事——**先把自己要存的那句掐住长度**。给空或超长当场报错，
-      免得"整卷塞进条目"这种事在无人注意时发生（那正是决策 2 明确否决的做法）。
+    - `quote` 是**这本书里那句话的原文**，逐字照录。它进 `Source.quote`，
+      并在测试里被三方核对（键在索引里 / sha256 对得上 / 能在整卷快照里 `in` 到）。
+      超长与空串当场报错：决策 2 明确否决"把整卷塞进条目"。
     - `revision` 用字符串接整数：维基类站点给 id，影印本给的是"某年某社影印本"，
       两种都得装得下。
     """
     if collation not in COLLATIONS:
         raise ValueError(f"collation={collation!r} 不属于 {COLLATIONS}")
     if not quote.strip():
-        raise ValueError("quote 为空：原典来源必须同时给出要被存下来的那句引文")
-    if len(quote) > QUOTE_LIMIT:
+        raise ValueError("quote 为空：原典来源必须同时给出这本书里的原文引文")
+    if len(quote.strip()) > QUOTE_LIMIT:
         raise ValueError(
-            f"引文 {len(quote)} 字超过 {QUOTE_LIMIT} 字上限：整卷快照另存快照目录，"
+            f"引文 {len(quote.strip())} 字超过 {QUOTE_LIMIT} 字上限：整卷快照另存快照目录，"
             "条目里只放自己那一条短引文")
     if not str(revision).strip():
         raise ValueError("revision 为空：没有 revision 就没有可重取的坐标")
@@ -170,4 +172,5 @@ def canonical(book: str, juan: str, quote: str, url: str, revision: str | int,
         retrieved_at=retrieved_at,
         collation=collation,
         lineage=lineage,
+        quote=quote,
     )
