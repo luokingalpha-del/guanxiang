@@ -108,6 +108,29 @@ class TestCardPayloadCarriesKnowledge:
             size = len(json.dumps(_card_payload(kind, charts[kind]), ensure_ascii=False))
             assert size < 6000, f"{kind} 负载 {size} 字节，超出预算"
 
+    def test_knowledge_items_carry_the_display_shape_not_the_evidence_shape(self):
+        """卡片带的是**展示形状**：7 个字段，不带 url / revision / quote / when。
+
+        这条是 A4 之后补的护栏：新增条目让卡片负载从 ~4 KB 涨到 7.2 KB，
+        原因就是当时把 `to_dict()`（证据形状）原样塞进事件。预算没变（6 KB），
+        但**形状**也得钉住——否则下一次有人"顺手把证据也带上"，预算会再涨一次。
+        """
+        from engine.knowledge.schema import CARD_FIELDS
+        from engine.orchestrator.oneshot import _card_payload
+
+        charts = _charts()
+        for kind in ("bazi", "ziwei"):
+            items = _card_payload(kind, charts[kind])["knowledge"]
+            assert items
+            for item in items:
+                assert set(item) == set(CARD_FIELDS), (kind, sorted(item))
+                assert "evidence" not in item and "when" not in item
+                # 悬停要用的三样必须都在：读法、依据档、失效条件
+                assert item["claim"] and item["level"] and item["counter"]
+                # 出处细节留在 /api/knowledge 与 /knowledge 页，卡片不带
+                assert "quote" not in json.dumps(item, ensure_ascii=False)
+                assert "revision" not in json.dumps(item, ensure_ascii=False)
+
     def test_tarot_and_zodiac_payloads_keep_their_own_shape(self):
         from engine.orchestrator.oneshot import _card_payload
 

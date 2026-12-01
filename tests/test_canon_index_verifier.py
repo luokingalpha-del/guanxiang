@@ -21,6 +21,21 @@ if str(ROOT) not in sys.path:
 CANON = ROOT / "engine" / "knowledge" / "data" / "canon"
 KB = ROOT / "engine" / "knowledge"
 
+# 索引键总数 = 29（P4 首版：紫微 23 ＋ 三命通會 3 ＋ 淵海子平 3）
+#            + 9（A4 刑冲合会/神煞批的条目落点）
+#            + 6（同一批里只供术语表用的落点，见下）
+#
+# 条目用的 9 个键（全部在《三命通會》，快照早已入仓，本轮才登索引）：
+#   卷二·论十干合    卷二·论支元六合  卷二·论支元三合  卷二·论六害  卷二·论三刑
+#   卷三·论十干禄    卷三·论金舆      卷三·论太极贵    卷三·论天月德
+# 术语用的 6 个键（`build_terms_index.py` 的 url/revision 只能从同卷索引条目里取，
+# 某卷没有索引键，那一卷的术语就立不了落点；其中 卷二·论冲击 同时被存量条目
+# bz.chong.sizhu 的改口径引用）：
+#   卷二·论冲击      卷二·论将星华盖
+#   卷三·论驿马      卷三·论天乙贵人  卷三·论空亡      卷三·论孤辰寡宿
+# 为什么写常量而不是 `>= 29`：松口之后，索引少一半也能绿，"全绿"就不再是证据。
+CANON_KEY_TOTAL = 29 + 9 + 6
+
 
 def _load(name: str, path: Path):
     spec = importlib.util.spec_from_file_location(name, path)
@@ -55,14 +70,14 @@ class TestRealDataPasses:
     def test_verifier_sees_the_whole_corpus(self, verifier):
         """别让"全绿"变成"什么都没检查"：键数与术语数必须与真源对得上。
 
-        索引键数 29 是**钉住的事实**（三本书、手工挑的段落，改动即需改这里）；
+        索引键数是**钉住的事实**（三本书、手工挑的段落，改动即需改这里）；
         术语数则与生成器的声明比——声明才是术语表的真源，写死一个数迟早会漂。
         """
         from engine.knowledge import canon
 
         indexes = canon.load_all_indexes()
         assert len(indexes) == 3
-        assert sum(len(entries) for entries in indexes.values()) == 29
+        assert sum(len(entries) for entries in indexes.values()) == CANON_KEY_TOTAL
 
         builder = _load("build_terms_index", ROOT / "_tools" / "build_terms_index.py")
         import json

@@ -202,9 +202,13 @@ class TestDictsCarryTheNewFields:
 
 class TestExistingTableSurvives:
     def test_all_49_entries_still_validate(self):
-        """加字段不许把存量弄坏：49 条在 P4-1 之后仍必须逐条合法。"""
+        """加字段不许把存量弄坏：49 条在 P4-1 之后仍必须逐条合法。
+
+        A4（刑冲合会 ＋ 神煞）之后总数是 49 + 9 = 58：新条目同样要过这道门，
+        所以这里断言的是"当前总表逐条合法"，条数跟着总表走。
+        """
         rules = knowledge.rules_for("ziwei") + knowledge.rules_for("bazi")
-        assert len(rules) == 49
+        assert len(rules) == 49 + 9, "49 + 9（A4 新增 5 条关系、4 条神煞）"
         bad = {rule.id: rule.citation.validate() for rule in rules
                if rule.citation.validate()}
         assert not bad, bad

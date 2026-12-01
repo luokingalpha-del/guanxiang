@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from typing import Iterator
 
 from engine.gua import record as gua_record
+from engine.knowledge.schema import card_view
 from engine.orchestrator import events as ev
 from engine.orchestrator.answer import stream_answer, stream_cards
 from engine.orchestrator.glance import facts
@@ -304,8 +305,11 @@ def _card_payload(kind: str, chart: dict) -> dict | None:
     多塞一个字节都是在浪费带宽，也会让人误以为那就是解读数据。
 
     `knowledge` 是例外，而且必须给：正文里的 `[KB.<id>]` 锚点要在**流式页面**上
-    显示读法与失效条件，否则用户看到的是一串机器 id。只带命中的几条
-    （实测 2–3 条、约 0.6–0.9 KB），不是整本规则库。
+    显示读法与失效条件，否则用户看到的是一串机器 id。只带命中的几条，
+    而且**只带展示形状**（`schema.card_view`：读法、失效条件、强度、主题、依据档、书名）。
+    早先这里塞的是 `to_dict()`，也就是把每条来源的 url / revision / quote / lineage
+    一起发出去——A4 之后一张八字样例盘的卡片负载因此从 ~4 KB 涨到 7.2 KB，
+    撞了 6 KB 的前提。证据形状 ≠ 展示形状，这一处按前者发就是拿带宽当缓存用。
     """
     if kind == "tarot":
         draw = chart.get("draw") or {}
@@ -339,7 +343,9 @@ def _card_payload(kind: str, chart: dict) -> dict | None:
                 # 交界日提示：卡片上就要看得见，不能只留在解读正文里
                 "boundary": chart.get("boundary", "")}
     knowledge = chart.get("knowledge") or []
-    payload: dict = {"knowledge": knowledge} if knowledge else {}
+    payload: dict = ({"knowledge": [card_view(item) for item in knowledge
+                                    if isinstance(item, dict) and item.get("id")]}
+                     if knowledge else {})
     # 一瞥：界面上「三盘对照 + 时间条」要用的几条事实，由后端从盘里取（只取字段，不做推断）。
     # 塞进事件而不是让前端再请求一次 /api/chart：两者同源，多一次请求就多一次
     # "卡片和解读不同步"的机会。实测每条 5 个键值、约 0.3 KB。

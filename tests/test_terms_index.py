@@ -131,6 +131,9 @@ NOTED_TERMS = {
     "地劫": "合论",
     "火星": "歌曰",
     "铃星": "歌曰",
+    # 第三批（A4 批补的神煞/关系 6 个）：两条与术语名有距离
+    "华盖": "化盖",
+    "六冲": "论冲击",
 }
 
 
@@ -240,18 +243,27 @@ class TestFalsification:
         `load_term_index()` **不查术语表**：它只看 book/juan/quote/url/revision 齐不齐。
         所以挂一个术语表里没有的词，K5 的分子会涨、分母不动——比率失真。
         这一条把那个机制演示出来（造临时目录，不碰真文件）。
+
+        「驿马」本来是这里的样例，但它现在**已经在术语表里了**（本轮补的 6 个词条之一），
+        所以样例改成从一个候选池里取第一个还不在表里的——写死一个词，迟早会被下一批收编。
         """
-        assert "驿马" not in GLOSSARY, "八字神煞名，本批确认不在术语表里"
+        candidates = ("旬空", "截路", "天空", "孤辰", "红鸾", "寡宿")
+        outside = [name for name in candidates if name not in GLOSSARY]
+        assert outside, (
+            f"候选池里已经没有表外术语了：{candidates}——请换一批还没立词条的术语，"
+            "不要删掉这条反证")
+
         data = json.loads(TERMS_PATH.read_text(encoding="utf-8"))
         table = dict(data["terms"])
-        table["驿马"] = dict(next(iter(table.values())))   # 字段齐全，只是不在术语表里
+        sample = outside[0]
+        table[sample] = dict(next(iter(table.values())))    # 字段齐全，只是不在术语表里
         (tmp_path / "terms.json").write_text(
             json.dumps({"terms": table}, ensure_ascii=False), encoding="utf-8")
 
         mounted, problems = metrics.load_term_index(tmp_path)
         assert problems == [], problems                    # 字段齐 → 不报问题
-        assert "驿马" in mounted                           # 被算进分子
-        assert "驿马" not in GLOSSARY                      # 分母里却没有它
+        assert sample in mounted                           # 被算进分子
+        assert sample not in GLOSSARY                      # 分母里却没有它
 
 
 # ── K5 真的数到了 ──────────────────────────────────────────────────────────

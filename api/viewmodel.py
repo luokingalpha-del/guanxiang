@@ -9,6 +9,8 @@
 
 from __future__ import annotations
 
+from engine.knowledge.schema import card_view
+
 # 紫微十二宫的传统 4×4 环形排布：巳午未申 在上，寅丑子亥 在下
 BRANCH_GRID: dict[str, tuple[int, int]] = {
     "巳": (0, 0), "午": (0, 1), "未": (0, 2), "申": (0, 3),
@@ -300,21 +302,16 @@ PILLAR_LABELS = (("year", "年柱"), ("month", "月柱"), ("day", "日柱"), ("t
 
 
 def knowledge_view(chart: dict) -> list[dict]:
-    """知识库条目 → 视图。只挑界面要用的字段，条数与盘面命中一致（未命中不发）。"""
+    """知识库条目 → 视图。只挑界面要用的字段，条数与盘面命中一致（未命中不发）。
+
+    投影本身在 `engine.knowledge.schema.card_view()`：卡片事件（`_card_payload`）与
+    这里必须给出同一个形状，前端 `ChartKnowledge` 只声明那 7 个字段。
+    """
     out = []
     for item in chart.get("knowledge") or []:
         if not isinstance(item, dict) or not item.get("id"):
             continue
-        evidence = item.get("evidence") or {}
-        out.append({
-            "id": item["id"],
-            "claim": item.get("claim", ""),
-            "counter": item.get("counter", ""),
-            "strength": item.get("strength", ""),
-            "topic": item.get("topic", ""),
-            "level": evidence.get("level", ""),
-            "book": evidence.get("book", ""),
-        })
+        out.append(card_view(item))
     return out
 
 

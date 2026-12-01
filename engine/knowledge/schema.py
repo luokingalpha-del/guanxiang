@@ -415,3 +415,31 @@ class Rule:
             "counter": self.counter,
             "when": [list(pred) for pred in self.when],
         }
+
+
+CARD_FIELDS = ("id", "claim", "counter", "strength", "topic", "level", "book")
+
+
+def card_view(item: dict) -> dict:
+    """规则条目 → 界面与卡片用的 7 个字段（`CARD_FIELDS`）。
+
+    为什么单独有这么一层：`to_dict()` 是**证据**的形状（含每条来源的 url / revision /
+    quote / lineage），一张卡只需要**读法**与**失效条件**。把 `to_dict()` 原样塞进
+    流式事件，等于把整份出处随每张卡发出去——A4 之后一张八字样例盘的卡片负载从
+    ~4 KB 涨到 7.2 KB，就是"以证据形状当展示形状"的代价（`tests/test_report_charts`
+    的 6 KB 预算就是这么被撞破的）。
+
+    `api/viewmodel.knowledge_view()` 与本函数必须给出同一个形状：前端
+    `ChartKnowledge` 只声明这 7 个字段，两边各写一份迟早漂移。所以投影只有这一处，
+    视图层调用它，卡片也调用它。
+    """
+    evidence = item.get("evidence") or {}
+    return {
+        "id": item.get("id", ""),
+        "claim": item.get("claim", ""),
+        "counter": item.get("counter", ""),
+        "strength": item.get("strength", ""),
+        "topic": item.get("topic", ""),
+        "level": evidence.get("level", ""),
+        "book": evidence.get("book", ""),
+    }
