@@ -15,6 +15,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from engine import knowledge
@@ -33,6 +35,22 @@ EDITION = "构造用例，非真实出版物"
 
 def _rules() -> tuple:
     return knowledge.rules_for("ziwei") + knowledge.rules_for("bazi")
+
+
+def _print_page_is_verifiable(source) -> None:
+    """影印本来源必须真的能在**人工转录**的页面快照里找到这段引文。
+
+    判据比电子本更严一档：人工转录没有 sha 可信，唯一能做的复核是
+    "引文是不是该页某一行里的连续子串"。跨行拼接＝把两行缝成一句原文，
+    这正是人工转录最容易犯、也最难被读出来的一种编造。
+    """
+    page = source.paragraph.split("·", 1)[0]
+    raw = canon.read_snapshot(source.book, page)
+    quote = re.sub(r"\s+", "", source.quote)
+    assert quote, f"{source.book}/{page} 声称核过影印本却没有引文"
+    lines = [re.sub(r"\s+", "", line) for line in raw.splitlines()]
+    assert any(quote in line for line in lines), \
+        f"{source.book}/{page} 的影印引文不在任何一行里（或跨行拼接）：{quote[:24]}…"
 
 
 def _src(book: str = BOOK_A, paragraph: str = "", retrieved: bool = True,
@@ -80,20 +98,30 @@ class TestEveryRuleIsLegal:
         assert not bad, f"这些条目的依据不合法：{bad}"
 
     def test_nobody_is_above_cited(self):
-        """档位不许超过来源链能支撑的档，且没人声称核过影印本。
+        """档位不许超过来源链能支撑的档；影印本只在点名之处、且能逐字复核。
 
         P3 时这条是"一条都不许 above cited"——那时全部只有书名，升档无从谈起。
         P4 起可以升（决策 1：电子本可算 verified），但升档的代价是一整套坐标：
-        `validate()` 已经逐条拦，这里再加两道数据侧的：
-        没有任何来源的 collation 是影印本；verified 的来源只能是電子本。
+        `validate()` 已经逐条拦，这里再加两道数据侧的：影印本来源必须在点名清单里，
+        verified 的独立来源只能是電子本或影印本。
+
+        **P5-11 为什么改**：明刊本页面影印已经在手，天刑那一处已人工逐字核对（docs/66）。
+        继续写"任何来源都不许是影印本"就成了**假的自律**——它挡的不再是浮夸，
+        而是真实存在的那一处证据。所以改成"点名 + 可复核"：
+        `_print_page_is_verifiable()` 会去快照里找引文（同一行连续子串），
+        找不到就不是影印本，是编的。
         """
+        allowed_print_ids = {"zw.tianxing.ming"}
         for rule in _rules():
             assert rule.citation.validate() == [], rule.id
             for source in rule.citation.sources:
-                assert source.collation != COLLATION_PRINT, rule.id
+                if source.collation == COLLATION_PRINT:
+                    assert rule.id in allowed_print_ids, \
+                        f"{rule.id} 声称核过影印本，但不在点名清单里（先补 docs/66 核对记录）"
+                    _print_page_is_verifiable(source)
                 if rule.citation.status == STATUS_VERIFIED and source.independent:
                     # 独立来源必须交代校勘对象；口诀汇编不在这一档的判定里。
-                    assert source.collation == COLLATION_ELECTRONIC, rule.id
+                    assert source.collation in (COLLATION_ELECTRONIC, COLLATION_PRINT), rule.id
             if rule.citation.status == STATUS_VERIFIED:
                 assert rule.citation.verified is True, rule.id
 

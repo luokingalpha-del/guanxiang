@@ -13,10 +13,13 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from engine import knowledge
 from engine.bazi.shensha import SHENSHA_NAMES
+from engine.knowledge import canon
 from engine.knowledge.match import PredicateError, holds
 from engine.knowledge.schema import (COLLATION_ELECTRONIC, COLLATION_PRINT,
                                      LEVELS, STATUS_VERIFIED, STRENGTHS)
@@ -55,28 +58,49 @@ class TestSchema:
             assert rule.system in ("ziwei", "bazi")
 
     def test_nobody_claims_to_have_verified_the_source(self):
-        """依据栏的诚实性：谁都没核过影印本。
+        """依据栏的诚实性：`影印本` 这一档只在真核过的地方出现，且必须能逐字复核。
 
         P3 时这条写的是"一条都不许标 verified"，因为那时全部只有书名。
         P4 起允许 verified（决策 1：电子本可算），但**只能是電子本**——
-        声称核过影印本等于声称我们手里有扫描件，而我们没有。所以这条改成两层：
-        一是没有任何来源的 `collation` 是 `影印本`，二是 verified 的条目必须逐条合规。
-        它仍然挡住"某人顺手把 verified 改成 True"：改了就过不了 validate。
+        声称核过影印本等于声称我们手里有扫描件，而那时我们确实没有。
+        **P5-11 起情况变了**：七卷明刊本的页面影印已经在手（IA `20260506_20260506_1217`），
+        也有了第一处人工逐字核对（天刑，n36 右半页，docs/66）。所以判据从"一律不许"
+        改成"**有转录、有核对记录、能复核**才许"，并且**点名**哪条允许：
+
+        ① `edition` 必须写明「人工逐字核對」；② 必须能凭 `paragraph` 的分页键在影印快照里
+        找到这段引文，而且是**同一行内的连续子串**（人工转录跨行拼接＝自己编了一句原文）；
+        ③ 允许携带影印本的条目 id **钉死在这里**，新增一条必须改这个常量——
+        否则"核过影印本"会像当年的 verified 一样，被顺手打开就再也关不上。
         """
+        allowed_print_ids = {"zw.tianxing.ming"}
+        seen_print_ids: set[str] = set()
         for rule in _rules():
             for source in rule.citation.sources:
-                assert source.collation != COLLATION_PRINT, \
-                    f"{rule.id} 声称与影印本对过校，但本轮没有任何扫描件"
+                if source.collation != COLLATION_PRINT:
+                    continue
+                seen_print_ids.add(rule.id)
+                assert rule.id in allowed_print_ids, \
+                    f"{rule.id} 挂了影印本来源，但不在点名清单里：先补核对记录（docs/66）再改这里"
+                assert "人工逐字核對" in source.edition, rule.id
+                page = source.paragraph.split("·", 1)[0]
+                raw = canon.read_snapshot(source.book, page)
+                quote = re.sub(r"\s+", "", source.quote)
+                lines = [re.sub(r"\s+", "", line) for line in raw.splitlines()]
+                assert any(quote in line for line in lines), \
+                    f"{rule.id} 的影印引文不在 {source.book}/{page} 的任何一行里（或跨行拼接）"
             assert rule.citation.validate() == [], rule.id
             if rule.citation.status == STATUS_VERIFIED:
                 # 只看独立来源：口诀汇编没有校勘对象，它的 collation 本就为空；
-                # 真正需要回答"你核的是影印本还是电子本"的，是那两本典籍。
-                assert all(source.collation == COLLATION_ELECTRONIC
+                # 真正需要回答"你核的是影印本还是电子本"的，是那几本典籍。
+                # **影印本也进这个白名单**：它比電子本更硬，不是更软。
+                assert all(source.collation in (COLLATION_ELECTRONIC, COLLATION_PRINT)
                            for source in rule.citation.sources if source.independent), \
-                    f"{rule.id} 升了 verified，但独立来源不是電子本"
+                    f"{rule.id} 升了 verified，但独立来源既不是電子本也不是影印本"
             for token in ("卷", "页", "第"):
                 assert token not in rule.citation.book, \
                     f"{rule.id} 的书名带了卷次页码：{rule.citation.book}"
+        assert seen_print_ids == allowed_print_ids, \
+            f"点名清单与实际不符：清单 {sorted(allowed_print_ids)}，实际 {sorted(seen_print_ids)}"
 
     def test_claims_do_not_promise_fate(self):
         """断语里不许出现宿命式表述（与提示词的巴纳姆禁令一致）。"""

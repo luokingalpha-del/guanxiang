@@ -25,12 +25,14 @@ import json
 import pytest
 
 from engine.knowledge import canon, rules_for
-from engine.knowledge.schema import (COLLATION_ELECTRONIC, QUOTE_LIMIT,
+from engine.knowledge.schema import (COLLATION_ELECTRONIC, COLLATION_PRINT, QUOTE_LIMIT,
                                      STATUS_CITED, STATUS_CORROBORATED,
                                      STATUS_VERIFIED)
 from engine.knowledge import sources
 
 BOOK = "紫微斗數全書"
+# 同一本书的**影印底本**（P5-11 起有一条条目挂在这里，见 docs/66）
+MINGKAN_BOOK = "紫微斗數全書（明刊本影印）"
 LINEAGE = "紫微斗數全書系"
 SNAPSHOT_JUANS = ("卷一", "卷二", "卷三")
 SNAPSHOT_MIN_BYTES = 10_000
@@ -47,6 +49,23 @@ def _anchored() -> list[tuple]:
     """挂了原典落点的 (rule, source)。"""
     return [(rule, rule.citation.sources[0]) for rule in _ziwei_rules()
             if rule.citation.sources and rule.citation.sources[0].is_canonical]
+
+
+def _index_for(book: str) -> dict:
+    """按来源自己的书取索引。
+
+    P5-11 起紫微有**两个底本**：《紫微斗數全書》（维基文库电子本，23 键）与
+    《紫微斗數全書（明刊本影印）》（1 键，天刑）。所以"段落键在不在索引里"
+    这类断言必须按 `source.book` 各自去查——只查一本会把另一本的键判成"自己起的名字"。
+    """
+    data = canon.load_index(book)
+    assert data is not None, f"{book} 的原典索引没入仓"
+    return data
+
+
+def _books() -> dict[str, dict]:
+    """本批挂上的书 → 它的索引（按书分组，供逐本断言用）。"""
+    return {book: _index_for(book) for book in sorted({source.book for _, source in _anchored()})}
 
 
 @pytest.fixture(scope="module")
@@ -73,19 +92,29 @@ class TestAnchoredSourcesAreHonest:
         assert not bad, bad
 
     def test_book_lineage_and_collation_are_the_registered_values(self):
-        """书名必须与 `canon.SLUG_BY_BOOK` 的键一字不差，否则 `book_slug()` 早就抛 KeyError。"""
-        for rule, source in _anchored():
-            assert source.book == BOOK, (rule.id, source.book)
-            assert source.lineage == LINEAGE, (rule.id, source.lineage)
-            assert source.collation == COLLATION_ELECTRONIC, (rule.id, source.collation)
-            # edition 自己说出了"未与影印本对校"，这是 docs/62 §6-1 的要求
-            assert "未与影印本对校" in source.edition, (rule.id, source.edition)
-            assert source.retrieved_at.strip(), rule.id
+        """书名必须与 `canon.SLUG_BY_BOOK` 的键一字不差，否则 `book_slug()` 早就抛 KeyError。
 
-    def test_every_paragraph_key_exists_in_the_index(self, index):
-        """键即定位：索引里没有的键就是自己起的名字（docs/62 §8-6）。"""
-        bad = [f"{rule.id}：索引里没有 {source.paragraph!r}"
-               for rule, source in _anchored() if source.paragraph not in index["entries"]]
+        `collation` 决定"版本栏该说什么"，两个底本各有一套**必须自证**的话：
+        電子本要写明"未与影印本对校"（docs/62 §6-1），影印本要写明"人工逐字核對"（docs/66）。
+        以前这条只认電子本，是因为那时影印本不存在；现在两本并存，判据改成按 collation 分支，
+        而不是放宽成一个"随便哪种都行"。
+        """
+        for rule, source in _anchored():
+            assert source.lineage == LINEAGE, (rule.id, source.lineage)
+            assert source.retrieved_at.strip(), rule.id
+            if source.collation == COLLATION_PRINT:
+                assert source.book == MINGKAN_BOOK, (rule.id, source.book)
+                assert "人工逐字核對" in source.edition, (rule.id, source.edition)
+            else:
+                assert source.book == BOOK, (rule.id, source.book)
+                assert source.collation == COLLATION_ELECTRONIC, (rule.id, source.collation)
+                assert "未与影印本对校" in source.edition, (rule.id, source.edition)
+
+    def test_every_paragraph_key_exists_in_its_own_index(self):
+        """键即定位：索引里没有的键就是自己起的名字（docs/62 §8-6）——按来源自己的书查。"""
+        bad = [f"{rule.id}：{source.book} 的索引里没有 {source.paragraph!r}"
+               for rule, source in _anchored()
+               if source.paragraph not in _index_for(source.book)["entries"]]
         assert not bad, bad
 
     def test_every_entry_verifies_against_index_and_snapshot(self):
@@ -97,15 +126,15 @@ class TestAnchoredSourcesAreHonest:
                                                         source.quote))
         assert not problems, problems
 
-    def test_coordinates_match_the_index_exactly(self, index):
+    def test_coordinates_match_the_index_exactly(self):
         """规则里的 url/revision 必须与索引记的是同一次抓取。
 
         不这么钉的话，索引可以换一版、规则还指着旧 revision："sha256 对得上"
-        就变成两处一起改的循环自证。
+        就变成两处一起改的循环自证。P5-11 起按来源自己的书取索引（两个底本各一套坐标）。
         """
         problems = []
         for rule, source in _anchored():
-            entry = index["entries"][source.paragraph]
+            entry = _index_for(source.book)["entries"][source.paragraph]
             if source.url != entry["url"]:
                 problems.append(f"{rule.id}：url 与索引不一致（{source.url} vs {entry['url']}）")
             if str(source.revision) != str(entry["revision"]):
@@ -124,17 +153,21 @@ class TestAnchoredSourcesAreHonest:
                 for rule, source in _anchored() if len(source.quote.strip()) > QUOTE_LIMIT]
         assert not over, over
 
-    def test_quotes_are_not_rewritten_into_simplified(self, index):
+    def test_quotes_are_not_rewritten_into_simplified(self):
         """繁简对照只能用于**定位**，不许把引文改写成简体（P4-2 任务书第 4 条）。
 
         判据取"卷快照里逐字 `in` 得到"已经由 `verify_entry` 守住；这里再加一条定位键
-        的：段落键里的卷次必须是「卷一/卷二/卷三」这种索引里真有的卷名。
+        的：段落键里的卷次必须是**该书自己的索引里真有的卷名**（电子本是卷一/二/三，
+        影印本是 n36 这种页序）——按书分组查，不然两本书的卷名会互相判成伪造。
         """
-        juans = {str(entry["juan"]) for entry in index["entries"].values()}
-        for rule, source in _anchored():
-            juan = source.paragraph.split("·", 1)[0]
-            assert juan in juans, (rule.id, juan, sorted(juans))
-            assert source.paragraph.startswith(f"{juan}·"), (rule.id, source.paragraph)
+        for book, data in _books().items():
+            juans = {str(entry["juan"]) for entry in data["entries"].values()}
+            for rule, source in _anchored():
+                if source.book != book:
+                    continue
+                juan = source.paragraph.split("·", 1)[0]
+                assert juan in juans, (rule.id, book, juan, sorted(juans))
+                assert source.paragraph.startswith(f"{juan}·"), (rule.id, source.paragraph)
 
 
 class TestStatusCeiling:
@@ -166,9 +199,11 @@ class TestStatusCeiling:
         unanchored = [rule for rule in _ziwei_rules()
                       if not rule.citation.sources[0].is_canonical]
         ids = sorted(rule.id for rule in unanchored)
-        # 一条自撰（命宫无主星）＋ 四条挂不上原典的星曜读法
+        # 一条自撰（命宫无主星）＋ 三条挂不上原典的星曜读法（孤辰/紅鸞/空亡）。
+        # **天刑 P5-11 移出了这份名单**：它现在挂的是明刊本影印的原典原文——
+        # 但那不是"找到支持了"，而是"把原书的反对意见挂上去了"，见 docs/66。
         assert ids == ["zw.guchen.fude", "zw.hongluan.fuqi", "zw.kong.palace.ming",
-                       "zw.kongwang.fude", "zw.tianxing.ming"], ids
+                       "zw.kongwang.fude"], ids
         for rule in unanchored:
             source = rule.citation.sources[0]
             assert not source.is_canonical, rule.id
@@ -247,12 +282,16 @@ def test_every_index_entry_is_used_and_every_used_key_exists():
     死条目（K1 数不到它、读者却以为它在），而反过来写了索引外的键就是"看起来像段落名"。
     P4-2 的引文表已经并进索引（`sources.from_index`），所以这里比的是
     「规则引用的段落键」与「索引的条目键」两个集合。
+
+    **P5-11 起按书分别比**：两个底本各有各的索引，混在一起比会让"电子本索引少一条"
+    被"影印本索引多一条"抵掉，正反两个方向都失效。
     """
-    index = canon.load_index(BOOK)
-    keys = set(index["entries"])
-    used = {source.paragraph for rule in _ziwei_rules()
-            for source in rule.citation.sources if source.is_canonical}
-    assert used <= keys, sorted(used - keys)
-    assert keys <= used, sorted(keys - used)
-    # JSON 文件必须能被普通解析器读（别把注释/尾逗号写进数据文件）
-    json.loads(canon.index_path(BOOK).read_text(encoding="utf-8"))
+    for book, data in _books().items():
+        keys = set(data["entries"])
+        used = {source.paragraph for rule in _ziwei_rules()
+                for source in rule.citation.sources
+                if source.is_canonical and source.book == book}
+        assert used <= keys, (book, sorted(used - keys))
+        assert keys <= used, (book, sorted(keys - used))
+        # JSON 文件必须能被普通解析器读（别把注释/尾逗号写进数据文件）
+        json.loads(canon.index_path(book).read_text(encoding="utf-8"))

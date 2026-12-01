@@ -42,7 +42,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from engine.knowledge import canon                                  # noqa: E402
-from engine.knowledge.schema import COLLATIONS, QUOTE_LIMIT          # noqa: E402
+from engine.knowledge.schema import (COLLATION_PRINT, COLLATIONS,     # noqa: E402
+                                     QUOTE_LIMIT)
 
 CANON_DIR = ROOT / "engine" / "knowledge" / "data" / "canon"
 TERMS = CANON_DIR / "terms.json"
@@ -79,6 +80,7 @@ def verify_index_document(path: Path, document: dict) -> list[str]:
     if str(document.get("collation") or "").strip() not in COLLATIONS:
         problems.append(f"{name} 的 collation 不在 {COLLATIONS} 之内："
                         f"{document.get('collation')!r}")
+    collation = str(document.get("collation") or "").strip()
     if not str(document.get("lineage") or "").strip():
         problems.append(f"{name} 缺 lineage：没有谱系就挡不住'同祖本换书名'")
     if not _iso_z(document.get("retrieved_at") or ""):
@@ -108,7 +110,24 @@ def verify_index_document(path: Path, document: dict) -> list[str]:
                             "键即定位，前缀和卷次必须是同一件事")
         if not url.startswith("https://"):
             problems.append(f"{name}/{key} 的 url 不是 https：{url!r}")
-        if not isinstance(revision, int) or isinstance(revision, bool) or revision <= 0:
+        if collation == COLLATION_PRINT:
+            # 影印本的「版本」不是一个 id，而是 (扫描件批次, 页码) 这一对。
+            # schema.py 早就写明 `revision` 是字符串、影印本的版本"可能是文字"，
+            # 所以这里不能套维基的"正整数 revid"判据——那会把唯一一类真核过的证据挡在门外。
+            # 但也不能就此放空：要求 revision 里**带上同一页页码**，
+            # 否则 url 指向第 36 页、revision 说第 40 页，两边各说各话，没人看得出来。
+            revision_text = str(revision or "").strip()
+            page_token = url.rstrip("/").rsplit("/", 1)[-1]          # 形如 n36.jpg
+            page_key = page_token.rsplit(".", 1)[0]                   # n36
+            if not revision_text:
+                problems.append(f"{name}/{key} 是影印本却没写 revision（扫描批次 + 页码）")
+            elif page_key and page_key not in revision_text:
+                problems.append(f"{name}/{key} 的 revision 没带上页码 {page_key!r}："
+                                f"{revision_text!r}——影印本的坐标是「哪一批扫描 + 第几页」，"
+                                "页码必须在 revision 里，否则重取时对不上")
+            else:
+                by_juan.setdefault(juan, set()).add((url, revision_text))
+        elif not isinstance(revision, int) or isinstance(revision, bool) or revision <= 0:
             problems.append(f"{name}/{key} 的 revision 不是正整数：{revision!r}")
         else:
             by_juan.setdefault(juan, set()).add((url, revision))

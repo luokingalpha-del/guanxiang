@@ -2,8 +2,45 @@
 
 **校对底本**：A. E. Waite,《The Pictorial Key to the Tarot》(1910)，公版（作者 1942 年去世）。
 用的是 Part III §2「四花色占卜义」与 §3「大阿卡纳占卜义」两节。
-**没有把原文抄进仓库**：这里只记录"校对后怎么判"，英文原文留在我本地的对照表里，不进 git。
-理由有两条——公版归公版，维基文库的转写页可能另有 CC BY-SA；而我们要的是自己的中文口径，不是译文。
+
+## 引文已入仓（P5-4 改了这条）
+
+上一版这一段写的是「**没有把原文抄进仓库**，英文原文留在我本地的对照表里，不进 git」。
+那句话现在**不成立**，所以整段重写——留在原地比错着更糟：
+
+- 55 张 aligned 的牌，每张一条**逐字**英文引文，落在 `engine/tarot/data/waite-quotes.json`；
+- 引文所在的校对页有快照：`engine/knowledge/data/canon/snapshots/waite-pictorial-key/`
+  （5 份、123 个 Page 命名空间校对页），并进了 `snapshots.sha256`；
+- 每条引文的 `quote_sha256` 由 `_tools/verify_waite_quotes.py` **离线**复算
+  （去空白口径走 `canon.quote_sha256`，与中文侧同一条），引文还要能在
+  **它自己那一页**的快照切片里 `in` 到。
+
+为什么引文指向「校对页」而不是 `The Pictorial Key to the Tarot/Part 3`：那个主页面是
+`<pages>` 转引壳，只有 497 字节，它的 revision 在一百多张校对页里任何一张被改时都**不变**。
+拿它当引文坐标等于没有坐标——这是本批最大的一个坑，详见 `_tools/fetch_waite_quotes.py`。
+
+## 三种状态各自声明了什么（别把三档混成一句「对得上」）
+
+| 状态 | 张数 | 声称 | 引文 |
+|---|---|---|---|
+| `aligned` | 55 | 关键词的语义能在 PKT 该牌的正位条目里指到 | 有，且引文**支持**我们的读法 |
+| `divergent` | 4 | 校过、明确不同、是**主动**选择现代读法（见 `DIVERGENT`） | 有，但引文是**反证**：数据里标 `alignment: "divergent"`，`note` 写「原文说的是另一回事」 |
+| `adapted` | 19 | 关键词在 PKT 对应条目里**指不到**（`meanings.SOURCE_SELF` 且不在 `DIVERGENT`） | **一条都不许有**。给它配原典引文等于把自撰说成原典，校验工具会挡 |
+
+`divergent` 的四张照引，是把反向写进数据而不是藏起来：引文在、坐标在、`note` 在，
+读者一眼能看见「PKT 说的和我们读的不是一回事」。
+
+## 「对得上」也不是一个数：`english_support`
+
+`waite-quotes.json` 给每条引文标了 `strong` / `partial` / `weak` 三档，说明
+**这句英文到底支持我们那条中文读法的哪一层**：
+
+- `strong` 26 条：原句直接说了那个意思（如节制 = moderation / accommodation）；
+- `partial` 21 条：支持一层，另一层来自画面或现代读法（如「被照顾」是女皇画面的事）；
+- `weak` 12 条（含 4 张 divergent）：原句其实说的是另一回事。
+
+这一栏是给自己留的反方证据。交付报告里点名了 8 张 aligned 的 `weak`：
+战车、命运之轮、倒吊人、太阳、宝剑九、星币七、星币九、星币国王。
 
 ## 一条必须写下来的结论：PKT 的「逆位」不能当现代逆位的来源
 
@@ -18,6 +55,7 @@
 所以 v1 的逆位口径（同一主题的内化 / 阻滞 / 过头）**不来自 PKT**，而是现代通行读法；
 这一点必须在代码里写清楚，否则下一个人会以为我们在"按韦特原义"解释，而事实不是。
 正位语义才是 PKT 真正能校的地方，`DIVERGENT` 记的就是那些**明确知道不同、仍然选择现代读法**的牌。
+入仓的 55 条引文全部取自**正位**段落——逆位一句都没引（引了就等于说我们的逆位是从书里来的）。
 
 ## 那次校对实际改了什么
 
@@ -38,7 +76,18 @@ SOURCE = {
     "sections_used": "Part III §2（四花色占卜义）、§3（大阿卡纳占卜义）",
     "used_for": "正位语义对照",
     "not_used_for": "逆位语义（PKT 的 Reversed 多为「另有一种说法」，不是反义也不是减弱，见模块说明）",
-    "text_stored_in_repo": False,
+    # P5-4 之前这里是 False（"照过但没抄进来"）。现在 55 条引文 + 校对页快照入仓，
+    # 改 True 不是措辞问题：它决定"别人能不能不联网把这条引文复算一遍"。
+    "text_stored_in_repo": True,
+    "stored_where": "engine/tarot/data/waite-quotes.json（55 条逐字引文）"
+                    "＋ engine/knowledge/data/canon/snapshots/waite-pictorial-key/（5 份快照、"
+                    "123 个校对页）",
+    "verified_by": "_tools/verify_waite_quotes.py（离线复算：引文能在它自己那一页的快照里 in 到、"
+                   "quote_sha256 重算一致、revision 与页面账/ snapshot 分隔符一致；"
+                   "快照 sha 由 _tools/hash_canon_snapshots.py 记账）",
+    "what_is_quoted": "只引正位段的 Divinatory Meanings 原句；逆位段一句不引",
+    "support_scale": "english_support 三档（strong / partial / weak）记「这句英文支持我们哪一层读法」，"
+                     "weak 的 8 张 aligned 在模块说明里点名",
 }
 
 REVERSED_DOCTRINE = (
@@ -75,6 +124,9 @@ def alignment(card: str) -> dict:
       做出的乐观判断，而 P4-5 复核发现 23 张并不成立。**"没记进 DIVERGENT" ≠ "同向"**，
       所以两个状态必须分开——统一报 aligned 会让覆盖表看起来比实际干净。
     - `aligned`：关键词能在 PKT 正位对应条目里指到。
+
+    P5-4 之后，`aligned` 与 `divergent` 都有逐字引文（见 `waite-quotes.json`），
+    `adapted` 一条都没有——这三档现在不只是标签，各有一条可复算的数据形态。
     """
     if card not in MEANINGS:
         return {"card": card, "status": "unknown", "note": "牌名不在底表里"}

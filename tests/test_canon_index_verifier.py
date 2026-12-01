@@ -37,7 +37,38 @@ KB = ROOT / "engine" / "knowledge"
 # P5-1 又加 2 个（存量条目改挂原典用）：卷二·论咸池（桃花）、卷三·论天月德（天德）。
 # 注意 卷三·论天月德 与 卷三·论天月德（天德）**同在【论天月德】一篇**里取两段：
 # 前者给月德的术语，后者给天德那条条目，键名带括注就是为了不让人以为是两个不同的段落。
-CANON_KEY_TOTAL = 29 + 9 + 6 + 2
+#
+# P5-3 加第 4 本书《梅花易數》12 个键（卷一 3 / 卷二 4 / 卷三 5，全部是本轮新抓的快照）：
+#   卷一·卦氣旺 卷一·互卦起例 卷一·年月日時起例
+#   卷二·占卜總決 卷二·體用總訣 卷二·三要靈應篇 卷二·十應奧論
+#   卷三·變卦式八則 卷三·體用互變之訣 卷三·體用生克之訣 卷三·體用衰旺之訣 卷三·占卦訣
+# 这批只交付"底本 + 索引"，没有任何知识条目挂到梅花上（读法接进依据状态机是 P5-5），
+# 所以这里的键数**只涨索引**，K1/K2 不动——数字对不上就说明有人把两件事混了。
+#
+# **为什么从"一个总数"改成"逐本钉住"**（P5-3 改）：总数是个加式，P5-3 与并行批次
+# 同时加书时，两批各自把那行加一次，最后谁写谁赢、另一本的书就白加了；
+# 本条测试的意义是"每本书的键数不许漂"，那就按书钉。加一本新书＝加一行，
+# 冲突面从"同一行算术"缩到"同 dict 加一项"，而且哪个数属于哪本书在 diff 里看得出。
+CANON_KEY_TOTAL_BY_BOOK = {
+    "紫微斗數全書": 23,
+    "三命通會": 20,
+    "淵海子平": 3,
+    "梅花易數": 12,
+    # 滴天髓（P5-2）：维基文库实测 42 篇，挑了 10 篇、11 个键（體用論 取两段：
+    # 体用正法 + 「體用之用≠用神之用」）。逐键明细见 tests/test_ditian_index.py 的 KEYS_BY_JUAN。
+    "滴天髓": 11,
+    # 明刊本影印（P5-11）：同一本书的**影印底本**，目前只有 1 个键——天刑 n36 右半页。
+    # 键少不是偷懒，是"核过的才写"（docs/66 第 1 条），其余 9 条抽样还没做。
+    # 它的 `revision` 不是正整数而是「扫描批次 + 页码」；`verify_canon_index.py`
+    # 对 `collation=影印本` 走另一条判据（页码必须与 url 一致），所以这里钉的是键数。
+    "紫微斗數全書（明刊本影印）": 1,
+}
+CANON_KEY_TOTAL = sum(CANON_KEY_TOTAL_BY_BOOK.values())
+
+# 这里曾经有一个 `PENDING_BOOKS`（并行批次的书写"索引已出现、键数还在动，先不钉"）。
+# P5-11 落地后它被清空了：明刊本影印已在上面钉成 1 键。
+# **不留空壳**——留着 `PENDING_BOOKS = {}` 会让下一个人以为"先挂个 pending 也能过"，
+# 而这恰好是这条测试要防的事（一本书的键数没人管）。
 
 
 def _load(name: str, path: Path):
@@ -73,13 +104,27 @@ class TestRealDataPasses:
     def test_verifier_sees_the_whole_corpus(self, verifier):
         """别让"全绿"变成"什么都没检查"：键数与术语数必须与真源对得上。
 
-        索引键数是**钉住的事实**（三本书、手工挑的段落，改动即需改这里）；
-        术语数则与生成器的声明比——声明才是术语表的真源，写死一个数迟早会漂。
+        索引键数是**钉住的事实**（每本书各钉一个数，见 `CANON_KEY_TOTAL_BY_BOOK`，
+        加一本就加一行）；术语数则与生成器的声明比——声明才是术语表的真源，
+        写死一个数迟早会漂。
         """
         from engine.knowledge import canon
 
         indexes = canon.load_all_indexes()
-        assert len(indexes) == 3
+        missing = sorted(set(CANON_KEY_TOTAL_BY_BOOK) - set(indexes))
+        assert not missing, (
+            f"这些书在钉住的名单里，却没有索引文件：{missing}——索引被删了？")
+        for book, expected in CANON_KEY_TOTAL_BY_BOOK.items():
+            assert len(indexes[book]) == expected, (
+                f"{book} 的条目键数从 {expected} 变成了 {len(indexes[book])}："
+                "加删键请同时改 CANON_KEY_TOTAL_BY_BOOK")
+        # 反向也查：磁盘上有索引文件、名单里却没有这本书 → 谁都能加一本书而键数没人管。
+        # （这里原来还要"减去 PENDING_BOOKS"，即允许并行批次先挂账；P5 四个批次全落地后
+        #   挂账机制被删掉了——见上面 CANON_KEY_TOTAL_BY_BOOK 上方那段注释。）
+        extra = sorted(set(indexes) - set(CANON_KEY_TOTAL_BY_BOOK))
+        assert not extra, (
+            f"这些索引文件没有在 CANON_KEY_TOTAL_BY_BOOK 里钉住键数：{extra}——"
+            "新书请在 CANON_KEY_TOTAL_BY_BOOK 里登记键数（键数就是这个测试要守的东西）")
         assert sum(len(entries) for entries in indexes.values()) == CANON_KEY_TOTAL
 
         builder = _load("build_terms_index", ROOT / "_tools" / "build_terms_index.py")

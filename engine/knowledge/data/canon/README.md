@@ -13,6 +13,11 @@ engine/knowledge/data/canon/
   snapshots/LICENSE-CANON.md   快照目录的单独许可声明（必读）
 ```
 
+`<卷>` 是**"能从索引的 `juan` 字段推出来的那一段"的名字**，不一定是"卷"：
+多数书按卷（`卷一`…`卷九`），《滴天髓》按篇（`衰旺論`、`從化論－真`……），
+因为它在维基文库是按 42 篇分页的（`滴天髓/01`…`滴天髓/42`），没有卷。
+抓取与索引生成见 `_tools/fetch_ditian_canon.py` 与 `_tools/build_ditian_index.py`。
+
 书名 ↔ `slug` 的映射**必须登记**在 `engine/knowledge/canon.py` 的 `SLUG_BY_BOOK`。
 不登记就报错，不猜：`紫微斗數` 与 `紫微斗數全書` 疑似同祖本，
 文件名要是能靠"看起来像"合并，判定就永远做不完。

@@ -11,6 +11,16 @@
 3. 写索引：书级元数据（`edition` / `collation` / `lineage` / `source_url` / `retrieved_at`）
    取自抓取日志 `_tools/_scratch/bazi/revisions.json`，**revision 就是那里的 revid**。
 
+   **`retrieved_at` 与 `fetched_at` 是两件事**（2026-12-01 统一口径，此前 P4 把两者混用）：
+   - `retrieved_at` = **该版本自己的时间**（维基的 revid 时间戳；影印本取扫描件上传日期）。
+     这是读者要的"我引的是哪一版"，也是 `revision` 的时间侧证据。
+   - `fetched_at` = **我们取件的时刻**（`urlopen` 落盘那一下），只在日志/书级元数据里留档。
+
+   统一的原因：P5-2/P5-3 两批按 `docs/63 §2-3` 写版本时间戳，而 P4 的三份索引写的是抓取时刻，
+   于是同一个字段名在同一个目录里出现两种语义。`LICENSE-CANON.md` 当时写的也是"抓取时刻"。
+   现在两边分开，谁也不会再"顺手改成另一种"。**注意 `revision_timestamp` 不允许缺**：
+   缺了就直接报错，不许静默退回 `fetched_at`（那就又混回去了）。
+
 `ENTRIES` 里的引文是**逐字摘自快照**的短句（≤300 字），不是转述、不是拼接、不是意译。
 改字会让 `tests/test_knowledge_canon_link.py` 直接红——那是故意的。
 """
@@ -173,6 +183,13 @@ def main() -> int:
         if not record:
             problems.append(f"{book}/{key}：抓取日志里没有 {page}")
             continue
+        if not str(record.get("revision_timestamp") or "").strip():
+            # 不许退回 fetched_at：那会让"该版本的时间"与"我们取件的时刻"重新混成一个字段，
+            # 而这两者在索引里必须可分辨（见文件头第 3 条）。补法：重跑
+            # `_tools/_scratch/page_ts.py` 把 revid 时间戳写回日志。
+            problems.append(f"{book}/{key}：日志里 {page} 缺 revision_timestamp"
+                            "（retrieved_at 要的是版本时间，不是取件时刻）")
+            continue
         snapshot = canon.read_snapshot(book, record["juan"])
         if not snapshot:
             problems.append(f"{book}/{key}：快照 {canon.snapshot_path(book, record['juan'])} 不存在")
@@ -190,7 +207,8 @@ def main() -> int:
             "collation": COLLATION_ELECTRONIC,
             "lineage": meta["lineage"],
             "source_url": _page_url(meta["page"]),
-            "retrieved_at": record["fetched_at"],
+            "retrieved_at": record["revision_timestamp"],
+            "fetched_at": record["fetched_at"],
             "notes": meta["notes"],
             "entries": {},
         })
@@ -198,7 +216,7 @@ def main() -> int:
             "juan": record["juan"],
             "url": _page_url(page),
             "revision": record["revid"],
-            "retrieved_at": record["fetched_at"],
+            "retrieved_at": record["revision_timestamp"],
             "quote": quote,
             "sha256": canon.quote_sha256(quote),
         }
@@ -210,6 +228,9 @@ def main() -> int:
         return 1
 
     for book, data in by_book.items():
+        # 书级 `retrieved_at` 取各卷版本的**最晚**一个：这本书里最"新"的那一版就是这个数，
+        # 写成"第一条碰到的记录"会让结果依赖 ENTRIES 的顺序（改一行顺序就漂，没人看得出为什么）。
+        data["retrieved_at"] = max(entry["retrieved_at"] for entry in data["entries"].values())
         path = canon.index_path(book)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(data, ensure_ascii=False, indent=2, sort_keys=False) + "\n",

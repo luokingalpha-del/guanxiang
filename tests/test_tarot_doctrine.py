@@ -48,9 +48,17 @@ class TestReversedDoctrine:
 
 
 class TestReference:
-    def test_source_is_public_domain_and_not_vendored(self):
+    def test_source_is_public_domain_and_text_is_now_in_the_repo(self):
+        """P5-4 把 `text_stored_in_repo` 从 False 翻成 True——这本身就是本批的交付物。
+
+        翻这一格不是措辞问题：它决定「别人能不能不联网把一条引文复算一遍」。
+        所以断言跟着改成 True，并且要求同一处把「存在哪」「谁复算」也写出来——
+        只写一个 True 而不说落点，下一个人仍然只能去问人。
+        """
         assert SOURCE["license"].startswith("public domain")
-        assert SOURCE["text_stored_in_repo"] is False
+        assert SOURCE["text_stored_in_repo"] is True
+        assert "waite-quotes.json" in SOURCE["stored_where"]
+        assert "verify_waite_quotes" in SOURCE["verified_by"]
 
     def test_every_card_has_a_verdict(self):
         unknown = [card for card in MEANINGS if alignment(card)["status"] == "unknown"]

@@ -18,7 +18,20 @@
 
 - 书名、卷次（文件名即卷次）；
 - 来源页面 URL 与 **revision id**（在对应索引 `<slug>.json` 的 `entries[*]` 里）；
-- `retrieved_at`（抓取时刻，UTC）。
+- `retrieved_at`（**该版本自己的时间**，UTC）与 `fetched_at`（**我们取件的时刻**，UTC）。
+
+  > 2026-12-01 起这两个字段分工。此前本行写的是「`retrieved_at`（抓取时刻）」，
+  > 而 `docs/63 §2-3` 与实际写索引的两批人都按「版本时间戳」在用同一个字段——
+  > 同一个名字在同一个目录里出现两种语义，是会被"顺手统一"成任意一种的那种坑。
+  > 现在的口径：`retrieved_at` = 维基的 revid 时间戳 / 影印件取 Internet Archive 的
+  > `publicdate`；`fetched_at` = 抓取器落盘那一下。**影印件没有 revid**，
+  > 所以它的 `revision` 是「扫描批次 + 页码」而不是数字（`verify_canon_index.py` 分档校验）。
+
+**一处例外**：`waite-pictorial-key/` 的五份快照是**塔罗**侧的，坐标不在 `canon/<slug>.json`
+而在 `engine/tarot/data/waite-quotes.json`。原因是 PKT 在维基文库是「校对页」（Page 命名空间）
+逐页录入的，主页面只是一个 `<pages>` 转引壳——它的 revision 在校对页被改时**不变**，
+拿它当引文坐标等于没坐标。所以那一份快照的每一页各自有 revid，逐页登记在该文件的 `pages` 里，
+快照自身也用 `<!--source-page: "页名" revid=N -->` 注释把页界与版本写在正文之外。
 
 没有这三样的文本不许放进本目录：无出处的快照与编造无法区分。
 
@@ -27,6 +40,11 @@
 文本数字化成果来自中文维基文库（<https://zh.wikisource.org/>），
 按 CC BY-SA 3.0 使用：署名 + 相同方式共享 + 保留链接。
 每个索引文件的 `source_url` 是该书的文库主页，`entries[*].url` 是该卷/段的页面。
+
+塔罗侧（`waite-pictorial-key/`）的数字化成果来自**英文**维基文库
+（<https://en.wikisource.org/>，源文件 `Index:The Pictorial Key to the Tarot.pdf`），
+站点声明同样为 CC BY-SA；原著《The Pictorial Key to the Tarot》本身是公有领域。
+引文逐字取自校对页的 wikitext，**斜体标记 `''…''` 一并保留**，不做任何排版归一。
 
 ## 4. 本仓库对这些快照的承诺
 
