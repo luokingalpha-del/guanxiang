@@ -24,7 +24,7 @@ from pathlib import Path
 import pytest
 
 from engine.knowledge import canon, rules_for
-from engine.knowledge.provenance import GUA_TERMS
+from engine.knowledge.provenance import GUA_TERMS, split_terms
 from engine.knowledge.schema import QUOTE_LIMIT
 from engine.reading.lexicon import GLOSSARY
 
@@ -300,7 +300,10 @@ def test_k5_mounted_equals_the_number_of_k5_terms(terms):
     多了说明有卦词偷偷算进了 K5。
     """
     report = metrics.compute()
-    k5_terms = [term for term in terms if term in GLOSSARY]
+    # K5 的分母**只有一个真源**：`split_terms()` 把塔罗/卦的词剔掉之后的那份。
+    # 直接拿 GLOSSARY 当分母会算出 56（把卦的 10 个词也算进 K5），与指标脚本分歧。
+    k5_glossary, _ = split_terms(GLOSSARY)
+    k5_terms = [term for term in terms if term in k5_glossary]
     assert report["K5"]["mounted"] == len(k5_terms), (
         f"K5 数到 {report['K5']['mounted']} 个，属于 K5 的词有 {len(k5_terms)} 个；"
         f"问题清单：{report['canon']['problems']}")
@@ -329,13 +332,14 @@ def test_mounted_terms_are_used_by_the_rules(terms):
     而不是把断言放宽（放宽之后"有没有为指标凑词"就没人管了）。
     """
     report = metrics.compute()
-    lower_bound = {term for term in GLOSSARY if term in _rules_text()}
+    k5_glossary, _ = split_terms(GLOSSARY)
+    lower_bound = {term for term in k5_glossary if term in _rules_text()}
     assert len(lower_bound) == report["K5"]["terms_in_rules"], (
         "下界算出来与指标脚本不一致：两边的口径分叉了")
 
     # 只查 K5 那一家：卦的 12 个术语服务的是卦板块的读法，不在 49 条文案里，
     # 它们该不该挂由 K5b 的分母决定，不由这份文案决定。
-    unused = sorted((set(terms) & set(GLOSSARY)) - lower_bound)
+    unused = sorted((set(terms) & set(k5_glossary)) - lower_bound)
     assert not unused, (
         f"这些术语在 49 条文案里根本没出现，挂上去不解决任何读者的困惑：{unused}")
 

@@ -21,6 +21,7 @@ from engine.reading.lexicon import (
     BRANCHES,
     FORBIDDEN,
     GLOSSARY,
+    GROUPS,
     NAYIN_NAMES,
     STEMS,
     STRUCTURAL_TERMS,
@@ -178,8 +179,7 @@ class TestGlossaryQuality:
         assert not bad, f"这些词条没有给出真正的白话：{bad}"
 
     def test_every_entry_states_its_group(self):
-        bad = [term for term, item in GLOSSARY.items() if item.get("group") not in
-               ("八字", "紫微", "占星", "塔罗")]
+        bad = [term for term, item in GLOSSARY.items() if item.get("group") not in GROUPS]
         assert not bad, f"这些词条没标注所属体系：{bad}"
 
     def test_nayin_names_all_present(self):
@@ -214,4 +214,6 @@ class TestScanBehaviour:
     def test_coverage_reports_groups(self):
         info = coverage()
         assert info["glossary"] >= 200
-        assert set(info["groups"]) == {"八字", "紫微", "占星", "塔罗"}
+        assert set(info["groups"]) == set(GROUPS), (
+            f"覆盖表里的分组与 lexicon.GROUPS 不一致：{sorted(info['groups'])}")
+        assert "卦" in GROUPS, "卦板块的词条必须自成一组（K5b 靠它分家）"

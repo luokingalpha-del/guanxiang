@@ -217,6 +217,13 @@ GUA_READING_TERMS = _gua_reading_terms()
 
 GUA_TERMS = GUA_STRUCTURAL_TERMS + GUA_READING_TERMS
 
+# 卦术语的**词形别名**：术语表（`lexicon.GLOSSARY`）里只能收两字以上的词形
+# （单字「体」「用」在中文里到处都是，收了会把每一句都判成黑话），所以术语表里
+# 它们记作「体卦」「用卦」。这两个词形**只用来把卦的黑话从 K5 分母里剔出去**，
+# **不进 K5b 的分子分母**——K5b 量的是锚点键（体／用），别名不是第二个指标。
+# 混在一起的后果很具体：K5b 会从 12/12 变成 14/14，分母悄悄换了却没人报。
+GUA_GLOSSARY_ALIASES = ("体卦", "用卦")
+
 
 class ProvenanceError(ValueError):
     """申报不自洽的出处。统计遇到它必须炸，不许算出一个"看起来还行"的数。"""
@@ -700,4 +707,8 @@ def split_terms(glossary: dict) -> tuple[dict, dict[str, tuple[str, ...]]]:
         else:
             # 卦术语只有真正进了术语表的那些才需要"减掉"，没进的本来就不在分母里
             excluded.update(name for name in names if name in glossary)
+            # 词形别名同样是卦的黑话（体卦/用卦），不进 K5 的分母；
+            # 但它们不是 K5b 的计量对象，所以只从分母里剔，不往分子里加。
+            excluded.update(alias for alias in GUA_GLOSSARY_ALIASES
+                            if alias in glossary)
     return {term: item for term, item in glossary.items() if term not in excluded}, k5b
