@@ -211,7 +211,8 @@ def from_index(book: str, key: str) -> Source:
         raise KeyError(
             f"{book} 的索引里没有段落 {key!r}：段落定位必须是索引里的键，"
             f"现有键：{sorted(index['entries'])}")
-    return canonical(book, key, entry["quote"], entry["url"], entry["revision"],
+    return canonical(book, key, entry["quote"], canon.page_url(entry["url"]),
+                     entry["revision"],
                      entry.get("retrieved_at") or index.get("retrieved_at", ""),
                      collation=index.get("collation") or COLLATION_ELECTRONIC,
                      lineage=index.get("lineage", ""),

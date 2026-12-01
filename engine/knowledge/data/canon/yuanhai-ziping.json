@@ -4,13 +4,13 @@
   "edition": "维基文库电子本，未与影印本对校",
   "collation": "電子本",
   "lineage": "子平系",
-  "source_url": "https://zh.wikisource.org/wiki/%E6%B7%B5%E6%B5%B7%E5%AD%90%E5%B9%B3",
+  "source_url": "https://zh.wikisource.org/wiki/淵海子平",
   "retrieved_at": "2026-12-01T05:41:16Z",
   "notes": "宋元子平派編集，維基文庫單頁（本索引記作「全書」）。",
   "entries": {
     "全書·正官论": {
       "juan": "全書",
-      "url": "https://zh.wikisource.org/wiki/%E6%B7%B5%E6%B5%B7%E5%AD%90%E5%B9%B3",
+      "url": "https://zh.wikisource.org/wiki/淵海子平",
       "revision": 2593607,
       "retrieved_at": "2026-12-01T05:41:16Z",
       "quote": "既用提纲作正官，年时支干位，或有一偏官便杂矣！不可不仔细以轻重推测也。",
@@ -18,7 +18,7 @@
     },
     "全書·论七杀": {
       "juan": "全書",
-      "url": "https://zh.wikisource.org/wiki/%E6%B7%B5%E6%B5%B7%E5%AD%90%E5%B9%B3",
+      "url": "https://zh.wikisource.org/wiki/淵海子平",
       "revision": 2593607,
       "retrieved_at": "2026-12-01T05:41:16Z",
       "quote": "身旺有气为偏官，身弱无制为七杀。",
@@ -26,7 +26,7 @@
     },
     "全書·论魁罡": {
       "juan": "全書",
-      "url": "https://zh.wikisource.org/wiki/%E6%B7%B5%E6%B5%B7%E5%AD%90%E5%B9%B3",
+      "url": "https://zh.wikisource.org/wiki/淵海子平",
       "revision": 2593607,
       "retrieved_at": "2026-12-01T05:41:16Z",
       "quote": "主人性格聪明、文章振发、临事有断，惟是好杀。",

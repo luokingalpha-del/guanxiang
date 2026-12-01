@@ -44,6 +44,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import urllib.parse
 from pathlib import Path
 
 CANON_DIR = Path(__file__).resolve().parent / "data" / "canon"
@@ -135,6 +136,18 @@ def read_snapshot(book: str, juan: str) -> str:
     """读整卷快照；没有就返回空串（调用方据此判断"这卷没入仓"）。"""
     path = snapshot_path(book, juan)
     return path.read_text(encoding="utf-8") if path.is_file() else ""
+
+
+def page_url(url: str) -> str:
+    """页面 URL 的**读取口径**：统一 unquote，只留原文形态。
+
+    为什么需要这一层：维基类站点的 API 返回 `%E4%B8%89%E5%91%BD…` 这种百分号编码，
+    而人写索引时写的是 `三命通會`。同一个 URL 两种写法混在仓里，review 时认不出
+    "这两条是同一卷"，而且 `Source.url` 会一半可读一半不可读（页面上就是这么显示的）。
+    生成器现在存可读形，读取端仍然过一道 unquote —— 两边都归一，才不会因为
+    "某个文件是用 old 生成器写的"再分叉一次。
+    """
+    return urllib.parse.unquote(str(url or "").strip())
 
 
 def _normalize(text: str) -> str:

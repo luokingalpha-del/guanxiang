@@ -65,7 +65,14 @@ ENTRIES: list[tuple[str, str, str, str]] = [
 
 
 def _page_url(page: str) -> str:
-    return "https://zh.wikisource.org/wiki/" + urllib.parse.quote(page.replace(" ", "_"))
+    """页面 URL 用**原文**（不百分号编码）写进索引。
+
+    MediaWiki API 返回的是 `%E4%B8%89%E5%91%BD…` 那种编码形式，直接落盘会让索引里
+    出现两种写法的同一个 URL（`ziwei-quanshu.json` 是人手写的原形，`sanming-tonghui.json`
+    曾是编码形），人在 review 时根本认不出这两条指的是同一卷。
+    读的时候统一走 `canon.page_url()`（unquote），所以这里存可读形才是主形态。
+    """
+    return "https://zh.wikisource.org/wiki/" + page.replace(" ", "_")
 
 
 def main() -> int:
