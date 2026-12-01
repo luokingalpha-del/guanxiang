@@ -117,7 +117,8 @@ class TestEveryRuleIsLegal:
             for source in citation.sources:
                 assert source.validate() == [], (rule.id, source.to_dict())
                 assert source.retrieved is True or source.book in (sources.ZIWEI_QUANSHU.book,
-                                                                   sources.ZIPING_TONGXING.book), \
+                                                                   sources.ZIPING_TONGXING.book,
+                                                                   sources.ZIWEI_TONGXING.book), \
                     f"{rule.id} 的来源 {source.book!r} 既没取到文本、也不是已知的待核书"
 
     def test_level_matches_source_chain(self):
@@ -290,11 +291,26 @@ class TestCorpusLayerIsHonest:
             assert source.validate() == [], source.book
 
     def test_books_we_do_not_own_are_marked_unretrieved(self):
-        """这两本只有书名：没有影印本，所以 retrieved=False、没有段落定位。"""
-        for source in (sources.ZIWEI_QUANSHU, sources.ZIPING_TONGXING):
+        """这几本只有书名：没有影印本，所以 retrieved=False、没有段落定位。
+
+        `ZIWEI_TONGXING`（紫微斗數系通行说法）也是这一档：它不是某本具体的书，
+        是"原书没有这段论断、我们采用的是通行读法"的如实标注，同样不该有段落定位。
+        """
+        for source in (sources.ZIWEI_QUANSHU, sources.ZIPING_TONGXING,
+                       sources.ZIWEI_TONGXING):
             assert source.retrieved is False, source.book
             assert source.paragraph == "", source.book
-            assert "未校勘" in source.edition, source.book
+            assert ("未校勘" in source.edition
+                    or "未见" in source.edition), source.book
+
+    def test_tongxing_sample_is_not_an_independent_source(self):
+        """「原书没有这段」的通行读法不能充当第二个独立来源——否则就是拿通行说法自证。
+
+        它也不许挂 url/revision：一旦挂了，它就会被判成原典层（`is_canonical`），
+        而它恰恰是"查过、原书里没有"的那一类。
+        """
+        assert sources.ZIWEI_TONGXING.independent is False
+        assert sources.ZIWEI_TONGXING.is_canonical is False
 
     def test_mnemonic_text_is_in_hand(self):
         """口诀的文本在仓库里（表由它推出），所以 retrieved=True。"""
@@ -320,7 +336,8 @@ class TestCorpusLayerIsHonest:
         """
         registered = set(canon.SLUG_BY_BOOK)
         samples = {sources.ZIWEI_QUANSHU.book, sources.ZIPING_TONGXING.book,
-                   sources.SHENSHA_KOUJUE.book, sources.SELF_DERIVATION.book}
+                   sources.SHENSHA_KOUJUE.book, sources.SELF_DERIVATION.book,
+                   sources.ZIWEI_TONGXING.book}
         allowed = registered | samples
         for rule in _rules():
             for source in rule.citation.sources:

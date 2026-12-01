@@ -77,8 +77,27 @@ SELF_DERIVATION = Source(
     independent=False,
 )
 
+# ── 样板五：紫微侧「原书没有这段论断」的星 ──────────────────────────────────
+# 孤辰 / 紅鸞 / 空亡 / 天刑 这四条以前把出处写成《紫微斗數全書》，且 `independent=True`。
+# 查证结果（P4 回填轮，两层都查了）：
+#   ① 維基文庫《紫微斗數全書》卷一/二/三 电子本：孤辰 0 次、紅鸞 0 次（只有同形词）；
+#      空亡有 38 处但全是安星与赋句，没有论断段；天刑有专段但通篇是孤刑凶断。
+#   ② Internet Archive《新鋟希夷陳先生紫微斗數全書》七卷明刊本（公有领域）影印：
+#      n12–n61 逐页查看，卷一的「諸星問答論」止于天哭天虛，其间**没有**「問孤辰」
+#      「問紅鸞」「問空亡」三段；天刑有独立问答段（n36 右）。
+# 结论：这三颗星的"论述"在原书里不存在，我们引的其实是**通行读法**。
+# 所以书名如实写成"紫微斗數系通行说法"，并标 `independent=False`——
+# 它不能充当第二个独立来源，也不该被 K2 数成"1 部独立来源"。
+ZIWEI_TONGXING = Source(
+    book="紫微斗數系通行说法",
+    edition="通行读法；《紫微斗數全書》未见这些星的独立论断段",
+    retrieved=False,
+    independent=False,
+)
+
 # 语料层的全部样板。测试逐条 validate，新增样板必须能被同一条规矩审。
-SOURCES = (ZIWEI_QUANSHU, ZIPING_TONGXING, SHENSHA_KOUJUE, SELF_DERIVATION)
+SOURCES = (ZIWEI_QUANSHU, ZIPING_TONGXING, SHENSHA_KOUJUE, SELF_DERIVATION,
+           ZIWEI_TONGXING)
 
 
 def mnemonic_source(paragraph: str) -> Source:

@@ -15,8 +15,11 @@ r"""知识权威性指标 K1–K6（P4-0：把 docs/62 §4 的六行表格变成
   那只说明"这段文本在我们手上"，不说明"我们能指到某书的某一段"。两者混算＝把自证当定位。
 
 **K2 独立来源分布** = 每条 `sources` 里 distinct `book` 数，按 0 / 1 / 2+ 分桶。
-  `本工具结构推演` 也是 book，但它不是独立源，所以另给一行"≥2 部、且不含自撰/口诀"。
-  被排除的两个 book 名字会在输出里点名，不玩暗扣。
+  **只数独立源**：`Source.independent=False` 的那些（`本工具结构推演`、`神煞通行口诀`、
+  `紫微斗數系通行说法`）即便写了书名也不进这个桶——否则"一句口诀 + 一句通行读法"
+  会被算成"两个来源"，而这正是自证的样子。被排除的书名会在输出里点名，不玩暗扣。
+  （回填轮修：原实现只排除了自撰与口诀两个**硬编码书名**，且 `_buckets()` 根本没过滤，
+  于是 8 条口诀条目与 4 条通行读法条目都被算成"1 部"。修饰词与定义不符时，改实现不改定义。）
 
 **K3 `verified` 条目数** = `citation.status == "verified"` 的条数。
   另给"其中 collation 只有電子本"的条数（P4-1 加字段后才有意义，P4-0 恒为 0）。
@@ -77,7 +80,8 @@ SNAPSHOT_DIR = CANON_DIR / "snapshots"
 
 # 不是"独立著作"的 book：一个是本仓库自己的推论，一个是没有著作归属的韵文汇编。
 # 这两个名字公开点名，避免"暗扣来源"式作弊。
-NON_INDEPENDENT_BOOKS = (kb_sources.SELF_DERIVATION.book, kb_sources.SHENSHA_KOUJUE.book)
+NON_INDEPENDENT_BOOKS = tuple(source.book for source in kb_sources.SOURCES
+                              if not source.independent)
 
 # docs/62 §4 的计划值。只用来算差额，不参与任何"当前值"的计算。
 PLAN = {
@@ -157,7 +161,9 @@ def _all_rules() -> list[tuple[str, object]]:
 
 
 def _buckets(rule) -> str:
-    books = {s.book.strip() for s in rule.citation.sources if s.book.strip()}
+    """按**独立**来源的 distinct 书数分桶（`independent=False` 的不算第二部）。"""
+    books = {s.book.strip() for s in rule.citation.sources
+             if s.book.strip() and s.independent}
     return "2+" if len(books) >= 2 else str(len(books))
 
 

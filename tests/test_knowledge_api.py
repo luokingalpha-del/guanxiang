@@ -152,11 +152,35 @@ class TestLayerAttribution:
         assert seen == {"原典", "语料", "自撰"}, f"三层应各自有样本，实际只有 {seen}"
 
     def test_one_book_can_have_two_layers_at_once(self, payload):
-        """同一本书在"有落点"和"只有书名"两种状态下必须落在不同层。"""
-        pairs = {(source["book"], source["layer"]) for item in payload["items"]
-                 for source in item["sources"]}
-        # 紫微那本确实同时出现在两层里（24 条挂上、4 条没挂上）
-        assert len({layer for name, layer in pairs if name == "紫微斗數全書"}) == 2
+        """同一本书在"有落点"和"只有书名"两种状态下必须落在不同层。
+
+        P4-8 写这条时靠的是真数据：`紫微斗數全書` 同时有 24 条挂卷次的与 4 条只有书名的。
+        **回填轮把这 4 条搬走了**（查明那几颗星在原书里根本没有论断段，出处改成
+        `紫微斗數系通行说法`），于是"真数据里有一本书跨两层"这个前提不存在了。
+
+        判据没变，改的是取证方式：用一个**构造出来的同书两源**直接打在判层函数上——
+        书名相同、坐标不同，必须落到不同层。这比靠真数据盯更严：
+        将来谁把 `_layer_of` 改成按书名查表，这条立刻红。
+        """
+        from api.routes.knowledge import _layer_of
+        from engine.knowledge.schema import Source
+
+        book = "紫微斗數全書"
+        with_locator = Source(book=book, edition="维基文库电子本，未与影印本对校",
+                             retrieved=True, paragraph="卷一·问紫微星所主若何？",
+                             quote="紫微屬土", url="https://zh.wikisource.org/wiki/紫微斗數全書/卷一",
+                             revision=850734, retrieved_at="2026-11-30T00:00:00Z",
+                             collation="電子本")
+        without = Source(book=book, edition="通行本，未校勘", retrieved=False)
+        layers = {_layer_of(with_locator), _layer_of(without)}
+        assert layers == {"原典", "语料"}, layers
+
+        # 真数据这一侧也不许出现"同一坐标状态被判成两个层"的漂移
+        by_id = {rule.id: rule for rule in _all_rules()}
+        for item in payload["items"]:
+            for source, original in zip(item["sources"], by_id[item["id"]].citation.sources):
+                assert (source["layer"] == "原典") == original.is_canonical, (
+                    item["id"], source["book"], source["layer"])
 
 
 class TestTransparencyListsIds:
