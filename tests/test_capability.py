@@ -11,6 +11,8 @@
 
 from __future__ import annotations
 
+import dataclasses
+
 import pytest
 
 from engine import capability as cap
@@ -156,3 +158,43 @@ class TestHonesty:
 
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-q"]))
+
+class TestSurfaces:
+    """`surfaces` 是"读者能在哪儿看到这一格"的账，写错就等于谎报交付。
+
+    加这一组的原因是 P3：行运位置层原来 `surfaces=()`（"没有界面就不许假装有"），
+    接上 /transits 之后才敢写 `("transits",)`。既然这个字段会被拿来当交付凭据，
+    它就得有机器可查的判据，而不是靠人记得改。
+    """
+
+    def test_implemented_cells_all_have_a_surface(self):
+        """我们会的东西，必须至少有一个界面看得见——否则只能算 computable。"""
+        missing = [item.id for item in cap.CAPABILITIES
+                   if item.state == cap.IMPLEMENTED and not item.surfaces]
+        assert missing == [], f"这些格子说已实现，却没有任何界面：{missing}"
+
+    def test_surfaces_use_the_declared_vocabulary(self):
+        values = {value for item in cap.CAPABILITIES for value in item.surfaces}
+        assert values <= set(cap.SURFACES), (
+            f"surfaces 里出现了未登记的界面：{sorted(values - set(cap.SURFACES))}")
+
+    def test_transit_layer_points_at_its_page(self):
+        """行运位置层的界面在 P3 接上了：这条钉住"接了就是接了"。"""
+        cell = cap.find("astro.transits_positions")
+        assert cell is not None and cell.state == cap.IMPLEMENTED
+        assert cell.surfaces == ("transits",), cell.surfaces
+        assert "不预测事件" in cell.note
+
+    def test_surface_check_would_catch_a_lie(self, monkeypatch):
+        """反证：把某格的 surfaces 清空，自检必须报出来（否则这条校验是摆设）。
+
+        `Capability` 是 frozen dataclass，不能改字段；所以换的是整张表的这一行。
+        """
+        patched = tuple(
+            dataclasses.replace(item, surfaces=())
+            if item.id == "astro.transits_positions" else item
+            for item in cap.CAPABILITIES)
+        monkeypatch.setattr(cap, "CAPABILITIES", patched)
+        issues = cap.problems()
+        assert any("没有任何界面" in item for item in issues), issues
+

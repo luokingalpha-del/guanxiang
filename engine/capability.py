@@ -40,6 +40,11 @@ STATES = (IMPLEMENTED, COMPUTABLE, OUT_OF_SCOPE, DEPRECATED)
 # 空话禁入：这些理由等于没写（"暂不支持"是最常见的自我欺骗）
 VAGUE_REASONS = ("暂不支持", "后续支持", "TODO", "以后再说", "待定", "看情况")
 
+# 读者能在哪些界面上看到这一格（或这条边界声明）。
+# 白名单而不是自由字符串：`surfaces` 写错一个词，等于账本上说"接了界面"而实际没有，
+# 这种错只会在用户那里被发现——那是我们最不愿意的发现方式。
+SURFACES = ("chart", "report", "transits")
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -189,7 +194,9 @@ ZIWEI = (
                oracle=("四化表与生年四化同源于 constants.SIHUA（对齐 iztro 2.6.5），"
                        "落宫只读盘面已排定的星曜位置，不重算安星"),
                tests=("tests/test_ziwei_flying.py",),
-               note="图层：options.flying_sihua=True 才出现，关闭时 payload 逐字节不变；"
+               note="图层：options.flying_sihua=True（或 /api/chart?flying=1）才出现，"
+                    "关闭时 payload 逐字节不变；盘面上是折叠块，标题常显「飞星派图层·"
+                    "与生年四化是两套读法」；"
                     "自化只作几何标记（所化之星落回本宫），未区分离心/向心自化，不据此判吉凶；"
                     "流年宫干飞化未做",
                surfaces=("chart",)),
@@ -232,14 +239,15 @@ ASTRO = (
                        "落宫用本命盘宫头（跨相位核验见测试）"),
                tests=("tests/test_astro_transits.py",),
                note="只答「某时刻五颗慢行星在哪、与本命哪些点成相、落第几宫」；"
-                    "入相/出相靠相邻一天重算得出，变化极小标 unknown；"
-                    "**尚未接任何界面**（P1 只交引擎层），所以 surfaces 为空",
-               surfaces=()),
+                    "入相/出相靠相邻一天重算得出，变化极小标 unknown（界面标「不判方向」，"
+                    "不默认成入相）；界面是 POST /api/astro/transits + /transits 页，"
+                    "**不预测事件**——事件层是另一格（astro.transits），仍不做",
+               surfaces=("transits",)),
     Capability("astro.transits", "astro", "行运事件层（会发生什么）", OUT_OF_SCOPE,
                reason="位置算得出来不代表可以断言事件：行运与「某段时间会发生什么」之间"
                       "没有可核对的映射，等于把解读伪装成推算",
-               note="位置层已可用（见 astro.transits_positions）；事件层要等有界面能承接"
-                    "「不确定」这件事之后再评估",
+               note="位置层已接界面（/transits，只给位置与相位、逐条列出不算什么）；"
+                    "事件层要等有界面能承接「不确定」这件事之后再评估",
                ),
     Capability("astro.progressions", "astro", "次限 · 三限 · 太阳弧", OUT_OF_SCOPE,
                reason="推运盘各派起算方式不同（尤其是太阳弧的 naibod 与 daily）且没有统一真值",
@@ -388,11 +396,20 @@ def problems(root: Path | None = None) -> list[str]:
                 issues.append(f"{item.id}: implemented 但没有口径出处（spec）")
             if not item.oracle and not item.tests:
                 issues.append(f"{item.id}: implemented 但既没有 oracle 也没有测试")
+            if not item.surfaces:
+                # "我们会，但读者在哪儿也看不到"——那不算交付，只算半成品。
+                # 要么接到某个界面上，要么把状态改成 computable 并写清缺什么。
+                issues.append(f"{item.id}: implemented 但没有任何界面（surfaces 为空）")
         else:
             if not item.reason.strip():
                 issues.append(f"{item.id}: {item.state} 必须写 reason")
             elif any(word in item.reason for word in VAGUE_REASONS):
                 issues.append(f"{item.id}: reason 是空话「{item.reason}」——写清到底缺什么")
+        # 这一条与状态无关：不做的那几格也有 surfaces（边界声明显示在哪儿），同样不许写错词
+        unknown_surfaces = [value for value in item.surfaces if value not in SURFACES]
+        if unknown_surfaces:
+            issues.append(f"{item.id}: surfaces 里有未登记的界面 {unknown_surfaces}"
+                          f"（白名单：{'/'.join(SURFACES)}）")
         for path in item.tests:
             # 允许写 `tests/test_gua.py::TestTexts` 这种节点选择器：
             # 只对核对"文件存在"，选择器留给人和 pytest 用。

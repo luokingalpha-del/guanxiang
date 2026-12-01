@@ -253,6 +253,12 @@ export default function Page() {
               <a href="/knowledge" className="border-b border-ink/20 pb-px hover:text-[#8f241c]">
                 知识库清单
               </a>
+              {" · "}
+              {/* 行运入口：这一层只答位置、不预测事件，所以放在"口径与证据"这一行末尾，
+                  而不是混进上面的两条主入口（看盘 / 问事）。 */}
+              <a href="/transits" className="border-b border-ink/20 pb-px hover:text-[#8f241c]">
+                行运位置层
+              </a>
             </p>
             </div>
           </section>

@@ -22,6 +22,9 @@ export default function ChartPanel({
   const [chart, setChart] = useState<ChartOut | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  // 宫干飞化（飞星派图层）默认**不请求**：默认响应的字节与"没有这个功能"时相同，
+  // 而且这一层与生年四化是两套读法，替用户默认打开就是替用户混派。
+  const [withFlying, setWithFlying] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -32,7 +35,7 @@ export default function ChartPanel({
       setLoading(false);
       return;
     }
-    fetchCharts(slots, [kind])
+    fetchCharts(slots, [kind], undefined, withFlying)
       .then((rows) => {
         if (alive) setChart(rows[0] ?? null);
       })
@@ -45,7 +48,7 @@ export default function ChartPanel({
     return () => {
       alive = false;
     };
-  }, [kind, slots]);
+  }, [kind, slots, withFlying]);
 
   if (loading) return <p className="py-6 text-center text-xs text-ink/40">正在取盘…</p>;
   if (error) {
@@ -67,7 +70,12 @@ export default function ChartPanel({
           ))}
         </ul>
       )}
-      <ChartBody kind={kind} view={chart.view} />
+      <ChartBody
+        kind={kind}
+        view={chart.view}
+        // 只有紫微有宫干飞化图层；其它盘给了回调也无处可用。
+        onEnableFlying={kind === "ziwei" && !withFlying ? () => setWithFlying(true) : undefined}
+      />
     </div>
   );
 }

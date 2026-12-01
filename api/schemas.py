@@ -227,3 +227,48 @@ class RegionsOut(BaseModel):
     """省市区三级行政区划树（AreaCity，MIT）。给界面的三级下拉用。"""
     source: dict[str, Any]
     provinces: list[dict[str, Any]]
+
+
+class TransitsIn(BaseModel):
+    """行运位置层入参：与本命盘同形的出生信息 + 一个可选时刻。
+
+    `slots` 刻意保持 `dict`（与 `ChartRequest` 一样）：出生信息只有一套字段定义，
+    在这里再声明一遍就等于有了第二个真源，`/api/chart` 与这里的字段迟早漂开——
+    那类漂移不会报错，只会安静地按另一套字段排盘。
+
+    `when` 留空＝"此刻"。**不留服务端默认字符串**：见 `api/routes/transits.py`，
+    现在是一个绝对时刻，必须带时区给引擎，否则就得猜出生地今天有没有夏令时。
+    """
+
+    slots: dict[str, Any]
+    when: str | None = Field(
+        default=None,
+        description="行运时刻，'YYYY-MM-DD' 或 'YYYY-MM-DD HH:MM'（当地民用时）；留空＝此刻")
+    tz_offset_minutes: int | None = Field(
+        default=None,
+        description="该行运时刻的 UTC 偏移（分钟）。留空按 IANA 历史规则算，"
+                    "算不出来才退回本命盘输入里的固定偏移（并写进 warnings）")
+
+
+class TransitsOut(BaseModel):
+    """行运位置层响应：**引擎返回什么就透出什么**，路由层不重算、不改名、不裁剪。
+
+    键集合与 `engine/astro/transits.py::transits` 的返回值逐字对应
+    （`tests/test_transits_api.py` 直接拿引擎输出比整份响应）。
+    `warnings` 单独一层而不是塞进 `ruleset`：口径是"这一层怎么算"，
+    警告是"这一次算得哪里不牢"，两者混在一起，读者会把退化提示当成口径说明。
+    """
+
+    transit_source: str
+    layer: str
+    when: dict[str, Any]
+    natal: dict[str, Any]
+    planets: list[dict[str, Any]]
+    targets: list[dict[str, Any]] = Field(
+        default_factory=list,
+        description="本命相位点简表（十行星 + 北交点 + 上升/天顶）。"
+                    "沿用引擎的键名 targets：改叫 points 就要在前端再翻译一次")
+    aspects: list[dict[str, Any]]
+    ruleset: dict[str, Any]
+    note: str
+    warnings: list[str]

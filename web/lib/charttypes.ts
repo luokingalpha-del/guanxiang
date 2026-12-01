@@ -59,6 +59,59 @@ export interface ZiweiLiunian {
   note: string;
 }
 
+/**
+ * 宫干飞化（飞星派图层，`api/viewmodel.py::_flying_view`）。
+ *
+ * 这是**另一个派别**的读法：三合派看生年四化落在哪一宫，飞星派看某宫宫干把四化飞到哪一宫。
+ * 两层共用同一批星曜位置，但不得拼成一套断语，所以界面上单独一块、默认折叠。
+ * 这一块只在请求带了 `?flying=1` 时存在——`flying` 为 undefined 就是"本次未启用"。
+ */
+export interface ZiweiFlyingHua {
+  kind: string;        // 禄 / 权 / 科 / 忌
+  star: string;
+  /** 落宫名（按本命盘十二宫取，不按大限十二宫重排）；空串表示星不在盘上 */
+  palace: string;
+  branch: string;
+  /** 只作几何标记：所化之星落回起化本宫。未区分向心/离心，不判吉凶 */
+  self_hua: boolean;
+}
+
+export interface ZiweiFlyingRow {
+  /** 起化宫（哪一宫的天干在起四化） */
+  palace: string;
+  branch: string;
+  stem: string;
+  palace_index: number | null;
+  hua: ZiweiFlyingHua[];
+}
+
+/**
+ * 大限四化层。`target_date` / `nominal_age` 必须显示：
+ * 不锁 limit 时引擎取「今日」虚岁所属大限，换一天再看这一块就变了。
+ */
+export interface ZiweiFlyingDecadal {
+  mode: string;                       // current / nominal_age / range
+  target_date: string | null;
+  nominal_age: number | null;
+  range: number[];                    // 空数组＝本盘没排到该限（起运前属童限）
+  palace: { palace: string; branch: string; stem: string } | null;
+  hua: ZiweiFlyingHua[];
+  warnings: string[];
+}
+
+export interface ZiweiFlying {
+  rows: ZiweiFlyingRow[];
+  missing_stars: string[];
+  decadal: ZiweiFlyingDecadal;
+  /** 界面口径句（视图层写的，不是 ruleset 原文） */
+  sect_note: string;
+  self_hua_note: string;
+  decadal_note: string;
+  liunian_note: string;
+  /** `ruleset.flying_sihua_*` 原文，整段透出，不加工 */
+  ruleset: Record<string, string>;
+}
+
 export interface ZiweiView {
   cells: ZiweiCell[];
   center: {
@@ -80,6 +133,11 @@ export interface ZiweiView {
   knowledge: ChartKnowledge[];
   /** 流年块：盘面补了流年才有（`/api/chart` 会给紫微盘补）；没有则为 null */
   liunian: ZiweiLiunian | null;
+  /**
+   * 宫干飞化（飞星派图层）：只有请求带 `?flying=1` 才出现。
+   * **缺席不是空数据，而是"这次没请求这一层"**——界面要明说，不能留空白。
+   */
+  flying?: ZiweiFlying | null;
 }
 
 export interface AstroPlanet {

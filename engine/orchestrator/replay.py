@@ -149,7 +149,9 @@ class ScriptedEngines:
         self.liunian_calls = 0
         self.fail = fail or {}
 
-    def build(self, kind: str, slots) -> dict:
+    def build(self, kind: str, slots, options: dict | None = None) -> dict:
+        # `options` 只为与 RealEngines 同签名（假引擎不认任何可选图层）。
+        # 两处签名一旦分叉，接口层改开关时就会在"回放/真算"之间走岔。
         self.calls[kind] = self.calls.get(kind, 0) + 1
         if kind in self.fail:
             raise self.fail[kind]
@@ -211,7 +213,7 @@ class RealEngines:
             body["birthplace"] = place
         return body
 
-    def build(self, kind: str, slots) -> dict:
+    def build(self, kind: str, slots, options: dict | None = None) -> dict:
         from engine.bazi.engine import build_bazi_chart
         from engine.ziwei.engine import build_ziwei_chart
         from engine.astro.engine import build_astro_chart
@@ -220,7 +222,13 @@ class RealEngines:
         if kind == "bazi":
             return build_bazi_chart(self.payload(slots))
         if kind == "ziwei":
-            return build_ziwei_chart(self.payload(slots))
+            payload = self.payload(slots)
+            # 可选图层（宫干飞化）只能由调用方**显式**传 options 打开。
+            # 不在这里塞默认值：这一层是飞星派读法，默认打开就是混派，
+            # 而且会改变默认 payload（`tests/test_ziwei_alignment.py` 的金样本锁着）。
+            if options:
+                payload["options"] = dict(options)
+            return build_ziwei_chart(payload)
         if kind == "astro":
             place = city_coords(slots.birthplace)
             if place is None:

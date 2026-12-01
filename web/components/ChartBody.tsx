@@ -21,11 +21,18 @@ import type {
  * 以前它们落进"不是排盘类结果"的分支，结果报告页的「附 · 盘面」对塔罗与星座
  * 只剩一句话——而它们各自是一个入口（docs/33）。
  */
-export default function ChartBody({ kind, view }: { kind: string; view: unknown }) {
+export default function ChartBody({ kind, view, onEnableFlying }: {
+  kind: string;
+  view: unknown;
+  /** 只有解读页能重新取盘（报告页的盘是会话快照，重算等于篡改） */
+  onEnableFlying?: () => void;
+}) {
   if (!view) {
     return <p className="py-4 text-[11px] text-ink/40">这张盘没有可画的视图数据。</p>;
   }
-  if (kind === "ziwei") return <ZiweiGrid view={view as ZiweiView} />;
+  if (kind === "ziwei") {
+    return <ZiweiGrid view={view as ZiweiView} onEnableFlying={onEnableFlying} />;
+  }
   if (kind === "astro") return <AstroWheel view={view as AstroView} />;
   if (kind === "bazi") return <BaziPillars view={view as BaziView} />;
   if (kind === "tarot") return <TarotSpread view={view as TarotView} />;

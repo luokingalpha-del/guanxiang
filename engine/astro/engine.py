@@ -143,7 +143,15 @@ def _balance(planets: list[dict]) -> dict:
 
 # ---------------------------------------------------------------- 主流程
 
-def _require_place(birth) -> tuple[float, float, int, str]:
+def _require_place(birth) -> tuple[float, float, int, str, str | None]:
+    """取出经纬度、偏移、地名，以及 IANA 区名（有就带上）。
+
+    为什么连区名一起往下带：出生那一刻的偏移（比如 1990 年夏天的 +540）**只对出生那一刻成立**。
+    行运要算的是"另一个日期"的偏移，只能靠 IANA 区名重新解。
+    以前 `input` 里只有 `place` 与 `tz_offset_minutes`，行运层拿不到区名，
+    于是对大陆出生地永远走退化分支——要么常驻一条"可能差 1 小时"的警告，
+    要么（更糟）把出生时的 +540 当成行运日期的偏移，安静地差一小时。
+    """
     place = birth.birthplace or {}
     problems: list[dict] = []
     lat, lon, tz = place.get("latitude"), place.get("longitude"), place.get("tz_offset_minutes")
@@ -171,7 +179,11 @@ def _require_place(birth) -> tuple[float, float, int, str]:
         })
     if problems:
         raise ChartInputError(problems)
-    return float(lat), float(lon), int(tz), (place.get("name") or "")
+    zone = place.get("tz")
+    # 只认字符串：调用方偶尔会塞 None 或占位符，宁可当没有，也不要让"Asia/Shanghai"之外的
+    # 东西被当成区名传下去、在行运层炸出另一个错误
+    zone_name = zone.strip() if isinstance(zone, str) and zone.strip() else None
+    return float(lat), float(lon), int(tz), (place.get("name") or ""), zone_name
 
 
 def build_astro_chart(payload: dict, backend: AstroBackend | None = None) -> dict:
@@ -184,7 +196,7 @@ def build_astro_chart(payload: dict, backend: AstroBackend | None = None) -> dic
             "hint": "请给出出生小时与分钟；若只知时辰，可先看八字或紫微",
         }])
 
-    lat, lon, tz_offset, place_name = _require_place(birth)
+    lat, lon, tz_offset, place_name, tz_zone = _require_place(birth)
     hour, minute = birth.hour or 0, birth.minute or 0
 
     local = datetime(birth.year, birth.month, birth.day, hour, minute)
@@ -337,6 +349,10 @@ def build_astro_chart(payload: dict, backend: AstroBackend | None = None) -> dic
             "local_time": f"{hour:02d}:{minute:02d}",
             "utc": utc.strftime("%Y-%m-%d %H:%M"),
             "tz_offset_minutes": tz_offset,
+            # 只在地点表给了区名时才出现：这时下游（行运层）能按行运日期重新解偏移。
+            # 不写 null，是因为"没有区名"与"区名是空"对下游是同一件事，
+            # 而多一个恒为 null 的键会让 input 的键集随调用方写法变化。
+            **({"tz": tz_zone} if tz_zone else {}),
             "latitude": lat,
             "longitude": lon,
             "place": place_name,

@@ -70,8 +70,14 @@ export async function fetchCharts(
   kinds: string[],
   /** 防抖排盘用：改了输入就把上一次请求掐掉，免得旧结果盖住新结果 */
   signal?: AbortSignal,
+  /**
+   * 宫干飞化（飞星派图层）。**默认 false**：这一层与三合派「生年四化」是两套读法，
+   * 默认打开就是混派，还会改变默认响应（后端测试逐字节钉着）。
+   */
+  flying = false,
 ): Promise<import("./charttypes").ChartOut[]> {
-  const resp = await fetch(`${API_BASE}/api/chart`, {
+  const query = flying ? "?flying=1" : "";
+  const resp = await fetch(`${API_BASE}/api/chart${query}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ slots, kinds }),

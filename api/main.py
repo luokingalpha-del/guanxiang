@@ -14,7 +14,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from api.routes import (capability, chart, draw, feedback, followup, gua, knowledge, places,
-                        questions, reading, report, session, synastry, synastry_reading)
+                        questions, reading, report, session, synastry, synastry_reading,
+                        transits)
 from engine.common.errors import (ChartInputError, EngineUnavailableError,
                                   describe, error_payload)
 
@@ -52,6 +53,9 @@ def create_app() -> FastAPI:
     app.include_router(synastry_reading.router, prefix="/api")
     app.include_router(capability.router, prefix="/api")
     app.include_router(knowledge.router, prefix="/api")
+    # 行运位置层（`/api/astro/transits`）：挂在 astro 前缀下而不是并进 /api/chart，
+    # 因为它是"本命盘 + 一个时刻"的另一张截面，不是同一张盘的第二个部分。
+    app.include_router(transits.router, prefix="/api")
 
     @app.get("/api/health")
     def health() -> dict:

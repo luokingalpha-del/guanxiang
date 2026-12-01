@@ -95,6 +95,110 @@ def _liunian_view(chart: dict) -> dict | None:
     }
 
 
+# 宫干飞化的界面口径句。写在这里而不是直接搬 `ruleset.flying_sihua_*`：
+# ruleset 是写给复现的人看的，里面点名了 JSON 字段与函数调用（`decadal_sihua(chart, limit=…)`），
+# 原样上屏就是机器语法。原文另在 `_flying_view()["ruleset"]` 里整段透出，两条路都不省。
+_FLYING_SECT_NOTE = (
+    "这是飞星派的宫干飞化图层：看某一宫的宫干，把禄权科忌分别化到哪一宫去。"
+    "它与本盘默认的三合派「生年四化」是两套读法，不能拼成一套断语——"
+    "同一颗星在两层里的化可以不同，报告里谈飞化时必须写清是哪一套。"
+)
+_FLYING_SELF_NOTE = (
+    "「自化」只作几何标记：所化之星落回起化本宫，就是自化。"
+    "未区分离心自化与向心自化，也不据此判吉凶——它只说明星没离开本宫。"
+)
+_FLYING_DECADAL_NOTE = (
+    "大限四化＝该大限所在宫的宫干起四化，星曜不随大限移动。"
+    "这一层默认取「今日」虚岁所属大限，所以下面标出的虚岁与目标日期就是它的依据；"
+    "换一天再看，这一块会变。复现报告时须把目标日期一并记下。"
+)
+_FLYING_LIUNIAN_NOTE = (
+    "流年宫干飞化未做：本图层只有本命宫干与大限宫干两层。"
+)
+
+
+def _flying_view(chart: dict) -> dict | None:
+    """宫干飞化图层 → 视图；**没这一层就返回 None**（视图里连键都不出现）。
+
+    为什么这里只搬运不计算：飞化的落宫、大限、自化标记全都已在
+    `engine/ziwei/flying.py` 里算完（盘面开启图层时存在 `chart["flying"]`）。
+    视图层再算一次就是两处真相，两处迟早对不上——这个仓库在日主强弱那次
+    已经吃过"视图自己取了一遍"的亏。
+
+    为什么返回 None 而不是空壳：`/api/chart` 默认不请求这一层，
+    若视图里恒有 `flying: null`，默认响应的字节就变了。界面据此显示"本次未启用"，
+    并不需要后端替它撒一个空结构。
+    """
+    layer = chart.get("flying") or {}
+    palace_sihua = layer.get("palace_sihua") or {}
+    source_rows = palace_sihua.get("palaces") or []
+    # 结构不全时整层不显示，而不是画一张缺行的表：
+    # 少一宫的四化，读者只会读成"那一宫没有四化"，那是错误的版面。
+    # 报错也不对（盘面缺一块不该 500）——退回"没有这一层"最诚实。
+    if not source_rows or not all((row or {}).get("sihua") for row in source_rows):
+        return None
+
+    # 四化的固定顺序真源在引擎（禄权科忌，与 constants.SIHUA 同一序）。
+    # 前端与视图层各抄一份的顺序表，迟早会和引擎漂移。
+    from engine.ziwei.flying import HUA_ORDER
+
+    def hua_list(sihua: dict) -> list[dict]:
+        out = []
+        for kind in HUA_ORDER:
+            item = sihua.get(kind) or {}
+            out.append({
+                "kind": kind,
+                "star": item.get("star") or "",
+                # 落宫一律读引擎给的 `palace_name`：查不到时引擎写 None 而不是猜一宫，
+                # 这里只把 None 换成空串让前端少写一层判空。
+                "palace": item.get("palace_name") or "",
+                "branch": item.get("branch") or "",
+                "self_hua": bool(item.get("self_hua")),
+            })
+        return out
+
+    rows = [{
+        "palace": p.get("name") or "",
+        "branch": p.get("branch") or "",
+        "stem": p.get("heavenly_stem") or "",
+        "palace_index": p.get("palace_index"),
+        "hua": hua_list(p.get("sihua") or {}),
+    } for p in source_rows]
+
+    dec = layer.get("decadal_sihua") or {}
+    limit = dec.get("limit") or {}
+    dec_palace = dec.get("palace") or {}
+    decadal = {
+        # mode/target_date/nominal_age 原样透出：不传 limit 时大限随日期变，
+        # 界面要能写出"这是按哪天、几岁算的"，否则这份报告明天复现不出来。
+        "mode": limit.get("mode") or "",
+        "target_date": limit.get("target_date"),
+        "nominal_age": limit.get("nominal_age"),
+        "range": list(limit.get("range") or []),
+        "palace": ({"palace": dec_palace.get("name") or "",
+                    "branch": dec_palace.get("branch") or "",
+                    "stem": dec_palace.get("heavenly_stem") or ""}
+                   if dec_palace else None),
+        "hua": hua_list(dec.get("sihua") or {}),
+        "warnings": [str(item) for item in dec.get("warnings") or []],
+    }
+
+    rules = {k: v for k, v in (chart.get("ruleset") or {}).items()
+             if k.startswith("flying_")}
+    return {
+        "rows": rows,
+        "missing_stars": [str(item) for item in palace_sihua.get("missing_stars") or []],
+        "decadal": decadal,
+        "sect_note": _FLYING_SECT_NOTE,
+        "self_hua_note": _FLYING_SELF_NOTE,
+        "decadal_note": _FLYING_DECADAL_NOTE,
+        "liunian_note": _FLYING_LIUNIAN_NOTE,
+        # 口径原文（`ruleset.flying_sihua_*`）整段透出：界面折叠在"口径原文"里，
+        # 不加工也不改写——改写过的口径就不再是复现依据。
+        "ruleset": rules,
+    }
+
+
 def ziwei_view(chart: dict) -> dict:
     core = chart.get("core") or {}
     sihua = chart.get("sihua") or {}
@@ -134,7 +238,7 @@ def ziwei_view(chart: dict) -> dict:
             "sanfang": branch in sanfang(ming.get("branch", "")) if ming else False,
         })
     cells.sort(key=lambda c: (c["row"], c["col"]))
-    return {
+    out = {
         "cells": cells,
         "center": {
             "soul_branch": core.get("soul_branch", ""),
@@ -158,6 +262,13 @@ def ziwei_view(chart: dict) -> dict:
         # 流年块：盘上补了流年才发（`/api/chart` 会给紫微盘补），否则 None。
         "liunian": _liunian_view(chart),
     }
+    # 宫干飞化：**只在请求真的算了这一层时才追加键**。
+    # 恒发 `flying: null` 会改变默认响应的字节（等于偷偷改了默认 payload），
+    # 而这一层是飞星派读法，默认打开就是混派。界面用"本次未启用该图层"补位。
+    flying = _flying_view(chart)
+    if flying is not None:
+        out["flying"] = flying
+    return out
 
 
 def astro_view(chart: dict) -> dict:

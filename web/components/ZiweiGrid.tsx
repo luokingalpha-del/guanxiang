@@ -1,18 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import FlyingSihua from "@/components/FlyingSihua";
 import KnowledgeList from "@/components/KnowledgeList";
+import { MUTAGEN_FULL, MUTAGEN_STYLE } from "@/lib/ziweiStyle";
 import type { ZiweiView } from "@/lib/charttypes";
-
-/** 四化配色：禄红 / 权蓝 / 科绿 / 忌黑（docs/10 §11.1 与 react-iztro 的设计语言一致） */
-const MUTAGEN_STYLE: Record<string, string> = {
-  禄: "bg-[#b03a2e] text-white",
-  权: "bg-[#2f5d8c] text-white",
-  科: "bg-[#4a6b5c] text-white",
-  忌: "bg-[#1b1a17] text-white",
-};
-
-const MUTAGEN_FULL: Record<string, string> = { 禄: "化禄", 权: "化权", 科: "化科", 忌: "化忌" };
 
 /**
  * 亮度七档：庙 → 旺 → 得 → 利 → 平 → 不 → 陷。
@@ -68,7 +60,11 @@ function oppositeOf(branch: string): string {
  * 交互：悬停任一宫 → 同时点亮它的三方四正（同三合组 + 对宫），这是读盘最基本的动作，
  * 以前只能靠肉眼数格子。
  */
-export default function ZiweiGrid({ view }: { view: ZiweiView }) {
+export default function ZiweiGrid({ view, onEnableFlying }: {
+  view: ZiweiView;
+  /** 解读页能按需重取带飞化图层的盘；报告页的盘是快照，不传 */
+  onEnableFlying?: () => void;
+}) {
   const { cells, center } = view;
   const [hover, setHover] = useState<string | null>(null);
 
@@ -319,6 +315,10 @@ export default function ZiweiGrid({ view }: { view: ZiweiView }) {
       </details>
 
       {view.liunian && <Liunian liunian={view.liunian} />}
+
+      {/* 宫干飞化：飞星派的另一套读法，默认折叠、与生年四化分开摆。
+          没有这一层时它也占位——写"本次未启用"，而不是留白。 */}
+      <FlyingSihua flying={view.flying} onEnable={onEnableFlying} />
 
       <KnowledgeList items={view.knowledge} />
     </div>

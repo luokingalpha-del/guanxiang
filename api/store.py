@@ -11,6 +11,7 @@ ORM 换不来任何东西，反而多一个依赖与一层隐式行为。SQLAlch
 
 from __future__ import annotations
 
+import contextlib
 import json
 import sqlite3
 import threading
@@ -114,8 +115,31 @@ def _ensure_column(conn: sqlite3.Connection, table: str, column: str, decl: str)
         conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {decl}")
 
 
+class StoreTimeout(RuntimeError):
+    """等写锁超时。带上库路径，好让日志直接指到出问题的文件。"""
+
+
 class Store:
-    """单文件 SQLite + 一把写锁。多标签页并发写实测够用（WAL 下读不阻塞）。"""
+    """单文件 SQLite + 一把写锁。多标签页并发写实测够用（WAL 下读不阻塞）。
+
+    ## 为什么加超时（这条是被事故逼出来的）
+
+    原来只有 `threading.Lock()` 与 sqlite 的默认等待：**任何一个卡住的语句会让这把锁
+    永远不释放，之后所有落库操作无声挂死**。实测过一次：服务跑了一段时间后
+    `POST /api/session` 与 `POST /api/reading`（它在开流前就建会话）双双无响应、
+    零字节返回，而 `/api/health`、`/api/chart`（不碰库）照常 200；重启进程立刻恢复。
+    症状是"页面一直转圈"，日志里什么都没有——最坏的一类故障：不报错、不降级、只是不动。
+
+    现在两道闸：`PRAGMA busy_timeout` 限制 sqlite 自己等锁的时间，
+    `_lock.acquire(timeout=…)` 限制在这一层等锁的时间；超时抛 `StoreTimeout`，
+    由上层变成一个带 code 的错误响应。宁可让一次请求失败，也不要整站静默停摆。
+    """
+
+    # 等锁上限（秒）。正常写入是毫秒级，10 秒还没拿到锁基本可以断定有语句卡住了，
+    # 再等下去只会把所有请求一起拖死。
+    LOCK_TIMEOUT_S = 10.0
+    # sqlite 自己的等锁上限（毫秒）：比上一档短，让"有人占着库"尽早暴露。
+    BUSY_TIMEOUT_MS = 5000
 
     def __init__(self, path: str | Path = ":memory:"):
         self.path = str(path)
@@ -124,6 +148,7 @@ class Store:
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA journal_mode=WAL")
         self._conn.execute("PRAGMA foreign_keys=ON")
+        self._conn.execute(f"PRAGMA busy_timeout={self.BUSY_TIMEOUT_MS}")
         self._conn.executescript(SCHEMA)
         # 老库补列：`sessions.client` 是本批次新增的（反馈要能串起同一个人的前后两次）
         _ensure_column(self._conn, "sessions", "client", "TEXT")
@@ -133,6 +158,19 @@ class Store:
         _widen_feedback_unique(self._conn)
         self._conn.commit()
 
+    @contextlib.contextmanager
+    def _write(self):
+        """拿写锁，最多等 `LOCK_TIMEOUT_S` 秒；超时抛 StoreTimeout，不无限期挂着。"""
+        acquired = self._lock.acquire(timeout=self.LOCK_TIMEOUT_S)
+        if not acquired:
+            raise StoreTimeout(
+                f"等写锁超过 {self.LOCK_TIMEOUT_S:g} 秒（库：{self.path}）："
+                "多半是有一条语句卡住了，请检查是否有长事务或外部进程占着这个库")
+        try:
+            yield
+        finally:
+            self._lock.release()
+
     # ---------------------------------------------------------------- 会话
 
     def create_session(self, session_id: str | None = None,
@@ -140,7 +178,7 @@ class Store:
                        client: str | None = None) -> Session:
         sid = session_id or f"s_{uuid.uuid4().hex[:12]}"
         session = Session(id=sid)
-        with self._lock:
+        with self._write():
             self._conn.execute(
                 "INSERT OR IGNORE INTO sessions (id, state, slots, charts, client) "
                 "VALUES (?,?,?,?,?)",
@@ -151,7 +189,7 @@ class Store:
         return session
 
     def load_session(self, session_id: str) -> Session | None:
-        with self._lock:
+        with self._write():
             row = self._conn.execute(
                 "SELECT * FROM sessions WHERE id = ?", (session_id,)).fetchone()
         if row is None:
@@ -168,7 +206,7 @@ class Store:
         return session
 
     def save_session(self, session: Session) -> None:
-        with self._lock:
+        with self._write():
             self._conn.execute(
                 """UPDATE sessions SET state=?, slots=?, charts=?, domain=?, plan=?,
                    updated_at=datetime('now') WHERE id=?""",
@@ -182,7 +220,7 @@ class Store:
             self._conn.commit()
 
     def delete_session(self, session_id: str) -> bool:
-        with self._lock:
+        with self._write():
             cur = self._conn.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
             self._conn.commit()
             return cur.rowcount > 0
@@ -191,7 +229,7 @@ class Store:
 
     def append_message(self, session_id: str, role: str, text: str,
                        events: list[dict] | None = None) -> int:
-        with self._lock:
+        with self._write():
             cur = self._conn.execute(
                 "INSERT INTO messages (session_id, role, text, events) VALUES (?,?,?,?)",
                 (session_id, role, text,
@@ -201,7 +239,7 @@ class Store:
             return int(cur.lastrowid)
 
     def messages(self, session_id: str) -> list[dict[str, Any]]:
-        with self._lock:
+        with self._write():
             rows = self._conn.execute(
                 "SELECT id, role, text, events, created_at FROM messages "
                 "WHERE session_id = ? ORDER BY id", (session_id,)).fetchall()
@@ -220,7 +258,7 @@ class Store:
         """
         if verdict not in FEEDBACK_VERDICTS:
             raise ValueError(f"未知的反馈取值：{verdict}")
-        with self._lock:
+        with self._write():
             self._conn.execute(
                 """INSERT INTO feedback (session_id, client, item_index, verdict, note, target)
                    VALUES (?,?,?,?,?,?)
@@ -240,7 +278,7 @@ class Store:
         return dict(row) if row else {}
 
     def feedback(self, session_id: str) -> dict[int, dict[str, Any]]:
-        with self._lock:
+        with self._write():
             rows = self._conn.execute(
                 "SELECT item_index, verdict, note, updated_at FROM feedback "
                 "WHERE session_id = ? ORDER BY item_index", (session_id,)).fetchall()
@@ -253,7 +291,7 @@ class Store:
         `client` 是浏览器本地生成的匿名 id，不是账户：换设备、清缓存就断了。
         这一点在 docs/32 里写明，不假装有账户体系。
         """
-        with self._lock:
+        with self._write():
             rows = self._conn.execute(
                 """SELECT id, domain, plan, created_at, updated_at FROM sessions
                    WHERE client = ? ORDER BY updated_at DESC, id DESC LIMIT ?""",
