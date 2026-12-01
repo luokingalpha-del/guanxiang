@@ -21,6 +21,9 @@ export default function GuaSubjectCard({ data }: { data: GuaSubject }) {
   const solar = data.true_solar ?? {};
   const lunar = data.lunar ?? {};
   const uncertain = data.uncertain ?? [];
+  // 原文版本问题（断句/异文/来源单一）单列：它不降低这张卦的可信度，
+  // 只说明我们引的那份文本不够硬。混进红色"这一项不确定"框会误导读者。
+  const textual = data.textual ?? [];
   const warnings = data.warnings ?? [];
   const texts = data.texts;
   const rawInputs = rawRows(data.raw);
@@ -190,6 +193,20 @@ export default function GuaSubjectCard({ data }: { data: GuaSubject }) {
             {uncertain.map((item, index) => (
               <li key={index} className="flex gap-2 text-[12px] leading-[1.9] text-ink/75">
                 <span className="text-[#8f241c]/60">·</span>
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {textual.length > 0 && (
+        <div className="mt-3 border-l-[3px] border-ink/20 px-4 py-2.5">
+          <p className="text-[11px] tracking-[0.14em] text-ink/45">原文版本说明</p>
+          <ul className="mt-1 space-y-1">
+            {textual.map((item, index) => (
+              <li key={index} className="flex gap-2 text-[11.5px] leading-[1.9] text-ink/55">
+                <span className="text-ink/25">·</span>
                 <span>{item}</span>
               </li>
             ))}

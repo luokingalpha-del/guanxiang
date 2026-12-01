@@ -111,6 +111,79 @@ class TestDocumentedKeysMatchCode:
         assert len(set(key_sets.values())) == 1, f"三种起卦方式的键集合不一致：{key_sets}"
 
 
+@pytest.fixture(scope="module")
+def layer_rulesets(exporter) -> dict[str, dict]:
+    """图层节的真值（ziwei 飞化开关 / astro 行运位置层）。"""
+    return exporter.collect_layer_rulesets()
+
+
+class TestLayerSections:
+    """图层节：默认关的那一层也要有口径，而且不许漏进主节。
+
+    这一组测试防的是最容易被糊过去的一件事——把"可选图层"的键混进默认 ruleset，
+    读者照主表复现就会以为飞化是默认输出（或反过来，以为行运已经接进本命盘）。
+    """
+
+    def test_doc_has_a_section_per_layer(self, doc_keys, exporter):
+        for section_key, _engine, _title, _source, _attached in exporter.LAYER_SECTIONS:
+            assert section_key in doc_keys, f"文档缺少图层节 {section_key}"
+            assert doc_keys[section_key], f"图层节 {section_key} 没解析到任何键"
+
+    def test_layer_key_set_is_exact(self, doc_keys, layer_rulesets, exporter):
+        """键集双向比对：attached 的层只列差异，独立层整份都要列。
+
+        基准取 **文档自己的输入**（`exporter.collect_rulesets()`），不是 conftest 的盘：
+        「差异」比较的是值，值与输入有关（L0 无出生地 vs L1 有经度），
+        拿另一份输入算差异会把 tz/真太阳时这类键误判成"图层新增"。
+        键**集合**与输入无关这一点仍由 `TestDocumentedKeysMatchCode` 用 conftest 的盘钉住。
+        """
+        doc_base = exporter.collect_rulesets()
+        for section_key, engine, _title, _source, attached in exporter.LAYER_SECTIONS:
+            layer = layer_rulesets[section_key]
+            base = doc_base[engine]
+            if attached:
+                expected = [key for key, value in layer.items()
+                            if key not in base or base[key] != value]
+            else:
+                expected = list(layer)
+            assert_same_key_set(doc_keys[section_key], {key: None for key in expected},
+                                section_key)
+
+    def test_flying_keys_never_leak_into_default_ruleset(self, live_rulesets):
+        """默认（图层关闭）的紫微 ruleset 里不许有 flying_* ——这是"默认关"的机器证明。"""
+        leaked = [key for key in live_rulesets["ziwei"] if key.startswith("flying")]
+        assert leaked == [], f"飞化图层漏进了默认 ruleset：{leaked}"
+
+    def test_transit_only_keys_do_not_leak_into_natal_ruleset(self, live_rulesets,
+                                                              layer_rulesets):
+        """行运是独立 ruleset：它的专属键不许出现在本命盘 ruleset 里。"""
+        transit_only = set(layer_rulesets["astro.transits"]) - set(live_rulesets["astro"])
+        transit_only |= {"layer", "transit_bodies", "aspect_targets", "phase_basis",
+                         "not_computed", "reproduce"}
+        leaked = sorted(transit_only & set(live_rulesets["astro"]))
+        assert leaked == [], f"行运位置层的专属键漏进了本命盘 ruleset：{leaked}"
+
+    def test_flying_layer_only_appends_never_rewrites(self, layer_rulesets, exporter):
+        """「开启只是追加一层、不动三合派任何既有字段」这句话必须可验证。
+
+        现在实测：飞化层开启后，既有 27 个键的值**逐字不变**，只多出 flying_* 五个。
+        哪天有人为了顺手把 mutagen_scope 改成另一句，这里会红——那句承诺就失效了，
+        得同时在文档里标「开启后改值」。
+        """
+        base = exporter.collect_rulesets()["ziwei"]
+        layered = layer_rulesets["ziwei.flying"]
+        rewritten = sorted(key for key, value in base.items()
+                           if key in layered and layered[key] != value)
+        assert rewritten == [], f"飞化图层改写了既有口径键：{rewritten}"
+        added = sorted(set(layered) - set(base))
+        assert added and all(key.startswith("flying") for key in added), (
+            f"图层新增的键应当全是 flying_*：{added}")
+
+    @pytest.mark.parametrize("section_key", ["ziwei.flying", "astro.transits"])
+    def test_layer_has_at_least_three_keys(self, section_key, doc_keys):
+        assert len(doc_keys[section_key]) >= 3, f"{section_key} 只有 {len(doc_keys[section_key])} 个键"
+
+
 class TestIdempotent:
     """重跑导出脚本，文件必须逐字节不变（否则"比对"这件事本身站不住）。"""
 

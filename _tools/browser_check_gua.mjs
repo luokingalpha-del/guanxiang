@@ -449,12 +449,23 @@ async function main() {
         uncertain: body.includes("这一项不确定"),
         uncertainItems: (body.match(/未做真太阳时校正/g) || []).length,
         bothMove: body.includes("体用不专"),
+        // 原文版本问题（断句/异文）必须单列：它不是"这张卦不可信"，
+        // 而是"我们引的那份文本不够硬"，混进红色不确定框会误导读者。
+        textualBlock: body.includes("原文版本说明"),
+        // 这一卦不一定是"断句存疑"的那几卦（只有讼/剥/坎三卦标了 disputed），
+        // 所以正向断言写成"有则显示、无则不占位"，而不是硬要求出现。
+        disputedShown: /各本略有不同|断句/.test(body),
+        textualInUncertain: /这一项不确定[\s\S]{0,120}断句/.test(body),
       };
     `);
     record("地点未解析 → 显示 consequence 那句话", second?.consequence === true);
     record("真太阳时未做 → 写明原因", second?.solarOff === true);
     record("不确定项显眼列出", second?.uncertain === true && (second?.uncertainItems ?? 0) > 0);
     record("体用不专 → 卦象卡标出原因", second?.bothMove === true);
+    record("原文版本问题单列（有则显示、无则不占位）",
+      (second?.textualBlock ?? null) === (second?.disputedShown ?? null),
+      `block=${second?.textualBlock} disputed=${second?.disputedShown}`);
+    record("断句问题不混进「这一项不确定」", second?.textualInUncertain === false);
   } finally {
     try { ws?.close(); } catch { /* ignore */ }
     stop();

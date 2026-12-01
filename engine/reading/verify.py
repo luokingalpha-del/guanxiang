@@ -444,6 +444,13 @@ def _bazi_relation(key: str, chart: dict):
         return ["relations", "zhi", "sanhe"], branch_chars(zhi.get("sanhe"), want_hua=tail or None)
     if name == "三会":
         return ["relations", "zhi", "sanhui"], branch_chars(zhi.get("sanhui"), want_hua=tail or None)
+    # 半合/拱合：盘里真有这两类（relations.zhi.banhe / gonghe），
+    # 不放开锚点，模型照实写一句「申子半合」就会被判 path_not_found，
+    # 整份报告的锚点核对会跟着烂掉——这属于自己造的红灯。
+    if name in ("半合",):
+        return ["relations", "zhi", "banhe"], branch_chars(zhi.get("banhe"), want_hua=tail or None)
+    if name in ("拱合",):
+        return ["relations", "zhi", "gonghe"], branch_chars(zhi.get("gonghe"), want_hua=tail or None)
     if name in ("刑", "相刑"):
         if tail in ("无恩之刑", "恃势之刑", "无礼之刑", "自刑"):
             return ["relations", "zhi", "xing"], branch_chars(zhi.get("xing"), want_type=tail)

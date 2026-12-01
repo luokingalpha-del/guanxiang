@@ -21,6 +21,7 @@ from engine.common.calendar import BRANCHES
 from engine.common.errors import ChartInputError
 from engine.ziwei import constants as K
 from engine.ziwei import extras
+from engine.ziwei import flying
 from engine import knowledge
 
 ENGINE_VERSION = "0.1.0"
@@ -179,6 +180,11 @@ def build_ziwei_chart(payload: dict) -> dict:
 
     options = birth.options
     leap_rule = options.get("leap_month_rule", "as_next_month")
+    # 宫干飞星四化 + 大限四化是**可选图层**，默认关（见 engine/ziwei/flying.py 顶部）。
+    # 取法与本文件其他 option 一致（都走 birth.options，即 DEFAULT_OPTIONS 合并后的字典）。
+    # 这里刻意用 `is True` 而不是 bool(...)：口径开关读错方向的代价是"以为是三合派、其实混了飞星"，
+    # 而字符串 "false"、"0" 在 bool() 下都是真，这种坑不该留给调用方。
+    flying_on = options.get("flying_sihua") is True
 
     # 闰月口径（实测为「前半月算本月、后半月算下月」）：
     # - as_next_month：闰月 1~15 日按本月，16 日起按下月
@@ -367,7 +373,13 @@ def build_ziwei_chart(payload: dict) -> dict:
             "engine/ziwei/extras.py 自写实现，口径对齐 iztro 2.6.5 default；"
             "已用 24 例（覆盖 12 个年支）× 12 宫 = 288 宫逐宫核对，不符 0"
         ),
-        "mutagen_scope": "仅生年四化；杂曜不参与四化",
+        # 原值是"仅生年四化；杂曜不参与四化"，宫干飞化落地后那句话就成了假话：
+        # 飞化是**可选图层**，默认仍然只输出生年四化。口径键必须跟着能力一起改，
+        # 否则照 ruleset 复现的人会得出"这个引擎根本没有宫干飞化"的错误结论。
+        "mutagen_scope": (
+            "生年四化默认输出；宫干飞化是可选图层，默认关"
+            "（options.flying_sihua=true 时才出现 flying 键）；杂曜不参与四化"
+        ),
         "knowledge_source": (
             "engine/knowledge/rules_ziwei.py：条件由代码对盘求值，模型只接线；"
             "依据分「口诀」「通行说法」「本工具推演」三档"
@@ -445,6 +457,19 @@ def build_ziwei_chart(payload: dict) -> dict:
             "original_palace_branch": K.ZHI[original_idx],
         },
     }
+    if flying_on:
+        # 图层挂载点：只在开启时追加。关闭时 payload 一个键都不多，
+        # 主盘与 iztro 金样本的逐字段对齐因此不受影响
+        # （见 tests/test_ziwei_alignment.py，135 项）。
+        # 星曜落宫读取的是上面这份 palaces（已经排好的盘），不重算安星：
+        # 重算一处就是两处真相，飞化的落宫迟早与本命星位对不上。
+        result["flying"] = {
+            "palace_sihua": flying.palace_sihua(result),
+            "decadal_sihua": flying.decadal_sihua(result),
+        }
+        # 口径键与能力同时出现：只开图层不加口径，等于让读者自己猜这是哪一派。
+        ruleset.update(flying.RULESET)
+
     # 知识库条目：条件由代码对上面这份盘求值（星落在哪一宫是事实，不由模型判断）。
     result["knowledge"] = knowledge.match("ziwei", result)
     return result

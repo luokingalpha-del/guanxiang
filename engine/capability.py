@@ -98,7 +98,8 @@ BAZI = (
                spec="ruleset.relations_source / relations_out_of_scope",
                oracle=("四柱 4 选 2 穷举，无近似",),
                tests=("tests/test_bazi_relations.py",),
-               note="天干五合/相冲、地支六合/三合/三会/六冲/六害/相刑；半合与合化不在范围内"),
+               note="天干五合/相冲、地支六合/三合/三会/六冲/六害/相刑；"
+                    "三合局不齐的情况见 bazi.banhe_gonghe，暗合与合化见 bazi.relations_extended"),
     Capability("bazi.strength", "bazi", "日主强弱（扶抑法 v1）", COMPUTABLE,
                spec="engine/bazi/strength.py 顶部（自带 disputed=True）",
                tests=("tests/test_bazi_golden.py", "tests/test_bazi_boundary.py"),
@@ -123,10 +124,17 @@ BAZI = (
     Capability("bazi.geju", "bazi", "格局成破（正格/外格）", OUT_OF_SCOPE,
                reason="需要《子平真诠》口径原文；且成破判定依赖月令透干等我这轮无法核实的前提",
                note="P1 第二项", surfaces=("report",)),
-    Capability("bazi.relations_extended", "bazi", "半合 · 拱合 · 暗合 · 合化成立", OUT_OF_SCOPE,
-               reason="规则本身可写，但「合化化不化」各派分歧大，没有权威判据；"
-                      "半合与拱合在现行报告里也不影响结论",
-               note="纯规则项，成本最低；P1 可以先做半合，合化需分歧登记后再上"),
+    Capability("bazi.banhe_gonghe", "bazi", "半合 · 拱合", IMPLEMENTED,
+               spec="ruleset.relations_source（半合=缺一支且缺的不是中神；拱合=缺中神两头俱在）",
+               oracle=("三合局（申子辰/亥卯未/寅午戌/巳酉丑）自 4 支穷举，无近似",),
+               tests=("tests/test_bazi_relations_ext.py",),
+               note="两类分开报：中神在不在场是「合有主」与「虚拱」的分界，合并后读者看不出强弱；"
+                    "强弱只给序（半合>拱合），不写吉凶；属通行读法，未核校原文"),
+    Capability("bazi.relations_extended", "bazi", "暗合 · 合化成立与否", OUT_OF_SCOPE,
+               reason="暗合取法从藏干穷推（66 对地支里 30 对成立）到只认固定四对（子巳/寅丑/卯申/午亥）"
+                      "不等，差一个量级且无原文可核；合化「化不化」需月令与时序条件，各派无统一判据",
+               note="列出来就等于替读者选了一派却不声明，所以不列；理由与可复算的 30 对写在 "
+                    "relations.zhi.out_of_scope 里"),
     Capability("bazi.liuyue", "bazi", "流月 · 小运 · 流日", OUT_OF_SCOPE,
                reason="没有排到这一层的需求；加了会诱导「预测具体某月」，与不预测未来的边界冲突"),
     Capability("bazi.shensha_verdict", "bazi", "神煞吉凶判词", OUT_OF_SCOPE,
@@ -147,10 +155,11 @@ ZIWEI = (
                oracle=("iztro 2.6.5 金样本",),
                tests=("tests/test_ziwei_alignment.py", "tests/test_ziwei_rules.py")),
     Capability("ziwei.sihua_birth", "ziwei", "生年四化", IMPLEMENTED,
-               spec="ruleset.mutagen_scope",
+               spec="ruleset.mutagen_scope / sihua_source / sihua_note",
                oracle=("iztro 金样本",),
                tests=("tests/test_ziwei_alignment.py",),
-               note="只做生年四化；宫干飞化见 ziwei.sihua_palace_stem"),
+               note="三合派口径：生年四化是主证，只此一份（对齐 iztro 2.6.5）；"
+                    "宫干飞化是独立图层（ziwei.sihua_palace_stem），不得并入这一套断语"),
     Capability("ziwei.dayun", "ziwei", "大限", IMPLEMENTED,
                spec="ruleset.decadal_rule",
                oracle=("iztro 金样本",),
@@ -172,13 +181,24 @@ ZIWEI = (
                oracle=("iztro 2.6.5 lib/data/stars.js",),
                tests=("tests/test_ziwei_brightness.py",),
                note="亮度取值随流派而异，本盘只代表与 iztro 一致；8 颗辅星与擎羊陀罗部分宫位无值，不评"),
-    Capability("ziwei.sihua_palace_stem", "ziwei", "宫干飞星四化", OUT_OF_SCOPE,
-               reason="飞星派与三合派混排会让同一张盘出现两套口径，必须先做图层隔离与"
-                      "ruleset 派别字段，这轮没做",
-               note="P1 第三项：以图层形式加，默认关，开启时 ruleset 多一段「派别：飞星」"),
-    Capability("ziwei.dayun_sihua", "ziwei", "大限四化", OUT_OF_SCOPE,
-               reason="依赖宫干飞化（ziwei.sihua_palace_stem）先落地",
-               note="P1 之后"),
+    Capability("ziwei.sihua_palace_stem", "ziwei", "宫干飞星四化（图层，默认关）", IMPLEMENTED,
+               spec="ruleset.flying_sihua_layer / flying_sihua_table / flying_sihua_sect / "
+                    "flying_sihua_note",
+               oracle=("四化表与生年四化同源于 constants.SIHUA（对齐 iztro 2.6.5），"
+                       "落宫只读盘面已排定的星曜位置，不重算安星"),
+               tests=("tests/test_ziwei_flying.py",),
+               note="图层：options.flying_sihua=True 才出现，关闭时 payload 逐字节不变；"
+                    "自化只作几何标记（所化之星落回本宫），未区分离心/向心自化，不据此判吉凶；"
+                    "流年宫干飞化未做",
+               surfaces=("chart",)),
+    Capability("ziwei.dayun_sihua", "ziwei", "大限四化（图层，默认关）", IMPLEMENTED,
+               spec="ruleset.flying_sihua_decadal",
+               oracle=("大限宫位与虚岁判定复用 engine/ziwei/liunian.current_daxian，"
+                       "与流年盘同一真源"),
+               tests=("tests/test_ziwei_flying.py",),
+               note="不传 limit 时取「今日」虚岁所属大限，因此结果逐日变化；复现报告须记下日期"
+                    "或改用 limit 指定；起运前属童限，本盘不排，返回空并写明原因",
+               surfaces=("chart",)),
     Capability("ziwei.liu_periods", "ziwei", "流月 · 流日 · 流时", OUT_OF_SCOPE,
                reason="与八字流月同理：排到日时会诱导「预测某一天」，越过不预测未来的边界"),
 )
@@ -200,11 +220,25 @@ ASTRO = (
                spec="ruleset.nodes",
                oracle=("swisseph",),
                tests=("tests/test_astro_engine.py",)),
-    Capability("astro.transits", "astro", "行运（transit）", OUT_OF_SCOPE,
-               reason="行运需要「现在时刻」的第二张盘与相位时间轴，产品形态（选择+推荐）"
-                      "还没有承接它的界面；硬塞进本命卡会变成越界预测",
-               note="P1 第四项：最小集=外行星过宫/相位，只给「今年」这一层",
-               surfaces=("report",)),
+    # 行运拆两格：位置层（做完了，但没有界面）与事件层（不做）。
+    # 不合并成一个 implemented：引擎能算出位置，不等于产品能对读者承诺
+    # 「这段时间会发生什么」——那正是我们反复声明不做的越界预测。
+    Capability("astro.transits_positions", "astro", "行运位置层（慢行星过宫/相位）", IMPLEMENTED,
+               spec="engine/astro/transits.py 的 ruleset（layer / transit_bodies / aspect_targets / "
+                    "orbs / houses / phase_basis / not_computed）",
+               oracle=("黄经直取 swisseph；相位表与容许度复用 constants.ASPECTS，"
+                       "落宫用本命盘宫头（跨相位核验见测试）"),
+               tests=("tests/test_astro_transits.py",),
+               note="只答「某时刻五颗慢行星在哪、与本命哪些点成相、落第几宫」；"
+                    "入相/出相靠相邻一天重算得出，变化极小标 unknown；"
+                    "**尚未接任何界面**（P1 只交引擎层），所以 surfaces 为空",
+               surfaces=()),
+    Capability("astro.transits", "astro", "行运事件层（会发生什么）", OUT_OF_SCOPE,
+               reason="位置算得出来不代表可以断言事件：行运与「某段时间会发生什么」之间"
+                      "没有可核对的映射，等于把解读伪装成推算",
+               note="位置层已可用（见 astro.transits_positions）；事件层要等有界面能承接"
+                    "「不确定」这件事之后再评估",
+               ),
     Capability("astro.progressions", "astro", "次限 · 三限 · 太阳弧", OUT_OF_SCOPE,
                reason="推运盘各派起算方式不同（尤其是太阳弧的 naibod 与 daily）且没有统一真值",
                note="等行运落地、且有明确的读者需求后再评估"),

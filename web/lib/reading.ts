@@ -363,6 +363,8 @@ export interface GuaSubject {
   texts?: GuaTexts;
   /** 这一项不确定：有就必须显示（这是「本盘到底按什么算的」唯一的出口） */
   uncertain?: string[];
+  /** 卦原文版本问题（断句/异文/来源单一）：与 uncertain 分开，不表示这张卦不可信。 */
+  textual?: string[];
   warnings?: string[];
 }
 

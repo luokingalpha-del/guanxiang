@@ -101,15 +101,17 @@ async function main() {
     await cdp.send("Runtime.enable");
     await cdp.send("Page.navigate", { url: APP });
 
-    // 等页面把账本取回来（fetch 完才渲染格子）
+    // 等页面把账本取回来：标题是静态的，**不能拿标题当就绪条件**——
+    // 之前就吃过这个亏：标题一出现就开始断言，数据还在 fetch 路上，四条断言全假红。
     let ready = false;
-    for (let i = 0; i < 40; i += 1) {
+    for (let i = 0; i < 60; i += 1) {
       ready = await cdp.eval(`return Boolean(document.body)
-        && document.body.innerText.includes("能力地图")`);
+        && document.querySelectorAll("li > span").length > 5
+        && document.body.innerText.includes("已实现")`);
       if (ready) break;
       await sleep(300);
     }
-    record("页面渲染", ready);
+    record("页面渲染（账本已取回）", ready);
 
     const data = await cdp.eval(`
       const text = document.body.innerText;

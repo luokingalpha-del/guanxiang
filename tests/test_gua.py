@@ -189,7 +189,10 @@ class TestTexts:
         assert built["cast"]["primary_text"].endswith("坎")
         assert built["texts"]["available"] is True
         assert built["texts"]["status"] == "disputed"
-        assert any("断句" in item for item in built["uncertain"])
+        # 断句是**原文版本**问题，不是这次起卦的输入问题：它归 textual。
+        # 两者混在 uncertain 里会让下游把"原文版本存疑"读成"这张卦不可信"。
+        assert any("断句" in item for item in built["textual"])
+        assert not any("断句" in item for item in built["uncertain"])
 
 
 class TestRecord:

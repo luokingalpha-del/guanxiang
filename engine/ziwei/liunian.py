@@ -46,8 +46,13 @@ def _lunar_of(d: date):
     return Solar.fromYmd(d.year, d.month, d.day).getLunar()
 
 
-def _star_index(chart: dict) -> dict[str, dict]:
-    """星曜 → 所在宫（本命星位，不随流年移动）。"""
+def star_index(chart: dict) -> dict[str, dict]:
+    """星曜 → 所在宫（本命星位，不随流年、也不随大限移动）。
+
+    公开给飞星图层（`engine/ziwei/flying.py`）复用：流年四化、大限四化、
+    宫干飞化都要回答"这颗星在哪一宫"，三处各写一遍迟早有一处与盘面对不上，
+    而对不上的表现是"同一颗星在报告里有两个位置"。
+    """
     index: dict[str, dict] = {}
     for p in chart.get("palaces", []):
         for star in p.get("major_stars", []) + p.get("minor_stars", []):
@@ -60,7 +65,8 @@ def _star_index(chart: dict) -> dict[str, dict]:
     return index
 
 
-def _daxian_of(chart: dict, nominal_age: int) -> dict | None:
+def daxian_of(chart: dict, nominal_age: int) -> dict | None:
+    """虚岁 → 所在大限（区间取盘面 `palaces[].decadal`，不另推起运规则）。"""
     for p in chart.get("palaces", []):
         lo, hi = (p.get("decadal") or {}).get("range") or (None, None)
         if lo is None:
@@ -74,6 +80,25 @@ def _daxian_of(chart: dict, nominal_age: int) -> dict | None:
                 "palace_index": p["palace_index"],
             }
     return None
+
+
+def nominal_age_of(chart: dict, target_date: date | None = None) -> int:
+    """虚岁 = 目标日的农历年 − 出生农历年 + 1（紫微通行算法：不按生日换岁，正月初一换）。
+
+    之所以单独抽出来：流年盘与大限四化都要用它，两处各写一遍就是两套虚岁。
+    """
+    target = target_date or date.today()
+    return _lunar_of(target).getYear() - chart["calendar"]["lunar"]["year"] + 1
+
+
+def current_daxian(chart: dict, target_date: date | None = None) -> dict | None:
+    """当前大限：今日（或指定日）所在虚岁落回盘面已有的大限区间。
+
+    为什么必须只有这一处判定：本命盘 payload 的 `flying.decadal_sihua`
+    与流年盘的 `age.daxian` 说的是同一件事。各算一遍的后果是同一张盘
+    出现两个"当前大限"，而报告一旦引用错那个，整段结论都对不上盘。
+    """
+    return daxian_of(chart, nominal_age_of(chart, target_date))
 
 
 def attach_liunian(chart: dict, target_date: date | None = None) -> dict:
@@ -119,7 +144,7 @@ def build_ziwei_liunian(chart: dict, target_date: date | None = None) -> dict:
     palaces.sort(key=lambda x: x["palace_index"])
 
     # 流年四化：以流年天干查表，落到本命星曜所在宫
-    stars = _star_index(chart)
+    stars = star_index(chart)
     sihua = {"stem": year_gan, "year_ganzhi": year_ganzhi}
     warnings: list[str] = []
     for hua, star in zip(("禄", "权", "科", "忌"), SIHUA[year_gan]):
@@ -150,10 +175,9 @@ def build_ziwei_liunian(chart: dict, target_date: date | None = None) -> dict:
     doujun_index = (tai_sui_index + 1 + hour_index - month_used) % 12
     doujun = next(p for p in chart["palaces"] if p["palace_index"] == doujun_index)
 
-    # 虚岁与大限
-    birth_lunar_year = chart["calendar"]["lunar"]["year"]
-    nominal_age = lunar.getYear() - birth_lunar_year + 1
-    daxian = _daxian_of(chart, nominal_age)
+    # 虚岁与大限（虚岁公式只在 nominal_age_of 一处）
+    nominal_age = nominal_age_of(chart, target)
+    daxian = daxian_of(chart, nominal_age)
     if daxian is None:
         warnings.append(f"虚岁 {nominal_age} 未落在任何大限区间内（盘面区间可能不完整）")
     if not flow_complete:

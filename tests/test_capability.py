@@ -17,7 +17,10 @@ from engine import capability as cap
 
 # 不做的格子数（不是"待做"的委婉说法，是账本规模）。
 # 只允许增加；要减少必须先把对应格子改成 implemented 或删掉理由并在此说明原因。
-MIN_OUT_OF_SCOPE = 18
+# 变更记录：18 → 17（2026-02，P1）。紫微「宫干飞星四化」与「大限四化」两格真的做完了
+# （图层 + 测试 tests/test_ziwei_flying.py），按上面的规则允许下调。下调后仍是 17 格明确不做，
+# 不是把"不会"改写成"会"——两格都有 spec 与可跑测试。
+MIN_OUT_OF_SCOPE = 17
 
 
 class TestLedger:
@@ -130,10 +133,25 @@ class TestHonesty:
             assert keyword in joined, f"占星不做清单里的「{keyword}」没有对应的能力格子"
 
     def test_ziwei_school_is_declared(self):
-        """紫微走三合派、只做生年四化，这两条必须能在账本里读到。"""
-        stem = cap.find("ziwei.sihua_palace_stem")
-        assert stem.state == cap.OUT_OF_SCOPE
-        assert "三合派" in stem.reason
+        """派别必须能在账本里读到，且两个派别不能混成一句。
+
+        原来这条断言的是「宫干飞化不做，且理由里提到三合派」。P1 把它做成了图层，
+        断言随之改成"两派各自申报"——注意这不是放宽：一旦有人把飞化结果并进生年四化，
+        这里就再也看不到「飞星」二字，会当场红。
+        """
+        birth = cap.find("ziwei.sihua_birth")
+        assert birth.state == cap.IMPLEMENTED
+        assert "三合派" in birth.note, "生年四化那格必须说清是三合派口径"
+
+        flying = cap.find("ziwei.sihua_palace_stem")
+        assert flying.state == cap.IMPLEMENTED
+        assert "图层" in flying.note, "飞化必须以图层形式存在，默认关"
+        assert "未区分" in flying.note or "未做" in flying.note, (
+            "自化/流年宫干这类没做的部分必须写在账本里，不能只写会的那半")
+
+        decadal = cap.find("ziwei.dayun_sihua")
+        assert decadal.state == cap.IMPLEMENTED
+        assert "逐日" in decadal.note, "默认取今日大限，必须写明结果逐日变化"
 
 
 if __name__ == "__main__":

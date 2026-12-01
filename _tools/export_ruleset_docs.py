@@ -54,6 +54,26 @@ SECTIONS: tuple[tuple[str, str, str], ...] = (
 
 PENDING_HEADING = "## 待补说明"
 
+# 行运位置层的取数时刻固定：文档必须逐字节可复现，取"今天"会让文档每天变一次。
+TRANSIT_WHEN = "2026-03-01"
+
+# 图层节：**默认关**的可选口径（`options.*=True` 才出现的 ruleset 键）。
+# 为什么单列而不并进主表：主表描述的是"默认那次构建"，把图层键混进去，读者照表复现
+# 会以为飞化是默认输出。节标题用 `ziwei.flying · …`，与主节的 `ziwei · …` 不同，
+# 解析时不会互相吞键。
+# 第五项 `attached`：
+#   True  = 同一个引擎的可选开关，只列"因开关新增/改值"的键（其余与主节逐字相同）
+#   False = 另一套独立 ruleset（键名可能撞车但含义不同），整份都要列
+LAYER_SECTIONS: tuple[tuple[str, str, str, str, bool], ...] = (
+    ("ziwei.flying", "ziwei", "飞星图层（options.flying_sihua=True 时）",
+     'build_ziwei_chart({**RealEngines.payload(slots), "options": {"flying_sihua": True}})'
+     ' → chart["ruleset"]', True),
+    # 行运位置层的 ruleset 不在 chart["ruleset"] 里（它是独立入口），但口径同样要落纸：
+    # 不写进本表，等它接界面那天就没人说得清这些数字是按什么算的。
+    ("astro.transits", "astro", "行运位置层（独立入口，尚未接界面）",
+     f'transits(build_astro_chart(payload), "{TRANSIT_WHEN}") → ["ruleset"]', False),
+)
+
 # 键 → 一句人话。按引擎分开写，因为 `engine` / `out_of_scope` / `knowledge_note`
 # 这些键名在多个引擎里重名，但说的不是同一件事。
 NOTES: dict[str, dict[str, str]] = {
@@ -74,8 +94,10 @@ NOTES: dict[str, dict[str, str]] = {
         "wuxing_weighting": "五行力量的权重表 v1：天干、地支藏干本气/中气/余气、月支加成各取多少。",
         "day_pillar_policy": "日柱怎么排：按儒略日连续排 60 甲子，并把索引公式写出来以便复算。",
         "calendar_lib": "农历与节气换算是哪个第三方库做的。",
-        "relations_source": "关系层算了什么：天干五合相冲、地支六合三合三会六冲六害相刑，以及各自的判定门槛。",
-        "relations_out_of_scope": "关系层明确不算的部分（半合拱合暗合、合化成立与否等）。",
+        "relations_source": "关系层算了什么：天干五合相冲、地支六合三合三会六冲六害相刑，"
+                            "加上三合局不齐时的半合与拱合（中神在不在场是分界），以及各自的判定门槛。",
+        "relations_out_of_scope": "关系层明确不算的部分：暗合（各派取法差一个量级、无原文可核）、"
+                                  "合化成立与否、天干戊己相冲、刑的单向关系。",
         "shensha_source": "神煞取自哪套口诀、共几颗、每颗在盘上写明了查的是哪个字。",
         "shensha_note": "神煞的使用限制：只作旁证不得单条定论，以及阴干羊刃本盘为何不出。",
         "shensha_out_of_scope": "神煞里明确不排、不判的部分。",
@@ -111,6 +133,45 @@ NOTES: dict[str, dict[str, str]] = {
         "brightness_source": "亮度数据取自哪里。",
         "brightness_note": "亮度口径说明：只代表与所取那一套一致、不代表唯一正确，并写明覆盖与不评的星。",
     },
+    # 图层节的口径说明（只在开启时出现的键）
+    "ziwei.flying": {
+        "flying_sihua_layer": "图层名与默认状态：不传 options.flying_sihua=true 时 payload 里"
+                              "没有 flying 键，本节口径键也不出现；开启只追加一层，不动三合派任何既有字段。",
+        "flying_sihua_table": "四化表与生年四化同源（constants.SIHUA，10 天干 × 4 化，对齐 iztro 2.6.5）："
+                              "宫干与年干共用一张表，本图层不引入第二张表。",
+        "flying_sihua_sect": "派别声明：飞星派（宫干飞化）。与三合派混排的边界——三合派看生年四化落宫，"
+                             "飞星派看宫干把四化飞去哪一宫；两者共用星曜位置，但不得把飞化并进生年四化那一套断语。",
+        "flying_sihua_decadal": "大限四化＝该大限所在宫的宫干起四化，落到本命星曜所在宫（星不随限移动）；"
+                                "默认取「今日」虚岁所属大限，因此不传 limit 时该键随日期变化，"
+                                "复现报告须记下生成日期或改用 limit 指定。",
+        "flying_sihua_note": "未核校的部分：①自化只作几何标记（所化之星落回起化本宫），"
+                             "未区分离心/向心自化，不据此判吉凶；②只做本命宫干与大限宫干两层，"
+                             "流年宫干飞化未做；③落宫按本命十二宫取，不按大限十二宫重排。",
+    },
+    # 行运位置层（独立入口，不进 chart["ruleset"]）
+    "astro.transits": {
+        "engine": "引擎标识：行运位置层由哪个实现算出（与本命盘引擎分开，便于各自升版）。",
+        "engine_version": "行运位置层版本号；相位集合或落宫口径一改就应升级。",
+        "layer": "本层只答位置：某时刻慢行星黄经、与本命成哪些主要相位、落本命第几宫；不含事件。",
+        "backend": "星历后端实现名（`swisseph`）：行运与本命共用同一个后端，不另算一套。",
+        "ephemeris": "实际吃的星历：`moshier` 表示内置解析星历（未装 .se1 文件）；"
+                     "同一日期同一后端一定得到同一个黄经。",
+        "zodiac": "黄道口径：回归黄道、不做岁差校正，与本命盘一致，否则相位会整体错位。",
+        "transit_bodies": "参与行运的星：只取五颗慢行星（木土天海冥）。内行星日行太快，"
+                          "不适合以月/年为尺度的过宫读法。",
+        "aspect_targets": "行运相位落在哪些本命点上：十行星 + 北交点 + 上升/天顶，"
+                          "与本命盘相位点同一集合（下降/天底恒差 180°，单独列出会重复计数）。",
+        "aspects": "行运用哪几组相位：主要五相位，与本命盘同一张表；次要相位不做。",
+        "orbs": "每组相位的容许度（度），写出来是为了别人能复现同一组相位。",
+        "houses": "落宫用谁的宫头：本命盘的 12 宫头（同一宫制），极圈回退整宫制时沿用回退后的宫头。",
+        "time_basis": "行运时刻的时间口径：民用时 + IANA 历史时区规则换算 UT（含夏令时）；"
+                      "不做真太阳时校正（那是八字口径）。",
+        "phase_basis": "入相/出相怎么判：相邻一天重算相位差，容许度变小=入相、变大=出相；"
+                       "变化极小（≤1e-06°）标 unknown 而不是猜。",
+        "not_computed": "本层明确不算的：事件预测与吉凶断语、次限/三限/太阳弧/回归盘、"
+                        "小行星与凯龙星、次要相位、恒星黄道。",
+        "reproduce": "复现方式：同一本命盘 + 同一时刻 → 逐字节相同的输出；本引擎不读当前时间、不用随机数。",
+    },
     "astro": {
         "engine": "引擎标识：本盘由哪套占星实现算出。",
         "engine_version": "占星引擎版本号；宫位/相位口径一改就应随之升级。",
@@ -139,7 +200,10 @@ NOTES: dict[str, dict[str, str]] = {
         "cast": "取卦结果：本卦/互卦/变卦、动爻、体用生克与倾向。",
         "texts": "卦辞爻辞原文，以及原文是否可用、哪几句断句存疑。",
         "anchors": "给报告引用用的扁平锚点值，与 `verify.GUA_ALIASES` 逐字对应。",
-        "uncertain": "本次起卦的不确定项清单：每条都写明为什么这一项不唯一。",
+        "uncertain": "本次起卦的不确定项清单（时区/真太阳时/交节边界/体用取法）：每条的后果都是"
+                     "**这条结论可信度下降**。",
+        "textual": "卦辞爻辞的版本问题（断句、异文、来源单一）：与 uncertain 分开——它不表示"
+                   "这张卦不可信，只说明我们引的那份文本不够硬。",
         "warnings": "本次起卦的告警清单（六爻皆静、历史夏令时窗口等）；无告警时为空。",
     },
 }
@@ -159,6 +223,34 @@ def gua_dict() -> dict:
     from engine.gua.record import GuaRequest, build
 
     return build(GuaRequest(**GUA_REQUEST_ARGS)).to_dict()
+
+
+def collect_layer_rulesets() -> dict[str, dict[str, Any]]:
+    """图层节的 ruleset：输入与主表**同一份** payload，只多一个 options 开关。
+
+    为什么不另写一份输入：换了输入，两份键集就没有可比性，"图层只追加不改动"
+    这条承诺也就没法用测试钉住了。
+    """
+    from engine.orchestrator.replay import RealEngines
+    from engine.orchestrator.slots import city_coords
+    from engine.ziwei.engine import build_ziwei_chart
+
+    slots = build_slots()
+    body = RealEngines.payload(slots)
+    out: dict[str, dict[str, Any]] = {}
+    for section_key, engine, _title, _source, _attached in LAYER_SECTIONS:
+        if section_key == "ziwei.flying":
+            out[section_key] = build_ziwei_chart({**body, "options": {"flying_sihua": True}})["ruleset"]
+        elif section_key == "astro.transits":
+            from engine.astro.engine import build_astro_chart
+            from engine.astro.transits import transits
+
+            place = city_coords(slots.birthplace)
+            natal = build_astro_chart({**body, "birthplace": place})
+            out[section_key] = transits(natal, TRANSIT_WHEN)["ruleset"]
+        else:
+            raise AssertionError(f"未定义的图层节：{section_key}（{engine}）")
+    return out
 
 
 def collect_rulesets() -> dict[str, dict[str, Any]]:
@@ -183,6 +275,15 @@ def missing_notes(rulesets: dict[str, dict[str, Any]]) -> list[str]:
         for key in rulesets.get(engine, {}):
             if not notes.get(key):
                 out.append(f"{engine}.{key}")
+    layer = collect_layer_rulesets()
+    for section_key, engine, _title, _source, attached in LAYER_SECTIONS:
+        notes = {**NOTES.get(engine, {}), **NOTES.get(section_key, {})}
+        base = rulesets.get(engine, {})
+        for key, value in layer.get(section_key, {}).items():
+            if attached and key in base and base[key] == value:
+                continue
+            if not notes.get(key):
+                out.append(f"{section_key}.{key}")
     return out
 
 
@@ -194,6 +295,15 @@ def stale_notes(rulesets: dict[str, dict[str, Any]]) -> list[str]:
         for key in NOTES.get(engine, {}):
             if key not in live:
                 out.append(f"{engine}.{key}")
+    layer = collect_layer_rulesets()
+    for section_key, engine, _title, _source, _attached in LAYER_SECTIONS:
+        live = layer.get(section_key, {})
+        # 图层自己那份说明只登记本层新增的键；这类键在关闭图层时必然不存在，属正常
+        for key in NOTES.get(section_key, {}):
+            if key not in live:
+                out.append(f"{section_key}.{key}")
+        # engine 那份说明只对主节生效，不要拿它去判图层节
+        _ = engine
     return out
 
 
@@ -277,6 +387,7 @@ def render(rulesets: dict[str, dict[str, Any]] | None = None) -> str:
         "",
     ]
 
+    layer_rulesets = collect_layer_rulesets()
     for engine, title, source in SECTIONS:
         ruleset = rulesets.get(engine, {})
         notes = NOTES.get(engine, {})
@@ -291,6 +402,37 @@ def render(rulesets: dict[str, dict[str, Any]] | None = None) -> str:
         ]
         for key, value in ruleset.items():
             note = notes.get(key, "")
+            lines.append(f"| `{key}` | {cell_value(value)} | {_escape_cell(note)} |")
+        lines.append("")
+
+    # 图层节：只列**因这一层而新增、或被这一层改值**的键。
+    # 理由：整份 ruleset 再抄一遍（30 多个键里只多 5 个）读者看不出差别，
+    # 而"改值"的键必须显出来——否则同一张表里两个 ziwei 节会给出互相矛盾的 `mutagen_scope`。
+    for section_key, engine, title, source, attached in LAYER_SECTIONS:
+        layer = layer_rulesets.get(section_key, {})
+        base = rulesets.get(engine, {})
+        notes = {**NOTES.get(engine, {}), **NOTES.get(section_key, {})}
+        if attached:
+            changed = [(key, value, key in base) for key, value in layer.items()
+                       if key not in base or base[key] != value]
+            scope = (f"- 键数：{len(changed)}（只列因这一层新增或被改值的键；"
+                     f"未列出的与 `{engine}` 主节逐字相同）")
+        else:
+            changed = [(key, value, False) for key, value in layer.items()]
+            scope = f"- 键数：{len(changed)}（独立 ruleset，与本命盘的 ruleset 不是同一份）"
+        lines += [
+            f"## {section_key} · {title}",
+            "",
+            scope,
+            f"- 取数：{source}",
+            "",
+            "| 键 | 值 | 说明 |",
+            "| --- | --- | --- |",
+        ]
+        for key, value, existed in changed:
+            note = notes.get(key, "")
+            if existed:
+                note = f"（开启后改值；关闭时的值见 `{engine}` 主节）{note}"
             lines.append(f"| `{key}` | {cell_value(value)} | {_escape_cell(note)} |")
         lines.append("")
 
@@ -321,6 +463,7 @@ def parse_doc(text: str) -> dict[str, list[str]]:
     以及「待补说明」一节里的列表项——别的位置出现的反引号不算键，避免误判。
     """
     out: dict[str, list[str]] = {engine: [] for engine, _title, _source in SECTIONS}
+    out.update({section_key: [] for section_key, *_rest in LAYER_SECTIONS})
     out["pending"] = []
     current: str | None = None
     for line in text.splitlines():
@@ -328,10 +471,17 @@ def parse_doc(text: str) -> dict[str, list[str]]:
         if stripped.startswith("## "):
             current = None
             head = stripped[3:]
-            for engine, _title, _source in SECTIONS:
-                if head.startswith(f"{engine} · "):
-                    current = engine
+            # 图层节的标题是 `ziwei.flying · …`，主节是 `ziwei · …`：
+            # 先按图层节全名匹配，否则 "ziwei · flying…" 这类会被主节吞掉。
+            for section_key, *_rest in LAYER_SECTIONS:
+                if head.startswith(f"{section_key} · "):
+                    current = section_key
                     break
+            else:
+                for engine, _title, _source in SECTIONS:
+                    if head.startswith(f"{engine} · "):
+                        current = engine
+                        break
             # 用整行标题比对，不要拿去掉 "## " 之后的文本去比常量（那样永远比不上，
             # 「待补说明」会静默解析成空列表，测试就成了假绿）
             if stripped == PENDING_HEADING:

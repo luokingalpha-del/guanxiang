@@ -1,4 +1,4 @@
-﻿const fs = require('fs');
+const fs = require('fs');
 const { astro } = require('iztro');
 
 const CASES = [
@@ -31,6 +31,11 @@ for (const [solar, ti, gender] of CASES) {
     });
   }
 }
-fs.writeFileSync('D:/DeepSeek/紫薇斗数/_tools/ziwei_liunian_golden_raw.json', JSON.stringify(out, null, 1), 'utf8');
+// 输出路径按脚本自身位置推导：写死绝对路径（曾经是 D:/DeepSeek/紫薇斗数/...）换机器或换盘符
+// 就会把金样本写到别处，而测试读的是固定位置——这种"看起来跑成功了"的失败最难发现。
+// 注意本文件是 .cjs（CommonJS），没有 import.meta，只能用 __dirname。
+const path = require('path');
+fs.writeFileSync(path.join(__dirname, '..', 'ziwei_liunian_golden_raw.json'),
+  JSON.stringify(out, null, 1), 'utf8');
 console.log('records:', out.records.length);
 console.log('sample:', JSON.stringify(out.records[0]).slice(0, 400));

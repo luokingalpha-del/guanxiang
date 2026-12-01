@@ -285,7 +285,11 @@ def _gua_subject(record: dict) -> dict:
         # 界面要能展开看见"引的是哪一句、哪来的"——只写译文不给出处，
         # 就是拿古人背书。
         "texts": record.get("texts") or {},
+        # uncertain = 这次起卦的输入/结构不确定（时区、交节、体用）；
+        # textual   = 卦辞原文的断句/异文/来源单一。两类分开送到前端，
+        # 免得"原文版本存疑"被读成"这张卦不可信"。
         "uncertain": record.get("uncertain") or [],
+        "textual": record.get("textual") or [],
         "warnings": record.get("warnings") or [],
     }
 

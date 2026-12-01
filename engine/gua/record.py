@@ -116,7 +116,12 @@ class GuaRecord:
     true_solar: dict
     lunar: dict
     cast: meihua.Cast
+    # uncertain 与 textual 是两类东西，混在一起下游必然读错：
+    # uncertain = 时区/真太阳时/交节边界/体用取法——**这条结论本身可信度下降**；
+    # textual   = 卦辞爻辞的断句、异文、来源单一——**不是这次起卦的问题**，
+    #             而是我们引用的那份原文不够硬。前者该拦住解释，后者只该提醒读者。
     uncertain: list[str] = field(default_factory=list)
+    textual: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
@@ -138,6 +143,7 @@ class GuaRecord:
             "texts": self.texts,
             "anchors": self._anchors(),
             "uncertain": list(self.uncertain),
+            "textual": list(self.textual),
             "warnings": list(self.warnings),
         }
 
@@ -206,6 +212,7 @@ def build(request: GuaRequest) -> GuaRecord:
 
     civil = _parse_when(request.when)
     uncertain: list[str] = []
+    textual: list[str] = []
     warnings: list[str] = []
 
     # --- 地点与时区 ---
@@ -279,14 +286,15 @@ def build(request: GuaRequest) -> GuaRecord:
     # 存疑的必须让用户看见，否则"引用古籍"就成了给自己背书。
     original = texts.for_cast(cast.hexagram.name, cast.moving)
     if not original.get("available"):
-        uncertain.append(f"卦辞/爻辞原文不可用：{original.get('reason')}")
+        textual.append(f"卦辞/爻辞原文不可用：{original.get('reason')}")
     elif original.get("disputed"):
-        uncertain.append("这卦的古文断句各本略有不同：" + "；".join(original["disputed"]))
+        textual.append("这卦的古文断句各本略有不同：" + "；".join(original["disputed"]))
 
     return GuaRecord(texts=original, request=request, civil=civil, tz_zone=tz_zone,
                      tz_offset_minutes=tz_offset_minutes, dst=dst,
                      place=_place_facts(place, request.place), true_solar=true_solar,
-                     lunar=lunar, cast=cast, uncertain=uncertain, warnings=warnings)
+                     lunar=lunar, cast=cast, uncertain=uncertain, textual=textual,
+                     warnings=warnings)
 
 
 def _place_facts(place: dict | None, typed: str | None) -> dict:

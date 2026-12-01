@@ -40,7 +40,9 @@ TAROT_KEYS = ("draw",)
 # 合盘没有"该发哪几个键"的问题：它发的是 `synastry_view.prompt_view()` 裁好的表，
 # 不是引擎原始结果——那张表里的键名与锚点白名单一一对应，模型不用做翻译。
 # 卦：整个 record 都是解读材料（声明、时间、农历、卦象、体用、不确定项），
-# 但 `warnings` 是给界面看的提醒，模型不需要——少给一条就少一处被误抄的机会。
+# 但 `warnings` 与 `textual` 不给模型：前者是界面提醒，后者是"我们引的原文版本不够硬"
+# 这件事本身——写手知道得越多越容易把它当素材复述，而这句话应由界面说，不由解读说。
+# 少给一条就少一处被误抄的机会。
 GUA_KEYS = ("declaration", "when", "place", "true_solar", "lunar", "raw", "cast",
             "anchors", "uncertain")
 FIELDS = {"bazi": BAZI_KEYS, "ziwei": ZIWEI_KEYS, "astro": ASTRO_KEYS, "tarot": TAROT_KEYS,
