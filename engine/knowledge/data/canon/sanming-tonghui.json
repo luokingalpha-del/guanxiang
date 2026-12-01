@@ -1,0 +1,36 @@
+{
+  "book": "三命通會",
+  "slug": "sanming-tonghui",
+  "edition": "维基文库电子本，未与影印本对校",
+  "collation": "電子本",
+  "lineage": "三命通會系",
+  "source_url": "https://zh.wikisource.org/wiki/%E4%B8%89%E5%91%BD%E9%80%9A%E6%9C%83",
+  "retrieved_at": "2026-12-01T05:40:17Z",
+  "notes": "明·萬民英輯。維基文庫按卷分頁（卷一…卷九），本文件只收了本次核過的卷。",
+  "entries": {
+    "卷五·论正官": {
+      "juan": "卷五",
+      "url": "https://zh.wikisource.org/wiki/%E4%B8%89%E5%91%BD%E9%80%9A%E6%9C%83/%E5%8D%B7%E4%BA%94",
+      "revision": 2706483,
+      "retrieved_at": "2026-12-01T05:40:17Z",
+      "quote": "正官者，乃甲见辛、乙见庚之例。阴阳配合，相制有用，成其道也。故正官为六格之首，止许一位，多则不宜。",
+      "sha256": "3300dc012b9796207e449449e4b1883882106cd0c72645e324e1b6b38b923af8"
+    },
+    "卷五·论偏官": {
+      "juan": "卷五",
+      "url": "https://zh.wikisource.org/wiki/%E4%B8%89%E5%91%BD%E9%80%9A%E6%9C%83/%E5%8D%B7%E4%BA%94",
+      "revision": 2706483,
+      "retrieved_at": "2026-12-01T05:40:17Z",
+      "quote": "譬小人多凶暴，无忌惮，若无礼法控制之，不惩不戒，必伤其主，故有制谓之偏官，无制谓之七煞。",
+      "sha256": "ac38e6a3a215ba394c39e7dc923ed632dacb1ac066a6618e6b5bbdfdb53d1e2b"
+    },
+    "卷六·魁罡": {
+      "juan": "卷六",
+      "url": "https://zh.wikisource.org/wiki/%E4%B8%89%E5%91%BD%E9%80%9A%E6%9C%83/%E5%8D%B7%E5%85%AD",
+      "revision": 845352,
+      "retrieved_at": "2026-12-01T05:42:32Z",
+      "quote": "经云：魁罡聚众，发福非常，主为人性格聪明，文章振发，临事果断，秉权好杀。",
+      "sha256": "809e7c28081a6c2075f35db4a68367e2a2be9358ac1b8b2a7a56e1849e021f65"
+    }
+  }
+}

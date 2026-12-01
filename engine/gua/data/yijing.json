@@ -9,6 +9,11 @@
    "url": "https://zh.wikisource.org/zh-hans/周易/<卦名>",
    "fetched": "2026-11-30",
    "note": "逐卦子页面共 64 页，每卦一条 URL，逐条见 hexagrams[].source_url（页名为繁体，如 /周易/既濟 ）。每页只取「易经：」小节＝卦辞＋六爻爻辞（乾另有用九、坤另有用六）；「彖曰」「象曰」「文言」等传文一律不取。请求 zh-hans 变体，标点与字句照该页渲染结果，未改写。"
+  },
+  {
+   "url": "https://zh.wikisource.org/w/api.php?action=query&prop=revisions&rvprop=ids|timestamp|size&rvslots=main&format=json&formatversion=2&redirects=1&titles=周易/<卦名>",
+   "fetched": "2026-12-01",
+   "note": "64 个 revision 的来源：中文维基文库 MediaWiki API（action=query&prop=revisions&rvprop=ids|timestamp|size&rvslots=main&format=json&formatversion=2），2026-12-01 批量取，64 个标题分两批（50 + 14）各一次 GET，共 2 次请求、两次都 HTTP 200、无重定向、无缺页；批次间隔 5s，429/5xx 按 25s 重试最多 6 次（本条为实测参数，脚本默认值是 1.5s / 10s×2）。页面名＝每条 hexagrams[].source_url 的 path 剥掉语言变体段 /zh-hans/ 后的繁体页名（周易/乾 … 周易/未濟），与 source_url 指向同一页；不用 name_source（那是页面加粗卦名的简体渲染，坎作「习坎」、页名是「周易/坎」）。revision 取 rvprop=ids 的 revid，retrieved_at 取 rvprop=timestamp 的**该版本时间戳**，不是抓取时刻。原始响应缓存：_tools/_scratch/zhouyi/revisions.json（.gitignore 目录），21479 字节、sha256 293a56b43f10fbcb926cccbd153e5f73c38e4be7cc6e554471ef4eaebc27a265；逐条值对照表（卦名/pageid/revid/timestamp/size）就在该文件 pages[] 里。抓取脚本 _tools/fetch_yijing_revisions.py 可重跑、可复核（标准库 only），`python _tools/fetch_yijing_revisions.py --check` 离线断言本文件 64 卦的 revision/retrieved_at 与缓存逐条一致。任一条可用 https://zh.wikisource.org/w/index.php?title=周易/<卦名>&oldid=<revision> 重取同一版正文逐字比对。"
   }
  ],
  "fetched_by": "subagent",
@@ -28,7 +33,9 @@
     "上九：亢龙，有悔。",
     "用九：见群龙无首，吉。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E4%B9%BE"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E4%B9%BE",
+   "revision": 2404991,
+   "retrieved_at": "2024-05-09T09:29:29Z"
   },
   {
    "number": 2,
@@ -44,7 +51,9 @@
     "上六：龙战于野，其血玄黄。",
     "用六：利永贞。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%9D%A4"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%9D%A4",
+   "revision": 2404999,
+   "retrieved_at": "2024-05-09T09:29:59Z"
   },
   {
    "number": 3,
@@ -59,7 +68,9 @@
     "九五：屯其膏；小贞吉，大贞凶。",
     "上六：乘马班如，泣血涟如。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%B1%AF"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%B1%AF",
+   "revision": 10643482,
+   "retrieved_at": "2026-09-27T03:00:04Z"
   },
   {
    "number": 4,
@@ -74,7 +85,9 @@
     "六五：童蒙，吉。",
     "上九：击蒙，不利为寇，利御寇。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E8%92%99"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E8%92%99",
+   "revision": 10645379,
+   "retrieved_at": "2026-09-27T03:39:23Z"
   },
   {
    "number": 5,
@@ -89,7 +102,9 @@
     "九五：需于酒食，贞吉。",
     "上六：入于穴，有不速之客三人来，敬之终吉。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E9%9C%80"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E9%9C%80",
+   "revision": 10643261,
+   "retrieved_at": "2026-09-27T02:55:21Z"
   },
   {
    "number": 6,
@@ -104,7 +119,9 @@
     "九五：讼，元吉。",
     "上九：或锡之鞶带，终朝三褫之。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E8%A8%9F"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E8%A8%9F",
+   "revision": 10645409,
+   "retrieved_at": "2026-09-27T03:39:59Z"
   },
   {
    "number": 7,
@@ -119,7 +136,9 @@
     "六五：田有禽，利执言，无咎。长子帅师，弟子舆尸，贞凶。",
     "上六：大君有命，开国承家，小人勿用。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%B8%AB"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%B8%AB",
+   "revision": 2405011,
+   "retrieved_at": "2024-05-09T09:30:35Z"
   },
   {
    "number": 8,
@@ -134,7 +153,9 @@
     "九五：显比。王用三驱，失前禽，邑人不诫，吉。",
     "上六：比之无首，凶。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E6%AF%94"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E6%AF%94",
+   "revision": 10645543,
+   "retrieved_at": "2026-09-27T03:42:47Z"
   },
   {
    "number": 9,
@@ -149,7 +170,9 @@
     "九五：有孚挛如，富以其邻。",
     "上九：既雨既处，尚得载，妇贞厉，月几望，君子征凶。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%B0%8F%E7%95%9C"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%B0%8F%E7%95%9C",
+   "revision": 10645530,
+   "retrieved_at": "2026-09-27T03:42:32Z"
   },
   {
    "number": 10,
@@ -164,7 +187,9 @@
     "九五：夬履，贞厉。",
     "上九：视履考详，其旋元吉。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%B1%A5"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%B1%A5",
+   "revision": 10647513,
+   "retrieved_at": "2026-09-27T04:25:09Z"
   },
   {
    "number": 11,
@@ -179,7 +204,9 @@
     "六五：帝乙归妹，以祉，元吉。",
     "上六：城复于隍，勿用师，自邑告命，贞吝。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E6%B3%B0"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E6%B3%B0",
+   "revision": 2106138,
+   "retrieved_at": "2022-02-16T00:35:51Z"
   },
   {
    "number": 12,
@@ -194,7 +221,9 @@
     "九五，休否，大人吉。其亡其亡，系于包桑。",
     "上九，倾否，先否后喜。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%90%A6"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%90%A6",
+   "revision": 10645603,
+   "retrieved_at": "2026-09-27T03:44:00Z"
   },
   {
    "number": 13,
@@ -209,7 +238,9 @@
     "九五：同人，先号啕而后笑。大师克相遇。",
     "上九：同人于郊，无悔。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%90%8C%E4%BA%BA"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%90%8C%E4%BA%BA",
+   "revision": 10645635,
+   "retrieved_at": "2026-09-27T03:44:44Z"
   },
   {
    "number": 14,
@@ -224,7 +255,9 @@
     "六五：厥孚交如，威如；吉。",
     "上九：自天佑之，吉无不利。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%A4%A7%E6%9C%89"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%A4%A7%E6%9C%89",
+   "revision": 10645712,
+   "retrieved_at": "2026-09-27T03:46:24Z"
   },
   {
    "number": 15,
@@ -239,7 +272,9 @@
     "六五：不富，以其邻，利用侵伐，无不利。",
     "上六：鸣谦，利用行师，征邑国。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E8%AC%99"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E8%AC%99",
+   "revision": 2106142,
+   "retrieved_at": "2022-02-16T00:37:04Z"
   },
   {
    "number": 16,
@@ -254,7 +289,9 @@
     "六五：贞疾，恒不死。",
     "上六：冥豫，成有渝，无咎。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E8%B1%AB"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E8%B1%AB",
+   "revision": 10645735,
+   "retrieved_at": "2026-09-27T03:46:53Z"
   },
   {
    "number": 17,
@@ -269,7 +306,9 @@
     "九五：孚于嘉，吉。",
     "上六：拘系之，乃从维之。王用亨于西山。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E9%9A%A8"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E9%9A%A8",
+   "revision": 13682578,
+   "retrieved_at": "2026-11-27T01:43:16Z"
   },
   {
    "number": 18,
@@ -284,7 +323,9 @@
     "六五：干父之蛊，用誉。",
     "上九：不事王侯，高尚其事。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E8%A0%B1"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E8%A0%B1",
+   "revision": 2106145,
+   "retrieved_at": "2022-02-16T00:38:30Z"
   },
   {
    "number": 19,
@@ -299,7 +340,9 @@
     "六五：知临，大君之宜，吉。",
     "上六：敦临，吉无咎。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E8%87%A8"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E8%87%A8",
+   "revision": 2106146,
+   "retrieved_at": "2022-02-16T00:38:55Z"
   },
   {
    "number": 20,
@@ -314,7 +357,9 @@
     "九五：观我生，君子无咎。",
     "上九：观其生，君子无咎。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E8%A7%80"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E8%A7%80",
+   "revision": 10645159,
+   "retrieved_at": "2026-09-27T03:34:42Z"
   },
   {
    "number": 21,
@@ -329,7 +374,9 @@
     "六五：噬干肉，得黄金，贞厉，无咎。",
     "上九：何校灭耳，凶。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%99%AC%E5%97%91"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%99%AC%E5%97%91",
+   "revision": 10645753,
+   "retrieved_at": "2026-09-27T03:47:15Z"
   },
   {
    "number": 22,
@@ -344,7 +391,9 @@
     "六五：贲于丘园，束帛戋戋，吝，终吉。",
     "上九：白贲，无咎。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E8%B3%81"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E8%B3%81",
+   "revision": 2405035,
+   "retrieved_at": "2024-05-09T09:32:07Z"
   },
   {
    "number": 23,
@@ -359,7 +408,9 @@
     "六五：贯鱼，以宫人宠，无不利。",
     "上九：硕果不食，君子德车，小人剥庐。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%89%9D"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%89%9D",
+   "revision": 10645800,
+   "retrieved_at": "2026-09-27T03:48:15Z"
   },
   {
    "number": 24,
@@ -374,7 +425,9 @@
     "六五：敦复，无悔。",
     "上六：迷复，凶，有灾眚。用行师，终有大败，以其国君，凶；至于十年，不克征。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%BE%A9"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%BE%A9",
+   "revision": 10643037,
+   "retrieved_at": "2026-09-27T02:50:39Z"
   },
   {
    "number": 25,
@@ -389,7 +442,9 @@
     "九五：无妄之疾，勿药有喜。",
     "上九：无妄，行有眚，无攸利。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E6%97%A0%E5%A6%84"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E6%97%A0%E5%A6%84",
+   "revision": 10645038,
+   "retrieved_at": "2026-09-27T03:32:15Z"
   },
   {
    "number": 26,
@@ -404,7 +459,9 @@
     "六五：豮豕之牙，吉。",
     "上九：何天之衢，亨。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%A4%A7%E7%95%9C"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%A4%A7%E7%95%9C",
+   "revision": 10646304,
+   "retrieved_at": "2026-09-27T03:59:06Z"
   },
   {
    "number": 27,
@@ -419,7 +476,9 @@
     "六五：拂经，居贞吉，不可涉大川。",
     "上九：由颐，厉吉，利涉大川。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E9%A0%A4"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E9%A0%A4",
+   "revision": 10643091,
+   "retrieved_at": "2026-09-27T02:51:46Z"
   },
   {
    "number": 28,
@@ -434,7 +493,9 @@
     "九五：枯杨生华，老妇得其士夫，无咎无誉。",
     "上六：过涉灭顶，凶，无咎。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%A4%A7%E9%81%8E"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%A4%A7%E9%81%8E",
+   "revision": 10645184,
+   "retrieved_at": "2026-09-27T03:35:14Z"
   },
   {
    "number": 29,
@@ -449,7 +510,9 @@
     "九五：坎不盈，禔既平，无咎。",
     "上六：系用徽𬙊，寘于丛棘，三岁不得，凶。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%9D%8E"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%9D%8E",
+   "revision": 10646381,
+   "retrieved_at": "2026-09-27T04:00:41Z"
   },
   {
    "number": 30,
@@ -464,7 +527,9 @@
     "六五：出涕沱若，戚嗟若，吉。",
     "上九：王用出征，有嘉折首，获匪其丑，无咎。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E9%9B%A2"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E9%9B%A2",
+   "revision": 10646424,
+   "retrieved_at": "2026-09-27T04:01:34Z"
   },
   {
    "number": 31,
@@ -479,7 +544,9 @@
     "九五：咸其脢，无悔。",
     "上六：咸其辅，颊，舌。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%92%B8"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%92%B8",
+   "revision": 10646450,
+   "retrieved_at": "2026-09-27T04:02:08Z"
   },
   {
    "number": 32,
@@ -494,7 +561,9 @@
     "六五：恒其德，贞，妇人吉，夫子凶。",
     "上六：震恒，凶。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E6%81%92"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E6%81%92",
+   "revision": 10646486,
+   "retrieved_at": "2026-09-27T04:02:54Z"
   },
   {
    "number": 33,
@@ -509,7 +578,9 @@
     "九五：嘉遁，贞吉。",
     "上九：肥遁，无不利。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E9%81%AF"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E9%81%AF",
+   "revision": 10645108,
+   "retrieved_at": "2026-09-27T03:33:40Z"
   },
   {
    "number": 34,
@@ -524,7 +595,9 @@
     "六五：丧羊于易，无悔。",
     "上六：羝羊触藩，不能退，不能遂，无攸利，艰则吉。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%A4%A7%E5%A3%AF"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%A4%A7%E5%A3%AF",
+   "revision": 10646529,
+   "retrieved_at": "2026-09-27T04:03:48Z"
   },
   {
    "number": 35,
@@ -539,7 +612,9 @@
     "六五：悔亡，矢得勿恤，往吉无不利。",
     "上九：晋其角，维用伐邑，厉吉无咎，贞吝。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E6%99%89"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E6%99%89",
+   "revision": 10646579,
+   "retrieved_at": "2026-09-27T04:04:54Z"
   },
   {
    "number": 36,
@@ -554,7 +629,9 @@
     "六五：箕子之明夷，利贞。",
     "上六：不明晦，初登于天，后入于地。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E6%98%8E%E5%A4%B7"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E6%98%8E%E5%A4%B7",
+   "revision": 10644507,
+   "retrieved_at": "2026-09-27T03:20:43Z"
   },
   {
    "number": 37,
@@ -569,7 +646,9 @@
     "九五：王假有家，勿恤。吉。",
     "上九：有孚威如，终吉。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%AE%B6%E4%BA%BA"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%AE%B6%E4%BA%BA",
+   "revision": 2405005,
+   "retrieved_at": "2024-05-09T09:30:20Z"
   },
   {
    "number": 38,
@@ -584,7 +663,9 @@
     "六五：悔亡，厥宗噬肤，往何咎。",
     "上九：睽孤，见豕负涂，载鬼一车，先张之弧，后说之弧，匪寇婚媾，往遇雨则吉。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E7%9D%BD"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E7%9D%BD",
+   "revision": 10646622,
+   "retrieved_at": "2026-09-27T04:05:49Z"
   },
   {
    "number": 39,
@@ -599,7 +680,9 @@
     "九五：大蹇朋来。",
     "上六：往蹇来硕，吉；利见大人。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E8%B9%87"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E8%B9%87",
+   "revision": 2405036,
+   "retrieved_at": "2024-05-09T09:32:11Z"
   },
   {
    "number": 40,
@@ -614,7 +697,9 @@
     "六五：君子惟有解，吉；有孚于小人。",
     "上六：公用射隼，于高墉之上，获之，无不利。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E8%A7%A3"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E8%A7%A3",
+   "revision": 10646666,
+   "retrieved_at": "2026-09-27T04:06:43Z"
   },
   {
    "number": 41,
@@ -629,7 +714,9 @@
     "六五：或益之，十朋之龟弗克违，元吉。",
     "上九：弗损益之，无咎，贞吉，利有攸往，得臣无家。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E6%90%8D"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E6%90%8D",
+   "revision": 10646704,
+   "retrieved_at": "2026-09-27T04:07:31Z"
   },
   {
    "number": 42,
@@ -644,7 +731,9 @@
     "九五：有孚惠心，勿问元吉。有孚惠我德。",
     "上九：莫益之，或击之，立心勿恒，凶。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E7%9B%8A"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E7%9B%8A",
+   "revision": 10646726,
+   "retrieved_at": "2026-09-27T04:08:03Z"
   },
   {
    "number": 43,
@@ -659,7 +748,9 @@
     "九五：苋陆夬夬，中行无咎。",
     "上六：无号，终有凶。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%A4%AC"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%A4%AC",
+   "revision": 2405003,
+   "retrieved_at": "2024-05-09T09:30:15Z"
   },
   {
    "number": 44,
@@ -674,7 +765,9 @@
     "九五：以杞包瓜，含章，有陨自天。",
     "上九：姤其角，吝，无咎。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%A7%A4"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%A7%A4",
+   "revision": 10646826,
+   "retrieved_at": "2026-09-27T04:10:10Z"
   },
   {
    "number": 45,
@@ -689,7 +782,9 @@
     "九五：萃有位，无咎。匪孚，元永贞，悔亡。",
     "上六：赍资涕洟，无咎。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E8%90%83"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E8%90%83",
+   "revision": 10647546,
+   "retrieved_at": "2026-09-27T04:25:52Z"
   },
   {
    "number": 46,
@@ -704,7 +799,9 @@
     "六五：贞吉，升阶。",
     "上六：冥升，利于不息之贞。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%8D%87"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%8D%87",
+   "revision": 10646879,
+   "retrieved_at": "2026-09-27T04:11:17Z"
   },
   {
    "number": 47,
@@ -719,7 +816,9 @@
     "九五：劓刖，困于赤绂，乃徐有说，利用祭祀。",
     "上六：困于葛藟，于臲卼，曰动悔。有悔，征吉。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%9B%B0"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%9B%B0",
+   "revision": 10647032,
+   "retrieved_at": "2026-09-27T04:14:24Z"
   },
   {
    "number": 48,
@@ -734,7 +833,9 @@
     "九五：井冽，寒泉食。",
     "上六：井收勿幕，有孚元吉。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E4%BA%95"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E4%BA%95",
+   "revision": 10645240,
+   "retrieved_at": "2026-09-27T03:36:25Z"
   },
   {
    "number": 49,
@@ -749,7 +850,9 @@
     "九五：大人虎变，未占有孚。",
     "上六：君子豹变，小人革面，征凶，居贞吉。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E9%9D%A9"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E9%9D%A9",
+   "revision": 10643173,
+   "retrieved_at": "2026-09-27T02:53:30Z"
   },
   {
    "number": 50,
@@ -764,7 +867,9 @@
     "六五：鼎黄耳金铉，利贞。",
     "上九：鼎玉铉，大吉，无不利。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E9%BC%8E"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E9%BC%8E",
+   "revision": 10647086,
+   "retrieved_at": "2026-09-27T04:15:34Z"
   },
   {
    "number": 51,
@@ -779,7 +884,9 @@
     "六五：震往来厉，亿无丧，有事。",
     "上六：震索索，视矍矍，征凶。震不于其躬，于其邻，无咎。婚媾有言。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E9%9C%87"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E9%9C%87",
+   "revision": 10644930,
+   "retrieved_at": "2026-09-27T03:29:43Z"
   },
   {
    "number": 52,
@@ -794,7 +901,9 @@
     "六五：艮其辅，言有孚，悔亡。",
     "上九：敦艮，吉。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E8%89%AE"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E8%89%AE",
+   "revision": 10647135,
+   "retrieved_at": "2026-09-27T04:16:35Z"
   },
   {
    "number": 53,
@@ -809,7 +918,9 @@
     "九五：鸿渐于陵，妇三岁不孕，终莫之胜，吉。",
     "上九：鸿渐于陆，其羽可用为仪，吉。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E6%BC%B8"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E6%BC%B8",
+   "revision": 2560535,
+   "retrieved_at": "2025-05-11T22:11:31Z"
   },
   {
    "number": 54,
@@ -824,7 +935,9 @@
     "六五：帝乙归妹，其君之袂，不如其娣之袂良，月几望，吉。",
     "上六：女承筐无实，士刲羊无血，无攸利。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E6%AD%B8%E5%A6%B9"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E6%AD%B8%E5%A6%B9",
+   "revision": 10647182,
+   "retrieved_at": "2026-09-27T04:17:35Z"
   },
   {
    "number": 55,
@@ -839,7 +952,9 @@
     "六五：来章，有庆誉，吉。",
     "上六：丰其屋，蔀其家，窥其户，阒其无人，三岁不觌，凶。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E8%B1%90"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E8%B1%90",
+   "revision": 10645290,
+   "retrieved_at": "2026-09-27T03:37:28Z"
   },
   {
    "number": 56,
@@ -854,7 +969,9 @@
     "六五：射雉一矢亡，终以誉命。",
     "上九：鸟焚其巢，旅人先笑后号咷。丧牛于易，凶。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E6%97%85"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E6%97%85",
+   "revision": 10647234,
+   "retrieved_at": "2026-09-27T04:18:40Z"
   },
   {
    "number": 57,
@@ -869,7 +986,9 @@
     "九五：贞吉悔亡，无不利。无初有终，先庚三日，后庚三日，吉。",
     "上九：巽在床下，丧其资斧，贞凶。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%B7%BD"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%B7%BD",
+   "revision": 10644966,
+   "retrieved_at": "2026-09-27T03:30:30Z"
   },
   {
    "number": 58,
@@ -884,7 +1003,9 @@
     "九五：孚于剥，有厉。",
     "上六：引兑。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%85%8C"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%85%8C",
+   "revision": 2404993,
+   "retrieved_at": "2024-05-09T09:29:35Z"
   },
   {
    "number": 59,
@@ -899,7 +1020,9 @@
     "九五：涣汗其大号，涣王居，无咎。",
     "上九：涣其血，去逖出，无咎。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E6%B8%99"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E6%B8%99",
+   "revision": 10647580,
+   "retrieved_at": "2026-09-27T04:26:36Z"
   },
   {
    "number": 60,
@@ -914,7 +1037,9 @@
     "九五：甘节，吉；往有尚。",
     "上六：苦节，贞凶，悔亡。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E7%AF%80"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E7%AF%80",
+   "revision": 2405027,
+   "retrieved_at": "2024-05-09T09:31:27Z"
   },
   {
    "number": 61,
@@ -929,7 +1054,9 @@
     "九五：有孚挛如，无咎。",
     "上九：翰音登于天，贞凶。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E4%B8%AD%E5%AD%9A"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E4%B8%AD%E5%AD%9A",
+   "revision": 10647425,
+   "retrieved_at": "2026-09-27T04:23:02Z"
   },
   {
    "number": 62,
@@ -944,7 +1071,9 @@
     "六五：密云不雨，自我西郊，公弋取彼在穴。",
     "上六：弗遇过之，飞鸟离之，凶，是谓灾眚。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%B0%8F%E9%81%8E"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E5%B0%8F%E9%81%8E",
+   "revision": 10643238,
+   "retrieved_at": "2026-09-27T02:54:52Z"
   },
   {
    "number": 63,
@@ -959,7 +1088,9 @@
     "九五：东邻杀牛，不如西邻之禴祭，实受其福。",
     "上六：濡其首，厉。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E6%97%A2%E6%BF%9F"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E6%97%A2%E6%BF%9F",
+   "revision": 2572417,
+   "retrieved_at": "2025-06-24T03:32:03Z"
   },
   {
    "number": 64,
@@ -974,7 +1105,9 @@
     "六五：贞吉，无悔，君子之光，有孚，吉。",
     "上九：有孚于饮酒，无咎，濡其首，有孚失是。"
    ],
-   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E6%9C%AA%E6%BF%9F"
+   "source_url": "https://zh.wikisource.org/zh-hans/%E5%91%A8%E6%98%93/%E6%9C%AA%E6%BF%9F",
+   "revision": 10647450,
+   "retrieved_at": "2026-09-27T04:23:32Z"
   }
  ],
  "missing": [],
@@ -988,7 +1121,8 @@
   "【自检2·抽查】乾卦辞「元亨。利贞。」，初爻「初九：潜龙勿用。」；坤卦辞「元亨。利牝马之贞。」；既济(63) 卦辞「亨小。利贞。初吉终乱。」、上爻「上六：濡其首，厉。」；未济(64) 卦辞「亨。小狐汔济，濡其尾，无攸利。」、上爻「上九：有孚于饮酒，无咎，濡其首，有孚失是。」。",
   "【自检3·缺口】missing = 0 条；guaci 为空：无；爻辞不足 6 条：无（64 卦全部 ≥6 条）；7 条爻辞（含用九/用六）：1.乾、2.坤。",
   "【存疑·建议人工复核】(a) 23 剥：来源页断句作「不利。有攸往。」，通行本多作「不利有攸往」，此处照来源未改；(b) 29 坎：该页卦名标题写作「习坎」，故 guaci 为「有孚，维心亨。行有尚。」、不含「习」字；(c) 29 坎 六四：页面正文字形「六四：尊酒簋，贰用缶。内约自牖，终无咎。」，通行本多作「樽酒簋贰，用缶，纳约自牖」，后者正是被丢弃的那条「一作」提示；(d) 63 既济 六四「六四：𦈡有衣袽，终日戒。」中「𦈡」为「繻」的简化码位（扩展区字），落地到老字体可能缺字；(e) 6 讼 卦辞「有孚，窒，惕，中吉，终凶。利见大人，不利涉大川。」把「窒惕」断作「窒，惕，」，同为来源断句。",
-  "【未做·可信度边界】没有与第二个独立版本逐字对校：本机出网只走代理，ctext.org 同样被判为非公网地址而拒绝。故本文件唯一真源是维基文库《周易》各卦子页；若要更高把握，需另取影印本或 ctext 做逐字比对，优先核上面 (a)(c) 两处。"
+  "【未做·可信度边界】没有与第二个独立版本逐字对校：本机出网只走代理，ctext.org 同样被判为非公网地址而拒绝。故本文件唯一真源是维基文库《周易》各卦子页；若要更高把握，需另取影印本或 ctext 做逐字比对，优先核上面 (a)(c) 两处。",
+  "【revision 不是校勘结论】hexagrams[].revision 是维基文库该子页的 MediaWiki 版本号（revid），retrieved_at 是**该版本的时间戳**（不是抓取时刻，抓取日见 source 第 3 条），二者合起来只回答「这一卦的卦辞取自哪一版页面」，可凭 oldid 重取同一版核对。它不表示字句已校勘：本文件未与影印本、帛书本对校，仍是单一电子本；版本号更新也不等于字句更对。旁证（离线）：_tools/_scratch/pages/NN.html 是 2026-11-30 抓的原始页面快照，其页脚 oldid 与这 64 个 revid 逐个相同（64/64），故这些 revision 对应的正是本文件正文取的那一版。"
  ],
  "license": "公有领域（先秦典籍原文）；来源页为维基文库，按 CC BY-SA 转载时请保留来源链",
  "edition_note": "字句与标点照维基文库渲染结果，未改写为现代标点（故乾作「元亨。利贞。」）。单一来源，未做第二版本逐字对校——这是本数据最大的可信度边界。",

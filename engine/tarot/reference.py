@@ -27,6 +27,7 @@
 
 from __future__ import annotations
 
+from engine.tarot import meanings
 from engine.tarot.meanings import MEANINGS
 
 SOURCE = {
@@ -63,22 +64,43 @@ NO_REFERENCE_REVERSED: dict[str, str] = {
 
 
 def alignment(card: str) -> dict:
-    """给单张牌一个可审计的校对结论。"""
+    """给单张牌一个可审计的校对结论。
+
+    三档，判据全部来自数据而不是印象：
+
+    - `divergent`：`DIVERGENT` 里点名的牌——校过、明确不同、留了取舍理由；
+    - `adapted`：P4-5 逐张复核后落在 `self-authored` 的牌——关键词在 PKT 对应条目里
+      **指不到**（或者只对得上画面描述，而画面描述不是 Waite 的判断）。这一档是本轮新增的：
+      旧版把这类牌一律报成 "aligned / 与 PKT 正位语义同向"，那是在没有逐张对照时
+      做出的乐观判断，而 P4-5 复核发现 23 张并不成立。**"没记进 DIVERGENT" ≠ "同向"**，
+      所以两个状态必须分开——统一报 aligned 会让覆盖表看起来比实际干净。
+    - `aligned`：关键词能在 PKT 正位对应条目里指到。
+    """
     if card not in MEANINGS:
         return {"card": card, "status": "unknown", "note": "牌名不在底表里"}
     if card in DIVERGENT:
         return {"card": card, "status": "divergent", "note": DIVERGENT[card]}
-    return {"card": card, "status": "aligned", "note": "与 PKT 正位语义同向"}
+    if meanings.source_of(card) == meanings.SOURCE_SELF:
+        return {"card": card, "status": "adapted",
+                "note": "本盘取现代读法：关键词在 PKT 对应条目里指不到"
+                        "（P4-5 逐张复核，逐条理由见 meanings.SELF_AUTHORED_WHY）"}
+    return {"card": card, "status": "aligned",
+            "note": "关键词能在 PKT 正位对应条目里指到"}
 
 
 def coverage() -> dict:
+    """覆盖表：三档必须相加等于 78，缺一档就等于把"没核对"算成了"核对过"。"""
     total = len(MEANINGS)
     divergent = [c for c in MEANINGS if c in DIVERGENT]
+    adapted = [c for c in MEANINGS
+               if c not in DIVERGENT and meanings.source_of(c) == meanings.SOURCE_SELF]
     unknown = [c for c in DIVERGENT if c not in MEANINGS]
     return {
         "total": total,
-        "aligned": total - len(divergent),
+        "aligned": total - len(divergent) - len(adapted),
         "divergent": len(divergent),
+        "adapted": len(adapted),
         "divergent_cards": sorted(divergent),
+        "adapted_cards": sorted(adapted),
         "unknown_cards": unknown,
     }

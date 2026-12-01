@@ -2,10 +2,12 @@
 
 **这一层只做一件事：不许把手上没有的东西写成有。** 本轮的真实状态（不美化）：
 
-- 《紫微斗数全书》《子平通行读法》：只有书名，以及"这是通行本、我们没校勘过"这个印象。
+- 《紫微斗數全書》《子平通行读法》：只有书名，以及"这是通行本、我们没校勘过"这个印象。
   没有影印本、没有校勘本、没有页码，甚至没有 PDF，所以 `retrieved=False`、`paragraph=""`。
   于是挂这两本书的条目**最多只能到 `cited` 档**。报「这一系里通常这么讲」是诚实的，
   报「某书某卷这么写」就是编造（`engine/reading/verify.check_citation_locality` 会拦）。
+  注意：P4-2 之后《紫微斗數全書》**已经有**原典层（`data/canon/ziwei-quanshu.json`），
+  挂上卷次定位的条目走 `canonical()` / `from_index()`，与本样板（只有书名、无落点）是两回事。
 - 神煞口诀（天乙贵人、羊刃、驿马、华盖、孤辰、魁罡、桃花、天德）：本盘的神煞表就是由这些
   韵文推出来的（`engine/bazi/shensha.py`），文本在仓库里、可复现，所以 `retrieved=True`。
   但要注意这只说明"这句话我们有"，**不说明它出自哪本影印本**——所以它单独也只能到 `cited`。
@@ -40,8 +42,13 @@ from engine.knowledge.schema import (COLLATION_ELECTRONIC, COLLATION_PRINT,
                                      STATUS_VERIFIED, Source)
 
 # ── 样板一：只有书名，没有校勘本 ────────────────────────────────────────────
+# 书名用**繁体原题**《紫微斗數全書》，与 `canon.SLUG_BY_BOOK` 登记的键一字不差。
+# 为什么不能写简体：P4-2 把 24 条挂到原典层时用的书名字符串来自维基文库的页面标题（繁体），
+# 若这里保留简体"紫微斗数全书"，同一本书就会以两个字符串存在——
+# 而 `Citation.validate()` 判"两两不同书"靠的正是字符串比较，
+# 于是同一本书的两种写法能凑成"两个独立来源"。这不是命名洁癖，是防自证。
 ZIWEI_QUANSHU = Source(
-    book="紫微斗数全书",
+    book="紫微斗數全書",
     edition="通行本，未校勘",
     retrieved=False,
 )
@@ -59,6 +66,7 @@ SHENSHA_KOUJUE = Source(
     edition="通行口诀，本盘神煞表即由此推出",
     paragraph="甲戊庚牛羊…",
     retrieved=True,
+    independent=False,
 )
 
 # ── 样板四：出处就是我们自己。它诚实，但永远不是"独立源" ────────────────────
@@ -66,6 +74,7 @@ SELF_DERIVATION = Source(
     book="本工具结构推演",
     edition="本仓库的结构推论，非典籍原文",
     retrieved=True,
+    independent=False,
 )
 
 # 语料层的全部样板。测试逐条 validate，新增样板必须能被同一条规矩审。
@@ -77,9 +86,13 @@ def mnemonic_source(paragraph: str) -> Source:
 
     为什么不是让所有神煞共用一个 Source：`paragraph` 是段落/条目定位，
     八颗神煞的韵文各不相同，共用同一个 paragraph 就等于给其中七颗安错了落点。
+
+    `independent=False`：这是我们自己收的韵文集，没有著作归属。
+    它可以留在来源链里说明"这条规则的口诀是哪句"，但**不能**充当"第二个独立来源"。
     """
     return Source(book=SHENSHA_KOUJUE.book, edition=SHENSHA_KOUJUE.edition,
-                  paragraph=paragraph, retrieved=SHENSHA_KOUJUE.retrieved)
+                  paragraph=paragraph, retrieved=SHENSHA_KOUJUE.retrieved,
+                  independent=False)
 
 
 def cite(text: str, level: str, source: Source, status: str = STATUS_CITED) -> Citation:
@@ -174,3 +187,32 @@ def canonical(book: str, juan: str, quote: str, url: str, revision: str | int,
         lineage=lineage,
         quote=quote,
     )
+
+
+def from_index(book: str, key: str) -> Source:
+    """从原典索引里取一条来源：`<book>` 的 `<key>` 段。
+
+    坐标（url / revision / retrieved_at / edition / collation / lineage / 原文引文）
+    **只存在索引文件里**，条目这边不另抄一份——抄一份的下场是索引更新了、条目没跟上，
+    于是"引文"与"底本"各说各话，而测试只会证明索引自己自洽。
+
+    索引文件不存在或没有这个键就直接抛错：宁可导入时炸，也不要安静地退化成
+    "这本书我们只有书名"——那正好是 P4 要消灭的状态。
+    """
+    from engine.knowledge import canon          # 延迟导入：canon 是数据层，避免顶层耦合
+
+    index = canon.load_index(book)
+    if index is None:
+        raise RuntimeError(
+            f"原典索引缺失：{canon.index_path(book)}。"
+            "规则里引用了这本书的段落，就必须把索引与快照一起入仓（docs/62 §7）")
+    entry = index["entries"].get(key)
+    if entry is None:
+        raise KeyError(
+            f"{book} 的索引里没有段落 {key!r}：段落定位必须是索引里的键，"
+            f"现有键：{sorted(index['entries'])}")
+    return canonical(book, key, entry["quote"], entry["url"], entry["revision"],
+                     entry.get("retrieved_at") or index.get("retrieved_at", ""),
+                     collation=index.get("collation") or COLLATION_ELECTRONIC,
+                     lineage=index.get("lineage", ""),
+                     edition=index.get("edition", ""))

@@ -18,8 +18,8 @@ import pytest
 from engine import knowledge
 from engine.bazi.shensha import SHENSHA_NAMES
 from engine.knowledge.match import PredicateError, holds
-from engine.knowledge.schema import (COLLATION_PRINT, LEVELS, STATUS_VERIFIED,
-                                     STRENGTHS)
+from engine.knowledge.schema import (COLLATION_ELECTRONIC, COLLATION_PRINT,
+                                     LEVELS, STATUS_VERIFIED, STRENGTHS)
 from engine.reading.prompt_builder import prompt_view
 from engine.reading.verify import check_anchors
 from engine.ziwei import constants as ZK
@@ -69,9 +69,11 @@ class TestSchema:
                     f"{rule.id} 声称与影印本对过校，但本轮没有任何扫描件"
             assert rule.citation.validate() == [], rule.id
             if rule.citation.status == STATUS_VERIFIED:
+                # 只看独立来源：口诀汇编没有校勘对象，它的 collation 本就为空；
+                # 真正需要回答"你核的是影印本还是电子本"的，是那两本典籍。
                 assert all(source.collation == COLLATION_ELECTRONIC
-                           for source in rule.citation.sources), \
-                    f"{rule.id} 升了 verified，但来源不是電子本"
+                           for source in rule.citation.sources if source.independent), \
+                    f"{rule.id} 升了 verified，但独立来源不是電子本"
             for token in ("卷", "页", "第"):
                 assert token not in rule.citation.book, \
                     f"{rule.id} 的书名带了卷次页码：{rule.citation.book}"

@@ -54,6 +54,19 @@ def _as_declaration(items: tuple[str, ...]) -> str:
     return "；".join(items)
 
 
+def _knowledge_provenance(kind: str) -> str:
+    """知识条目的出处现状：**现算**，不写死数字。
+
+    这行文案是发给模型看的。P4 期间它一度写死"全部条目 status=cited"，数据升档后
+    这句话就变成了三处产品文案里的假话——而模型会照着假话打招呼。
+    数字只有一个来源（条目表），见 `engine/knowledge/__init__.provenance_line()`。
+    延迟 import 是为了保持依赖方向：汇总方依赖来源，不在模块顶层把整条知识链拽起来。
+    """
+    from engine import knowledge
+
+    return knowledge.provenance_line(kind)
+
+
 def bazi_ruleset(late_zi_rule: str, true_solar_time: bool, tz_offset_hours: float,
                  true_solar_time_source: str = "explicit") -> dict:
     rule = LATE_ZI_RULES[late_zi_rule]
@@ -120,9 +133,9 @@ def bazi_ruleset(late_zi_rule: str, true_solar_time: bool, tz_offset_hours: floa
             "依据分「口诀」「通行说法」「本工具推演」三档"
         ),
         "knowledge_note": (
-            "全部条目 status=cited（四档：draft/cited/corroborated/verified；"
-            "verified 需 ≥2 个独立来源且逐字核过），本轮未核过任何原书影印，"
-            "因此报告不许把知识库说成「典籍原文」；每条断语附 counter（失效条件），不写反例即不合格"
+            f"{_knowledge_provenance('bazi')}。四档状态机 draft→cited→corroborated→verified"
+            "见 docs/56 §3；**报告不许把「只有书名」的条目说成「典籍原文」**——要引用原文，"
+            "必须先有 url+revision 这套坐标。每条断语附 counter（失效条件），不写反例即不合格"
         ),
     }
 

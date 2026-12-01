@@ -36,8 +36,8 @@
 |---|---|---|
 | `draft` | 不需要 Source；但**不许出站**（不在 `OUTBOUND_STATUSES` 里） | 只写了说法，出处还没落地 |
 | `cited` | ≥1 个 Source（paragraph 可空） | 能指出"这书系统里这么讲" |
-| `corroborated` | ≥2 个 Source，`book` 两两不同，且每个来源的 `lineage` 写明、不全同 | 至少两个独立版本说过同一件事 |
-| `verified` | 在 `corroborated` 之上：每个来源都有非空 `paragraph`、`retrieved=True`，且**申报了原典落点**（url + revision + retrieved_at + collation 齐，见下节） | 与两个独立版本的文本逐字核过，能凭坐标重取 |
+| `corroborated` | ≥2 个**独立来源**（`Source.independent`），`book` 两两不同，且每个独立来源的 `lineage` 写明、不全同 | 至少两个独立版本说过同一件事 |
+| `verified` | 在 `corroborated` 之上：每个独立来源都有非空 `paragraph`、`retrieved=True`，且**申报了原典落点**（url + revision + retrieved_at + collation + 原文引文，见下节） | 与两个独立版本的文本逐字核过，能凭坐标重取 |
 
 关于"独立源"：同一本书的不同印次/重排本**不算**第二个源。理由很实际——同书的两个印次
 共享同一个祖本的讹误，拿它们互校等于自证。所以 `corroborated` 与 `verified` 都要求
@@ -168,6 +168,12 @@ class Source:
       把两段原文挤进一个字段，就只能存一段，另一段的"核过"无处可放——
       `verified` 也就退化成一个自我评价。`Citation.text` 仍是这条依据的主表述
       （口诀条目里就是那句韵文），`Source.quote` 是"这本书怎么说的"。
+    - `independent`：这条来源能不能算"独立来源"。默认 True；**口诀汇编**
+      （本仓库自己收的韵文）与**本工具结构推演**在实例化时设 False。
+      为什么要这个字段：没有它，"神煞通行口诀 + 三命通會"会被 book 两两不同这条规则
+      当成"两个独立来源"——可前者是我们自己编的册子，拿它互校仍是自证。
+      判据放在字段上而不是书名白名单上，是因为白名单每加一本原典都得改代码，
+      而"这是不是独立来源"本来就是这条来源自己的属性。
     """
 
     book: str
@@ -180,6 +186,7 @@ class Source:
     collation: str = ""
     lineage: str = ""
     quote: str = ""
+    independent: bool = True
 
     @property
     def label(self) -> str:
@@ -243,6 +250,7 @@ class Source:
             "collation": self.collation,
             "lineage": self.lineage,
             "quote": self.quote,
+            "independent": self.independent,
             "is_canonical": self.is_canonical,
             "label": self.label,
         }
@@ -299,19 +307,35 @@ class Citation:
 
         books = [source.book for source in self.sources if source.book.strip()]
         distinct_books = set(books)
+        # 独立来源：口诀汇编与本工具自撰在实例化时标了 independent=False，
+        # 它们可以留在来源链里说明"这句口诀/这个推演的来历"，但不算"第二个独立来源"。
+        independent = [source for source in self.sources
+                       if source.independent and source.book.strip()]
 
         if self.status == STATUS_CITED and not self.sources:
             problems.append(
                 "cited 至少要 1 个 Source：只有「知道有这书这么说」而没有落点的，"
                 "属 draft 而不是 cited")
         if self.status in (STATUS_CORROBORATED, STATUS_VERIFIED):
-            if len(self.sources) < 2:
+            if len(independent) < 2:
                 problems.append(
-                    f"{self.status} 至少要 2 个 Source，现有 {len(self.sources)} 个")
-            elif len(distinct_books) < 2:
+                    f"{self.status} 至少要 2 个独立来源，现有 {len(independent)} 个："
+                    "口诀汇编与本工具推演都不是独立来源，拿自己编的册子互校等于自证")
+            elif len({source.book for source in independent}) < 2:
                 problems.append(
-                    f"{self.status} 要求来源两两不同书，现有 book={sorted(distinct_books)}："
+                    f"{self.status} 要求来源两两不同书，现有 book="
+                    f"{sorted({source.book for source in independent})}："
                     "同一本书的不同印次共享同一祖本的讹误，互校等于自证，不算第二个源")
+            lineages = [source.lineage.strip() for source in independent]
+            if any(not value for value in lineages):
+                problems.append(
+                    f"{self.status} 要求每个独立来源写明 lineage："
+                    "不写谱系就无法回答「这两本是不是同一个祖本」，"
+                    "而同一个祖本互校等于自证")
+            elif len({value.lower() for value in lineages}) < 2:
+                problems.append(
+                    f"{self.status} 的来源 lineage 全同（{sorted(set(lineages))}）："
+                    "同祖本的异名/异版不算第二个独立来源，请换一个真的独立版本")
         if self.status == STATUS_VERIFIED:
             for index, source in enumerate(self.sources, start=1):
                 if not source.paragraph.strip():
@@ -322,24 +346,14 @@ class Citation:
                     problems.append(
                         f"verified 要求每个来源的文本都在手上，第 {index} 个来源"
                         f"（{source.book}）retrieved=False")
-                # P4-1：verified 不许只凭"书名对得上"。每个来源都要交出可重取的坐标，
-                # 否则"核过原文"就退化成一句自我评价。
+            # P4-1：verified 不许只凭"书名对得上"。每个独立来源都要交出可重取的坐标，
+            # 否则"核过原文"就退化成一句自我评价。
+            for index, source in enumerate(independent, start=1):
                 if not source.is_canonical:
                     problems.append(
-                        f"verified 要求每个来源都能凭 url+revision 重取，第 {index} 个来源"
+                        f"verified 要求每个独立来源都能凭 url+revision 重取，第 {index} 个独立来源"
                         f"（{source.book}）没有申报原典落点（url/revision/retrieved_at/"
-                        "collation 全空）")
-        if self.status in (STATUS_CORROBORATED, STATUS_VERIFIED):
-            lineages = [source.lineage.strip() for source in self.sources]
-            if any(not value for value in lineages):
-                problems.append(
-                    f"{self.status} 要求每个来源写明 lineage："
-                    "不写谱系就无法回答「这两本是不是同一个祖本」，"
-                    "而同一个祖本互校等于自证")
-            elif len({value.lower() for value in lineages}) < 2:
-                problems.append(
-                    f"{self.status} 的来源 lineage 全同（{sorted(set(lineages))}）："
-                    "同祖本的异名/异版不算第二个独立来源，请换一个真的独立版本")
+                        "collation/quote 全空）")
 
         if self.verified != (self.status == STATUS_VERIFIED):
             problems.append(

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -35,7 +36,7 @@ metrics = _load_metrics()
 
 from engine.knowledge import rules_for, stats  # noqa: E402
 from engine.knowledge.schema import (LEVEL_COMMON, LEVEL_DERIVED,  # noqa: E402
-                                     STATUS_VERIFIED)
+                                     STATUS_VERIFIED, Source)
 
 
 def _rules():
@@ -153,17 +154,21 @@ def test_metrics_move_when_a_canon_index_appears(canon_dir):
         assert after[key] == before[key], f"{key} 不该受原典索引影响"
 
 
-def test_a_made_up_paragraph_name_is_not_a_locator(canon_dir):
-    """填了个"看起来像段落名"的字符串不算落点——这是 docs/62 §8 第 6 条要防的编造。"""
-    before = metrics.compute(canon_dir)
-    rule = next(r for r in _rules() if r.citation.level == LEVEL_COMMON)
-    source = rule.citation.sources[0]
-    assert not source.paragraph.strip(), "这条测试的前提：该来源本来没有落点"
-    _fake_canon(canon_dir, source.book, {"卷二·看起来很像的一段": {"juan": "卷二"}})
+def test_a_made_up_paragraph_name_is_not_a_locator():
+    """填了个"看起来像段落名"的字符串不算落点——这是 docs/62 §8 第 6 条要防的编造。
 
-    after = metrics.compute(canon_dir)
-    assert after["K4"]["rule_level_hit"] == before["K4"]["rule_level_hit"]
-    assert after["K1"]["hit"] == before["K1"]["hit"]
+    走纯函数 `canon_hit`，不再从真表里挑一条"恰好没有落点"的条目：
+    P4 起条目会陆续有真落点，那种挑法会随数据漂移（这条测试已经因此红过一次），
+    而"看起来像"本身是 source × index 的关系，本来就不需要真表。
+    """
+    index = {"紫微斗數全書": {"卷一·太極星": {"juan": "卷一", "quote": "太極星…"}}}
+    made_up = Source(book="紫微斗數全書", edition="測試",
+                     paragraph="卷二·看起来很像的一段")
+    assert metrics.canon_hit(made_up, index) is False        # 书有索引，键对不上
+    assert metrics.canon_hit(made_up, {}) is False           # 没有这本书的索引
+    assert metrics.canon_hit(replace(made_up, paragraph=""), index) is False
+    # 反证：同一本书、同一个键，就该命中——否则上面三条是"永远返回 False"的空测试
+    assert metrics.canon_hit(replace(made_up, paragraph="卷一·太極星"), index) is True
 
 
 def test_terms_index_requires_the_full_quadruple(canon_dir):

@@ -67,19 +67,29 @@ def tarot_cards(chart: dict) -> list[dict]:
 
     `asks` 顺带带上：位置语义是引擎算好的确定知识（`engine/tarot/spreads.py`），
     前端把"这一位在问什么"直接写在牌下面，用户才看得出「交叉」不是"对方的想法"。
+
+    `source` 是这张牌的出处层（`engine/tarot/meanings.py`）：`"waite-1911"` 表示正位牌义
+    能在 Waite 1911 的对应条目指到，`"self-authored"` 表示是我们自己写的现代读法。
+    界面上要能说出这句话，否则"牌义来自原典"就只是一句宣称（docs/62 §7）。
+    真源在 `meanings.source_of`（缺牌抛错）；这里渲染遇到不认识的牌名给空串，
+    不让一个手工拼坏了的盘把报告页打成 500——**不认识的牌不能冒充有出处**。
     """
+    from engine.tarot.meanings import MEANINGS
+
     asks = {p.get("name"): p.get("asks") for p in chart.get("positions") or []}
     cards = []
     for item in (chart.get("draw") or {}).get("cards") or []:
         orientation = item.get("orientation") or ""
         reversed_ = orientation == "逆位" or item.get("reversed") is True
         position = item.get("position") or ""
+        name = item.get("card") or item.get("name") or ""
         cards.append({
             "position": position,
-            "name": item.get("card") or item.get("name") or "",
+            "name": name,
             "reversed": reversed_,
             "is_major": bool(item.get("is_major")),
             "asks": asks.get(position) or "",
+            "source": (MEANINGS.get(name) or {}).get("source", ""),
         })
     return cards
 

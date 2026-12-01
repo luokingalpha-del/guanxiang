@@ -57,10 +57,24 @@ class TestReference:
         assert not unknown, f"这些牌没有校对结论：{unknown}"
 
     def test_coverage_accounts_for_all_78(self):
+        """三档相加必须等于 78：`adapted` 是 P4-5 新增的一档（见 reference.alignment）。"""
         info = coverage()
         assert info["total"] == 78
-        assert info["aligned"] + info["divergent"] == 78
+        assert info["aligned"] + info["divergent"] + info["adapted"] == 78
         assert info["unknown_cards"] == []
+        assert len(info["adapted_cards"]) == info["adapted"]
+
+    def test_adapted_cards_are_exactly_the_self_authored_ones(self):
+        """`adapted` 与逐张 `source` 必须同源：两处各判一次，就会有一天互相矛盾。
+
+        P4-5 的结论是 78 张里 23 张 self-authored，其中 4 张同时是 `DIVERGENT`。
+        所以 `adapted` ＝ self-authored − DIVERGENT，一个都不许多、一个都不许少。
+        """
+        from engine.tarot import meanings as tm
+
+        expected = sorted(card for card in tm.MEANINGS
+                          if tm.source_of(card) == tm.SOURCE_SELF and card not in DIVERGENT)
+        assert coverage()["adapted_cards"] == expected
 
     def test_divergent_cards_all_exist_and_say_why(self):
         for card, note in DIVERGENT.items():

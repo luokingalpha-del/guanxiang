@@ -37,6 +37,20 @@ OUT_OF_SCOPE = "out_of_scope"
 DEPRECATED = "deprecated"
 STATES = (IMPLEMENTED, COMPUTABLE, OUT_OF_SCOPE, DEPRECATED)
 
+
+def _knowledge_ledger() -> str:
+    """知识条目到底核到什么程度：**现算**，不写死。
+
+    上一版这里写的是"49 条全部 verified=False——一条原文都没核过"。P4 之后这句话是假的
+    （八字 3 条已凭 url+revision 与两部独立著作的电子本逐字核过），而能力账本是
+    会进报告页脚、发给用户看的。所以改成从条目表数出来：
+    账本里的每个数字都必须能由代码复算，否则它就是营销文案。
+    """
+    from engine import knowledge      # 延迟导入：账本不该在模块顶层拽起整条知识链
+
+    return "；".join((knowledge.provenance_line("ziwei"),
+                      knowledge.provenance_line("bazi")))
+
 # 空话禁入：这些理由等于没写（"暂不支持"是最常见的自我欺骗）
 VAGUE_REASONS = ("暂不支持", "后续支持", "TODO", "以后再说", "待定", "看情况")
 
@@ -330,10 +344,10 @@ CROSS = (
     Capability("knowledge.rules", "knowledge", "知识条目（条件可求值）", COMPUTABLE,
                spec="engine/knowledge/schema.py 四条进表要求",
                tests=("tests/test_knowledge.py",),
-               reason="49 条全部 verified=False：**一条原文都没核过**（docs/22）",
-               note="状态机 draft→cited→corroborated→verified 见 docs/56 §3，升级需要原文互校；"
-                    "现状与缺口已公开在 /knowledge（GET /api/knowledge）：0 条能指到书页段落、"
-                    "0 条有第二个独立来源，这些数字由条目数据现算，不是写死的文案"),
+               reason=f"{_knowledge_ledger()}——出货时按「有书名／有段落／能凭坐标重取原文」分档自报，"
+                      "不许一律写成「典籍原文」（docs/62）",
+               note="状态机 draft→cited→corroborated→verified 见 docs/56 §3，升档需要两个独立版本原文互校；"
+                    "上面那行与 /knowledge（GET /api/knowledge）的缺口表都从条目表现算，不写死数字"),
     Capability("cross.fusion", "cross", "跨体系融合（三盘互证）", IMPLEMENTED,
                spec="engine/fusion/contracts.py",
                oracle=("同一天同一时刻三张盘可各自复现",),

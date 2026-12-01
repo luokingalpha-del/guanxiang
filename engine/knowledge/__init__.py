@@ -14,10 +14,14 @@
 ## 出站状态
 
 `rules_for()` 与 `match()` 是本层对上层唯一的两个出口，所以"哪些条目可以出站"
-在代码里的判据就是本模块导出的 `OUTBOUND_STATUSES`：
-本轮 49 条全部落在 `cited`（有书名、有口径，但没核过影印本），
-`STATUS_DRAFT` 一条都没有——`tests/test_knowledge_sources.py` 直接对着出口断言，
-不另建一套出站管线。
+在代码里的判据就是本模块导出的 `OUTBOUND_STATUSES`。
+P4 之后不再是"全部 cited"：八字的 3 条已升 `verified`（两个独立著作的电子本逐字核过），
+其余仍是 `cited`；`STATUS_DRAFT` 一条都没有——`tests/test_knowledge_sources.py`
+直接对着出口断言，不另建一套出站管线。
+
+**"现在有几条 verified / 几条挂了段落"这类话一律现算**（`provenance_line()`），
+不许在 ruleset、能力账本或文档里手写数字：P4 期间这些手写数字已经因为数据变化
+在两处产品文案里变成假话（`engine/common/ruleset.py`、`engine/capability.py`）。
 """
 
 from __future__ import annotations
@@ -30,10 +34,11 @@ from engine.knowledge.schema import (Citation, LEVELS, LEVEL_DERIVED,
                                      STATUS_DRAFT, STATUS_RANK, STATUS_VERIFIED,
                                      STRENGTHS, Source)
 
-__all__ = ["match", "rules_for", "stats", "PredicateError", "Rule", "Source",
-           "Citation", "LEVELS", "LEVEL_MNEMONIC", "LEVEL_DERIVED", "STRENGTHS",
-           "STATUSES", "STATUS_RANK", "OUTBOUND_STATUSES", "STATUS_DRAFT",
-           "STATUS_CITED", "STATUS_CORROBORATED", "STATUS_VERIFIED"]
+__all__ = ["match", "rules_for", "stats", "provenance_line", "PredicateError",
+           "Rule", "Source", "Citation", "LEVELS", "LEVEL_MNEMONIC",
+           "LEVEL_DERIVED", "STRENGTHS", "STATUSES", "STATUS_RANK",
+           "OUTBOUND_STATUSES", "STATUS_DRAFT", "STATUS_CITED",
+           "STATUS_CORROBORATED", "STATUS_VERIFIED"]
 
 
 def rules_for(kind: str) -> tuple[Rule, ...]:
@@ -64,3 +69,39 @@ def stats() -> dict:
             by_status[rule.citation.status] = by_status.get(rule.citation.status, 0) + 1
         out[kind] = {"total": len(rules), "by_level": by_level, "by_status": by_status}
     return out
+
+
+def located_count(kind: str) -> int:
+    """已挂**书页级段落定位**的条目数。
+
+    口径与 `/api/knowledge` 的 `page_locator` 缺口、`_tools/knowledge_metrics.py` 的 K1
+    完全一致：`paragraph` 非空且不等于 `Citation.text`。为什么要"不等于 text"：
+    口诀档把韵文本身当段落定位，那只说明"这段文本在我们手上"，不说明"能指到某书某段"。
+    """
+    return sum(1 for rule in rules_for(kind)
+               if rule.citation.paragraph.strip()
+               and rule.citation.paragraph.strip() != rule.citation.text.strip())
+
+
+def provenance_line(kind: str) -> str:
+    """一句**现算**的出处现状，给 ruleset 与能力账本共用。
+
+    为什么不写死："49 条全部 status=cited"这句话在 P4 里被复制进了三处产品文案，
+    数据一变三处全假（而且都是发给模型看的，模型会照着说）。数字只有一个来源：条目表。
+    """
+    total = stats()[kind]["total"]
+    rules = rules_for(kind)
+    verified = sum(1 for rule in rules if rule.citation.status == STATUS_VERIFIED)
+    corroborated = sum(1 for rule in rules if rule.citation.status == STATUS_CORROBORATED)
+    located = located_count(kind)
+    parts = [f"共 {total} 条"]
+    if verified:
+        parts.append(f"{verified} 条 verified（两个独立著作的电子本逐字核过，"
+                     "均标注電子本、未与影印本对校）")
+    if corroborated:
+        parts.append(f"{corroborated} 条 corroborated")
+    parts.append(f"{located} 条已挂卷次/段落定位")
+    rest = total - located
+    if rest:
+        parts.append(f"其余 {rest} 条只有书名与口径、指不到具体段落")
+    return "；".join(parts)

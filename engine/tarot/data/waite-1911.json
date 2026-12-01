@@ -1,0 +1,565 @@
+{
+  "book": "The Pictorial Key to the Tarot",
+  "author": "Arthur Edward Waite",
+  "edition": "1911 英文初版，维基文库电子本，未与影印本对校",
+  "collation": "電子本",
+  "license": "public domain（作者 1942 年去世）；维基文库页面与转写为 CC BY-SA",
+  "source_url": "https://en.wikisource.org/wiki/The_Pictorial_Key_to_the_Tarot",
+  "retrieved_at": "2026-12-01T05:53:37+00:00",
+  "fetched_by": "_tools/fetch_waite_revisions.py",
+  "house_style": "维基文库索引页与各分页页首自述年份为 1910/1922（见 pages 里的 page_year）；本仓文件按 1911 年英文版记，口径不一致时以页面的 revision/timestamp 为准",
+  "pages": {
+    "The Pictorial Key to the Tarot": {
+      "url": "https://en.wikisource.org/wiki/The_Pictorial_Key_to_the_Tarot",
+      "revision": 16480516,
+      "timestamp": "2026-11-22T00:34:57Z",
+      "size": 711,
+      "pageid": 14870,
+      "page_year": "1910",
+      "role": "index",
+      "sections": []
+    },
+    "The Pictorial Key to the Tarot/Bibliography": {
+      "url": "https://en.wikisource.org/wiki/The_Pictorial_Key_to_the_Tarot/Bibliography",
+      "revision": 15274513,
+      "timestamp": "2025-08-14T03:27:03Z",
+      "size": 427,
+      "pageid": 4897395,
+      "page_year": "1910/1922",
+      "role": "part",
+      "sections": []
+    },
+    "The Pictorial Key to the Tarot/Part 1": {
+      "url": "https://en.wikisource.org/wiki/The_Pictorial_Key_to_the_Tarot/Part_1",
+      "revision": 15274505,
+      "timestamp": "2025-08-14T03:25:47Z",
+      "size": 482,
+      "pageid": 4897390,
+      "page_year": "1910/1922",
+      "role": "part",
+      "sections": [
+        "The Veil and its Symbols"
+      ]
+    },
+    "The Pictorial Key to the Tarot/Part 2": {
+      "url": "https://en.wikisource.org/wiki/The_Pictorial_Key_to_the_Tarot/Part_2",
+      "revision": 15274517,
+      "timestamp": "2025-08-14T03:27:34Z",
+      "size": 587,
+      "pageid": 4897392,
+      "page_year": "1910/1922",
+      "role": "part",
+      "sections": [
+        "§ 1 THE TAROT AND SECRET TRADITION",
+        "§ 2 THE TRUMPS MAJOR AND THEIR INNER SYMBOLISM",
+        "§ 3 Conclusion as to the Greater Keys"
+      ]
+    },
+    "The Pictorial Key to the Tarot/Part 3": {
+      "url": "https://en.wikisource.org/wiki/The_Pictorial_Key_to_the_Tarot/Part_3",
+      "revision": 15274510,
+      "timestamp": "2025-08-14T03:26:43Z",
+      "size": 497,
+      "pageid": 4897394,
+      "page_year": "1910/1922",
+      "role": "part",
+      "sections": [
+        "§ 1 Distinction between the Greater and Lesser Arcana",
+        "§ 2 THE LESSER ARCANA",
+        "§ 3 THE GREATER ARCANA AND THEIR DIVINATORY MEANINGS",
+        "§ 4 SOME ADDITIONAL MEANINGS OF THE LESSER ARCANA",
+        "§ 5 THE RECURRENCE OF CARDS IN DEALING",
+        "§ 6 THE ART OF TAROT DIVINATION",
+        "§ 7 An Ancient Celtic Method of Divination",
+        "§ 8 An Alternative Method of Reading the Tarot Cards",
+        "§ 9 The Method of Reading by Means of Thirty-five Cards"
+      ]
+    },
+    "The Pictorial Key to the Tarot/Preface": {
+      "url": "https://en.wikisource.org/wiki/The_Pictorial_Key_to_the_Tarot/Preface",
+      "revision": 15274477,
+      "timestamp": "2025-08-14T03:19:27Z",
+      "size": 376,
+      "pageid": 4897383,
+      "page_year": "1910/1922",
+      "role": "part",
+      "sections": []
+    }
+  },
+  "card_pages": {
+    "权杖Ace": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF WANDS › Ace",
+      "label": "Ace"
+    },
+    "权杖二": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF WANDS › Two",
+      "label": "Two"
+    },
+    "权杖三": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF WANDS › Three",
+      "label": "Three"
+    },
+    "权杖四": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF WANDS › Four",
+      "label": "Four"
+    },
+    "权杖五": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF WANDS › Five",
+      "label": "Five"
+    },
+    "权杖六": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF WANDS › Six",
+      "label": "Six"
+    },
+    "权杖七": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF WANDS › Seven",
+      "label": "Seven"
+    },
+    "权杖八": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF WANDS › Eight",
+      "label": "Eight"
+    },
+    "权杖九": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF WANDS › Nine",
+      "label": "Nine"
+    },
+    "权杖十": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF WANDS › Ten",
+      "label": "Ten"
+    },
+    "权杖侍从": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF WANDS › Page",
+      "label": "Page"
+    },
+    "权杖骑士": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF WANDS › Knight",
+      "label": "Knight"
+    },
+    "权杖皇后": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF WANDS › Queen",
+      "label": "Queen"
+    },
+    "权杖国王": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF WANDS › King",
+      "label": "King"
+    },
+    "圣杯Ace": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF CUPS › Ace",
+      "label": "Ace"
+    },
+    "圣杯二": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF CUPS › Two",
+      "label": "Two"
+    },
+    "圣杯三": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF CUPS › Three",
+      "label": "Three"
+    },
+    "圣杯四": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF CUPS › Four",
+      "label": "Four"
+    },
+    "圣杯五": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF CUPS › Five",
+      "label": "Five"
+    },
+    "圣杯六": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF CUPS › Six",
+      "label": "Six"
+    },
+    "圣杯七": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF CUPS › Seven",
+      "label": "Seven"
+    },
+    "圣杯八": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF CUPS › Eight",
+      "label": "Eight"
+    },
+    "圣杯九": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF CUPS › Nine",
+      "label": "Nine"
+    },
+    "圣杯十": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF CUPS › Ten",
+      "label": "Ten"
+    },
+    "圣杯侍从": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF CUPS › Page",
+      "label": "Page"
+    },
+    "圣杯骑士": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF CUPS › Knight",
+      "label": "Knight"
+    },
+    "圣杯皇后": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF CUPS › Queen",
+      "label": "Queen"
+    },
+    "圣杯国王": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF CUPS › King",
+      "label": "King"
+    },
+    "宝剑Ace": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF SWORDS › Ace",
+      "label": "Ace"
+    },
+    "宝剑二": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF SWORDS › Two",
+      "label": "Two"
+    },
+    "宝剑三": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF SWORDS › Three",
+      "label": "Three"
+    },
+    "宝剑四": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF SWORDS › Four",
+      "label": "Four"
+    },
+    "宝剑五": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF SWORDS › Five",
+      "label": "Five"
+    },
+    "宝剑六": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF SWORDS › Six",
+      "label": "Six"
+    },
+    "宝剑七": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF SWORDS › Seven",
+      "label": "Seven"
+    },
+    "宝剑八": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF SWORDS › Eight",
+      "label": "Eight"
+    },
+    "宝剑九": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF SWORDS › Nine",
+      "label": "Nine"
+    },
+    "宝剑十": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF SWORDS › Ten",
+      "label": "Ten"
+    },
+    "宝剑侍从": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF SWORDS › Page",
+      "label": "Page"
+    },
+    "宝剑骑士": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF SWORDS › Knight",
+      "label": "Knight"
+    },
+    "宝剑皇后": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF SWORDS › Queen",
+      "label": "Queen"
+    },
+    "宝剑国王": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF SWORDS › King",
+      "label": "King"
+    },
+    "星币Ace": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF PENTACLES › Ace",
+      "label": "Ace"
+    },
+    "星币二": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF PENTACLES › Two",
+      "label": "Two"
+    },
+    "星币三": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF PENTACLES › Three",
+      "label": "Three"
+    },
+    "星币四": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF PENTACLES › Four",
+      "label": "Four"
+    },
+    "星币五": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF PENTACLES › Five",
+      "label": "Five"
+    },
+    "星币六": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF PENTACLES › Six",
+      "label": "Six"
+    },
+    "星币七": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF PENTACLES › Seven",
+      "label": "Seven"
+    },
+    "星币八": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF PENTACLES › Eight",
+      "label": "Eight"
+    },
+    "星币九": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF PENTACLES › Nine",
+      "label": "Nine"
+    },
+    "星币十": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF PENTACLES › Ten",
+      "label": "Ten"
+    },
+    "星币侍从": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF PENTACLES › Page",
+      "label": "Page"
+    },
+    "星币骑士": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF PENTACLES › Knight",
+      "label": "Knight"
+    },
+    "星币皇后": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF PENTACLES › Queen",
+      "label": "Queen"
+    },
+    "星币国王": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 2 THE LESSER ARCANA",
+      "locator": "THE SUIT OF PENTACLES › King",
+      "label": "King"
+    },
+    "愚者": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 3 THE GREATER ARCANA AND THEIR DIVINATORY MEANINGS",
+      "locator": "Zero. The Fool.",
+      "label": "Zero. The Fool."
+    },
+    "魔术师": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 3 THE GREATER ARCANA AND THEIR DIVINATORY MEANINGS",
+      "locator": "1. The Magician.",
+      "label": "1. The Magician."
+    },
+    "女祭司": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 3 THE GREATER ARCANA AND THEIR DIVINATORY MEANINGS",
+      "locator": "2. The High Priestess.",
+      "label": "2. The High Priestess."
+    },
+    "女皇": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 3 THE GREATER ARCANA AND THEIR DIVINATORY MEANINGS",
+      "locator": "3. The Empress.",
+      "label": "3. The Empress."
+    },
+    "皇帝": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 3 THE GREATER ARCANA AND THEIR DIVINATORY MEANINGS",
+      "locator": "4. The Emperor.",
+      "label": "4. The Emperor."
+    },
+    "教皇": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 3 THE GREATER ARCANA AND THEIR DIVINATORY MEANINGS",
+      "locator": "5. The Hierophant.",
+      "label": "5. The Hierophant."
+    },
+    "恋人": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 3 THE GREATER ARCANA AND THEIR DIVINATORY MEANINGS",
+      "locator": "6. The Lovers.",
+      "label": "6. The Lovers."
+    },
+    "战车": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 3 THE GREATER ARCANA AND THEIR DIVINATORY MEANINGS",
+      "locator": "7. The Chariot.",
+      "label": "7. The Chariot."
+    },
+    "力量": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 3 THE GREATER ARCANA AND THEIR DIVINATORY MEANINGS",
+      "locator": "8. Fortitude.",
+      "label": "8. Fortitude."
+    },
+    "隐士": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 3 THE GREATER ARCANA AND THEIR DIVINATORY MEANINGS",
+      "locator": "9. The Hermit.",
+      "label": "9. The Hermit."
+    },
+    "命运之轮": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 3 THE GREATER ARCANA AND THEIR DIVINATORY MEANINGS",
+      "locator": "10. Wheel of Fortune.",
+      "label": "10. Wheel of Fortune."
+    },
+    "正义": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 3 THE GREATER ARCANA AND THEIR DIVINATORY MEANINGS",
+      "locator": "11. Justice.",
+      "label": "11. Justice."
+    },
+    "倒吊人": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 3 THE GREATER ARCANA AND THEIR DIVINATORY MEANINGS",
+      "locator": "12. The Hanged Man.",
+      "label": "12. The Hanged Man."
+    },
+    "死神": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 3 THE GREATER ARCANA AND THEIR DIVINATORY MEANINGS",
+      "locator": "13. Death.",
+      "label": "13. Death."
+    },
+    "节制": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 3 THE GREATER ARCANA AND THEIR DIVINATORY MEANINGS",
+      "locator": "14. Temperance.",
+      "label": "14. Temperance."
+    },
+    "恶魔": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 3 THE GREATER ARCANA AND THEIR DIVINATORY MEANINGS",
+      "locator": "15. The Devil.",
+      "label": "15. The Devil."
+    },
+    "高塔": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 3 THE GREATER ARCANA AND THEIR DIVINATORY MEANINGS",
+      "locator": "16. The Tower.",
+      "label": "16. The Tower."
+    },
+    "星星": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 3 THE GREATER ARCANA AND THEIR DIVINATORY MEANINGS",
+      "locator": "17. The Star.",
+      "label": "17. The Star."
+    },
+    "月亮": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 3 THE GREATER ARCANA AND THEIR DIVINATORY MEANINGS",
+      "locator": "18. The Moon.",
+      "label": "18. The Moon."
+    },
+    "太阳": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 3 THE GREATER ARCANA AND THEIR DIVINATORY MEANINGS",
+      "locator": "19. The Sun.",
+      "label": "19. The Sun."
+    },
+    "审判": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 3 THE GREATER ARCANA AND THEIR DIVINATORY MEANINGS",
+      "locator": "20. The Last Judgment.",
+      "label": "20. The Last Judgment."
+    },
+    "世界": {
+      "page": "The Pictorial Key to the Tarot/Part 3",
+      "section": "§ 3 THE GREATER ARCANA AND THEIR DIVINATORY MEANINGS",
+      "locator": "21. The World.",
+      "label": "21. The World."
+    }
+  },
+  "notes": [
+    "小阿卡纳 56 张的占卜义在 Part III §2「THE LESSER ARCANA」，四花色各一节；大阿卡纳 22 张在 Part III §3「THE GREATER ARCANA AND THEIR DIVINATORY MEANINGS」，条目为 1–21 加上排在 21 之后的 Zero。",
+    "Part II 是内在象征（§2 逐个大牌讲画面与含义），不是逐牌占卜义；本文件的 card_pages 只指 Part III，Part II 作为大牌的象征层补充在 meanings.py 里说明。",
+    "Part I 是牌面图像解说，Preface / Bibliography 不含牌义。",
+    "映射粗到「页 + 章节 + 页内条目」：同一页内每张牌各有自己的条目，所以'这张牌有原典依据'不等于'整页都能当依据'。"
+  ]
+}

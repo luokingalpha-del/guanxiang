@@ -193,12 +193,28 @@ class TestGapsAreComputed:
         真表被改过就该是不可见的副作用，这类测试不该有。
         """
         before = {gap["key"]: gap for gap in build_payload(_rules_by_system())["gaps"]}
-        # P4 起可能有条目已经有两条来源（八字 verified 那几条），所以先按真表现算基线，
-        # 不写死 0——写死就等于宣布"我们永远只有一本书"，那正是 P4 要改的事。
+        # P4 起可能有条目已经有两条来源 / 有落点 / 已是 verified（八字那三条），
+        # 所以每个基线都按真表现算，不写死 0——写死 0 就等于宣布"我们永远停在 P3"，
+        # 而那正是 P4 要改的事。反过来也不能把断言放宽成"变多就行"：
+        # 这里逐项断言"恰好 +1"，改动一条就得让每个缺口都动一格。
         baseline = sum(1 for rule in _all_rules()
                        if len({source.book for source in rule.citation.sources}) >= 2)
+        baseline_locators = before["page_locator"]["counts"]["with_locator"]
+        baseline_verified = before["status_ceiling"]["counts"].get(STATUS_VERIFIED, 0)
 
-        original = knowledge.rules_for("ziwei")[0]
+        # 挑一条**目前没有落点**的条目来替换：只有它从 0 变 1，缺口才会 +1。
+        # 不能固定拿 `rules_for("ziwei")[0]`——P4-2 起紫微陆续挂上落点，
+        # 固定挑第一条会让"已挂落点的那条被替换成另一条已挂落点的"变成 0 变化，
+        # 而测试要证明的是"多一条有落点的，缺口就多一格"。
+        def _has_locator(rule) -> bool:
+            return any(source.paragraph.strip() and source.paragraph != rule.citation.text
+                       for source in rule.citation.sources)
+
+        pool = [rule for rule in knowledge.rules_for("ziwei") if not _has_locator(rule)]
+        pool += [rule for rule in knowledge.rules_for("bazi") if not _has_locator(rule)]
+        if not pool:
+            pytest.skip("每条都已挂落点：本测试要的「从无到有」前提已不存在")
+        original = pool[0]
         confirmed = replace(original, citation=Citation(
             level=original.citation.level,
             text=original.citation.text,
@@ -211,25 +227,27 @@ class TestGapsAreComputed:
         # 构造的样例自己也必须过状态机：否则测的是"伪造的 verified"
         assert confirmed.citation.validate() == []
 
-        patched = _rules_by_system()
-        patched["ziwei"] = (confirmed,) + knowledge.rules_for("ziwei")[1:]
+        # 按 id 原位替换（原条目可能落在任一体系里，且不再假定是第 0 条）
+        patched = {system: tuple(confirmed if rule.id == original.id else rule
+                                 for rule in rules)
+                   for system, rules in _rules_by_system().items()}
         after_payload = build_payload(patched)
         after = {gap["key"]: gap for gap in after_payload["gaps"]}
 
         assert before["independent_sources"]["counts"]["with_two_books"] == baseline
         assert after["independent_sources"]["counts"]["with_two_books"] == baseline + 1
 
-        assert before["page_locator"]["counts"]["with_locator"] == 0
-        assert after["page_locator"]["counts"]["with_locator"] == 1
+        assert after["page_locator"]["counts"]["with_locator"] == baseline_locators + 1
 
-        assert before["single_source"]["counts"]["single_source"] == after["single_source"]["counts"]["total"]
-        assert after["single_source"]["counts"]["single_source"] == \
-            before["single_source"]["counts"]["single_source"] - 1
+        # 只有"一条来源"的条数要减 1（P4 起本来就不是全部单源，见上面的基线说明）
+        baseline_single = before["single_source"]["counts"]["single_source"]
+        assert after["single_source"]["counts"]["single_source"] == baseline_single - 1
+        assert after["single_source"]["counts"]["total"] == \
+            before["single_source"]["counts"]["total"]
 
         # 状态分布与最高档位同样跟着动，而不是只改一句话
-        assert before["status_ceiling"]["counts"][STATUS_VERIFIED] == 0
-        assert after["status_ceiling"]["counts"][STATUS_VERIFIED] == 1
-        assert after_payload["counts"]["by_status"][STATUS_VERIFIED] == 1
+        assert after["status_ceiling"]["counts"][STATUS_VERIFIED] == baseline_verified + 1
+        assert after_payload["counts"]["by_status"][STATUS_VERIFIED] == baseline_verified + 1
         # 条目数没变，只是其中一条的出处状态变了
         assert after_payload["counts"]["total"] == sum(before["status_ceiling"]["counts"].values())
 

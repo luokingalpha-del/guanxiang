@@ -421,9 +421,11 @@ def build_ziwei_chart(payload: dict) -> dict:
             "engine/knowledge/rules_ziwei.py：条件由代码对盘求值，模型只接线；"
             "依据分「口诀」「通行说法」「本工具推演」三档"
         ),
+        # 现算，不写死：这句话是发给模型看的，写死就会在数据升档后变成假话
+        # （P4 之前这里写着"全部条目 status=cited"，紫微挂上卷次定位后即失效）。
         "knowledge_note": (
-            "全部条目 status=cited（四档：draft/cited/corroborated/verified），"
-            "本轮未核过任何原书影印，因此报告不许把知识库说成「典籍原文」；"
+            f"{knowledge.provenance_line('ziwei')}。四档状态机 draft→cited→corroborated→verified"
+            "见 docs/56 §3；**报告不许把「只有书名」的条目说成「典籍原文」**；"
             "每条断语附 counter（失效条件）"
         ),
         "alignment_target": "iztro 2.6.5（MIT，仅测试期 oracle）",

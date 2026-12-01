@@ -8,20 +8,30 @@
 
 反例里经常要引用"某种说法"。引号统一用「」，避免与 Python 字符串定界符打架。
 
-出处状态（本轮补充）：这批条目的 `status` 一律是 `cited`。
+出处状态（P4-3 更新）：**大部分条目仍是 `cited`，三条已经升到 `verified`。**
 - 挂「子平通行读法（通行本，未校勘）」的：只有书名与版本印象，影印本不在手上 → `retrieved=False`；
 - 挂「神煞通行口诀」的：表就是由这些韵文推出来的，文本在仓库里 → `retrieved=True`，
-  但这只说明"这句话我们有"，不说明它出自哪本影印本，所以同样只是 `cited`；
-- 挂「本工具结构推演」的：出处就是我们自己，永远不是独立源。
+  但这只说明"这句话我们有"，不说明它出自哪本影印本，所以同样只是 `cited`
+  （口诀汇编在 `Source.independent` 上是 False，凑不成"两个独立来源"）；
+- 挂「本工具结构推演」的：出处就是我们自己，永远不是独立源；
+- **升到 `verified` 的三条**（`bz.zhengguan.yuegan` / `bz.qisha.yuegan` / `bz.kuigang`）：
+  各挂两个独立著作（《三命通會》与《淵海子平》，谱系分别是"三命通會系"与"子平系"），
+  四条坐标（url + revision + retrieved_at + 段落 + 逐字引文）全部落在
+  `engine/knowledge/data/canon/*.json` 里，凭 revision 可以重取到同一段文本。
+  这三条是 docs/62 §3 里"八字是四个板块里唯一能到 verified 的"那句话的落地。
 
-`verified=False` 因此从"缺陷"变成"合法状态"——想升到 `corroborated`/`verified`，
-必须先真拿到两个独立版本的文本（见 `engine/knowledge/schema.py` 的状态机表）。
+为什么升档只挑三条而不是二十条：`verified` 说的是"两个独立版本逐字核过同一件事"，
+而这两本书的通篇行文常常在**同一段**里各说各话。挑得少不是保守，是不想把
+"我核过两句原文"说成"我核过一整批条目"。想再加，就按同一路径做，别改判据。
 """
 
 from __future__ import annotations
 
-from engine.knowledge.schema import Citation, Rule, STRENGTH_CORROBORATE, STRENGTH_MAIN
-from engine.knowledge.sources import ZIPING_TONGXING, common, derived, mnemonic
+from engine.knowledge.schema import (Citation, Rule, STATUS_VERIFIED,
+                                     STRENGTH_CORROBORATE, STRENGTH_MAIN)
+from engine.knowledge.sources import (ZIPING_TONGXING, cite_many, common,
+                                      derived, from_index, mnemonic,
+                                      mnemonic_source)
 
 
 def _c(text: str) -> Citation:
@@ -34,6 +44,23 @@ def _mnemonic(text: str) -> Citation:
     return mnemonic(text)
 
 
+def _two_books(text: str, level: str, first: tuple[str, str],
+               second: tuple[str, str], verse: str | None = None) -> Citation:
+    """两个独立文献来源 → `verified`。
+
+    `text` 是这条依据的主表述，**内容一字不改**（docs/62 §7：`claim` / `counter` /
+    `citation.text` 是保护字段，升档只动出处链，不动说法本身）。
+    `first` / `second` 是 `(书名, 段落键)`，坐标与原文都从原典索引里取
+    （见 `sources.from_index`）。`verse` 非空时把口诀韵文也留在来源链上：
+    它说明这条规则的表格是怎么来的，但由于 `independent=False`，
+    它**不参与**"两个独立来源"的计数——留着是为了可溯，不是为了凑数。
+    """
+    chain = [from_index(*first), from_index(*second)]
+    if verse:
+        chain.append(mnemonic_source(verse))
+    return cite_many(text, level, *chain, status=STATUS_VERIFIED)
+
+
 RULES: tuple[Rule, ...] = (
     # ---------------- 十神（按位置） ----------------
     Rule(
@@ -42,7 +69,9 @@ RULES: tuple[Rule, ...] = (
         when=(("十神干", "month", "七杀"),),
         claim="用外部压力驱动自己：没人盯着也能推，但松弛时刻容易被自己判成懈怠。",
         counter="若日主极弱而七杀无制，压力会转成持续紧绷与回避，而非驱动力。",
-        citation=_c("七杀在月干为当令之杀，主压力与魄力并存"),
+        citation=_two_books("七杀在月干为当令之杀，主压力与魄力并存", "通行说法",
+                            ("三命通會", "卷五·论偏官"),
+                            ("淵海子平", "全書·论七杀")),
         strength=STRENGTH_MAIN, topic="性格",
     ),
     Rule(
@@ -51,7 +80,9 @@ RULES: tuple[Rule, ...] = (
         when=(("十神干", "month", "正官"),),
         claim="靠规则与身份感定位自己：有明确职责时表现最稳，模糊地带会反复确认边界。",
         counter="正官被伤官贴近克制时，规则感会翻转成对规矩的抗拒。",
-        citation=_c("正官在月干为当令之官，主责任与秩序"),
+        citation=_two_books("正官在月干为当令之官，主责任与秩序", "通行说法",
+                            ("三命通會", "卷五·论正官"),
+                            ("淵海子平", "全書·正官论")),
         strength=STRENGTH_MAIN, topic="性格",
     ),
     Rule(
@@ -197,7 +228,10 @@ RULES: tuple[Rule, ...] = (
         when=(("神煞", "魁罡"),),
         claim="魁罡日：认死理、不服软，适合需要硬扛角色的位置，不适合长期做协调妥协。",
         counter="魁罡遇强官杀或刑冲时，硬会变成持续内耗，反而不如普通日柱耐受。",
-        citation=_mnemonic("魁罡四日：庚辰、庚戌、壬辰、戊戌"),
+        citation=_two_books("魁罡四日：庚辰、庚戌、壬辰、戊戌", "口诀",
+                            ("三命通會", "卷六·魁罡"),
+                            ("淵海子平", "全書·论魁罡"),
+                            verse="魁罡四日：庚辰、庚戌、壬辰、戊戌"),
         strength=STRENGTH_CORROBORATE, topic="性格",
     ),
     Rule(

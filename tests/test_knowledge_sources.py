@@ -18,7 +18,7 @@ from __future__ import annotations
 import pytest
 
 from engine import knowledge
-from engine.knowledge import sources
+from engine.knowledge import canon, sources
 from engine.knowledge.schema import (COLLATION_ELECTRONIC, COLLATION_PRINT,
                                      Citation, LEVEL_COMMON, LEVEL_DERIVED,
                                      LEVEL_MNEMONIC, OUTBOUND_STATUSES, STATUSES,
@@ -90,7 +90,8 @@ class TestEveryRuleIsLegal:
             assert rule.citation.validate() == [], rule.id
             for source in rule.citation.sources:
                 assert source.collation != COLLATION_PRINT, rule.id
-                if rule.citation.status == STATUS_VERIFIED:
+                if rule.citation.status == STATUS_VERIFIED and source.independent:
+                    # 独立来源必须交代校勘对象；口诀汇编不在这一档的判定里。
                     assert source.collation == COLLATION_ELECTRONIC, rule.id
             if rule.citation.status == STATUS_VERIFIED:
                 assert rule.citation.verified is True, rule.id
@@ -212,7 +213,7 @@ class TestStateMachineRejectsBluff:
 
     def test_hand_written_book_that_drifts_from_source_is_rejected(self):
         """`book`/`paragraph` 必须由主源派生；手写成另一个书名的分裂要被拦。"""
-        citation = Citation(level=LEVEL_COMMON, text="句子", book="紫微斗数全书",
+        citation = Citation(level=LEVEL_COMMON, text="句子", book="紫微斗數全書",
                             sources=(_src(BOOK_A, paragraph="甲-1"),), status=STATUS_CITED)
         problems = citation.validate()
         assert any("主源 label" in p for p in problems), problems
@@ -306,11 +307,41 @@ class TestCorpusLayerIsHonest:
         assert other.book == sources.SHENSHA_KOUJUE.book
         assert other.paragraph != sources.SHENSHA_KOUJUE.paragraph
 
+    def test_book_names_come_from_a_whitelist(self):
+        """书名字符串必须来自白名单——同一本书的两种写法能凑出一次自证。
+
+        背景（P4-2 真踩到过）：原典层的书名取自维基文库的**繁体**页面标题
+        《紫微斗數全書》，而语料层样板原先写的是**简体**《紫微斗数全书》。
+        两个字符串不等，`Citation.validate()` 判"来源两两不同书"靠的就是字符串比较，
+        于是同一本《全書》能被算成两个独立来源、进而凑出 corroborated。
+        命名不一致一步之遥就是自证，所以这里钉白名单：加新书要么登记进
+        `canon.SLUG_BY_BOOK`，要么登记进本清单，不许随手拼一个近似写法。
+        """
+        registered = set(canon.SLUG_BY_BOOK)
+        samples = {sources.ZIWEI_QUANSHU.book, sources.ZIPING_TONGXING.book,
+                   sources.SHENSHA_KOUJUE.book, sources.SELF_DERIVATION.book}
+        allowed = registered | samples
+        for rule in _rules():
+            for source in rule.citation.sources:
+                assert source.book in allowed, (
+                    f"{rule.id} 的书名 {source.book!r} 不在白名单里："
+                    "要么登记进 canon.SLUG_BY_BOOK，要么是拼成了另一种写法")
+
     def test_self_derivation_is_never_an_independent_source(self):
-        """出处是自己的东西不能凑成"两个独立源"——book 相同，validate 会拦。"""
+        """出处是自己的东西不能凑成"两个独立源"。
+
+        P3 时靠"book 相同"拦（`两两不同书`）；P4-1 起多了一道更早的闸：
+        `SELF_DERIVATION.independent=False`，所以连"一条自撰 + 一本真书"也凑不成
+        corroborated——否则拿自己编的册子跟真书互校，一样是自证。
+        """
         problems = _citation(sources.SELF_DERIVATION, sources.SELF_DERIVATION,
                              status=STATUS_CORROBORATED).validate()
-        assert any("两两不同书" in p for p in problems), problems
+        assert any("独立来源" in p for p in problems), problems
+
+        # 更关键的一例：自撰 + 一本真书，仍然只有 1 个独立来源
+        mixed = _citation(sources.SELF_DERIVATION, _src(BOOK_A),
+                          status=STATUS_CORROBORATED).validate()
+        assert any("独立来源" in p for p in mixed), mixed
 
     def test_no_volume_or_page_in_any_source(self):
         """书名字段里不许出现卷次页码：写得出"某书某卷"却核不到，才是编造。"""
