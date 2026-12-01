@@ -2416,14 +2416,15 @@
       "retrieved_at": "2026-05-16T13:41:58Z",
       "quote": "Death, failure, miscarriage, delay, deception, disappointment, despair.",
       "quote_sha256": "fd68e5cf253d53fa79fbe8ce34f8eac71d5f9e48a7cbd975539622f4fd07f097",
-      "alignment": "aligned",
+      "alignment": "divergent",
       "english_support": "weak",
       "zh_keywords": [
         "失眠",
         "过度担忧",
         "内耗"
       ],
-      "zh_reading_for_quote": "原句是 death / failure / despair 这一串，和我们那句「失眠」「过度担忧」不是一回事：后者来自画面（夜里坐起、九剑横墙），原句一个与睡不着相关的词都没有。"
+      "zh_reading_for_quote": "原句是 death / failure / despair 这一串，和我们那句「失眠」「过度担忧」不是一回事：后者来自画面（夜里坐起、九剑横墙），原句一个与睡不着相关的词都没有。",
+      "note": "原文说的是另一回事：PKT 讲**事情坏了**（死亡/失败/小产/延误/欺骗/失望/绝望），本盘读**当事人睡不着、内耗**。主语与方向都变了，不是支持弱。2026-12-01 用户拍板从 aligned 升 divergent（见 engine/tarot/reference.py 的 DIVERGENT）。"
     },
     "宝剑八": {
       "card": "宝剑八",

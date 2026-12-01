@@ -49,7 +49,12 @@ Part III「The Outer Method of the Oracles」才是逐牌占卜义（§2 小牌 
    **不许为了让统计好看全标 `waite-1911`**：标了就等于声明"这张牌的解释能在原书里指到"。
 
 边界本来就模糊，所以两头的临界案例都在交付报告里点名了（不是"判完就算"）。
-当前账面：`waite-1911` 55 张 / `self-authored` 23 张（`coverage()["by_source"]` 可查）。
+当前账面：`waite-1911` 54 张 / `self-authored` 24 张（`coverage()["by_source"]` 可查）。
+
+> 2026-12-01：`宝剑九` 从 `waite-1911` 改成 `self-authored`（54/24）。
+> 原因不是"换个标"，是原来标错了：PKT 该牌条目讲的是事情坏了（Death/failure/despair），
+> 我们写的是当事人睡不着（失眠/内耗），后者来自画面，不是 Waite 的判断。
+> 同一张牌同时在 `reference.DIVERGENT` 里（它是反证，引文照留）。
 """
 
 from __future__ import annotations
@@ -143,7 +148,11 @@ _MINORS: dict[tuple[str, str], tuple[tuple[str, ...], tuple[str, ...], str]] = {
     ("宝剑", "六"): (("过渡", "离开是非", "前往平静"), ("旧问题回潮", "走不干净", "反复"), SOURCE_SELF),
     ("宝剑", "七"): (("隐瞒", "绕道", "独自行动"), ("藏不住", "说法前后不一", "被迫改口"), SOURCE_SELF),
     ("宝剑", "八"): (("自我设限", "动不了", "想太多"), ("绳松了仍不敢走", "换不动视角", "部分解套"), SOURCE_WAITE),
-    ("宝剑", "九"): (("失眠", "过度担忧", "内耗"), ("焦虑转成钝痛", "想说却说不出", "反刍变浅未停"), SOURCE_WAITE),
+    # P5-4 曾标 SOURCE_WAITE，2026-12-01 改判 SOURCE_SELF：PKT 该牌条目是
+    # 「Death, failure, miscarriage, delay, deception, disappointment, despair」，
+    # 讲事情坏了；本盘的「失眠/过度担忧/内耗」讲当事人睡不着，来自画面（夜里坐起、九剑横墙），
+    # 不是 Waite 的判断。所以它既是 self-authored，也是 reference.DIVERGENT。
+    ("宝剑", "九"): (("失眠", "过度担忧", "内耗"), ("焦虑转成钝痛", "想说却说不出", "反刍变浅未停"), SOURCE_SELF),
     ("宝剑", "十"): (("到底了", "结束", "无法再坏"), ("到底了还在往下", "恢复很慢", "旧事反复"), SOURCE_WAITE),
     ("宝剑", "侍从"): (("观察", "提问", "收集信息"), ("闲话", "多疑", "信息不全"), SOURCE_WAITE),
     ("宝剑", "骑士"): (("直言", "快速沟通", "争辩"), ("口不择言", "攻击性", "鲁莽"), SOURCE_SELF),
@@ -202,6 +211,9 @@ SELF_AUTHORED_WHY: dict[str, str] = {
               "自信；也可能失败」；本盘「隐瞒/绕道/独自行动」全部来自画面（窃走五剑、留下两把）。",
     "宝剑骑士": "PKT 是「技巧、勇敢、防御、敌意、愤怒、战争、毁灭」；本盘「直言/快速沟通」是现代沟通化读法，"
                 "只有「争辩」对得上 enmity/war。",
+    "宝剑九": "见 reference.DIVERGENT：PKT 是「Death, failure, miscarriage, delay, deception, "
+              "disappointment, despair」（事情坏了）；本盘「失眠/过度担忧/内耗」（当事人睡不着）"
+              "来自画面（夜里坐起、九剑横墙），原句一个与睡不着相关的词都没有。",
     "宝剑皇后": "见 reference.DIVERGENT：PKT 是「寡居、女性的悲伤、不育、哀悼」，"
                 "本盘取现代「理性、边界清晰、一针见血」。",
     "星币Ace": "PKT 词表是「圆满的满足、至福、狂喜；黄金」；本盘「实际机会/落地」是现代务实读法，"

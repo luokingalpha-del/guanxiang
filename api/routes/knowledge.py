@@ -128,6 +128,9 @@ def _when_label(pred) -> str:
         return f"三合成{pred[1]}局"
     if name == "三会五行":
         return f"三会成{pred[1]}局"
+    if name == "日主旺衰":
+        # 说清楚是**本工具判定**的旺衰，不是原书那套"旺中有衰"的分层（见 match.py 的说明）。
+        return f"日主判为{pred[1]}（本工具判定）"
     raise PredicateError(
         f"谓词 {name!r} 没有中文摘要：请在 api/routes/knowledge._when_label 补一条，"
         "否则这一页会安静地少写一个命中条件")

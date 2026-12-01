@@ -204,11 +204,12 @@ class TestExistingTableSurvives:
     def test_all_49_entries_still_validate(self):
         """加字段不许把存量弄坏：49 条在 P4-1 之后仍必须逐条合法。
 
-        A4（刑冲合会 ＋ 神煞）之后总数是 49 + 9 = 58：新条目同样要过这道门，
-        所以这里断言的是"当前总表逐条合法"，条数跟着总表走。
+        总数一路在长，这里就把加式写清楚：49（P4-1 基线）＋ 9（A4 的刑冲合会与神煞）
+        ＋ 3（P5-13《滴天髓》三条）＝ 61。加条目时改这个加式，别把它换成一个大数字——
+        加式能看出"上一次是谁加的、加了几条"。
         """
         rules = knowledge.rules_for("ziwei") + knowledge.rules_for("bazi")
-        assert len(rules) == 49 + 9, "49 + 9（A4 新增 5 条关系、4 条神煞）"
+        assert len(rules) == 49 + 9 + 3, "49 + 9（A4）＋ 3（P5-13 滴天髓）"
         bad = {rule.id: rule.citation.validate() for rule in rules
                if rule.citation.validate()}
         assert not bad, bad

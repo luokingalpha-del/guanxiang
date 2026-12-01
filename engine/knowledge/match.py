@@ -12,6 +12,18 @@
 - ("神煞", 星名)              神煞表里命中了这颗
 - ("关系", 类型)              四柱间存在该类关系（六冲/六合/六害/三合/三会/刑/五合/天干相冲）
 - ("三合五行", 五行)          三合成局的五行
+- ("三会五行", 五行)          三会成方的五行
+- ("日主旺衰", 身强|身弱|中和)  日主强弱判定（读盘上的 `day_master_strength.verdict`）
+
+`日主旺衰` 是 P5-13 加的，加它的理由与代价都写在这里：
+**理由**：滴天髓的衰旺论/从化论整篇都在讲"旺""衰""极"，没有这个谓词，那几张原典页
+就只能挂在 `counter` 里当说话，没法让规则真的按盘命中。
+**代价**：它读的是 `engine/bazi/strength.py` 已经算出来的判定，不是新算法；
+但"身强"是**本工具的简化判定**（支持/耗泄加权求和后划线），不是原书的口径——
+原书的"旺中有衰/衰中有旺/旺之极"要细得多。所以用它写规则时，
+`counter` 必须写明"这一层是以本工具的身强身弱为入口，原书的分层更细"。
+**测试**：`tests/test_knowledge.py::TestBaziStrengthPredicate` 穷举三个取值，
+并证明第四种写法会抛 `PredicateError`（不许静默返回 False）。
 """
 
 from __future__ import annotations
@@ -19,6 +31,8 @@ from __future__ import annotations
 PALACE_STAR_FIELDS = ("major_stars", "minor_stars", "adjective_stars")
 PILLAR_KEYS = ("year", "month", "day", "time")
 PILLAR_LABELS = {"year": "年", "month": "月", "day": "日", "time": "时"}
+# `engine/bazi/strength.py` 只产出这三个判定值；写死在谓词里，写错立刻炸。
+STRENGTH_VERDICTS = ("身强", "身弱", "中和")
 
 
 class PredicateError(ValueError):
@@ -104,6 +118,20 @@ def holds(chart: dict, system: str, pred: tuple) -> bool:
     if name == "三会五行":
         _, element = pred
         return any(item.get("hua") == element for item in _relations(chart, "三会"))
+    if name == "日主旺衰":
+        _, verdict_wanted = pred
+        if system != "bazi":
+            raise PredicateError("日主旺衰谓词只用于八字")
+        if verdict_wanted not in STRENGTH_VERDICTS:
+            # 静默 False 会让"写了但永远不命中"的规则混过去，这正是本模块开头说的那个坑。
+            raise PredicateError(
+                f"日主旺衰只有 {STRENGTH_VERDICTS} 三种取值，收到 {verdict_wanted!r}")
+        verdict = (chart.get("day_master_strength") or {}).get("verdict")
+        if not verdict:
+            raise PredicateError(
+                "盘上没有 day_master_strength.verdict：日主旺衰谓词读不到，"
+                "不是「盘不符合」，是没算（别把缺数据当成不命中）")
+        return verdict == verdict_wanted
     raise PredicateError(f"未知谓词：{name}")
 
 

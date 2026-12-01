@@ -84,10 +84,12 @@ class TestEveryCardIsLabeled:
 
 
 class TestDocumentedDivergencesStaySelfAuthored:
-    """reference.py 记的四张"有意现代读法"必须落在 self-authored 上。"""
+    """reference.py 里的"有意现代读法"必须落在 self-authored 上。"""
 
-    def test_the_four_divergent_cards_are_self_authored(self):
-        assert len(DIVERGENT) == 4
+    def test_the_five_divergent_cards_are_self_authored(self):
+        # 4 → 5：宝剑九 2026-12-01 升 divergent（PKT 说事情坏了，本盘读当事人睡不着），
+        # 同时它的关键词来源也如实改成 self-authored（那句读法来自画面，不是 Waite 的判断）。
+        assert len(DIVERGENT) == 5
         assert _self_authored_violations() == []
 
     @pytest.mark.parametrize("card", sorted(DIVERGENT))

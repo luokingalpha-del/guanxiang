@@ -20,7 +20,7 @@ import pytest
 from engine import knowledge
 from engine.bazi.shensha import SHENSHA_NAMES
 from engine.knowledge import canon
-from engine.knowledge.match import PredicateError, holds
+from engine.knowledge.match import STRENGTH_VERDICTS, PredicateError, holds
 from engine.knowledge.schema import (COLLATION_ELECTRONIC, COLLATION_PRINT,
                                      LEVELS, STATUS_VERIFIED, STRENGTHS)
 from engine.reading.prompt_builder import prompt_view
@@ -116,10 +116,13 @@ class TestSchema:
         # 口诀档只给"表就是由这句推出来的、且找不到原典落点"的条目。
         # P5-1 把 6 条神煞（天乙/驿马/华盖/孤辰/桃花/天德）从口诀档迁到了「通行说法 + 原典落点」，
         # 口诀退回 counter（起法仍在，只是不再冒充出处），于是这一档从 8 条掉到 2 条。
+        # P5-12 再把 `bz.yangren` 挂到卷三〈论羊刃〉，就只剩 `bz.kuigang` 一条——
+        # 魁罡那段的原文是「論魁罡」专条，但本盘的口诀表（庚辰/壬辰/戊戌/庚戌…）与原文列法
+        # 尚未逐字对上，所以留它在口诀档，等下一次核完再迁。
         # **判据由"至少 5 条"改成点名**：数字下限只会随批次漂移，点名才挡得住
         # "为了让下限成立而把某条留在口诀档"这种反向操作。
         assert {rule.id for rule in _rules()
-                if rule.citation.level == "口诀"} == {"bz.yangren", "bz.kuigang"}
+                if rule.citation.level == "口诀"} == {"bz.kuigang"}
 
 
 class TestPredicates:
@@ -144,6 +147,9 @@ class TestPredicates:
                     assert len(pred) == 2 and pred[1] in RELATION_KINDS, rule.id
                 elif name in ("三合五行", "三会五行"):
                     assert len(pred) == 2 and pred[1] in "金木水火土", rule.id
+                elif name == "日主旺衰":
+                    assert len(pred) == 2, rule.id
+                    assert pred[1] in STRENGTH_VERDICTS, f"{rule.id} 旺衰取值写错：{pred[1]}"
                 else:
                     raise AssertionError(f"{rule.id} 用了未知谓词：{name}")
 
@@ -156,6 +162,46 @@ class TestPredicates:
         with pytest.raises(PredicateError):
             holds({"palaces": [{"name": "命宫", "major_stars": []}], "pillars": {}},
                   "ziwei", ("宫没有星", "命宫"))
+
+
+class TestBaziStrengthPredicate:
+    """`日主旺衰` 谓词：三个取值都要能命中**和**不命中，坏写法必须炸。
+
+    这是 `match.py` 开头那句"加谓词的成本是它必须能被测试穷举"的兑现。
+    为什么要单独一个类：这个谓词读的是 `engine/bazi/strength.py` 的判定，
+    而那个判定是**本工具的简化**（支持/耗泄加权求和划线），不是原书的"旺中有衰"。
+    所以除了穷举，还要有一条证明"盘上没算过就抛错，不当成不命中"。
+    """
+
+    @staticmethod
+    def _chart(verdict: str) -> dict:
+        return {
+            "pillars": {"year": {"gan": "甲"}, "month": {"gan": "丙"},
+                        "day": {"gan": "戊"}, "time": {"gan": "庚"}},
+            "day_master_strength": {"verdict": verdict},
+        }
+
+    @pytest.mark.parametrize("verdict", STRENGTH_VERDICTS)
+    def test_each_verdict_hits_itself_and_misses_the_others(self, verdict):
+        chart = self._chart(verdict)
+        assert holds(chart, "bazi", ("日主旺衰", verdict)) is True
+        for other in STRENGTH_VERDICTS:
+            if other != verdict:
+                assert holds(chart, "bazi", ("日主旺衰", other)) is False
+
+    def test_a_value_the_engine_cannot_produce_raises(self):
+        """「极旺」这类取值 `strength.py` 不会产出：写了就炸，不许静默不命中。"""
+        with pytest.raises(PredicateError):
+            holds(self._chart("身强"), "bazi", ("日主旺衰", "极旺"))
+
+    def test_missing_strength_is_an_error_not_a_miss(self):
+        """盘上没算过旺衰时必须抛错。返回 False 会让"没算"悄悄变成"不符合"。"""
+        with pytest.raises(PredicateError):
+            holds({"pillars": {"year": {"gan": "甲"}}}, "bazi", ("日主旺衰", "身强"))
+
+    def test_it_refuses_non_bazi_systems(self):
+        with pytest.raises(PredicateError):
+            holds({"day_master_strength": {"verdict": "身强"}}, "ziwei", ("日主旺衰", "身强"))
 
 
 class TestStarFacts:

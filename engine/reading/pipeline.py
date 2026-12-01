@@ -41,6 +41,22 @@ ADVISORY_QUALITY_KINDS = {"thin_reason", "unstructured_reason", "missing_counter
                           "prose_reason", "long_bullets"}
 
 
+def _tarot_provenance(card: str | None) -> str:
+    """塔罗牌的读法出处（原典直引 / 原典部分支持 / 本工具推演）。
+
+    放在这里而不是直接 import 到底层：`engine.reading` 已经在别处依赖 `engine.tarot`，
+    但**渲染**不该因为底层改动而炸。牌名对不上（比如未来新增的牌）就返回空串，
+    报告里那一行自然不出现——严格性由 `tests/test_tarot_quotes.py` 负责。
+    """
+    if not card:
+        return ""
+    try:
+        from engine.tarot import reference
+        return reference.provenance(card)["provenance"]
+    except (KeyError, ValueError, OSError):
+        return ""
+
+
 def _quality_is_fatal(quality: list) -> bool:
     if any(f.kind in FATAL_QUALITY_KINDS for f in quality):
         return True
@@ -377,6 +393,14 @@ def render_chart_only(kind: str, chart: dict) -> str:
             for c in draw.get("cards", [])
             if watches.get(c.get("position"))
         ]
+        # 读法出处：**这张牌的中文读法是谁给的**。弱支持与 divergent 一律报「本工具推演」，
+        # 不报「原典支持」——引文 `in` 得到只证明没被篡改，不证明同向（见 engine/tarot/reference.py）。
+        # 只列本盘抽到的牌，避免整段是 78 张的清单。
+        self_authored = [
+            f"  - {c.get('position')}：{c.get('card')}"
+            for c in draw.get("cards", [])
+            if _tarot_provenance(c.get("card")) == "本工具推演"
+        ]
         return "\n".join([
             "# 塔罗牌阵（仅结构化结果）",
             "",
@@ -393,6 +417,8 @@ def render_chart_only(kind: str, chart: dict) -> str:
             f"- 缺席花色：{analysis.get('absent_confidence') or '-'}"
             + (f"（{analysis.get('absent_note')}）" if analysis.get("absent_note") else ""),
             *(["- 常见读偏：", *read_bias] if read_bias else []),
+            *(["- 这几张的读法不是原典给的（本工具推演）：", *self_authored]
+              if self_authored else []),
         ])
 
     if kind == "ziwei":

@@ -116,14 +116,21 @@ def _quotes_from_reversed_section(index: dict) -> list[str]:
 
 
 class TestIndexShape:
-    def test_the_index_exists_and_covers_55_plus_4(self, index):
-        """55 张 aligned 一张不少；4 张 divergent 照引（它们是反证，不是缺口）。"""
+    def test_the_index_exists_and_covers_54_plus_5(self, index):
+        """有引文的牌 = 关键词出自 PKT 的 54 张 ∪ 5 张 divergent，共 59 条。
+
+        数字从 55+4 变成 54+5：**宝剑九** 2026-12-01 从 `aligned` 升成 `divergent`
+        （PKT 说事情坏了，本盘读当事人睡不着，方向不同），同时它的关键词来源也从
+        `waite-1911` 改判 `self-authored`（那句读法本来就来自画面，不是 Waite 的判断）。
+        所以现在两者相等：54 张 aligned、5 张 divergent、共 59 条引文。
+        """
         cards = index["cards"]
         assert set(cards) == set(_aligned_cards()) | set(reference.DIVERGENT)
-        assert len(_aligned_cards()) == 55
-        assert len(reference.DIVERGENT) == 4
+        assert len(_aligned_cards()) == 54
+        assert len(reference.DIVERGENT) == 5
         aligned = [c for c in cards if cards[c]["alignment"] == "aligned"]
-        assert len(aligned) == 55
+        assert len(aligned) == 54
+        assert len(cards) == 59
 
     def test_adapted_cards_carry_no_canon_quote(self, index):
         """19 张 adapted 一条引文都没有：这不是"还没做"，是"不许有"。"""
@@ -171,16 +178,36 @@ class TestIndexShape:
     def test_weak_aligned_cards_are_the_ones_named_in_the_module_docstring(self, index):
         """`english_support: weak` 是给自己留的反方证据，账不能悄悄变。
 
-        reference.py 的模块说明里点名列了 8 张——这里拿数据反过来对那串名字，
-        改了档位就必须同时改说明，否则这份"承认对不上"的清单会先烂在文档里。
+        reference.py 的模块说明里点名列了 7 张 aligned（宝剑九已升 divergent，不在这一档）——
+        这里拿数据反过来对那串名字，改了档位就必须同时改说明，
+        否则这份「承认对不上」的清单会先烂在文档里。
         """
         weak = sorted(card for card, entry in index["cards"].items()
                       if entry["alignment"] == "aligned"
                       and entry["english_support"] == "weak")
-        stated = ["战车", "命运之轮", "倒吊人", "太阳", "宝剑九", "星币七", "星币九", "星币国王"]
+        stated = ["战车", "命运之轮", "倒吊人", "太阳", "星币七", "星币九", "星币国王"]
         assert weak == sorted(stated), f"弱支持的牌变了：数据 {weak} / 说明 {sorted(stated)}"
         missing = [card for card in stated if card not in (reference.__doc__ or "")]
         assert missing == [], f"reference.py 的说明里没点名这些弱支持的牌：{missing}"
+
+    def test_divergent_cards_are_excluded_from_原典支持(self, index):
+        """**反证**：weak / divergent 的中文读法一律不许标「原典支持」。
+
+        2026-12-01 用户拍板的那条口径，落地就是这个函数：
+        `provenance()` 只看数据（alignment + english_support），
+        所以谁想把某张牌的档位"调好看"，就得同时改数据与这里，改不动就红。
+        """
+        counts = reference.provenance_counts()
+        assert sum(counts.values()) == 78, counts
+        assert counts[reference.LABEL_VERBATIM] + counts[reference.LABEL_PARTIAL] == 47
+        assert counts[reference.LABEL_SELF] == 31
+        for card in reference.DIVERGENT:
+            assert reference.provenance(card)["provenance"] == reference.LABEL_SELF, card
+        for card, entry in index["cards"].items():
+            if entry["english_support"] == "weak":
+                assert reference.provenance(card)["provenance"] == reference.LABEL_SELF, card
+            if entry["alignment"] == "divergent":
+                assert reference.provenance(card)["provenance"] == reference.LABEL_SELF, card
 
     def test_every_support_level_is_one_of_three(self, index):
         levels = {entry["english_support"] for entry in index["cards"].values()}
