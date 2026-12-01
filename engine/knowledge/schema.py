@@ -36,8 +36,8 @@
 |---|---|---|
 | `draft` | 不需要 Source；但**不许出站**（不在 `OUTBOUND_STATUSES` 里） | 只写了说法，出处还没落地 |
 | `cited` | ≥1 个 Source（paragraph 可空） | 能指出"这书系统里这么讲" |
-| `corroborated` | ≥2 个 Source，且 `book` 两两不同 | 至少两个独立版本说过同一件事 |
-| `verified` | ≥2 个 Source，`book` 两两不同，**每个都有非空 paragraph，且 `retrieved=True`** | 与两个独立版本的文本逐字核过，能指到段落 |
+| `corroborated` | ≥2 个 Source，`book` 两两不同，且每个来源的 `lineage` 写明、不全同 | 至少两个独立版本说过同一件事 |
+| `verified` | 在 `corroborated` 之上：每个来源都有非空 `paragraph`、`retrieved=True`，且**申报了原典落点**（url + revision + retrieved_at + collation 齐，见下节） | 与两个独立版本的文本逐字核过，能凭坐标重取 |
 
 关于"独立源"：同一本书的不同印次/重排本**不算**第二个源。理由很实际——同书的两个印次
 共享同一个祖本的讹误，拿它们互校等于自证。所以 `corroborated` 与 `verified` 都要求
@@ -48,6 +48,37 @@
 而《紫微斗数全书》《子平通行读法》我们只有书名和"通行本"这个印象、没有影印本，
 所以 `retrieved=False`。这不是偷懒，是这一轮的真实状态（见 docs/22、docs/56）。
 `verified` 档要求每个来源 `retrieved=True`，因为没拿到文本就谈不上逐字核。
+
+## 原典落点：四件套（P4-1 起）
+
+**引文必须可凭字段重取**，所以一条"我指到某书某卷某段"的来源要带齐
+`url` + `revision` + `retrieved_at` + 段落定位，再加 `collation` 说明这是什么本子
+（`影印本` / `電子本` / `未校勘`，见 `COLLATIONS`）。判据落在 `Source.validate()`。
+
+**这里与 docs/62 §8 第 1 条的字面写法有一处刻意的偏离，写在这里免得下一个人以为漏了**：
+§8-1 写的是"`retrieved=True` → `url`、`revision` 非空"，照字面实现会让 9 条口诀来源
+（`retrieved=True`，文本就是仓库里的韵文，没有任何页面可指）**必须去编一个 url**。
+把"文本在我手上"当成"有出处页面"是范畴错误——`schema.py` 上一段已经把 `retrieved`
+定义成前者。所以真正的守则换成两条，合起来比字面写法更严：
+
+1. **凡申报了原典落点**（`url` / `revision` / `retrieved_at` / `collation` 任一非空）
+   的来源，四件套与 `collation` 必须齐——不许"只填 url 不填 revision"这种半张证据；
+2. **`verified` 要求每个来源都申报原典落点**——所以想升 `verified` 就一定绕不开四件套。
+
+于是 `retrieved=True` 的口诀来源仍然合法（它没申报页面落点），而任何想装成
+"某书某页"的条目都必须交出可重取的坐标。`tests/test_knowledge_schema_p41.py`
+两条反证守着这个区分。
+
+## 同祖本禁作第二来源：`lineage`
+
+`book` 两两不同只挡得住"同一本书的两个印次"，挡不住"《紫微斗數》与《紫微斗數全書》
+是同一祖本的异名"这种（docs/62 §2.1 里这两本现在就并排放着，判定还没做完）。
+所以每个来源再带一个 `lineage`（如 `子平系/三命通會系`、`紫微斗數全書系`），
+`corroborated` / `verified` 的判定加一条：**来源的 lineage 必须写明且不全同**。
+
+为什么 lineage 挂在 `Source` 上、`Citation.lineage` 只是派生属性：一条依据可以有两个
+来源，两个来源各有自己的 lineage，存到 `Citation` 上就只存得下一个值——那这条规矩
+就永远落不了地。
 
 ## 兼容字段与派生关系（不要两套各说各话）
 
@@ -97,6 +128,14 @@ STATUS_RANK = {
     STATUS_VERIFIED: 3,
 }
 
+# 校勘深度（docs/62 §6-4）：不新增第五档状态，用这三值表达"这文本是什么本子"。
+# 决策 1 拍板：电子本可以算 verified，但**必须**标成電子本——否则页面没法回答
+# "N 条 verified 但仅电子本"这个问题，而那正是这个字段存在的唯一理由。
+COLLATION_PRINT = "影印本"       # 与扫描件/影印件对过
+COLLATION_ELECTRONIC = "電子本"  # 志愿者录入的电子文本，未与影印本对校
+COLLATION_UNCHECKED = "未校勘"   # 知道有这书、没有任何可对校的底本
+COLLATIONS = (COLLATION_PRINT, COLLATION_ELECTRONIC, COLLATION_UNCHECKED)
+
 
 @dataclass(frozen=True)
 class Source:
@@ -112,6 +151,11 @@ class Source:
     - `url`：文本所在的公开地址，可空。没有就别填——填个搜不到结果的链接比空着更糟。
     - `retrieved`：**文本是否真的在手上**。True 表示这段文字本仓库里就有、可复现；
       False 表示只知道有这么本书。它不是"核过版本"的同义词。
+    - `revision` / `retrieved_at` / `collation`：原典落点的另外半张证据（P4-1）。
+      为什么 `revision` 是字符串而不是整数：维基类站点的 revision 是 id，影印本的
+      "版本"可能是"中华書局 1936 年影印本"这种文字；用字符串才装得下两种。
+    - `lineage`：这本书属于哪个文本谱系（`三命通會系`、`紫微斗數全書系`……）。
+      同谱系的两个来源互校等于自证，见模块 docstring 末节。
     """
 
     book: str
@@ -119,11 +163,26 @@ class Source:
     paragraph: str = ""
     url: str = ""
     retrieved: bool = False
+    revision: str = ""
+    retrieved_at: str = ""
+    collation: str = ""
+    lineage: str = ""
 
     @property
     def label(self) -> str:
         """报告里用的显示名：书名（版本）。`Citation.book` 就是它的快照。"""
         return f"{self.book}（{self.edition}）" if self.edition else self.book
+
+    @property
+    def is_canonical(self) -> bool:
+        """这条来源是否**申报了原典落点**（而不只是"我知道有这本书"）。
+
+        判据只看字段、不看书名：`url` / `revision` / `retrieved_at` / `collation`
+        任一非空就算申报。这样新增一本原典不用改代码，也不会把
+        "书名里带个卷字"误判成落点。
+        """
+        return any(value.strip() for value in
+                   (self.url, self.revision, self.retrieved_at, self.collation))
 
     def validate(self) -> list[str]:
         """返回违规原因，空列表＝这条出处是诚实的。"""
@@ -132,6 +191,26 @@ class Source:
             problems.append("book 为空：出处必须能回指到一本书或一个可复现的对象")
         if not self.edition.strip():
             problems.append("edition 为空：不写版本等于不说是哪一版，而字句会随版本变")
+        if self.collation.strip() and self.collation not in COLLATIONS:
+            problems.append(
+                f"collation={self.collation!r} 不是已知的校勘深度：只允许 {COLLATIONS}，"
+                "空字符串表示「这条不是原典」（口诀/自撰），不是第四种深度")
+
+        # 申报了原典落点，就得把整张坐标交出来：半张证据比没有证据更难查
+        if self.is_canonical:
+            for name, value in (("url", self.url), ("revision", self.revision),
+                                ("retrieved_at", self.retrieved_at),
+                                ("paragraph", self.paragraph),
+                                ("collation", self.collation)):
+                if not value.strip():
+                    problems.append(
+                        f"申报了原典落点却缺 {name}："
+                        "url + revision + retrieved_at + 段落定位 + collation 要一起给，"
+                        "给一半等于把「可核」变成「看起来可核」")
+            if not self.retrieved:
+                problems.append(
+                    "申报了原典落点却 retrieved=False：能写出 revision id 就说明文本取到过，"
+                    "这两件事不能同时为真")
         return problems
 
     def to_dict(self) -> dict:
@@ -141,6 +220,11 @@ class Source:
             "paragraph": self.paragraph,
             "url": self.url,
             "retrieved": self.retrieved,
+            "revision": self.revision,
+            "retrieved_at": self.retrieved_at,
+            "collation": self.collation,
+            "lineage": self.lineage,
+            "is_canonical": self.is_canonical,
             "label": self.label,
         }
 
@@ -219,6 +303,24 @@ class Citation:
                     problems.append(
                         f"verified 要求每个来源的文本都在手上，第 {index} 个来源"
                         f"（{source.book}）retrieved=False")
+                # P4-1：verified 不许只凭"书名对得上"。每个来源都要交出可重取的坐标，
+                # 否则"核过原文"就退化成一句自我评价。
+                if not source.is_canonical:
+                    problems.append(
+                        f"verified 要求每个来源都能凭 url+revision 重取，第 {index} 个来源"
+                        f"（{source.book}）没有申报原典落点（url/revision/retrieved_at/"
+                        "collation 全空）")
+        if self.status in (STATUS_CORROBORATED, STATUS_VERIFIED):
+            lineages = [source.lineage.strip() for source in self.sources]
+            if any(not value for value in lineages):
+                problems.append(
+                    f"{self.status} 要求每个来源写明 lineage："
+                    "不写谱系就无法回答「这两本是不是同一个祖本」，"
+                    "而同一个祖本互校等于自证")
+            elif len({value.lower() for value in lineages}) < 2:
+                problems.append(
+                    f"{self.status} 的来源 lineage 全同（{sorted(set(lineages))}）："
+                    "同祖本的异名/异版不算第二个独立来源，请换一个真的独立版本")
 
         if self.verified != (self.status == STATUS_VERIFIED):
             problems.append(
@@ -226,6 +328,22 @@ class Citation:
                 "verified 只是 status=='verified' 的兼容快捷键")
 
         return problems
+
+    @property
+    def lineage(self) -> str:
+        """来源谱系的派生快照（去重、按出现次序，用 `/` 连接）。
+
+        P4-1 之前 `Citation` 只有一个来源，所以"谱系"看起来像依据的属性；
+        现在一条依据可以有两个来源、各属不同谱系，存到 `Citation` 上就只存得下一个值，
+        「同一 lineage 不得用来凑 corroborated」这条规矩也就落不了地。
+        所以真值挂在 `Source.lineage` 上，这里只做显示。
+        """
+        values: list[str] = []
+        for source in self.sources:
+            value = source.lineage.strip()
+            if value and value not in values:
+                values.append(value)
+        return "/".join(values)
 
     def to_dict(self) -> dict:
         return {
@@ -235,6 +353,7 @@ class Citation:
             "verified": self.verified,
             "status": self.status,
             "paragraph": self.paragraph,
+            "lineage": self.lineage,
             "sources": [source.to_dict() for source in self.sources],
         }
 

@@ -18,6 +18,11 @@
 读成"有副本"，放一个自己拼的 hash 就是造假。等真取到文本再迁成 JSON，那时 sha256 才有意义。
 同理，`url` 一律留空：填一个搜不到结果的链接比空着更糟。
 
+**P4-1 之后这条改了一半**：原典层（L0）来了，它的 url 不是"搜得到"的猜测，
+而是**抓取当时记下来的页面 + revision id**，所以 `canonical()` 造的来源必须带 url。
+区别在于证据强度：留空的是"我知道有这本书"，带 url+revision 的是"我取过这一版"。
+两者仍不许混用——`Source.validate()` 拦"只填 url 不填 revision"这种半张证据。
+
 ## 三个样板与实际用法
 
 `ZIWEI_QUANSHU` / `ZIPING_TONGXING` / `SHENSHA_KOUJUE` 是本轮的三类样板（外加
@@ -28,8 +33,10 @@
 
 from __future__ import annotations
 
-from engine.knowledge.schema import (Citation, LEVEL_COMMON, LEVEL_DERIVED,
-                                    LEVEL_MNEMONIC, STATUS_CITED, Source)
+from engine.knowledge.schema import (COLLATION_ELECTRONIC, COLLATION_PRINT,
+                                     COLLATION_UNCHECKED, COLLATIONS, Citation,
+                                     LEVEL_COMMON, LEVEL_DERIVED, LEVEL_MNEMONIC,
+                                     STATUS_CITED, STATUS_VERIFIED, Source)
 
 # ── 样板一：只有书名，没有校勘本 ────────────────────────────────────────────
 ZIWEI_QUANSHU = Source(
@@ -80,8 +87,24 @@ def cite(text: str, level: str, source: Source, status: str = STATUS_CITED) -> C
     `book` / `paragraph` **一律从主源派生**，调用方不许另填：
     两个地方各写一份书名，迟早会出现"依据栏说 A 书、来源链说 B 书"的分裂。
     """
-    return Citation(level=level, text=text, book=source.label, verified=False,
-                    sources=(source,), status=status, paragraph=source.paragraph)
+    return cite_many(text, level, source, status=status)
+
+
+def cite_many(text: str, level: str, *sources_: Source,
+              status: str = STATUS_CITED) -> Citation:
+    """多来源版 `cite()`：`book` / `paragraph` 仍从**主源**派生。
+
+    状态由调用方申报、`Citation.validate()` 负责核对门槛——这里不替它猜。
+    猜的坏处很具体：一旦这里"自动升档"，validate 就从守门人变成盖章机。
+    """
+    if not sources_:
+        raise ValueError("至少要给一个来源：没有来源的依据应当写成 draft，不是 cited")
+    primary = sources_[0]
+    # `verified` 是 `status` 的兼容快捷键（schema.py 里写着），所以这里从 status 派生，
+    # 调用方不许再单独填——两处各填一次，迟早出现"标志说核过、状态说没核过"。
+    return Citation(level=level, text=text, book=primary.label,
+                    verified=(status == STATUS_VERIFIED),
+                    sources=tuple(sources_), status=status, paragraph=primary.paragraph)
 
 
 def common(text: str, source: Source = ZIPING_TONGXING) -> Citation:
@@ -97,3 +120,54 @@ def mnemonic(text: str) -> Citation:
 def derived(text: str) -> Citation:
     """本工具推演档：出处是本仓库的结构推论。"""
     return cite(text, LEVEL_DERIVED, SELF_DERIVATION)
+
+
+# ── 原典来源（P4-1）：申报"某书某卷某段"，四件套必须齐 ──────────────────────
+
+# 校勘深度决定 edition 怎么写。这段话会原样出现在报告与 `/knowledge` 上，
+# 所以"未与影印本对校"必须自己说出来，而不是等人去问。
+EDITION_BY_COLLATION = {
+    COLLATION_PRINT: "影印本，已与扫描件对校",
+    COLLATION_ELECTRONIC: "维基文库电子本，未与影印本对校",
+    COLLATION_UNCHECKED: "未见底本，未校勘",
+}
+
+# 条目里的引文上限（docs/62 §6-1 决策 2：整卷快照入仓，但条目内仍只存自己那一条短引文）
+QUOTE_LIMIT = 300
+
+
+def canonical(book: str, juan: str, quote: str, url: str, revision: str | int,
+              retrieved_at: str, *, collation: str = COLLATION_ELECTRONIC,
+              lineage: str = "", edition: str = "") -> Source:
+    """构造一条**原典**来源：能凭 url + revision 重取，靠 paragraph 指到具体卷段。
+
+    - `juan` 是"卷次＋段"的定位键（如 `卷一·論太極星`），它会成为 `Source.paragraph`。
+      docs/62 §8 第 6 条要求条目里的段落必须能在 `data/canon/<书>.json` 里找到同名键，
+      所以定位键不许自由发挥：索引里有什么键，这里才能写什么。
+    - `quote` 不进 `Source`：它落在条目正文（`Citation.text`）与 canon 索引的 `sha256`
+      两处。这里接它只为一件事——**先把自己要存的那句掐住长度**。给空或超长当场报错，
+      免得"整卷塞进条目"这种事在无人注意时发生（那正是决策 2 明确否决的做法）。
+    - `revision` 用字符串接整数：维基类站点给 id，影印本给的是"某年某社影印本"，
+      两种都得装得下。
+    """
+    if collation not in COLLATIONS:
+        raise ValueError(f"collation={collation!r} 不属于 {COLLATIONS}")
+    if not quote.strip():
+        raise ValueError("quote 为空：原典来源必须同时给出要被存下来的那句引文")
+    if len(quote) > QUOTE_LIMIT:
+        raise ValueError(
+            f"引文 {len(quote)} 字超过 {QUOTE_LIMIT} 字上限：整卷快照另存快照目录，"
+            "条目里只放自己那一条短引文")
+    if not str(revision).strip():
+        raise ValueError("revision 为空：没有 revision 就没有可重取的坐标")
+    return Source(
+        book=book,
+        edition=edition or EDITION_BY_COLLATION[collation],
+        paragraph=juan,
+        url=url,
+        retrieved=True,
+        revision=str(revision),
+        retrieved_at=retrieved_at,
+        collation=collation,
+        lineage=lineage,
+    )

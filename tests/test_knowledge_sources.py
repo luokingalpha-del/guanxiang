@@ -34,8 +34,23 @@ def _rules() -> tuple:
     return knowledge.rules_for("ziwei") + knowledge.rules_for("bazi")
 
 
-def _src(book: str = BOOK_A, paragraph: str = "", retrieved: bool = True) -> Source:
-    return Source(book=book, edition=EDITION, paragraph=paragraph, retrieved=retrieved)
+def _src(book: str = BOOK_A, paragraph: str = "", retrieved: bool = True,
+         *, canonical: bool = True) -> Source:
+    """造一个构造用例来源。
+
+    P4-1 起，想站到 `verified` 上的来源必须**申报原典落点**（url + revision +
+    retrieved_at + collation），所以默认 `canonical=True` 就把四件套带上；
+    要造"只有书名、没有页面可指"的来源就传 `canonical=False`。
+    测试替身的 url 用保留域名 `example.invalid`：不指向任何真实页面，
+    免得哪天有人把它当成真出处。
+    """
+    if not canonical:
+        return Source(book=book, edition=EDITION, paragraph=paragraph,
+                      retrieved=retrieved, lineage=f"{book}系")
+    return Source(book=book, edition=EDITION, paragraph=paragraph,
+                  url=f"https://example.invalid/{book}", retrieved=retrieved,
+                  revision="1001", retrieved_at="2026-01-01T00:00:00Z",
+                  collation="電子本", lineage=f"{book}系")
 
 
 def _citation(*sources_: Source, status: str = STATUS_CITED,
@@ -144,8 +159,10 @@ class TestStateMachineRejectsBluff:
         """正向对照：两个独立书、无段落定位，corroborated 是合法的。
 
         没有这条，上面的"会拦"就无法证明拦的是对的东西。
+        P4-1 起这条要看 `lineage`：两本书必须写明**不同**的谱系，
+        否则"《紫微斗數》与《紫微斗數全書》是否同祖本"这类事就绕过去了。
         """
-        assert _citation(_src(BOOK_A), _src(BOOK_B),
+        assert _citation(_src(BOOK_A, canonical=False), _src(BOOK_B, canonical=False),
                          status=STATUS_CORROBORATED).validate() == []
 
     def test_verified_with_two_independent_paragraphs_passes(self):

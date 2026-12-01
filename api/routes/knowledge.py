@@ -62,10 +62,13 @@ STATUS_LABEL = {
 STATUS_CRITERIA = {
     STATUS_DRAFT: "只写了说法、出处还没落地：不需要来源，也不许出站（不在出站白名单里）",
     STATUS_CITED: "≥1 个来源（书目＋版本），段落可空；只够说「这书系统里这么讲」",
-    STATUS_CORROBORATED: "≥2 个来源且 book 两两不同（同一本书的不同印次不算第二个源）；"
+    STATUS_CORROBORATED: "≥2 个来源，book 两两不同**且 lineage 写明、不全同**"
+                         "（同书不同印次、同祖本异名都不算第二个源）；"
                          "只说明两个独立版本说过同一件事",
-    STATUS_VERIFIED: "≥2 个 book 不同的来源，且每个都有非空段落、文本都在手上"
-                     "（retrieved=True）；即与两个版本逐字核过",
+    STATUS_VERIFIED: "≥2 个不同 book、lineage 不全同的来源，且每个都有非空段落、"
+                     "文本都在手上（retrieved=True）、**并申报了原典落点**"
+                     "（url + revision + retrieved_at + collation 四件齐）；"
+                     "即与两个版本逐字核过，且别人能凭坐标重取",
 }
 
 PILLAR_CN = {"year": "年", "month": "月", "day": "日", "time": "时"}

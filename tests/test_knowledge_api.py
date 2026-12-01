@@ -42,7 +42,14 @@ def _rules_by_system() -> dict[str, tuple]:
 
 
 def _src(book: str, paragraph: str = "") -> Source:
-    return Source(book=book, edition=EDITION, paragraph=paragraph, retrieved=True)
+    """构造用例来源：P4-1 起站 verified 必须有原典落点，所以四件套一起给。
+
+    url 用保留域名 `example.invalid`：它是测试替身，不是真出处。
+    """
+    return Source(book=book, edition=EDITION, paragraph=paragraph,
+                  url=f"https://example.invalid/{book}", retrieved=True,
+                  revision="1001", retrieved_at="2026-01-01T00:00:00Z",
+                  collation="電子本", lineage=f"{book}系")
 
 
 @pytest.fixture()

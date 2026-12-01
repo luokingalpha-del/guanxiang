@@ -1,0 +1,11 @@
+# 原典快照（docs/62 决策 2）：整卷古籍原文入仓。
+# 它们不是代码，不参与行级 diff——否则每次重抓都会产生几 MB 的噪声 diff，
+# 真正被改动的那一行（如果有）反而看不见。
+# 同时标 linguist-vendored：那是别人数字化过的文本，不该计入本仓库的语言统计。
+engine/knowledge/data/canon/snapshots/** -diff linguist-vendored
+
+# 索引是数据、但**要能** diff：改了哪条引文、哪个 revision，必须一眼看得见。
+engine/knowledge/data/canon/*.json text
+
+# 刻意**不**写全局 `* text=auto`：本仓库既有文件里 CRLF/LF 混杂，
+# 一条全局规则会把整个仓库的换行重排一遍，把真正的改动埋进几万行噪声里。
