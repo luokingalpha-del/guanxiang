@@ -46,7 +46,40 @@ engine/knowledge/data/canon/
 `collation` 只取三值：`影印本` / `電子本` / `未校勘`（`schema.COLLATIONS`）。
 `lineage` 是文本谱系，用于挡住"同祖本换书名凑 corroborated"。
 
-## 3. 三条现成的校验（`engine/knowledge/canon.py`）
+## 3. 术语对照表形状（`terms.json`，P4-7 起）
+
+```json
+{
+  "terms": {
+    "七杀": {
+      "book": "三命通會",
+      "juan": "卷五",
+      "quote": "……（≤300 字，逐字摘自该卷快照）",
+      "url": "https://zh.wikisource.org/wiki/三命通會/卷五",
+      "revision": 2706483,
+      "sha256": "……",
+      "note": "（可选）引文与术语名有距离时才写"
+    }
+  }
+}
+```
+
+规则只有四条，但每条都能被测试当场抓：
+
+1. **键必须是 `engine/reading/lexicon.GLOSSARY` 里的词条**，一字不差。
+   挂一个表外词，K5 的分子会跑到分母外面——分数看起来涨了，对照表却没有多一条。
+2. `book` 必须是 `SLUG_BY_BOOK` 里登记过的书名；`juan` 必须与 `snapshots/<slug>/<卷>.txt` 同名。
+3. `quote` 必须能在**该卷快照**里 `in` 到（去空白口径），`sha256` 必须与 `quote_sha256(quote)` 一致。
+   故意不给 `locator`/`key` 这类字段：术语的落点是"哪一卷的哪一句"，不是索引里某个条目键——
+   索引键属于知识条目的定位体系，两套混用会让"这一句被谁引用"失去唯一答案。
+4. `url` / `revision` **不由人手写**：`_tools/build_terms_index.py` 从同书同卷的索引条目里取，
+   拿不到该卷的可信 revision 就中止。手写 revision 等于把"可重取"变成"看起来可重取"。
+
+`note` 是这条对照表的**免责句**：只在引文与术语名有距离时出现（同物异写如「七煞／七杀」、
+讲作用而非定义、逐字截取没句读）。有 note 的条目与缺席的条目都有测试点名钉住，
+免得哪天被"清理注释"顺手删掉，术语表就变回"每一条都是原典定义"的乐观版本。
+
+## 4. 三条现成的校验（`engine/knowledge/canon.py`）
 
 | 函数 | 管什么 |
 |---|---|
@@ -54,7 +87,7 @@ engine/knowledge/data/canon/
 | `find_in_snapshot(book, juan, needle)` | 在快照里按子串找并带上下文，抓引文时用来确认没跨句拼接 |
 | `quote_sha256(quote)` | 引文摘要（口径：去掉全部空白后算，折行不算改字） |
 
-## 4. 加一本新书的最小步骤
+## 5. 加一本新书的最小步骤
 
 1. 在 `SLUG_BY_BOOK` 里登记书名 → slug；
 2. 抓整卷正文存 `snapshots/<slug>/<卷>.txt`（逐字，不改标点），记下页面 URL 与 revision id；
@@ -64,10 +97,16 @@ engine/knowledge/data/canon/
    后者会把知识库里所有挂了该书的条目逐条回查。
 5. 跑 `_tools/knowledge_metrics.py`，看 K1/K4 有没有动。
 
-## 5. 不许做的事
+## 6. 不许做的事
 
 - **不用 LLM 生成或补写引文**（`docs/62 §10-4`，整套方案的前提）；
-- **不把无许可仓库的文本放进这里**（`liangxiangrun-bazi` 无 LICENSE、
-  `ziwei-doushu` 上游 IP 存疑——只读对照，一个字都不进仓）；
+- **不把"许可未明或非公有领域"的库的文本放进这里**——只读对照，一个字都不进仓。
+  当前名单与**实测**理由（P4-6 取数核过，见 `docs/64 §1`）：
+  - `liangxiangrun-bazi`：`LICENSE.md` **存在**，但 GitHub API 报 `spdx_id = Other / NOASSERTION`
+    （不是 MIT/Apache/GPL/BSD 任何标准串），文中另有"商业"字样；作者是近现代讲授者，
+    整理的是讲稿而非公有领域原典。**旧写法「无 LICENSE」不准确，已按实测更正**——
+    但这不改变结论：许可未明 → 不能作为来源入仓。
+  - `ziwei-doushu`：上游 IP 存疑（同一本书可能换名再版），谱系无法判定。
+  判据不是"有没有许可文件"，而是"许可是否足以支撑我们把文本收进仓库并对外发布"。
 - **不把整卷快照塞进给模型的 ruleset**：快照只用于离线复核；
 - 条目里的引文仍 ≤300 字（`sources.canonical()` 会当场拦超长）。

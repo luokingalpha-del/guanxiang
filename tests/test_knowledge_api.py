@@ -124,6 +124,65 @@ class TestItemFieldsAreCheckable:
                 [source.label for source in rule.citation.sources]
 
 
+class TestLayerAttribution:
+    """三层归属（P4-8）：原典／语料／自撰必须由来源自己的字段判，不许按书名白名单猜。"""
+
+    def test_every_source_declares_a_known_layer(self, payload):
+        allowed = {"原典", "语料", "自撰"}
+        for item in payload["items"]:
+            for source in item["sources"]:
+                assert source["layer"] in allowed, (item["id"], source["layer"])
+                assert source["layer_label"], (item["id"], source["book"])
+
+    def test_layer_follows_the_coordinates_not_the_book_name(self, payload):
+        """有 url+revision 才算原典；出处是自己那本才是自撰；其余一律语料。
+
+        这条反证的是"按书名打标"的写法：`紫微斗數全書` 既有挂上卷次的原典条目，
+        也有只有书名的语料条目（天刑/红鸾/孤辰/空亡那 4 条），按书名打标会把它们混成一类。
+        """
+        by_id = {rule.id: rule for rule in _all_rules()}
+        seen = set()
+        for item in payload["items"]:
+            for source, original in zip(item["sources"], by_id[item["id"]].citation.sources):
+                expected = ("原典" if original.is_canonical
+                            else "自撰" if original.book == "本工具结构推演"
+                            else "语料")
+                assert source["layer"] == expected, (item["id"], source["book"])
+                seen.add(expected)
+        assert seen == {"原典", "语料", "自撰"}, f"三层应各自有样本，实际只有 {seen}"
+
+    def test_one_book_can_have_two_layers_at_once(self, payload):
+        """同一本书在"有落点"和"只有书名"两种状态下必须落在不同层。"""
+        pairs = {(source["book"], source["layer"]) for item in payload["items"]
+                 for source in item["sources"]}
+        # 紫微那本确实同时出现在两层里（24 条挂上、4 条没挂上）
+        assert len({layer for name, layer in pairs if name == "紫微斗數全書"}) == 2
+
+
+class TestTransparencyListsIds:
+    """K6 逐条可见：自撰条目与"通行说法但无落点"的条目必须**点名**，不能只给一个数。"""
+
+    def test_derived_ids_match_the_table(self, payload):
+        expected = sorted(rule.id for rule in _all_rules()
+                          if rule.citation.level == "本工具推演")
+        assert payload["transparency"]["derived"]["ids"] == expected
+        assert payload["transparency"]["derived"]["count"] == len(expected)
+
+    def test_common_without_locator_ids_match_the_table(self, payload):
+        expected = sorted(rule.id for rule in _all_rules()
+                          if rule.citation.level == "通行说法"
+                          and not rule.citation.paragraph.strip())
+        assert payload["transparency"]["common_without_locator"]["ids"] == expected
+        assert payload["transparency"]["common_without_locator"]["count"] == len(expected)
+
+    def test_each_list_says_what_it_means(self, payload):
+        """给了 id 就得说清"这些 id 意味着报告里不许怎么写"，否则读者只看到一串符号。"""
+        for key in ("derived", "common_without_locator"):
+            block = payload["transparency"][key]
+            assert len(block["note"]) >= 20, key
+            assert "不许" in block["note"] or "必须" in block["note"], key
+
+
 class TestSourceListIsDeduped:
     def test_one_row_per_book_and_edition(self, payload):
         keys = [(row["book"], row["edition"]) for row in payload["sources"]]

@@ -9,7 +9,7 @@
 
 import { API_BASE } from "@/lib/api";
 
-/** 一个出处：某本书的某个版本里的某一段（`Source.to_dict()` 原样）。 */
+/** 一个出处：某本书的某个版本里的某一段（`Source.to_dict()` 原样 + 层归属）。 */
 export interface KnowledgeSource {
   book: string;
   edition: string;
@@ -20,6 +20,18 @@ export interface KnowledgeSource {
   label: string;
   /** 段落就是这条正文本身（口诀韵文），不是书页落点 */
   paragraph_is_text: boolean;
+  /** 原典 / 语料 / 自撰（docs/62 §1 的三层；由坐标是否存在判，不按书名） */
+  layer: string;
+  layer_label: string;
+  /** 原典层才有：页面版本号与重取时间（`is_canonical` 的四件套之一） */
+  revision: string;
+  retrieved_at: string;
+  /** 影印本 / 電子本 / 未校勘 */
+  collation: string;
+  /** 版本谱系：判"是不是同一个祖本"用 */
+  lineage: string;
+  /** 这本书里那句话的原文（≤300 字） */
+  quote: string;
 }
 
 export interface KnowledgeItem {
@@ -95,6 +107,18 @@ export interface KnowledgeMeta {
   outbound?: boolean;
 }
 
+/** K6 的逐条版：不只给数，给 id。页面上必须能让读者照着 id 去挑错。 */
+export interface KnowledgeTransparencyList {
+  count: number;
+  ids: string[];
+  note: string;
+}
+
+export interface KnowledgeTransparency {
+  derived: KnowledgeTransparencyList;
+  common_without_locator: KnowledgeTransparencyList;
+}
+
 export interface KnowledgePayload {
   counts: KnowledgeCounts;
   levels: KnowledgeMeta[];
@@ -102,6 +126,8 @@ export interface KnowledgePayload {
   sources: KnowledgeBookRow[];
   items: KnowledgeItem[];
   gaps: KnowledgeGap[];
+  /** 自撰条目与「通行说法但无落点」的条目，逐条点名（K6） */
+  transparency: KnowledgeTransparency;
 }
 
 export async function loadKnowledge(): Promise<KnowledgePayload> {

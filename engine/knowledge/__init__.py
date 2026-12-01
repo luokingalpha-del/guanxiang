@@ -28,17 +28,17 @@ from __future__ import annotations
 
 from engine.knowledge import rules_bazi, rules_ziwei
 from engine.knowledge.match import PredicateError, holds, match as _match
-from engine.knowledge.schema import (Citation, LEVELS, LEVEL_DERIVED,
+from engine.knowledge.schema import (Citation, LEVEL_COMMON, LEVELS, LEVEL_DERIVED,
                                      LEVEL_MNEMONIC, OUTBOUND_STATUSES, Rule,
                                      STATUSES, STATUS_CITED, STATUS_CORROBORATED,
                                      STATUS_DRAFT, STATUS_RANK, STATUS_VERIFIED,
                                      STRENGTHS, Source)
 
-__all__ = ["match", "rules_for", "stats", "provenance_line", "PredicateError",
-           "Rule", "Source", "Citation", "LEVELS", "LEVEL_MNEMONIC",
-           "LEVEL_DERIVED", "STRENGTHS", "STATUSES", "STATUS_RANK",
-           "OUTBOUND_STATUSES", "STATUS_DRAFT", "STATUS_CITED",
-           "STATUS_CORROBORATED", "STATUS_VERIFIED"]
+__all__ = ["match", "rules_for", "stats", "provenance_line", "located_count",
+           "PredicateError", "Rule", "Source", "Citation", "LEVELS",
+           "LEVEL_COMMON", "LEVEL_MNEMONIC", "LEVEL_DERIVED", "STRENGTHS",
+           "STATUSES", "STATUS_RANK", "OUTBOUND_STATUSES", "STATUS_DRAFT",
+           "STATUS_CITED", "STATUS_CORROBORATED", "STATUS_VERIFIED"]
 
 
 def rules_for(kind: str) -> tuple[Rule, ...]:

@@ -66,6 +66,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from engine.knowledge import canon                         # noqa: E402
 from engine.knowledge import rules_for                      # noqa: E402
 from engine.knowledge import sources as kb_sources          # noqa: E402
 from engine.knowledge.schema import (LEVEL_COMMON, LEVEL_DERIVED,  # noqa: E402
@@ -276,7 +277,12 @@ def compute(canon_dir: Path | None = None) -> dict:
 
 
 def _quadruple(rules) -> dict:
-    """四件套落地率：url / revision / retrieved_at / sha256 各有多少来源填了。"""
+    """四件套落地率：url / revision / retrieved_at / sha256 各有多少来源填了。
+
+    `sha256` 这一列**不查属性**：`Source` 上没有这个字段，摘要由 `quote` 现算。
+    上一版在这里 `getattr(source, "sha256", "")`，于是它永远读到空串、永远报 0/53——
+    一个测不到的指标比没有指标更坏，因为它会一直显示"缺口"，而缺口并不存在。
+    """
     fields = ("url", "revision", "retrieved_at", "sha256")
     counts = {name: 0 for name in fields}
     sources_total = 0
@@ -284,6 +290,11 @@ def _quadruple(rules) -> dict:
         for source in rule.citation.sources:
             sources_total += 1
             for name in fields:
+                if name == "sha256":
+                    # 有引文就能算摘要（口径与 canon.quote_sha256 同一处，不另写一份）
+                    if source.quote and canon.quote_sha256(source.quote):
+                        counts[name] += 1
+                    continue
                 if str(getattr(source, name, "") or "").strip():
                     counts[name] += 1
     return {"sources_total": sources_total, **counts}

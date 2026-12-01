@@ -33,7 +33,9 @@ from fastapi import APIRouter
 
 from api.routes.capability import SYSTEM_LABEL
 from engine import knowledge
-from engine.knowledge import (LEVELS, OUTBOUND_STATUSES, STATUS_CORROBORATED,
+from engine.knowledge import sources
+from engine.knowledge import (LEVEL_COMMON, LEVEL_DERIVED, LEVELS,
+                              OUTBOUND_STATUSES, STATUS_CORROBORATED,
                               STATUS_CITED, STATUS_DRAFT, STATUS_RANK, STATUSES,
                               STATUS_VERIFIED, Rule)
 from engine.knowledge.match import PredicateError
@@ -72,6 +74,33 @@ STATUS_CRITERIA = {
 }
 
 PILLAR_CN = {"year": "年", "month": "月", "day": "日", "time": "时"}
+
+# 三层来源（docs/62 §1）：这一位回答"这条依据是原典、语料，还是我们自己写的"。
+# 判据来自数据本身，不看书名白名单：
+#   原典（L0）= 申报了 url + revision 这套坐标（`is_canonical`），能凭坐标重取到原文；
+#   自撰（L2）= 出处就是本仓库的推论（书名为自撰那本）；
+#   语料（L1）= 其余：有书名与版本印象、文本也可能在手上（含我们汇编的口诀），但没有坐标。
+# 注意「神煞通行口诀」落在语料层而不是自撰：韵文是通行的，我们做的是**汇编**。
+# 为什么要在页面上分这三层：`verified` 只说明"两个独立来源逐字核过"，
+# 它不告诉你那两段是原典原文还是别人整理过的本子；不分层会让转述看起来和原文一样硬。
+LAYER_CANON = "原典"
+LAYER_CORPUS = "语料"
+LAYER_SELF = "自撰"
+LAYER_LABEL = {
+    LAYER_CANON: "原典（能凭 url+revision 重取）",
+    LAYER_CORPUS: "语料（有书名与版本，无坐标）",
+    LAYER_SELF: "自撰（本工具的结构推论）",
+}
+
+SELF_BOOK = sources.SELF_DERIVATION.book
+
+
+def _layer_of(source) -> str:
+    if source.is_canonical:
+        return LAYER_CANON
+    if source.book == SELF_BOOK:
+        return LAYER_SELF
+    return LAYER_CORPUS
 
 
 # ── 命中条件的人话：谓词 → 一句能对着盘面核的话 ─────────────────────────────
@@ -117,6 +146,8 @@ def _entry(rule: Rule) -> dict:
         # 「段落就是正文本身」：口诀档的 paragraph 是那句韵文，挂在来源上是为了
         # 让"表由它推出"可回指，但它**不是**书页落点。这一位决定缺口②怎么算。
         item["paragraph_is_text"] = bool(source.paragraph) and source.paragraph == citation.text
+        item["layer"] = _layer_of(source)
+        item["layer_label"] = LAYER_LABEL[item["layer"]]
         sources.append(item)
 
     return {
@@ -356,6 +387,30 @@ def build_payload(rules_by_system: dict[str, tuple[Rule, ...]]) -> dict:
         "sources": source_rows,
         "items": items,
         "gaps": _gaps(items, source_rows),
+        "transparency": _transparency(items),
+    }
+
+
+def _transparency(items: list[dict]) -> dict:
+    """K6 的逐条版：自撰条目与「通行说法但没有落点」的条目，**点名**列出来。
+
+    为什么必须逐条列而不能只说一个数（docs/62 §4 的 K6）：一个数字读起来像"统计"，
+    读不出"哪几条其实是我们的推论"。读者要能照着 id 去挑错，所以这里给的是 id 清单，
+    顺序按 id 排（不按插入顺序，规则表一排序页面就变，那是另一种不稳定）。
+    """
+    derived = sorted(item["id"] for item in items if item["level"] == LEVEL_DERIVED)
+    no_locator = sorted(
+        item["id"] for item in items
+        if item["level"] == LEVEL_COMMON and item["paragraph_locators"] == 0)
+    return {
+        "derived": {"count": len(derived), "ids": derived,
+                    "note": "这一档的依据就是我们自己的结构推论，古籍未必这么讲；"
+                            "它们可以出站，但报告里必须写成「本工具推演」"},
+        "common_without_locator": {
+            "count": len(no_locator), "ids": no_locator,
+            "note": "通行说法但没有书页段落定位：只能说「这一系通常这么讲」，"
+                    "不许写成「某书某卷这么写」",
+        },
     }
 
 

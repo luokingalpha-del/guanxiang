@@ -211,6 +211,35 @@ export default function KnowledgePage() {
             </p>
           </section>
 
+          {/* ── 逐条透明：自撰与无落点条目点名（K6，不许平均成一个数） ── */}
+          <section className="mt-14" data-kb-transparency="">
+            <div className="flex flex-wrap items-baseline justify-between gap-3 border-b rule pb-3">
+              <p className="label">逐条透明</p>
+              <span className="text-[11px] tracking-[0.14em] text-ink/35">
+                共 {data.transparency.derived.count + data.transparency.common_without_locator.count} 条需要读者单独留意
+              </span>
+            </div>
+            {([
+              ["本工具推演的条目", data.transparency.derived],
+              ["通行说法但没有段落的条目", data.transparency.common_without_locator],
+            ] as const).map(([title, block]) => (
+              <div key={title} className="mt-6">
+                <p className="text-[12px] tracking-[0.08em] text-ink/70">
+                  {title} · {block.count} 条
+                </p>
+                <p className="mt-1 max-w-[70ch] text-[11.5px] leading-[1.9] text-ink/45">
+                  {block.note}
+                </p>
+                <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[10.5px]
+                              leading-[1.9] text-ink/40" data-quote="">
+                  {block.ids.length === 0
+                    ? "（没有）"
+                    : block.ids.map((id) => <span key={id}>{id}</span>)}
+                </p>
+              </div>
+            ))}
+          </section>
+
           {/* ── 逐条：可按体系与档位筛，筛选只在本机 ───────────────── */}
           <section className="mt-14">
             <div className="flex flex-wrap items-baseline justify-between gap-3 border-b rule pb-3">
@@ -283,6 +312,39 @@ export default function KnowledgePage() {
                     <p className="mt-1 text-[12px] leading-[1.9] text-ink/45">
                       不适用：<span data-quote="">{item.counter}</span>
                     </p>
+                    <ul className="mt-3 space-y-2">
+                      {item.sources.map((source) => (
+                        <li key={`${item.id}|${source.label}`}
+                            data-kb-source="" data-kb-layer={source.layer}
+                            className="border-l border-ink/10 pl-3">
+                          <p className="flex flex-wrap items-baseline gap-x-2 text-[11.5px]
+                                        leading-[1.9] text-ink/55">
+                            <span className="border border-ink/15 px-1.5 py-px text-[10px]
+                                             tracking-[0.06em] text-ink/45">
+                              {source.layer}
+                            </span>
+                            <span data-quote="">{source.book}</span>
+                            <span className="text-ink/35">{source.edition}</span>
+                          </p>
+                          <p className="mt-0.5 text-[11px] leading-[1.85] text-ink/40">
+                            {source.paragraph
+                              ? `定位：${source.paragraph}`
+                              : "定位：无 —— 只知道有这本书，指不到具体段落"}
+                            {source.revision && ` · revision ${source.revision}`}
+                            {source.collation && ` · ${source.collation}`}
+                            {source.lineage && ` · 谱系 ${source.lineage}`}
+                          </p>
+                          {source.url && (
+                            <a href={source.url} target="_blank" rel="noreferrer"
+                               className="mt-0.5 inline-block border-b border-ink/15 pb-px
+                                          text-[10.5px] tracking-[0.08em] text-ink/40
+                                          hover:text-[#8f241c]">
+                              按 url + revision 重取这一段
+                            </a>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
                   </div>
                 </li>
               ))}
