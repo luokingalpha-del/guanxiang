@@ -264,42 +264,73 @@ def _quote_findings(seg: str, text: str, charts: dict) -> list[dict]:
     `QUOTE_MIN_CHARS` 的原文段都没被逐字引到才报；全段都短于下限 → 判不了、不报；
     引到一段就够（契约是"要引就整句照抄"，不是"每段都出现"）。
     建议段与整篇形态检查（`form`）不在 `QUOTE_SEGMENTS` 里，一律不判。
+
+    同一段正文还跑第二条判据 `quote:truncated`（P5-45，"引了前半句、掐了尾巴"），
+    它的聚合口径按**原文段**逐条报（`quote_match.quote_truncations`）。两条互斥：
+    截断的前提是"引到了"，而 `not_verbatim` 只在"没引到"时报。
     """
     if seg not in QUOTE_SEGMENTS or not text.strip():
         return []
-    from engine.orchestrator.cards import QUOTE_KIND
-    from engine.reading.quote_match import quote_audit
+    from engine.orchestrator.cards import QUOTE_KIND, QUOTE_TRUNCATED_KIND
+    from engine.reading.quote_match import quote_audit, quote_truncations
     from engine.reading.verify import PREFIX_BY_KIND
 
     findings: list[dict] = []
     for kind, segments in _quote_sources_for_segment(charts).items():
         audit = quote_audit(segments, text)
-        if not audit["judged"] or audit["quoted"]:
-            continue
-        given = "、".join(audit["labels"])
-        findings.append({
-            "kind": QUOTE_KIND,
-            "code": "not_verbatim",
-            "system": kind,
-            "segments": audit["labels"],
-            "quote_head": audit["head"],
-            "overlap": audit["best_run"],
-            "reason": (f"{_SEGMENT_LABEL.get(seg, seg)}段里一句原话都没照抄："
-                       f"本会话给过{PREFIX_BY_KIND.get(kind, kind)}的原文（{given}），"
-                       f"最接近的是「{audit['best_label']}」，"
-                       f"开头「{audit['head']}…」，只连续对得上 {audit['best_run']} 个字。"
-                       "要求是「要引就整句照抄」——材料送到写手，"
-                       "不等于读者读到了原文"),
-            "detail": audit["best_quote"],
-            # advisory，逐层都 advisory：
-            # - 不 fatal：`answer._is_fatal` 只认事实类与空洞类，这条不在里面；
-            # - **不重写**：`answer.ADVISORY_KINDS` 里有它（P5-38 定案）。代价是实测来的：
-            #   不豁免时会触发整段重写——塔罗样本把 100+ 词的英文 PKT 原句塞进了中文
-            #   结论段，星座样本重写两次仍报（只对上 5 个字）。用改文章去满足一个风格
-            #   度量，代价由读者承担；
-            # - 与卡片路径同一个出口（`cards.STYLE_KINDS`，只进 metrics）。
-            "severity": "advisory",
-        })
+        if audit["judged"] and not audit["quoted"]:
+            given = "、".join(audit["labels"])
+            findings.append({
+                "kind": QUOTE_KIND,
+                "code": "not_verbatim",
+                "system": kind,
+                "segments": audit["labels"],
+                "quote_head": audit["head"],
+                "overlap": audit["best_run"],
+                "reason": (f"{_SEGMENT_LABEL.get(seg, seg)}段里一句原话都没照抄："
+                           f"本会话给过{PREFIX_BY_KIND.get(kind, kind)}的原文（{given}），"
+                           f"最接近的是「{audit['best_label']}」，"
+                           f"开头「{audit['head']}…」，只连续对得上 {audit['best_run']} 个字。"
+                           "要求是「要引就整句照抄」——材料送到写手，"
+                           "不等于读者读到了原文"),
+                "detail": audit["best_quote"],
+                # advisory，逐层都 advisory：
+                # - 不 fatal：`answer._is_fatal` 只认事实类与空洞类，这条不在里面；
+                # - **不重写**：`answer.ADVISORY_KINDS` 里有它（P5-38 定案）。代价是实测来的：
+                #   不豁免时会触发整段重写——塔罗样本把 100+ 词的英文 PKT 原句塞进了中文
+                #   结论段，星座样本重写两次仍报（只对上 5 个字）。用改文章去满足一个风格
+                #   度量，代价由读者承担；
+                # - 与卡片路径同一个出口（`cards.STYLE_KINDS`，只进 metrics）。
+                "severity": "advisory",
+            })
+        for hit in quote_truncations(segments, text):
+            findings.append({
+                "kind": QUOTE_TRUNCATED_KIND,
+                "code": "truncated",
+                "system": kind,
+                "segment": hit["label"],
+                "quoted": hit["quoted"],
+                "tail": hit["tail"],
+                "quoted_chars": hit["quoted_chars"],
+                "tail_chars": hit["tail_chars"],
+                "ratio": hit["ratio"],
+                "reason": (f"{_SEGMENT_LABEL.get(seg, seg)}段把"
+                           f"{PREFIX_BY_KIND.get(kind, kind)}的「{hit['label']}」掐掉了尾巴："
+                           f"引到「{hit['quoted']}」为止，砍掉「{hit['tail']}」"
+                           f"（{hit['quoted_chars']}/{hit['quoted_chars'] + hit['tail_chars']}"
+                           f" 字，{hit['ratio']:.0%}）。这半句按原样在原文里查不到——"
+                           "要么整句照抄，要么用「……」标明省了哪半句"),
+                "detail": hit["source"],
+                # advisory，与卡片路径同一套理由：
+                # - 不 fatal：读者没读到完整的原话，但这一段仍有内容、锚点照旧可核；
+                # - **不重写**（`answer.ADVISORY_KINDS`）：引用类度量触发重写的代价是
+                #   P5-38 实测出来的——重写会把英文原句塞进中文正文。修法是"把同一句抄完"，
+                #   而整段重写不知道要抄哪一句；
+                # - 出口与 `not_verbatim` 相反：这条进 `quality`（读者核不到）而不是
+                #   `style`（见 `cards.STYLE_KINDS` 的注释）。
+                "severity": "advisory",
+                "segment_label": _SEGMENT_LABEL.get(seg, seg),
+            })
     return findings
 
 

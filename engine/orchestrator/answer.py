@@ -446,7 +446,13 @@ ADVISORY_KINDS = {"quality:thin_reason", "quality:unstructured_reason",
                   # 2 条 → 重写把整段 100+ 词的英文 PKT 原句塞进中文结论段；星座样本
                   # 重写两次仍然报（只对上 5 个字），白花两次预算、问题还在。
                   # 与卡片路径同一个取舍：那边这条进 `style`（只进 metrics），不进 `quality`。
-                  "quote:not_verbatim"}
+                  "quote:not_verbatim",
+                  # 「引了原文的前半句、把尾巴掐掉了」（P5-45）。同为引用类**度量**，
+                  # 所以同样不重写——理由与上一条一字不差：引用怎么引是写手的句子问题，
+                  # 拿整段重写去修它，实测会把英文原句塞进中文正文（P5-38）。
+                  # 与上一条不同的是**出口**：这条进 `quality`（读者拿半句回原文查，
+                  # 查不到），上一条进 `style`（正文根本没挂引号，没有"对不上"的东西）。
+                  "quote:truncated"}
 
 
 def _is_advisory(finding: dict) -> bool:

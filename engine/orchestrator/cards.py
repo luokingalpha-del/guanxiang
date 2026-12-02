@@ -48,7 +48,8 @@ from dataclasses import dataclass, field
 # 但仍然从这里再出口：它们原本长在本文件、被 `tests/test_quote_verbatim.py` 直接
 # import（那份测试一条都不许改）。搬走实现、留下取用路径，比让测试改 import 安全。
 from engine.reading.quote_match import (QUOTE_MIN_CHARS, QUOTE_RATIO, YAO_LABEL_RE,
-                                        _longest_common_run, quote_audit)
+                                        _longest_common_run, quote_audit,
+                                        quote_truncations)
 
 # 三个段落标记。与提示词 `prompts/theme_cards.md` 一一对应。
 MARK_INSIGHT = "洞察"
@@ -207,6 +208,11 @@ TRUST_KINDS = frozenset({"card:no_anchor", "insight:jargon"})
 # 读者没有任何东西核不到。所以它进 `style`（只进 metrics），不该点亮「· 待核」。
 # `quote` 这个前缀留给**引文与原文对不上**——那才是读者拿着去查会查不到的
 # （`tests/test_card_quality_split.py:48-50` 钉着 `quote:mismatch` 必须算信任类）。
+#
+# `quote:truncated`（P5-45）**不在**这个例外里，反而正是这个例外的反面：
+# 截断的那一截（「元亨。利牝马」）按原样在原文里**查不到**，读者核的时候对不上；
+# 而 `quote:not_verbatim` 的正文根本没挂引号，读者没有"对不上"的东西。两条判据
+# 语义相反，所以出口也相反：一个进 `style`，一个进 `quality`。
 STYLE_KINDS = frozenset({"quote:not_verbatim"})
 
 
@@ -586,6 +592,13 @@ def _judgment_problems(card: Card, charts: dict) -> list[dict]:
 # （`_quote_sources` / `_tarot_quotes`）。
 
 QUOTE_KIND = "quote:not_verbatim"
+# 「引了原文的前半句、把尾巴掐掉了」（P5-45）。与 `QUOTE_KIND` 同一族、同一份比对
+# （`quote_match.quote_truncation`），但结论与出口都相反：
+#   - `quote:not_verbatim`：一句原话都没抄 → 读者没有"对不上"的东西 → `style`；
+#   - `quote:truncated`：抄了半句、当成原话 → 读者拿去查**查不到** → `quality`。
+# 两条判据**互斥**：截断的前提是"引到了"（`quote_truncation` 闸门 1），所以同一段
+# 正文不会同时命中。
+QUOTE_TRUNCATED_KIND = "quote:truncated"
 
 
 def _yao_quotes(item) -> tuple[str, str] | None:
@@ -781,7 +794,7 @@ def _card_text(card: Card) -> str:
 
 
 def _quote_problems(card: Card, charts: dict) -> list[dict]:
-    """给过原文、卡也挂了那个体系的锚点，正文却连一句原话都没照抄。
+    """给过原文、卡也挂了那个体系的锚点，正文却一句原话都没照抄 / 只抄了前半句。
 
     三条边界，缺一条都会变成逐条误报：
     1. **必须确实给过原文**：卦看 `texts.available`，八字/紫微看 `knowledge` 里
@@ -790,9 +803,16 @@ def _quote_problems(card: Card, charts: dict) -> list[dict]:
        `_tarot_quotes()`（P5-38）。
     2. **卡必须挂了那个体系的锚点**：一张只挂八字锚点的卡没有义务抄卦辞。
        与 `judgment:none`（"没挂判据就不管"）同构。
-    3. **一个体系只报一条，且只在"一段都没引"时报**：引了卦辞没引爻辞不算问题
-       （契约是"要引就整句照抄"，不是"每段都要出现"）；原文全短于
+    3. **一个体系只报一条 `not_verbatim`，且只在"一段都没引"时报**：引了卦辞没引爻辞
+       不算问题（契约是"要引就整句照抄"，不是"每段都要出现"）；原文全短于
        `QUOTE_MIN_CHARS` 时判不了，也不报。
+
+    两条 kind 共用上面三道边界，**聚合口径不同**（P5-45）：
+    - `quote:not_verbatim` 按**体系**聚合（`quote_audit`：一段都没引才报一条）；
+    - `quote:truncated` 按**原文段**逐条报（`quote_truncations`：修法是"把这一句抄完"，
+      "六条揉成一条"会让写手不知道该改哪句）。
+    两条**互斥**：截断的前提是"引到了"（`quote_match.quote_truncation` 闸门 1），
+    而 `not_verbatim` 只在"没引到"时报。
 
     这条 metric 的口径是"连续一段对齐"，不是"分散凑够若干字"。代价是：一段
     卦辞被写手拆成两句分别引用时，这里会记一条 advisory（只进 metrics、不上界面）。
@@ -810,28 +830,53 @@ def _quote_problems(card: Card, charts: dict) -> list[dict]:
         if kind not in anchored:
             continue
         audit = quote_audit(segments, text)
-        if not audit["judged"] or audit["quoted"]:
-            continue
-        given = "、".join(audit["labels"])
-        findings.append({
-            "kind": QUOTE_KIND,
-            "code": "not_verbatim",
-            "system": kind,
-            "segments": audit["labels"],
-            "quote_head": audit["head"],
-            "overlap": audit["best_run"],
-            "reason": (f"「{card.title}」挂的是{PREFIX_BY_KIND.get(kind, kind)}的锚点，"
-                       f"本会话也确实给过原文（{given}），但正文里一段原话都没照抄："
-                       f"最接近的是「{audit['best_label']}」，开头「{audit['head']}…」，"
-                       f"只连续对得上 {audit['best_run']} 个字。"
-                       "要求是「要引就整句照抄」（theme_cards.md:191 / gua_cards.md:58）——"
-                       "改写之后还写成引用，读者拿去查就是查不到原文"),
-            "detail": audit["best_quote"],
-            # advisory：它不是编造，是"材料送到 vs 引用回去"这中间少了一步。
-            # 升成 fatal 等于让每一份没抄原话的解读都发不出去——而契约允许不引。
-            "severity": "advisory",
-            "card": card.title,
-        })
+        if audit["judged"] and not audit["quoted"]:
+            given = "、".join(audit["labels"])
+            findings.append({
+                "kind": QUOTE_KIND,
+                "code": "not_verbatim",
+                "system": kind,
+                "segments": audit["labels"],
+                "quote_head": audit["head"],
+                "overlap": audit["best_run"],
+                "reason": (f"「{card.title}」挂的是{PREFIX_BY_KIND.get(kind, kind)}的锚点，"
+                           f"本会话也确实给过原文（{given}），但正文里一段原话都没照抄："
+                           f"最接近的是「{audit['best_label']}」，开头「{audit['head']}…」，"
+                           f"只连续对得上 {audit['best_run']} 个字。"
+                           "要求是「要引就整句照抄」（theme_cards.md:191 / gua_cards.md:58）——"
+                           "改写之后还写成引用，读者拿去查就是查不到原文"),
+                "detail": audit["best_quote"],
+                # advisory：它不是编造，是"材料送到 vs 引用回去"这中间少了一步。
+                # 升成 fatal 等于让每一份没抄原话的解读都发不出去——而契约允许不引。
+                "severity": "advisory",
+                "card": card.title,
+            })
+        # 引了、但只引了前半句（P5-45）。与上面那条**互斥**：截断的前提是"引到了"，
+        # 而上面那条只在"没引到"时报（`quote_truncation` 闸门 1）。
+        for hit in quote_truncations(segments, text):
+            findings.append({
+                "kind": QUOTE_TRUNCATED_KIND,
+                "code": "truncated",
+                "system": kind,
+                "segment": hit["label"],
+                "quoted": hit["quoted"],
+                "tail": hit["tail"],
+                "quoted_chars": hit["quoted_chars"],
+                "tail_chars": hit["tail_chars"],
+                "ratio": hit["ratio"],
+                "reason": (f"「{card.title}」把{PREFIX_BY_KIND.get(kind, kind)}的"
+                           f"「{hit['label']}」掐掉了尾巴：引到「{hit['quoted']}」为止，"
+                           f"砍掉「{hit['tail']}」"
+                           f"（{hit['quoted_chars']}/{hit['quoted_chars'] + hit['tail_chars']}"
+                           f" 字，{hit['ratio']:.0%}）。这半句按原样在原文里查不到——"
+                           "要么整句照抄，要么用「……」标明省了哪半句"),
+                "detail": hit["source"],
+                # advisory（**不触发重写**）：P5-38 的血账写得很清楚——让引用类度量去
+                # 触发重写，塔罗样本把 100+ 词的英文 PKT 原句塞进了中文结论段，
+                # 星座样本重写两次仍然报。引用怎么引是写手的句子问题，不是事实错误。
+                "severity": "advisory",
+                "card": card.title,
+            })
     return findings
 
 
@@ -1083,4 +1128,9 @@ def metrics(doc: CardsDoc, text: str, charts: dict | None = None, *,
         # 跨次对账"材料送达之后到底有没有被用上"。
         "quote_misses": sum(1 for finding in findings
                             if finding.get("kind") == QUOTE_KIND),
+        # 引了、但把尾巴掐掉的条数（P5-45）。与 `quote_misses` 一起看才有意义：
+        # 前者是"一句没抄"，后者是"抄了半句"，两个数都在报说明写手在引，只是没引全。
+        # 按原文段计数（一条卦辞被掐 = 1，一条爻辞被掐 = 1），所以它可能大于卡数。
+        "quote_truncations": sum(1 for finding in findings
+                                 if finding.get("kind") == QUOTE_TRUNCATED_KIND),
     }

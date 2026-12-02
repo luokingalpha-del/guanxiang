@@ -159,11 +159,24 @@ class TestGuaSegment:
         """13 字（去标点）的否卦卦辞要求连续对上 8 个字：7 过不了、8 过得了。
 
         与卡片路径同一套阈值——这条断言防的是"两处各定一个数"。
+
+        **P5-45 口径修正（这条测试原先断言 `== []`）**：那 8 个字断在「君子|贞」
+        中间（原文是「不利君子贞」），引文按原样在原文里查不到。旧断言之所以成立，
+        靠的是"截断判据当时对 13 字的原文根本开不了工"（尾巴门槛 6 > 可剩的 5），
+        也就是说它把"8 字过线即安静"钉成了契约——**而那不是契约**，是漏报的另一种
+        写法。现在拆成两条断言，比原来更严：**不报** `not_verbatim`（ratio 确实过了，
+        报它就是假话），**要报** `quote:truncated`（断点落在字中间）。
         """
         short = "卦辞「否之匪人不利君」——眼下这一步不合适。"       # 7 字
         enough = "卦辞「否之匪人不利君子」——眼下这一步不合适。"      # 8 字
-        assert len(_quote_findings("verdict", short, gua_charts)) == 1
-        assert _quote_findings("verdict", enough, gua_charts) == []
+        assert [finding["kind"] for finding in
+                _quote_findings("verdict", short, gua_charts)] == [QUOTE_KIND]
+        kinds = [finding["kind"] for finding in _quote_findings("verdict", enough, gua_charts)]
+        assert QUOTE_KIND not in kinds, "8 个字已经过了 QUOTE_RATIO，不许再报'一句原话都没照抄'"
+        assert kinds == ["quote:truncated"], kinds
+        hit = _quote_findings("verdict", enough, gua_charts)[0]
+        assert hit["quoted"] == "否之匪人，不利君子"
+        assert hit["tail"] == "贞，大往小来。"
 
 
 # ── 3. 星座：36 条读法没有底本，整条不参与 ────────────────────────────────

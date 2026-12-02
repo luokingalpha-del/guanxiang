@@ -37,8 +37,9 @@ from __future__ import annotations
 
 import pytest
 
-from engine.reading.quote_match import (QUOTE_MIN_CHARS, QUOTE_RATIO, _compact,
-                                        _longest_common_run, _quote_hit,
+from engine.reading.quote_match import (QUOTE_MIN_CHARS, QUOTE_RATIO,
+                                        QUOTE_SHORT_CHARS, QUOTE_SHORT_TAIL, _compact,
+                                        _longest_common_run, _quote_hit, _raw_prefix_end,
                                         quote_truncation)
 
 # ── 真样本：账里的原文与正文里的那一句，都按原样贴 ────────────────────────
@@ -166,16 +167,64 @@ class TestShortSegmentsAreNotJudged:
     def test_a_tail_shorter_than_the_floor_is_a_known_miss(self):
         """**已知漏报，故意留着**：否卦卦辞 13 字，引 9 字、丢掉 4 字「大往小来」。
 
-        `quote:not_verbatim` 会放过它（9/13 = 0.69 过线），本判据也放过它——因为
-        "少引四个字"与"只引这一句"在字面上完全同形（契约允许只引其中一句）。原文
-        短于约 15 字时这条判据基本不生效，是它写明的边界，不是实现遗漏。
+        `quote:not_verbatim` 会放过它（9/13 = 0.69 过线），本判据也放过它——
+        **但 P5-45 之后理由变了**：不是因为尾巴只有 4 个字（短档门槛已降到 2），
+        而是因为断点落在「，」上：停在句子边界 = **节选整句**，而契约禁的是"节选
+        **半句**"（`prompts/theme_cards.md:192`）。这一截引文按原样在原文里查得到，
+        所以不报；下面第 6 组那条只把断点挪半格（断在「君子|贞」之间），就报了。
         """
         guaci = "否之匪人，不利君子贞，大往小来。"
         body = "卦辞「否之匪人，不利君子贞」——眼下这一步不合适，硬撑没用。"
         assert len(_compact(guaci)) == 13
         assert _quote_hit(guaci, body)[0] is True, "前提：旧判据认它引过"
         assert len(_compact(guaci)) - len(_compact("否之匪人不利君子贞")) == 4
+        # 前提：断点确实落在句读上（这是不报**唯一**的理由，不是"尾巴太短"）
+        covered = len(_compact("否之匪人不利君子贞"))
+        cut = guaci[_raw_prefix_end(guaci, covered)]
+        assert cut == "，", cut
         assert quote_truncation(guaci, body) is None
+
+    def test_a_mid_clause_cut_of_the_same_source_is_reported(self):
+        """同一段原文，断点从「，」挪到「君子」中间 → 报。
+
+        这是 P5-45 短档规则的对照：两段正文只差"少引了一个「贞」字"，一边不报
+        一边报。分界线不是引用率（两边的引用率几乎一样），是**引文按原样在原文里
+        能不能查到**——「否之匪人不利君子」查不到，「否之匪人不利君子贞」查得到。
+        """
+        guaci = "否之匪人，不利君子贞，大往小来。"
+        clause_cut = "卦辞「否之匪人，不利君子贞」——眼下不合适。"
+        mid_cut = "卦辞「否之匪人，不利君子」——眼下不合适。"
+        assert quote_truncation(guaci, clause_cut) is None
+        hit = quote_truncation(guaci, mid_cut)
+        assert hit is not None
+        assert hit["quoted"] == "否之匪人，不利君子"
+        assert hit["tail"] == "贞，大往小来。"
+
+    def test_a_mid_clause_cut_is_reported_even_if_the_tail_is_re_quoted(self):
+        """短档的"选引"也豁免：写手后面又把那半句引了一遍 → 不报（闸门 4）。"""
+        guaci = "否之匪人，不利君子贞，大往小来。"
+        body = "卦辞「否之匪人，不利君子」……后半句「贞，大往小来」才是落点。"
+        assert quote_truncation(guaci, body) is None
+
+    def test_short_source_band_is_where_the_old_rule_was_blind(self):
+        """坤卦辞 7 字：「元亨。利牝马之贞。」引 5 字「元亨。利牝马」= 掐断。
+
+        旧口径在这一对上返回 `None`（尾巴 2 个字 < 6），P5-45 之后报。这个例子是
+        P5-44 自己写下的漏报样本（docstring 的"已知漏报：原文短于约 15 字"）。
+        """
+        guaci = "元亨。利牝马之贞。"
+        body = "原文说「元亨。利牝马」，顺着的都合适。"
+        assert len(_compact(guaci)) == 7
+        hit = quote_truncation(guaci, body)
+        assert hit is not None
+        assert hit["quoted"] == "元亨。利牝马"
+        assert hit["tail"] == "之贞。"
+        assert (hit["quoted_chars"], hit["tail_chars"]) == (5, 2)
+
+    def test_the_same_short_source_at_a_clause_boundary_is_quiet(self):
+        """坤卦辞只引前半句「元亨」：断点落在「。」上 → 节选整句，不报。"""
+        guaci = "元亨。利牝马之贞。"
+        assert quote_truncation(guaci, "原文说「元亨」，顺着的都合适。") is None
 
     def test_quoting_a_later_clause_is_not_a_prefix_and_not_judged(self):
         """契约允许只引其中一句（`gua_cards.md:59`）：引后半句、后面没有别的引文 → 不报。"""
