@@ -202,8 +202,10 @@ class TestStatusCeiling:
         # 一条自撰（命宫无主星）＋ 三条挂不上原典的星曜读法（孤辰/紅鸞/空亡）。
         # **天刑 P5-11 移出了这份名单**：它现在挂的是明刊本影印的原典原文——
         # 但那不是"找到支持了"，而是"把原书的反对意见挂上去了"，见 docs/66。
-        assert ids == ["zw.guchen.fude", "zw.hongluan.fuqi", "zw.kong.palace.ming",
-                       "zw.kongwang.fude"], ids
+        # P5-35 又把 `zw.kong.palace.guanlu` 加进来：官禄宫无主星时以迁移宫取象，
+        # 与命宫空宫同构，都是**本盘的结构事实**、不是典籍原文，所以同样不许编落点。
+        assert ids == ["zw.guchen.fude", "zw.hongluan.fuqi", "zw.kong.palace.guanlu",
+                       "zw.kong.palace.ming", "zw.kongwang.fude"], ids
         for rule in unanchored:
             source = rule.citation.sources[0]
             assert not source.is_canonical, rule.id

@@ -93,8 +93,9 @@ class TestEveryRuleIsLegal:
         状态机上线时先钉住存量，后来每加一批都得在这里报一次数。
         """
         rules = _rules()
-        assert len(rules) == 49 + 9 + 3, (
-            "条目数与 docs/22 记录不一致，先确认是加条目还是丢条目")
+        assert len(rules) == 49 + 9 + 3 + 15, (
+            "条目数与 docs/22 记录不一致，先确认是加条目还是丢条目；"
+            "P5-35 加了 15 条紫微官禄宫条目（十四主星 14 ＋ 空宫 1）")
         problems = {rule.id: rule.citation.validate() for rule in rules}
         bad = {rid: why for rid, why in problems.items() if why}
         assert not bad, f"这些条目的依据不合法：{bad}"

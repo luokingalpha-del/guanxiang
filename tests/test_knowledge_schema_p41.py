@@ -209,7 +209,8 @@ class TestExistingTableSurvives:
         加式能看出"上一次是谁加的、加了几条"。
         """
         rules = knowledge.rules_for("ziwei") + knowledge.rules_for("bazi")
-        assert len(rules) == 49 + 9 + 3, "49 + 9（A4）＋ 3（P5-13 滴天髓）"
+        assert len(rules) == 49 + 9 + 3 + 15, (
+            "49（P4-1）＋ 9（A4）＋ 3（P5-13 滴天髓）＋ 15（P5-35 紫微官禄宫：十四主星 14 ＋ 空宫 1）")
         bad = {rule.id: rule.citation.validate() for rule in rules
                if rule.citation.validate()}
         assert not bad, bad

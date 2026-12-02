@@ -155,7 +155,17 @@ def test_metrics_move_when_a_canon_index_appears(canon_dir):
     before = metrics.compute(canon_dir)
     assert before["canon"]["books"] == {}
 
-    rule = next(r for r in _rules() if r.citation.sources[0].paragraph.strip())
+    # 挑「该段落只被这一条规则引用」的条目：造假索引只会让**这一条**变成有落点，
+    # 命中数才恰好涨一。P5-35 之后 `卷一·問紫微所主若何？` 被两条规则共用
+    # （命宫紫微、官禄紫微），挑到它就涨二，被这里的 `+ 1` 拦下过。
+    seen: dict[tuple[str, str], int] = {}
+    for item in _rules():
+        source = item.citation.sources[0]
+        if source.paragraph.strip():
+            seen[(source.book, source.paragraph)] = seen.get((source.book, source.paragraph), 0) + 1
+    rule = next(r for r in _rules()
+                if r.citation.sources[0].paragraph.strip()
+                and seen[(r.citation.sources[0].book, r.citation.sources[0].paragraph)] == 1)
     source = rule.citation.sources[0]
     _fake_canon(canon_dir, source.book, {source.paragraph: {"juan": "卷一",
                                                            "quote": source.paragraph}})
