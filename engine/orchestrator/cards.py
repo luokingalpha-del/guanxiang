@@ -50,7 +50,8 @@ from dataclasses import dataclass, field
 from engine.reading.quote_match import (QUOTE_MIN_CHARS, QUOTE_RATIO, SLOT_ABSTAINED,
                                         SLOT_ABSTAIN_NO_REASON, SLOT_QUOTED,
                                         QUOTE_SHARE_LIMIT, YAO_LABEL_RE,
-                                        _longest_common_run, quote_audit, quote_share,
+                                        _longest_common_run, quote_audit,
+                                        quote_padding, quote_padding_reuse, quote_share,
                                         quote_slot, quote_truncations, slot_abstained)
 
 # 三个段落标记。与提示词 `prompts/theme_cards.md` 一一对应。
@@ -234,8 +235,15 @@ TRUST_KINDS = frozenset({"card:no_anchor", "insight:jargon"})
 # （可读性），不是"读者核不到"——正文里贴的全是逐字原文，读者拿去对原文一句不差，
 # 核得比谁都准。反过来，把它点成「· 待核」会让"引得很足"的卡挂点，与判据
 # 想说的那句话正好相反。
+#
+# `quote:padding`（P5-50）进 `style`，而且理由最不像"读者核不到"：引文是**逐字**的
+# （`quote_padding` 的闸门 1 就要求 `_quote_hit` 为真），读者拿去原文一句不差地查得到
+# ——它的问题恰恰是"查到了也没用"（「元亨利贞」在原文里当然有）。这与
+# `quote:truncated` 正好相反：那里读者**查不到**，所以那条才进 `quality`。
+# 判成 quality 会让"引了一句原文但内容很少"点亮「· 待核」，而读者核得到的东西
+# 不是信任问题——那是引用质量的账。
 STYLE_KINDS = frozenset({"quote:not_verbatim", "quote:slot_missing",
-                         "quote:overweight"})
+                         "quote:overweight", "quote:padding"})
 
 
 def is_trust_finding(finding: dict) -> bool:
@@ -649,6 +657,14 @@ QUOTE_SLOT_KIND = "quote:slot_missing"
 # 出口进 `style`（`STYLE_KINDS`），advisory、**绝不触发重写**——P5-38 的血账：
 # 引用类度量触发重写，重写会把英文原句塞进中文正文，我们自己踩过。
 QUOTE_OVERWEIGHT_KIND = "quote:overweight"
+# 「依据」这一格引的原文**值不值钱**（P5-50）。前四条：有没有引 / 引全没有 / 槽躲没躲 /
+# 贴太多。这一条问的是另一件事——引了，但引的那一截没有内容可承载：
+# 太短（`too_short`）、只有吉凶断语（`judgment_only`）、被两张以上卡反复拿来当依据
+# （`reused`，契约点名"同一条原文在同一份输出里只许用一次"）。
+# 出口进 `style`（`STYLE_KINDS`），advisory、**绝不触发重写**——理由与另外三条引用类
+# 判据一字不差（P5-38 血账），另外还有一条本判据特有的：修法是"换一句有内容的来引"，
+# 而整段重写不知道要引哪一句，实测里它只会把同一段再写一遍，或者写得更短。
+QUOTE_PADDING_KIND = "quote:padding"
 
 
 def _yao_quotes(item) -> tuple[str, str] | None:
@@ -1093,6 +1109,129 @@ def _overweight_problems(card: Card, charts: dict) -> list[dict]:
     return findings
 
 
+def _padding_problems(card: Card, charts: dict) -> list[dict]:
+    """这张卡的「依据：」行引的原文**值不值钱**（`quote:padding`，P5-50）。
+
+    契约（`prompts/theme_cards.md`）除了"必填二选一"，还点名三条**不许**：挑最没
+    信息量的那句来凑数、同一条原文在同一份输出里只许用一次、不许掐半句。
+    掐半句是 `quote:truncated`，必填是 `quote:slot_missing`——"凑数"此前没有判据，
+    只靠人眼。本函数接手卡片路径那一半（跨卡复用是整份的事，在
+    `_padding_reuse_problems`）。
+
+    四条边界，前三条与 `_slot_problems` 同源：
+
+    1. **必须确实给过原文**（`_quote_sources` 非空）；
+    2. **只判挂了该体系锚点的卡**（一张只挂八字锚点的卡没有义务引卦辞）；
+    3. **一个槽只报一条**：依据行只有一行，修法只有一处——按体系报会在同一行上
+       刷三条一样的话。原文段取该卡锚点体系的全部段（引了哪个体系都算这一格）。
+    4. **只判"确实引了"的槽**：判据本体（`quote_match.quote_padding`）的闸门。
+       一个字没引到的槽归 `quote:slot_missing`，本函数不重复报——同一格既说
+       "你没引"又说"你引得太短"，其中一句必然是假话。
+
+    出口：`style`（`STYLE_KINDS`）、advisory、**不触发重写**。
+    """
+    sources = _quote_sources(charts or {})
+    if not sources:
+        return []
+    anchored = _anchored_kinds(card)
+    segments = [pair for kind, pairs in sources.items() if kind in anchored
+                for pair in pairs]
+    if not segments:
+        return []
+    slot = (card.basis or "").strip()
+    hit = quote_padding(slot, segments)
+    if hit is None:
+        return []
+    from engine.reading.verify import PREFIX_BY_KIND
+
+    system = next((kind for kind in sources if kind in anchored), "")
+    # 体系名要写出来：一张卡可能同时挂着卦与八字的锚点，指清楚"引的是哪一家"
+    # 才能让写手去对应的原文表里换一句。
+    where = f"「{card.title}」的「依据：」行"
+    label = f"{PREFIX_BY_KIND.get(system, system)}的" if system else ""
+    return [{
+        "kind": QUOTE_PADDING_KIND,
+        "code": hit["code"],
+        "system": system,
+        "segment": hit["label"],
+        "quoted": hit["source"],
+        "quoted_chars": hit["chars"],
+        "reason": _padding_reason(hit, where, label),
+        "detail": hit["source"],
+        "severity": "advisory",
+        "card": card.title,
+    }]
+
+
+def _padding_reason(hit: dict, where: str, system: str = "") -> str:
+    """`quote:padding` 的 reason：说清"引的是哪一句、为什么它当不了依据"。
+
+    文案按 `code` 分三种，因为三种的**修法**不同：太短 → 补全整句；
+    纯吉凶 → 换一句有内容的；跨卡复用 → 留一处、其余换。合成一句会让写手
+    不知道该改哪一处——与 `quote_truncations` 逐段报而不是揉成一条同一个理由。
+
+    `system` 是体系名（"卦" / "八字"…，带「的」字，空串表示不点名），
+    让写手知道去哪个原文表里换一句。
+    """
+    quoted = "「%s」" % hit["source"].strip()
+    if hit["code"] == "reused":
+        return (f"同一份输出里，{system}「{hit['label']}」原文{quoted}被 "
+                f"{len(hit['cards'])} 张卡（{'、'.join(hit['cards'])}）都当成了依据。"
+                "契约明写「同一条原文在同一份输出里只许用一次」——同一句引文支撑"
+                "三张卡，读者读到的是「一张卡拆成三张」。留一处最贴切的，"
+                "其余改引别的原文，或写弃权语＋理由")
+    if hit["code"] == "judgment_only":
+        return (f"{where}引的{system}「{hit['label']}」是{quoted}——"
+                "只有吉凶断语，没有内容：它回答「好不好」，不回答「凭什么」。"
+                "这类词能贴在任何一个盘上，读者读完手上的东西与没读一样。"
+                "换一句带具体情形的原文，或写弃权语＋理由")
+    return (f"{where}引的{system}「{hit['label']}」只有 {hit['chars']} 个字（{quoted}）："
+            "这一截承载不了任何结论——读者照着它核，核到的只是「有过这么一句」。"
+            "补全整句，或换一句有内容的原文；本会话给过的原文里没有合适的，"
+            "就写弃权语＋理由")
+
+
+def _padding_reuse_problems(doc: CardsDoc, charts: dict) -> list[dict]:
+    """整份输出里，同一段原文有没有被两张以上卡的依据行当作依据（`quote:padding`）。
+
+    **为什么必须整份一起判**：`check_card` 是逐卡跑的，而"两张卡引了同一句"
+    单看一张卡永远发现不了——每一张卡自己都只引了一次（与 `frame_counts` 判句式复用
+    同一条理由）。所以它挂在 `check_cards` 的整篇那一半上。
+
+    边界与 `_padding_problems` 一致（给过原文、只算挂该体系锚点的卡、弃权语在场的槽
+    不算"当依据"），只是聚合口径从"一张卡一个槽"变成"一段原文几张卡"。
+    """
+    sources = _quote_sources(charts or {})
+    if not sources:
+        return []
+    rows: list[tuple[str, str, list[tuple[str, str]]]] = []
+    for card in doc.cards:
+        anchored = _anchored_kinds(card)
+        segments = [pair for kind, pairs in sources.items() if kind in anchored
+                    for pair in pairs]
+        slot = (card.basis or "").strip()
+        if segments and slot:
+            rows.append((card.title, slot, segments))
+    findings: list[dict] = []
+    for hit in quote_padding_reuse(rows):
+        findings.append({
+            "kind": QUOTE_PADDING_KIND,
+            "code": hit["code"],
+            "segment": hit["label"],
+            "quoted": hit["source"],
+            "cards": list(hit["cards"]),
+            "reason": _padding_reason(hit, ""),
+            "detail": "、".join(hit["cards"]),
+            # advisory，**不触发重写**：整篇级 finding 走的是 `ev.segment(SEG_FORM)`
+            # 黄条（`answer._doc_level_findings`），本来就不重写；但同一个 kind 也会
+            # 从逐卡路径发出来，`answer.ADVISORY_KINDS` 里必须有它，否则三段式那边
+            # 会为它花掉一次整段重写（P5-38 血账）。
+            "severity": "advisory",
+            "card": "",
+        })
+    return findings
+
+
 def check_card(card: Card, charts: dict) -> list[dict]:
     """一张卡的自检。返回 finding 列表，空列表表示这张卡合格。"""
     findings: list[dict] = []
@@ -1154,6 +1293,9 @@ def check_card(card: Card, charts: dict) -> list[dict]:
     findings.extend(_quote_problems(card, charts))
     findings.extend(_slot_problems(card, charts))
     findings.extend(_overweight_problems(card, charts))
+    # 这一格引的原文值不值钱（P5-50）。排在四条引用类判据之后：它判的是
+    # "引都引了"之后的那一步，报告里读起来才顺（没引 → 引半句 → 躲了 → 贴太多 → 凑数）。
+    findings.extend(_padding_problems(card, charts))
     return findings
 
 
@@ -1315,6 +1457,9 @@ def check_cards(doc: CardsDoc, charts: dict | None = None, *,
                            "同一个骨架反复出现，读者读到的就是模板"),
                 "severity": "advisory", "card": "",
             })
+    # 跨卡复用同一段原文（P5-50）：与上面那条同一个理由——它也是**跨卡**才出现的
+    # 问题（每张卡自己只引了一次）。所以它挂在整篇这一半，`per_card=False` 时照跑。
+    findings.extend(_padding_reuse_problems(doc, charts))
     return findings
 
 
@@ -1359,4 +1504,11 @@ def metrics(doc: CardsDoc, text: str, charts: dict | None = None, *,
         # 说明契约的松紧从"不肯引"翻到了另一头——那正是 P5-47 抓到的形状。
         "quote_overweight": sum(1 for finding in findings
                                 if finding.get("kind") == QUOTE_OVERWEIGHT_KIND),
+        # 依据里引了但引得不值钱的条数（P5-50）：太短 / 只有吉凶断语 / 跨卡复用。
+        # 与前四个数一起才是完整的引用账：没引 → 抄了半句 → 槽躲了 → 贴太多 →
+        # **凑数**。前四个都归零而这条大于 0，说明写手开始"为交代而交代"——
+        # 那是契约收紧之后必然出现的下一层形状（P5-46 定的三条"不许"里，
+        # 此前只有"不许掐半句"可机检）。
+        "quote_padding": sum(1 for finding in findings
+                             if finding.get("kind") == QUOTE_PADDING_KIND),
     }

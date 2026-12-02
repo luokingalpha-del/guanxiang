@@ -469,7 +469,15 @@ ADVISORY_KINDS = {"quality:thin_reason", "quality:unstructured_reason",
                   # 100+ 词的英文原句塞进中文结论段。**只记账，不修**。
                   # 出口与 `not_verbatim` 同桶（`cards.STYLE_KINDS`，卡片不进「· 待核」）；
                   # 三段式那边没有 style/quality 两桶，advisory 一律进 `ev.segment` 的黄条。
-                  "quote:overweight"}
+                  "quote:overweight",
+                  # 「依据」这一格引的原文**没有内容可承载**（P5-50）：太短 / 只有吉凶
+                  # 断语（「元亨」这种）/ 被两张以上卡反复拿来当依据。同为引用类**度量**，
+                  # 所以同样不重写——理由与上面两条一字不差，另加一条它特有的：
+                  # 修法是"换一句有内容的原文来引"，而整段重写不知道要引哪一句，
+                  # 实测里它只会把同一段再写一遍，或者写得更短。
+                  # 出口与 `not_verbatim` 同桶（`cards.STYLE_KINDS`，不点亮「· 待核」）：
+                  # 引文是逐字的，读者核得到——问题不是"核不到"，是"核到了也没用"。
+                  "quote:padding"}
 
 
 def _is_advisory(finding: dict) -> bool:

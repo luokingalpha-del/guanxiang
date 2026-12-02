@@ -483,6 +483,67 @@ def _slot_findings(seg: str, text: str, charts: dict) -> list[dict]:
     }]
 
 
+# ── 依据引的原文值不值钱（`quote:padding`，P5-50）────────────────────────────
+#
+# 与卡片路径**同一条判据、同一个 kind、同一份实现**（`quote_match.quote_padding`）。
+# 只判**依据段**：凑数说的是"这一格的交代值不值钱"，而三段式里只有依据段是槽
+# （`SLOT_SEGMENT`，P5-46 定案）。结论段、建议段不判——它们不是「依据」。
+#
+# 跨卡复用（`reused`）**不在这里**：三段式只有一段依据，结构上不可能"两张卡引同一句"。
+# 那一条挂在 `cards.check_cards` 的整篇一半上（`cards._padding_reuse_problems`）。
+
+
+def _padding_findings(seg: str, text: str, charts: dict) -> list[dict]:
+    """这一段的「依据」引的原文是不是凑数的：太短 / 只有吉凶断语（P5-50）。
+
+    三条边界，前两条与 `_slot_findings` 完全一致：
+
+    1. **只在依据段上判**（`SLOT_SEGMENT`）；结论段不是槽，那里引一句短的原文
+       可能正是结论本身（"卦辞说『元亨』"），判它就是判文风。
+    2. **本会话没给过原文就一条都不报**（`_quote_sources_for_segment` 为空）——
+       "能引就必引"的前半句没有定义时，无从谈"引得够不够"。
+    3. **只判确实引了的槽**：判据本体（`quote_match.quote_padding` 闸门 1）的边界，
+       一个字没引到的归 `_quote_findings` 的 `not_verbatim` 与 `_slot_findings`
+       的 `slot_missing`，本函数不重复报——同一段既说"你没引"又说"你引得短"，
+       其中一句必然是假话。
+
+    原文段取**全部体系的并集**（与 `_slot_findings` 同一条口径）：依据段只有一段，
+    它引的是卦还是塔罗的原文都算这一格交代了，按体系分组只会把一段话判三遍。
+
+    出口：advisory，**不重写**（`answer.ADVISORY_KINDS` 里有它）。P5-38 的血账：
+    引用类度量一旦触发重写，重写会把英文原句塞进中文正文——而"换一句更有内容的
+    原文来引"这件事，整段重写恰恰做不到（它不知道该引哪一句）。
+    """
+    if seg != SLOT_SEGMENT or not text.strip():
+        return []
+    from engine.orchestrator.cards import QUOTE_PADDING_KIND, _padding_reason
+    from engine.reading.quote_match import quote_padding
+
+    sources = _quote_sources_for_segment(charts)
+    segments = [pair for pairs in sources.values() for pair in pairs]
+    if not segments:
+        return []
+    hit = quote_padding(text, segments)
+    if hit is None:
+        return []
+    return [{
+        "kind": QUOTE_PADDING_KIND,
+        "code": hit["code"],
+        "segment": hit["label"],
+        "quoted": hit["source"],
+        "quoted_chars": hit["chars"],
+        "reason": _padding_reason(hit, "依据段"),
+        "detail": hit["source"],
+        # advisory，逐层都 advisory：
+        # - 不 fatal：`answer._is_fatal` 只认事实类与空洞类，这条不在里面；
+        # - **不重写**（`answer.ADVISORY_KINDS`）：理由见上面那段（P5-38 血账）；
+        # - 出口与卡片路径同桶（`cards.STYLE_KINDS`）：不点亮「· 待核」——
+        #   引文是逐字的，读者核得到，问题不是"核不到"而是"核到了也没用"。
+        "severity": "advisory",
+        "segment_label": _SEGMENT_LABEL.get(seg, seg),
+    }]
+
+
 # 深度版依据段的结构项。**只做提示，不判死**：
 # 用户要的是"更深"，但这些是格式判断——把它判死等于"因为少写一个小标题，
 # 整篇解读消失"，与 `_quality_is_fatal` 里 fear_framing 的取舍同一个道理。
@@ -637,6 +698,9 @@ def check_segment(seg: str, text: str, charts: dict | None = None,
     # 「依据」这一格填了没有（P5-46）：抄一句原文，或弃权语＋理由。
     # 只在依据段上判（理由见 `SLOT_SEGMENT`），advisory、不重写。
     findings.extend(_slot_findings(seg, text, charts))
+    # 依据里引的原文值不值钱（P5-50）：太短 / 只有吉凶断语。同样是依据段上的判据，
+    # advisory、不重写；排在 `_slot_findings` 之后——"槽填了没有"是更基本的一问。
+    findings.extend(_padding_findings(seg, text, charts))
 
     if seg == "reason" and deep and text.strip():
         findings.extend(_reason_structure_hints(text))
