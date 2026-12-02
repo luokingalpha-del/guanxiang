@@ -1,5 +1,7 @@
 /** 选择式解读的客户端类型与流式调用。 */
 import { API_BASE } from "@/lib/api";
+// 只借类型：塔罗牌的原文块与它在报告页用的是同一个形状（`web/lib/charttypes.ts`）
+import type { TarotCardReference, TarotTextsMeta } from "@/lib/charttypes";
 
 export type ReadingMode = "chart" | "zodiac" | "tarot" | "gua";
 /**
@@ -124,11 +126,15 @@ export interface ReadingChart {
    *  只在需要画图/解释锚点时出现，完整盘面走 /api/chart */
   payload?: {
     cards?: { position?: string; name: string; reversed: boolean;
-              is_major?: boolean; asks?: string }[];
+              is_major?: boolean; asks?: string;
+              /** 这张牌的韦特原文（引文逐字 + 出处 + 同向性档位） */
+              reference?: TarotCardReference }[];
     spread?: string;
     spread_name?: string;
     seed?: number;
     time_factor?: string;
+    /** 原文的公共说明：书名与"引的是哪一段"（引擎 `texts` 块） */
+    texts?: TarotTextsMeta;
     sign?: string;
     element?: string;
     modality?: string;

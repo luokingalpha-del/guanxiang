@@ -307,6 +307,30 @@ def _gua_subject(record: dict) -> dict:
     }
 
 
+def _tarot_reference_view(block: dict) -> dict:
+    """一张牌的原文块的**展示形状**（`engine.tarot.reference.card_text` 的裁剪版）。
+
+    只丢 url / revision / keywords：前两个是重取引文用的坐标（留在盘里与报告里），
+    后一个已经在中文读法里出现过。**quote 原样出去**——截断就是把证据变成摘要。
+    """
+    return {
+        "card": block.get("card", ""),
+        "orientation": block.get("orientation", ""),
+        "available": bool(block.get("available")),
+        "quote": block.get("quote", ""),
+        "page": block.get("page", ""),
+        "section": block.get("section", ""),
+        "english_support": block.get("english_support", ""),
+        "provenance": block.get("provenance", ""),
+        "provenance_why": block.get("provenance_why", ""),
+        "provenance_scope": block.get("provenance_scope", ""),
+        "our_reading": block.get("our_reading", ""),
+        "note": block.get("note", ""),
+        "no_quote_reason": block.get("no_quote_reason", ""),
+        "reversed_note": block.get("reversed_note", ""),
+    }
+
+
 def _card_payload(kind: str, chart: dict) -> dict | None:
     """给前端的**最小可视化数据**：塔罗的牌面、星座的属性、盘面的知识库条目。
 
@@ -325,9 +349,28 @@ def _card_payload(kind: str, chart: dict) -> dict | None:
         cards = tarot_cards(chart)
         if not cards:
             return None
-        return {"cards": cards, "spread": draw.get("spread", ""),
-                "spread_name": draw.get("spread_name", ""),
-                "seed": draw.get("seed"), "time_factor": draw.get("time_factor", "")}
+        # 原文与出处：引擎已经把每张牌的 PKT 引文配好（`chart["texts"]["cards"]`，
+        # 与 `draw.cards` 同序）。这里只挑**展示形状**发出去——url / revision /
+        # keywords 留在盘与报告里，事件是给"画一张卡"用的，不是给"存一份证据"用的
+        #（与 knowledge 的 `CARD_FIELDS` 同一条理由：证据形状 ≠ 展示形状）。
+        texts = chart.get("texts") or {}
+        blocks = texts.get("cards") or []
+        for index, card in enumerate(cards):
+            block = blocks[index] if index < len(blocks) else None
+            # 按位配之后**再核一次牌名**：两处来自同一次抽牌，名字理应逐字相同。
+            # 对不上就不挂（这一张没有原文块，界面会整块不渲染），
+            # 而不是把 A 牌的引文挂到 B 牌名下——那种错比"没有原文"贵得多，
+            # 读者会照着一段不相关的英文去核对结论。
+            if block and block.get("card") == card["name"]:
+                card["reference"] = _tarot_reference_view(block)
+        payload = {"cards": cards, "spread": draw.get("spread", ""),
+                   "spread_name": draw.get("spread_name", ""),
+                   "seed": draw.get("seed"), "time_factor": draw.get("time_factor", "")}
+        if texts:
+            payload["texts"] = {"source": texts.get("source", ""),
+                                "what_is_quoted": texts.get("what_is_quoted", ""),
+                                "doctrine": texts.get("doctrine", "")}
+        return payload
     if kind == "gua":
         # 卦的迷你卡：六爻 + 本/互/变 + 体用倾向。全是盘里现成的字段，
         # 界面不做换算（与 docs/39 同一条纪律：口径不许复制到渲染层）。

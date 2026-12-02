@@ -25,7 +25,7 @@
 |---|---|---|---|
 | `aligned` | 54 | 关键词的语义能在 PKT 该牌的正位条目里指到 | 有，且引文**支持**我们的读法（但支持强弱另分三档，见下节） |
 | `divergent` | 5 | 校过、明确不同、是**主动**选择现代读法（见 `DIVERGENT`） | 有，但引文是**反证**：数据里标 `alignment: "divergent"`，`note` 写「原文说的是另一回事」 |
-| `adapted` | 19 | 关键词在 PKT 对应条目里**指不到**（`meanings.SOURCE_SELF` 且不在 `DIVERGENT`） | **一条都不许有**。给它配原典引文等于把自撰说成原典，校验工具会挡 |
+| `adapted` | 19 | 关键词在 PKT 对应条目里**指不到**（`meanings.SOURCE_SELF` 且不在 `DIVERGENT`） | P5-15 起**有**引文，但一句都不许标 `strong`。引文在这里的用处是让人自己看见原句讲的是什么，档位仍算「本工具推演」——给它标原典支持等于把自撰说成原典，校验工具会挡 |
 
 `divergent` 的五张照引，是把反向写进数据而不是藏起来：引文在、坐标在、`note` 在，
 读者一眼能看见「PKT 说的和我们读的不是一回事」。
@@ -225,7 +225,8 @@ def quote_coordinate(card: str) -> dict:
     `engine.knowledge.provenance` 要按页记落点）。让调用方自己去摸私有缓存，
     等于把内部形状当接口，下次改缓存结构就会在两处各炸一次。
 
-    没有引文的牌返回空字段——不是"取不到"，是这张牌本来就没有引文（`adapted`）。
+    没有引文的牌返回空字段——不是"取不到"，是引文账里没有这张牌的条目
+    （P5-15 之后 78 张都有引文，所以真出现在运行时的只有"账缺了"这种情况）。
     """
     entry = _quotes_index().get(card) or {}
     return {
@@ -286,3 +287,106 @@ def provenance_counts() -> dict:
     for card in MEANINGS:
         counts[provenance(card)["provenance"]] += 1
     return counts
+
+
+# ---------------------------------------------------------------- 原文块（界面用）
+#
+# 下面两个函数是"把原文送到界面"的唯一出口。四条纪律刻在这里，改之前先读：
+#
+# 1. **引文一字不改**：`quote` 原样搬 `waite-quotes.json` 里的字符串，不截断、
+#    不改标点、不翻译。中文只出现在 `our_reading` 一栏，而且那一栏对外的名字就叫
+#    「我们的概括」——它是对原句的读法，不是原文的译文。入库的 78 条引文一条都不带
+#    省略号（`tests/test_tarot_waite_texts.py` 钉住了这一点），所以界面上出现 `…`
+#    只可能是有人裁了它。
+# 2. **没有就说没有**：`available=False` + `no_quote_reason`。绝不用"通行说法"
+#    顶上原文的位置——那正是本项目反复要挡的那种"看起来有据"。
+# 3. **档位只照数据**：`provenance` 直接来自 `provenance()`，这里不做任何抬升或
+#    降级。P5-15 之后 78 张全都有引文，所以"没有原文"只发生在数据缺失或牌名不认识时，
+#    **不**发生在 `adapted` 上（旧注释里那句"adapted 一条都不许有"已经作废）。
+# 4. **抽到逆位时说清范围**：入仓引文全部取自 PKT 的正位段，PKT 的逆位段也不支撑
+#    本盘的逆位口径（见模块说明）。所以逆位时另给 `provenance_scope="正位"`，
+#    界面必须把范围写在档位旁边，否则「原典直引」会被读成"逆位解释也是书上的"。
+SOURCE_LINE = f"A. E. Waite《The Pictorial Key to the Tarot》{SOURCE['year']}"
+
+
+def _missing_quote_reason(card: str) -> str:
+    """没有引文时的说明。两种原因分开说：牌不认识 / 账里没这条。"""
+    if card not in MEANINGS:
+        return "这张牌不在牌义底表里（牌名不认识），没有可引的原典原文。"
+    return ("引文账里没有这张牌的条目（数据缺失或被裁掉）。没有就不引——"
+            "不用通行说法顶替原典。")
+
+
+def _reversed_note(card: str) -> str:
+    """抽到逆位时随引文一起说的那句话。
+
+    PKT 的 Reversed 段大多不是正位的反面或减弱（模块说明里有逐张例子），
+    我们入仓的引文也全部取自正位段。所以引文只能证明"这张牌正位时 Waite 是怎么判的"，
+    不能替我们的逆位读法作保。这句必须跟着引文一起出现。
+    """
+    note = ("这张抽到逆位。上面那句引文取自 PKT 的正位段，说的是 Waite 对这张牌"
+            "正位的判语；逆位读法不出自 PKT——" + REVERSED_DOCTRINE)
+    extra = NO_REFERENCE_REVERSED.get(card)
+    return f"{note}{extra}" if extra else note
+
+
+def card_text(card: str, orientation: str = "正位") -> dict:
+    """一张牌的原文块：逐字引文 + 出处坐标 + 同向性档位 + 我们自己的中文概括。
+
+    `provenance` 与 `keywords` 说的都是**正位**那一层：牌义底表（`meanings.py`）的正位
+    关键词才是 PKT 校过的对象。抽到逆位时 `provenance_scope` 会写成 "正位"，
+    `reversed_note` 把这件事讲明白——不新造第四档，也不把逆位读法悄悄算成原典。
+    """
+    entry = _quotes_index().get(card) or {}
+    quote = str(entry.get("quote") or "")
+    reversed_ = orientation == "逆位"
+    known = card in MEANINGS
+    prov = provenance(card) if known else {"provenance": "", "why": ""}
+    return {
+        "card": card,
+        "orientation": orientation or "正位",
+        "available": bool(quote),
+        # 逐字原句。没有引文时是空串——空串就是"没有"，不是"取不到"。
+        "quote": quote,
+        "page": str(entry.get("page") or ""),
+        "section": str(entry.get("section") or ""),
+        "url": str(entry.get("url") or ""),
+        "revision": entry.get("revision", ""),
+        # 英文原句支持到哪一层（数据档）。与对外三档（`provenance`）不是一回事：
+        # `weak` 的引文是真的，但原句讲的是另一回事。
+        "english_support": str(entry.get("english_support") or ""),
+        "alignment": alignment(card)["status"],
+        "provenance": prov["provenance"],
+        "provenance_why": prov["why"],
+        "provenance_scope": "正位" if reversed_ else "",
+        "keywords": list((MEANINGS.get(card) or {}).get("upright") or []),
+        # 我们的概括：拿原句去对中文关键词的说明，**不是译文**。
+        # 界面必须另起一栏并标明这是我们的读法，否则等于把自述混进引文。
+        "our_reading": str(entry.get("zh_reading_for_quote") or ""),
+        "note": str(entry.get("note") or ""),
+        "no_quote_reason": "" if quote else _missing_quote_reason(card),
+        "reversed_note": _reversed_note(card) if reversed_ else "",
+    }
+
+
+def texts_for(draw: dict) -> dict:
+    """把一次抽牌结果逐张配成原文块：`cards` 与 `draw["cards"]` 同序、等长。
+
+    为什么按位配而不是按牌名配：同一个牌阵里同一张牌只出现一次（`engine/tarot/` 的
+    抽牌表保证），但"按名合并"这种写法一旦遇到重复牌阵（同一张牌两个位置）就会把
+    两条引文混成一条，那一处只剩一份证据。按位配则天然对齐，错位也只错一格。
+    """
+    cards = list((draw or {}).get("cards") or [])
+    blocks = [card_text(str(item.get("card") or ""),
+                        str(item.get("orientation") or "正位"))
+              for item in cards]
+    return {
+        "available": any(block["available"] for block in blocks),
+        "source": SOURCE_LINE,
+        "what_is_quoted": SOURCE["what_is_quoted"],
+        "not_used_for": SOURCE["not_used_for"],
+        "doctrine": REVERSED_DOCTRINE,
+        # 78 张的三档张数：界面用它说明"档位不是给这一盘临时打的分"
+        "scale": provenance_counts(),
+        "cards": blocks,
+    }

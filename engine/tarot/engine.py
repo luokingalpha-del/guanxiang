@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from engine.common.errors import ChartInputError, EngineUnavailableError
 from engine.common.ruleset import tarot_ruleset
+from engine.tarot import reference as tarot_reference
 from engine.tarot.analysis import analyze
 from engine.tarot.spreads import positions_for
 
@@ -78,6 +79,11 @@ def build_tarot_draw(payload: dict) -> dict:
         # 语义在这里补齐（导入时逐字核对，不会与上游走形）。
         "positions": positions_for(spread),
         "analysis": analysis,
+        # 原文（界面用）：每张牌一条 PKT 逐字引文 + 出处 + 同向性档位。
+        # 与 `draw.cards` 同序（`reference.texts_for` 保证），界面按位合并。
+        # 为什么放在引擎结果里而不是让前端或写手自己去查：只给中文读法不给原文，
+        # "这张牌的牌义来自原典"就只是一句宣称（docs/62 §7）。
+        "texts": tarot_reference.texts_for(result),
         "warnings": [] if payload.get("time_factor") else [
             "未显式指定 time_factor，脚本按**当前时刻**分档（morning/afternoon/night）；"
             "跨时段复现时会得到不同结果，复现请显式传 time_factor。"

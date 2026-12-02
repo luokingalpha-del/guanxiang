@@ -158,6 +158,39 @@ export interface AstroView {
              applying?: boolean; separation?: number | null }[];
 }
 
+/**
+ * 一张牌的韦特原文块（`engine/tarot/reference.py::card_text`）。
+ *
+ * 字段由后端算好，前端只排版：`quote` 是**逐字英文原句**，不许截断或改写；
+ * 中文只出现在 `our_reading`（对外的名字是「我们的概括」，不是译文）。
+ * `provenance` 是三档里的一档（原典直引 / 原典部分支持 / 本工具推演），
+ * 非空 `provenance_scope` 说明这一档只覆盖哪一层（抽到逆位时是"正位"）。
+ */
+export interface TarotCardReference {
+  card?: string;
+  orientation?: string;
+  /** 有原文才 true；false 时 `no_quote_reason` 说明为什么没有（不许拿通行说法顶替） */
+  available?: boolean;
+  quote?: string;
+  page?: string;
+  section?: string;
+  english_support?: string;
+  provenance?: string;
+  provenance_why?: string;
+  provenance_scope?: string;
+  our_reading?: string;
+  note?: string;
+  no_quote_reason?: string;
+  reversed_note?: string;
+}
+
+/** 原文的公共说明（引擎 `texts` 块里除了逐张引文的那几项）。 */
+export interface TarotTextsMeta {
+  source?: string;
+  what_is_quoted?: string;
+  doctrine?: string;
+}
+
 /** 塔罗：`api/viewmodel.py::tarot_view`。阅读页与报告页共用（TarotSpread）。 */
 export interface TarotCard {
   position: string;
@@ -166,6 +199,8 @@ export interface TarotCard {
   is_major: boolean;
   asks?: string;
   watch?: string;
+  /** 这张牌的韦特原文；老盘/报告页视图可能没有这个键（那时整块不渲染） */
+  reference?: TarotCardReference;
 }
 
 export interface TarotView {
@@ -185,6 +220,8 @@ export interface TarotView {
   adjacent?: { code: string; label: string; evidence: string }[][];
   reproduce?: Record<string, unknown>;
   warnings?: string[];
+  /** 原文的公共说明（书名、引的是哪一段、逆位口径）；与 `cards[].reference` 配套 */
+  texts?: TarotTextsMeta;
 }
 
 /** 太阳星座：一个位置、一条属性带（ZodiacPanel）。 */
