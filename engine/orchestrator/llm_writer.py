@@ -39,7 +39,19 @@ ASTRO_KEYS = ("angles", "houses", "planets", "aspects", "balance")
 # `analysis` 是大阿卡纳占比/逆位张数/花色与元素分布/缺失花色——三个都是可核对的事实。
 # P5-36 之前只发 `draw`：旧报告路径（`prompt_builder.py` 的 `prompt_view`）本来是发的，
 # 现役写手路径把它丢了。实测后果是写手只能按牌名自由联想，牌位契约看不见。
-TAROT_KEYS = ("draw", "positions", "analysis")
+#
+# **`texts` 是 P5-39 补的**：`tarot_system.md` 一直要求"引原文"，而 `texts`
+# （PKT 逐字引文 + `provenance` 三档）只在 `chart["texts"]` 里，白名单没有它，
+# 于是写手**一次都没见过原文**，"这张牌的牌义来自原典"只能是它自己的宣称。
+# 与 GUA_KEYS 补 `texts`（P5-36）同构，同为"提示词要的东西 payload 里没有"。
+# 体积实测（`_tools/_scratch/p539_measure_tarot.py`，UTF-8 字节）：
+#   three 牌阵 draw+positions+analysis 2604 B → 带 texts 6623 B（+4019）；
+#   celtic 十张 7708 B → 19071 B（+11363）。
+# `quote` 一个字都不截（引文一字不改是本仓硬约束）；这一版发的是**证据形状**，
+# 因此多带了 url/revision/keywords（十张约 +2.0 KB）。要瘦身只能砍这三个溯源字段，
+# 那需要在 `_compact()` 里加一个 `display_block()` 分支，不在本轮授权范围内，
+# 记为未闭合项；`prompt_builder.TAROT_QUOTE_RULES` 里另有"溯源坐标不要写进正文"一条。
+TAROT_KEYS = ("draw", "positions", "analysis", "texts")
 # 星座：`charts.zodiac` 与 `ctx["zodiac"]` 本来是同一份事实表（`zodiac.facts()`），
 # 以前这里没有 zodiac 键，`_compact()` 走了"没有白名单就整份发"的分支——能跑，
 # 但等于没有契约。P5-37 把键列出来，顺手钉住两件事：

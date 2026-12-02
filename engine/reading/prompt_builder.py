@@ -165,9 +165,9 @@ ANCHOR_WRITING_RULES = """
 `knowledge` 是这个盘命中的传统读法，每条带 `id` / `claim` / `counter` / `evidence` / `strength`。
 它是**别人已经写好的解释**，你的活是接线，不是重写。
 
-✘ `你七杀坐命，一生多灾[KB.zw.qisha.ming]`（把断语改写成宿命结论）
-✘ `[KB.七杀在命宫]`（id 必须逐字复制 `knowledge[].id`，写中文标题算编造）
-✅ `行动力先于方案，冲突场合占便宜[citation:KB.zw.qisha.ming]`（照 claim 大意，锚 id）
+✘ `你七杀坐命，一生多灾[citation:zw.qisha.ming]`（把断语改写成宿命结论）
+✘ `[citation:七杀在命宫]`（id 必须逐字复制 `knowledge[].id`，写中文标题算编造）
+✅ `七杀在月干，压力与魄力并存[citation:bz.qisha.yuegan]`（照 claim 大意，锚 id）
 
 三条硬规矩：
 
@@ -179,6 +179,21 @@ ANCHOR_WRITING_RULES = """
 4. **不许写卷次页码。** `evidence.book` 只到书名，因为本盘一条原文都没核过。
    写「《紫微斗数全书》卷三」这种定位会被判出处造假并整段重写。
    要表达不确定就用「传统读法认为」「这一系里通常讲」。
+
+### 知识库引用**只有一个形态**
+
+`[citation:<knowledge[].id>]`——方括号里是 `citation:` + 逐字复制的 id，别的写法都不认：
+
+- 不加 `citation:` 之外的任何前缀、不加引号、书名号、空格，不写中文标题、不写作者与年份；
+- **它和盘面锚点是两种证据，校验器分开记账**：盘面锚点核"这个值在 JSON 里"，
+  知识库引用核"这条读法是本盘命中过的条目"。两者可以同句并存，但不互相顶替——
+  引了知识条目并不能替你给出盘面锚点，反过来也不行。
+- 核不上就是你编了条目 id（或者这条读法本盘没命中）：会被退回重写，
+  所以**没有对应条目就不要引**，宁可不写这条依据。
+- **本会话没有 `knowledge` 数组时（例如纯塔罗牌阵、没有知识层的星座），
+  一条知识库引用都不许写。** 实测模型会照着牌名自己编一个 id
+  （`[citation:tarot.wands.nine]`），那在校验器眼里就是"引用了不存在的条目"，
+  整段会被打回重写。牌面依据只用 `tarot.位置.<位置名>.牌` 这类盘面锚点。
 
 ## 术语口径（两级，不要混）
 
@@ -214,14 +229,58 @@ _ALLOWED_SYNASTRY_LINE = (
 )
 
 
+# 塔罗原文（韦特 PKT）怎么用。**只在塔罗会话追加**，挂在 `anchor_rules()` 里发出去。
+#
+# 为什么挂在那里而不是单独加一个函数给 `prompt_view` 用：现役写手
+# （`engine/orchestrator/llm_writer.py`）只从 `prompt_builder` 取两样东西——
+# `anchor_rules()` 与 `anchor_alias_lines()`。另造一个入口，写手那条路就收不到，
+# 又变成"提示词承诺了、payload 里没有"的老毛病。改这一节等于同时改两条路。
+#
+# 措辞三条（与 `engine/tarot/reference.py` 的数据口径一致，改之前先读那边）：
+# 1. 引文**逐字**：引就整句照抄，不改词、不截断、不加省略号、不翻译；
+# 2. **不是每张都得引**：素材是"可以引"，不是"必须引"。逼每张都引只会逼出一篇古文，
+#    而原文的用处是"你这句话有原句支持"，不是装饰；
+# 3. 中文只能当「我们的概括」，不许冒充原文；`provenance` 三档照抄，不许抬升。
+TAROT_QUOTE_RULES = """
+## 塔罗原文（`texts`）怎么用
+
+`texts.cards[]` 与 `draw.cards[]` 按位同序：每张牌一段 PKT 逐字英文原句（`quote`）、
+出处（`texts.source` / `what_is_quoted`）与**档位** `provenance`
+（`原典直引` / `原典部分支持` / `本工具推演`）。
+
+- **要引就整句照抄**：`quote` 从第一个词抄到句末标点，原样搬进正文——不改词、不加省略号、
+  不翻译、**不掐半句**。只抄前半句等于改写了证据：读者按你引的那半句去核对会核不上，
+  而且这属于"引文被截断"，比不引更糟。引完再用中文解释它支持你那句话的哪一层。
+- **不要求每张牌都引**：只有这段引文真的支持你这句话时才引；引不动就用牌面与
+  `meanings` 的关键词说话。**为了"显得有原典"而每张都贴一句，是最糟的写法**——
+  贴上去的往往是档位最低的那几张。
+- **中文不许冒充原文**：`our_reading` 是「我们的概括」，不是译文。用它就写成
+  「韦特这一句讲的是……；我们这里读作……」的两段式，不许写成「原典说：<中文>」。
+- **档位照抄，不许抬升**：`provenance=本工具推演` 的牌不许说成"原典支持"；
+  抽到逆位时引文只覆盖 `provenance_scope=正位` 那一层（`reversed_note` 写着这句），
+  逆位读法不出自 PKT，必须说清。
+- **没有引文就说没有**：`available=false` 时照 `no_quote_reason` 解释，
+  不许拿"通行说法"顶到原文的位置。
+- **溯源坐标不进正文**：`page` / `section` / `url` / `revision` 是给你核对用的，
+  读者不需要；写进正文会被判"出处造假"或变成一串没人看的坐标。
+  正文里点名到书名与档位就够（`texts.source` 那一行已经是完整书名）。
+"""
+
+
 def anchor_rules(kinds: Iterable[str] | None = None) -> str:
     """锚点规则按"本会话有哪套数据"改写其中的体系清单。
 
     只改一句，不复制整份规则：两份规则文本迟早会有一份没人更新（docs/36 §5）。
+
+    `kinds` 里还有塔罗时追加 `TAROT_QUOTE_RULES`（原文怎么引、怎么标档位）。
+    **这是唯一能同时到达两条写手路径的挂点**（`load_system_prompt` 与
+    `llm_writer._system_prompt` 都调它），所以别再另开一个"给提示词加规则"的入口。
     """
     rules = ANCHOR_WRITING_RULES
     if kinds is not None and "synastry" in tuple(kinds):
         rules = rules.replace(_FORBIDDEN_SYNASTRY_LINE, _ALLOWED_SYNASTRY_LINE)
+    if kinds is not None and "tarot" in tuple(kinds):
+        rules = rules + TAROT_QUOTE_RULES
     return rules
 
 
@@ -274,6 +333,31 @@ def _brightness_map(palace: dict) -> dict:
         if name and value:
             out[name] = value
     return out
+
+
+def _tarot_texts_view(chart: dict) -> dict:
+    """塔罗原文块：与流式页、报告页**同一份裁剪**（`texts_meta` + `display_block`）。
+
+    为什么不在这里另拼一份：
+    - `quote` 必须原样发出——截断就是把证据变成摘要（`reference.py` 模块说明第 1 条）；
+    - `url` / `revision` / `keywords` 是溯源元信息，写手用不上，两个界面的展示形状
+      也已经把它们丢掉了（`display_block` 的注释里写着理由）。写手看到的东西
+      与读者看到的东西是同一份裁剪，才谈得上"照读者能核的方式引用"。
+
+    盘里没有 `texts`（旧盘、手工构造的 chart）时按 `draw` 现算一遍：
+    `texts_for()` 是纯函数，只读 `engine/tarot/data/waite-quotes.json`，
+    不涉及"让模型自己回忆原文"。
+    """
+    from engine.tarot import reference as tarot_reference
+
+    raw = chart.get("texts")
+    if not isinstance(raw, dict) or not raw.get("cards"):
+        raw = tarot_reference.texts_for(chart.get("draw") or {})
+    return {
+        **tarot_reference.texts_meta(raw),
+        "available": bool(raw.get("available")),
+        "cards": [tarot_reference.display_block(block) for block in raw.get("cards") or []],
+    }
 
 
 def prompt_view(kind: str, chart: dict) -> dict:
@@ -334,6 +418,11 @@ def prompt_view(kind: str, chart: dict) -> dict:
                 for c in cards
                 if c.get("card")
             ],
+            # 原文与档位（P5-37 的 `build_tarot_draw.texts`）：quote 是 PKT 逐字原句，
+            # provenance 是「原典直引 / 原典部分支持 / 本工具推演」三档（数据算出来的，
+            # 不由写手打分）。此前这里只有 keywords + source，写手**从没见过原文**，
+            # 于是"这张牌的牌义来自原典"只能靠它自己宣称（docs/62 §7）。
+            "texts": _tarot_texts_view(chart),
             "warnings": chart.get("warnings"),
         }
 

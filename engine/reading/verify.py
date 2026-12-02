@@ -20,13 +20,68 @@ from dataclasses import dataclass, field
 
 GANZHI_RE = re.compile(r"([甲乙丙丁戊己庚辛壬癸])([子丑寅卯辰巳午未申酉戌亥])")
 ZHI_CHARS = frozenset("子丑寅卯辰巳午未申酉戌亥")
+
+# 引用外壳：真实样本里模型给**每个**引用都套一层 `citation:`：
+# `[citation:八字.日柱.干支=乙酉]`、`[citation:KB.zw.qisha.ming]`、`[citation:zd.baiyang.work]`。
+# 以前只认裸锚点，于是带外壳的报告 `ANCHOR_RE.findall()` 是 **0 条**：
+# anchor_total=0 → hit_rate 假性 100% → 事实漂移检测对整份报告失效（docs/68 §2）。
+# 外壳是**包装**不是证据：认它，但壳里的东西仍然要过下面这套别名表/实体校验才作数，
+# `[citation:胡说八道]` 不是锚点、也不算知识库引用。
+CITATION_WRAP = r"(?:citation:)?"
+_ANCHOR_PREFIX = "八字|紫微|星盘|占星|星座|塔罗|合盘|卦"
 # 允许值里带一层方括号（模型常写成 `=['水', '木']`），否则锚点会被截断成假锚点
 ANCHOR_RE = re.compile(
-    r"\[(八字|紫微|星盘|占星|星座|塔罗|合盘|卦|KB)\.([^\]\n]*(?:\[[^\]\n]*\][^\]\n]*)*)\]"
+    rf"\[{CITATION_WRAP}({_ANCHOR_PREFIX}|KB)\."
+    r"([^\]\n]*(?:\[[^\]\n]*\][^\]\n]*)*)\]"
 )
 # 锚点前缀 → 盘面模块名。段级校验与"为什么这么说"面板共用一份，避免两处各写一套。
 KIND_BY_PREFIX = {"八字": "bazi", "紫微": "ziwei", "星盘": "astro", "占星": "astro",
                   "星座": "zodiac", "塔罗": "tarot", "合盘": "synastry", "卦": "gua"}
+
+# 知识库引用的**长形态**：`[citation:zd.baiyang.work]`。
+#
+# 写手侧只有一个形态（`prompt_builder` 教的就是这个）：`[citation:<knowledge[].id>]`，
+# id 从 `knowledge[].id` 逐字复制——**不写 `KB.` 前缀**。真实样本里模型一直这么写
+# （离线复算 `_tools/_scratch/p539_recompute.py`：`_tools/live_out*/` 43 份报告里
+# 55 条知识库引用，27 条 `[citation:KB.<id>]` + 28 条 `[citation:<id>]`，改前一条都认不出），
+# 而旧 `ANCHOR_RE` 只认 `[KB.<id>]`，于是"用了知识条目"在出站核验里一次都看不见。
+#
+# 形状门槛（宽一格就会自造红灯）：
+# - id 必须是**点分的 ascii 段**，与 `[KB.<id>]` 走同一张 `knowledge_ids()` 闸门；
+# - 必须带 `citation:` 外壳或 `KB.` 标记。裸方括号（`[1.2.3]`、`[example.com]`）
+#   一律不认——报告正文里的方括号不是引用。
+KB_ID_PATTERN = r"[A-Za-z0-9_\-]+(?:\.[A-Za-z0-9_\-]+)+"
+KB_REF_RE = re.compile(rf"\[(?:KB\.|citation:(?:KB\.)?)({KB_ID_PATTERN})\]")
+
+
+def iter_citations(text: str) -> list[tuple[int, str, str, str]]:
+    """**统一引用入口**：一段正文里所有引用，按出现顺序给出 `(位置, 原文, 前缀, 主体)`。
+
+    两个读者、一种证据分两栏：
+    - 盘面锚点（`八字|紫微|星盘|占星|星座|塔罗|合盘|卦`）→ 前缀是体系名，主体是 `字段=值`；
+    - 知识库引用（`[KB.<id>]` / `[citation:KB.<id>]` / `[citation:<id>]`）→ 前缀恒为 `"KB"`，
+      主体是条目 id。
+
+    **为什么要一个统一入口**：两种证据是两套制度（一个核盘面字段、一个核命中的条目），
+    混进一个分母就等于"把两套证据制度塞进一个数"（本仓纪律，见
+    `tests/test_knowledge_zodiac.py` 里"星座是第三个 board、不进那个分母"的注释）。
+    这里只负责**认出来并分栏**，判定分别走 `check_anchors` 的 KB 分支与别名表分支。
+
+    返回列表而不是生成器：调用方基本都要 `len()`（命中率分母），而正文长度有限。
+    """
+    text = text or ""
+    rows: list[tuple[int, str, str, str]] = []
+    spans: set[tuple[int, int]] = set()
+    for m in ANCHOR_RE.finditer(text):
+        rows.append((m.start(), m.group(0), m.group(1), m.group(2)))
+        spans.add((m.start(), m.end()))
+    # `[citation:KB.<id>]` 会被上面那趟先认走（同一段文字），这里只补裸 id 那些
+    for m in KB_REF_RE.finditer(text):
+        if (m.start(), m.end()) in spans:
+            continue
+        rows.append((m.start(), m.group(0), "KB", m.group(1)))
+    rows.sort(key=lambda row: row[0])
+    return rows
 
 
 def anchor_view(kind: str, chart: dict) -> dict:
@@ -350,14 +405,28 @@ MISSING = object()
 @dataclass
 class FactResult:
     ok: bool
+    # —— 第一本账：盘面锚点（能指回 chart_json 的字段）
     anchor_total: int = 0
     anchor_ok: int = 0
     hit_rate: float = 1.0
     anchor_errors: list[dict] = field(default_factory=list)
+    # —— 第二本账：知识库引用（指向本盘命中的 `knowledge[].id`）
+    #
+    # 为什么必须分成两栏而不是一个分母：盘面锚点核的是"这个值在盘里"，知识库引用核的是
+    # "这条读法在本盘命中的条目里"——**两套证据制度**。混进一个分母，等于让引用种读法
+    # 去抬高/拉低字段核对的命中率（本仓纪律：星座那个 board 不进紫微/八字的分母，
+    # 见 `tests/test_knowledge_zodiac.py`）。以前 KB 引用连认都没认出来，这一栏恒为 0。
+    kb_total: int = 0
+    kb_ok: int = 0
+    kb_errors: list[dict] = field(default_factory=list)
     unknown_entities: list[dict] = field(default_factory=list)
     # 术语没翻成白话。**只记录、不改 ok、不触发重写**：
     # 把风格问题塞进事实校验会让重写循环退不出来，而它本身值得被审计。
     jargon: list[dict] = field(default_factory=list)
+
+    @property
+    def kb_hit_rate(self) -> float:
+        return 1.0 if self.kb_total == 0 else self.kb_ok / self.kb_total
 
     @property
     def requires_rewrite(self) -> bool:
@@ -370,6 +439,10 @@ class FactResult:
             "anchor_ok": self.anchor_ok,
             "hit_rate": round(self.hit_rate, 4),
             "anchor_errors": self.anchor_errors,
+            "kb_total": self.kb_total,
+            "kb_ok": self.kb_ok,
+            "kb_hit_rate": round(self.kb_hit_rate, 4),
+            "kb_errors": self.kb_errors,
             "unknown_entities": self.unknown_entities,
             "jargon": self.jargon,
             "requires_rewrite": self.requires_rewrite,
@@ -962,14 +1035,13 @@ def missing_namespaces(text: str, charts: dict | None) -> list[dict]:
     引用指向一个本会话根本不存在的数据源（docs/34）。
     """
     out: list[dict] = []
-    for match in ANCHOR_RE.finditer(text or ""):
-        prefix = match.group(1)
+    for _pos, raw, prefix, _body in iter_citations(text):
         if prefix == "KB":
             continue
         kind = KIND_BY_PREFIX.get(prefix)
         if not kind or (charts or {}).get(kind) is not None:
             continue
-        out.append({"anchor": match.group(0), "prefix": prefix, "kind": kind,
+        out.append({"anchor": raw, "prefix": prefix, "kind": kind,
                     "reason": "namespace_absent",
                     "detail": namespace_hint(prefix, charts)})
     return out
@@ -983,12 +1055,30 @@ def knowledge_ids(chart: dict) -> dict[str, dict]:
             if isinstance(item, dict) and item.get("id")}
 
 
+def knowledge_ids_of_charts(charts: dict | None) -> dict[str, dict]:
+    """把**多张盘**命中的知识条目并成一张表（id → 条目）。
+
+    为什么需要它：`anchor_evidence` 的入参是 `{kind: chart}` 这种会话级映射，
+    而旧代码在上面直接调 `knowledge_ids(charts)`——那等于拿"顶层没有 knowledge 键的
+    字典"去查知识条目，结果恒为空，于是「可核对」面板把**每一条合法的 KB 引用**
+    都标成核对失败。这与"知识条目在出站核验里不可见"是同一个病的另一面。
+    """
+    out: dict[str, dict] = {}
+    for chart in (charts or {}).values():
+        if isinstance(chart, dict):
+            out.update(knowledge_ids(chart))
+    return out
+
+
 def check_anchors(text: str, chart: dict) -> list[dict]:
-    """校验所有锚点；返回错误项列表（空 = 全部命中）。"""
+    """校验所有锚点；返回错误项列表（空 = 全部命中）。
+
+    两种证据都在这里判，但**错因分得开**：盘面锚点用 `path_not_found` /
+    `value_mismatch` 这类原因，知识库引用一律 `kb_not_matched`——调用方
+    （`fact_check`）据此把它们记进两本账，而不是塞进同一个分母。
+    """
     errors: list[dict] = []
-    for m in ANCHOR_RE.finditer(text):
-        kind, body = m.group(1), m.group(2)
-        raw = m.group(0)
+    for _pos, raw, kind, body in iter_citations(text):
         if kind == "KB":
             # 知识库引用必须指向本盘真实命中的条目。
             # 这一条以前是空着的（注释写着"由 KBClient 校验"），等于没有闸门：
@@ -1056,11 +1146,12 @@ def anchor_evidence(text: str, charts: dict | None) -> list[dict]:
     """
     rows: list[dict] = []
     charts = charts or {}
-    for m in ANCHOR_RE.finditer(text or ""):
-        raw, prefix, body = m.group(0), m.group(1), m.group(2)
+    for _pos, raw, prefix, body in iter_citations(text):
         if prefix == "KB":
             kb = body.strip()
-            hit = knowledge_ids(charts) if charts else {}
+            # 多张盘的知识条目并成一张表再查：旧代码对 `{kind: chart}` 直接调
+            # `knowledge_ids()`，那恒为空，于是面板把每条合法 KB 引用都标成失败。
+            hit = knowledge_ids_of_charts(charts)
             known = kb in hit
             rows.append({"anchor": raw, "kind": "kb", "key": kb, "claimed": None,
                          "actual": hit.get(kb, {}).get("claim") if known else None,
@@ -1237,6 +1328,13 @@ def _is_calendar_idiom(text: str, idx: int) -> bool:
 
 
 CITATION_RE = re.compile(r"\[citation:[^\]\n]*\]")
+"""`citation:` 外壳的清洗用正则（**不是** 认证器）。
+
+它只做一件事：把"模型包在引用外面的壳"整段摘掉，好让下游去看散文。
+认不认这个引用，一律看 `iter_citations()`——它先剥壳再按前缀分栏，
+壳里的东西还得过别名表/知识条目闸门。别把这条正则当当引用计数器：
+它对壳里的内容一无所知，`[citation:胡说八道]` 也会被它摘掉并被算成"一条引用"。
+"""
 
 
 def strip_anchors(text: str) -> str:
@@ -1246,6 +1344,10 @@ def strip_anchors(text: str) -> str:
     「盘上没有天乙贵人…等[citation:八字.神煞.天乙贵人=无]」，锚点里那句
     `神煞.天乙贵人=无` 又出现了一次"天乙贵人"，于是这一处被判成"当主张使用"。
     锚点是机器可读的引用，不是主张；判主张只看散文。
+
+    两道替换是有顺序原因的：`ANCHOR_RE` 现在也吃 `citation:` 外壳，
+    先让它把带壳的真锚点整段吃掉，剩下那些"壳里根本不是锚点"的内容由
+    `CITATION_RE` 兜掉——壳不该在散文里留半截。
     """
     return CITATION_RE.sub(" ", ANCHOR_RE.sub(" ", text))
 
@@ -1401,15 +1503,25 @@ def check_citation_locality(text: str) -> list[dict]:
 def fact_check(text: str, chart: dict, kind: str) -> FactResult:
     from engine.reading.lexicon import scan as scan_lexicon
 
-    anchor_errors = check_anchors(text, chart)
+    rows = iter_citations(text)
+    # 两本账分开算，先分账再判错：`[citation:…]` 外壳两种引用都会包，
+    # 用**前缀**分栏（KB / 体系名），不靠"哪几个 reason 像 KB"去猜。
+    board = [row for row in rows if row[2] != "KB"]
+    kb_rows = [row for row in rows if row[2] == "KB"]
+
+    all_errors = check_anchors(text, chart)
+    kb_errors = [err for err in all_errors if err.get("reason") == "kb_not_matched"]
+    anchor_errors = [err for err in all_errors if err.get("reason") != "kb_not_matched"]
+
     unknown = check_entities(text, chart, kind)
-    unknown.extend(check_citation_locality(ANCHOR_RE.sub("", text)))
+    # 引用外壳里的机器语法同样不是散文，先摘掉再判出处造假/术语。
+    unknown.extend(check_citation_locality(ANCHOR_RE.sub("", CITATION_RE.sub("", text))))
 
     # 术语表两级：FORBIDDEN（引擎没算的概念）算编造，并入 unknown_entities 强制重写；
     # GLOSSARY（合法但看不懂的黑话）只记在 jargon 里，不改变 ok。
     # 扫之前先去掉锚点：`[八字.日主.强弱=身弱]` 是机器语法、不是给人读的散文，
     # 把它算成"术语没翻译"只会制造噪音。
-    lex = scan_lexicon(ANCHOR_RE.sub("", text), kind)
+    lex = scan_lexicon(ANCHOR_RE.sub("", CITATION_RE.sub("", text)), kind)
     for hit in lex["forbidden"]:
         unknown.append({
             "type": "unsupported_concept",
@@ -1417,18 +1529,23 @@ def fact_check(text: str, chart: dict, kind: str) -> FactResult:
             "detail": f"{hit['reason']}——请删除，或改成本盘真实存在的字段",
         })
 
-    total = len(ANCHOR_RE.findall(text))
-    kb_only = len(re.findall(r"\[KB\.", text))
-    total -= kb_only
+    total = len(board)
     ok_count = total - len(anchor_errors)
     rate = 1.0 if total == 0 else ok_count / total
+    kb_total = len(kb_rows)
+    kb_ok = kb_total - len(kb_errors)
 
+    # 知识库引用核不上 = 编造引用，照样算失败（ok=False），
+    # 但**不进**盘面锚点的分母：那是两套证据制度。
     return FactResult(
-        ok=(not anchor_errors and not unknown and rate >= 1.0),
+        ok=(not anchor_errors and not kb_errors and not unknown and rate >= 1.0),
         anchor_total=total,
         anchor_ok=max(ok_count, 0),
         hit_rate=rate,
         anchor_errors=anchor_errors,
+        kb_total=kb_total,
+        kb_ok=max(kb_ok, 0),
+        kb_errors=kb_errors,
         unknown_entities=unknown,
         jargon=lex["untranslated"],
     )
@@ -1438,9 +1555,15 @@ def build_rewrite_instruction(result: FactResult) -> str:
     parts = ["上一条输出存在**盘面事实漂移**，请只修正数据，不要改动结论方向："]
     for err in result.anchor_errors:
         parts.append(f"- {err['anchor']}：{err['detail']}")
+    # 知识库引用的错单独一组：修法不同（改 id / 删引用），不该混在字段漂移里。
+    for err in result.kb_errors:
+        parts.append(f"- {err['anchor']}：{err['detail']}")
     for item in result.unknown_entities:
         parts.append(f"- 「{item['value']}」{item['detail']}，请删除或替换为 JSON 中存在的值")
     if result.hit_rate < 1.0:
         parts.append(f"- 锚点命中率 {result.hit_rate:.0%}，必须做到 100%：每个论断都要能指回字段")
+    if result.kb_total and result.kb_hit_rate < 1.0:
+        parts.append(f"- 知识库引用命中 {result.kb_ok}/{result.kb_total}：id 必须逐字复制 "
+                     f"`knowledge[].id`，写不出来的条目就不许引")
     parts.append("输出结构与安全边界保持不变。")
     return "\n".join(parts)
