@@ -112,6 +112,16 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
             yield ev.reply(text.strip(), kind="note")
         yield ev.segment(ev.SEG_REASON, status="warn",
                          why="这次没按主题卡格式输出，下面是原始文本")
+    # 整篇级形态检查（卡片路径）：判的是「整篇能不能扫读」，与报告路径
+    # （`stream_answer` 末尾那次 `check_segment(SEG_FORM, joined, charts)`）同一套判据。
+    # 卡片路径此前一条都没有：实测一次真实解读的事件流里没有任何 segment 事件——
+    # 形态检查只接在三段路径上，而真实用户走的是 `mode=chart` 的这里。
+    # 只出 advisory：不改内容、不触发重写、不降级；卡全发完了才跑，不影响流式手感。
+    form_findings = _card_form_findings(doc, charts)
+    if form_findings:
+        yield ev.segment(ev.SEG_FORM, status="warn",
+                         why=summarize(form_findings), detail=form_findings)
+
     return text, degraded, facts, doc.to_dict()
 
 
@@ -151,6 +161,75 @@ def _card_event(card, index: int, charts: dict, check_card) -> ev.Event:
                     "blocked": [f["reason"] for f in findings
                                 if f["severity"] == "fatal"]},
                    index=index)
+
+
+def _card_body(doc) -> str:
+    """把卡片文档拼成一份整篇 markdown，**只给形态检查看**（不发出去、不落库）。
+
+    拼的是**读者实际看到的那份文字**：开头那句洞察 + 每张卡一节（标题就是卡名）+
+    落款那几条边界声明。
+
+    四条刻意的取舍：
+    1. **锚点不进正文**：`[八字.格局=伤官格]` 是机器语法，不是给人读的散文——
+       卡片自检（`cards._prose_text`）与 `verify.fact_check` 扫之前也都先把它剔掉。
+    2. **场景/反思落成分点**：它们本来就是 list[str]，一行一条才是读者看到的排版；
+       拼成一段会让「一点一件事」这条判据（>90 字）凭空误报。
+    3. **洞察与边界只写内容、不造小节标题**。曾经在这里拼过「## 总览」「## 口径」
+       两个标题，用途只有一个：让 `too_few_sections` / `section_without_bullets`
+       这两条报告门槛闭嘴。那是喂甜——让判据通过，而不是让输出变好，
+       而且以后没人看得出来曾经遮过什么。正确的做法是**声明这两条不适用于卡片**
+       （见 `card_form.SECTION_CODES`），而不是给文档套一层读者根本没见到的外壳。
+    4. **卡片标题保留 `## {卡名}`**：这是真的——界面上每张卡就以它的名字起头。
+    """
+    lines: list[str] = []
+    if doc.insight:
+        lines += [doc.insight, ""]
+    for card in doc.cards:
+        lines += ["", f"## {card.title or '主题'}", ""]
+        if card.takeaway:
+            lines.append(f"金句：{card.takeaway}")
+        if card.observe:
+            lines.append(f"观察：{card.observe}")
+        lines += [f"- 场景：{scene}" for scene in card.scenes if str(scene).strip()]
+        if card.tension:
+            lines.append(f"张力：{card.tension}")
+        if card.attempt:
+            lines.append(f"尝试：{card.attempt}")
+        lines += [f"- 反思：{question}" for question in card.reflect
+                  if str(question).strip()]
+    boundary = [item for item in (doc.boundary or []) if str(item).strip()]
+    if boundary:
+        lines.append("")
+        lines += [f"边界：{item}" for item in boundary]
+    return "\n".join(lines)
+
+
+def _card_form_findings(doc, charts: dict) -> list[dict]:
+    """卡片路径的整篇形态 findings（空列表＝没有可提示的）。
+
+    两段拼起来，都只出 advisory：
+    - `card_form.findings`：卡片独有的判据（骨架同形），判据本体在新模块里；
+    - `check_segment(SEG_FORM, …)`：复用报告路径那一套（节数/分点/加粗/emoji/对照），
+      喂的是 `_card_body` 拼出来的读者视角文档，**不新写检查逻辑**。
+
+    骨架那条排在前面：事件里的 `why` 只带前三条理由，而它是卡片路径独有、
+    也最可改的一条——先看到它，才知道该动哪里。
+
+    没解析出卡（降级）时直接返回空：那段已经有一条 `SEG_REASON` 的 warn，
+    空文本再跑一次形态检查只会报「只有 0 个节」这种没有信息量的条目。
+    """
+    from engine.reading import card_form
+
+    if not doc.cards:
+        return []
+    findings = card_form.findings(doc.cards)
+    # 报告门槛类判据（≥4 节、每节 ≥2 分点）不适用于卡片：卡片的"节"就是卡片本身，
+    # 3 张卡的输出永远够不到 4 节。这里**显式豁免**，并在 `card_form.SECTION_CODES`
+    # 里写清为什么——而不是给文档拼两个假小节让判据闭嘴（那叫喂甜）。
+    findings.extend(
+        finding for finding in check_segment(ev.SEG_FORM, _card_body(doc), charts, deep=False)
+        if card_form.keep(finding))
+    return findings
 
 
 def stream_answer(writer, ctx: dict, *, charts: dict | None = None,
@@ -215,7 +294,11 @@ ADVISORY_KINDS = {"quality:thin_reason", "quality:unstructured_reason",
                   "form:too_many_bullets", "form:bullet_too_long",
                   "form:too_many_bold", "form:bold_without_explanation",
                   "form:emoji_in_body", "form:contrast_without_form",
-                  "form:too_many_meta_openers"}
+                  "form:too_many_meta_openers",
+                  # 卡片骨架同形（`engine/reading/card_form.py`）：卡片路径独有的判据。
+                  # 它的 reason 是「每张卡的场景条数完全一样」这种**排版**判断，
+                  # 不是事实错误——漏在这里会让它按硬伤处理，直接触发整份重写。
+                  "form:identical_card_shape"}
 
 
 def _is_advisory(finding: dict) -> bool:
