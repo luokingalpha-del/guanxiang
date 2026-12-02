@@ -154,6 +154,15 @@ export interface Suggestion {
 /**
  * 主题卡（docs/46）。字段与后端 `orchestrator.cards.Card` 一一对应。
  *
+ * **只有 `title` / `observe` 是骨架，其余都可以整段没有**：后端按内容取舍，
+ * 一张卡可以不写金句、不写张力、不写尝试、不写反思，场景也可以只给一条。
+ * 六张卡形状完全一致正是"读起来像套话"的结构性原因，所以这里不能假定字段齐。
+ *
+ * 数组字段因此声明成可缺——缺了在线上就是 `undefined`，不是 `[]`。
+ * 组件里直接 `card.scenes.length` 会当场抛错，把整块解读变成空白页；
+ * 组件必须自己兜成"缺就整段不渲染"，也不许拿「暂无」之类的填充词顶上：
+ * 宁可不显示，也不编一条出来填版面。
+ *
  * `anchors` 是这张卡的溯源：`[体系.字段=值]`。界面上要翻成人话再显示，
  * 否则读者看到的是"一坨方括号"，等于没有溯源。
  */
@@ -163,11 +172,16 @@ export interface ReadingCard {
   /** 金句：≤16 字，这张卡的骨头。缺了后端会在自检里记一条 advisory。 */
   takeaway?: string;
   observe: string;
-  scenes: string[];
-  tension: string;
-  attempt: string;
-  reflect: string[];
-  anchors: string[];
+  /** 生活场景。契约保证至少一条；条数跟着内容走，不按模板凑满。 */
+  scenes?: string[];
+  /** 张力：先给能力再给代价。可以只有一句，也可以整段不写。 */
+  tension?: string;
+  /** 尝试：一个能落地的小动作。 */
+  attempt?: string;
+  /** 反思问题。可以整段没有，也可以只有一条。 */
+  reflect?: string[];
+  /** 依据锚点 `[体系.字段=值]`（契约保证有）。 */
+  anchors?: string[];
   quality?: { kind: string; reason: string }[];
   blocked?: string[];
 }

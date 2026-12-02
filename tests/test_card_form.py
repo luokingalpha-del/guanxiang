@@ -204,9 +204,22 @@ class TestFormCheckOnCardText:
         场景条数取自不同值（3/2/3/2）：同形本身是要报的（identical_card_shape），
         这里要验的是除了骨架判据之外没有别的话说，所以不能让它们同形。
         """
-        doc = parse_cards(_doc_text([_card(f"主题{index}", _scenes(3 if index % 2 == 0 else 2))
-                                    for index in range(4)]))
+        # 场景条数不同 **且** 字段集合不同：两个同形判据都不该说话。
+        # 字段也要变——只变条数不变字段，P5-30 的 `identical_card_fields` 会报。
+        doc = parse_cards(_doc_text([
+            _card("主题0", _scenes(3)),
+            _card("主题1", _scenes(2), takeaway=""),
+            _card("主题2", _scenes(3), reflect=[]),
+            _card("主题3", _scenes(2), tension=""),
+        ]))
         assert answer_mod._card_form_findings(doc, {}) == []
+
+    def test_identical_field_sets_are_reported(self):
+        """字段集合完全相同 → `form:identical_card_fields`（比场景条数更全的一层）。"""
+        doc = parse_cards(_doc_text([_card("甲", _scenes(3)), _card("乙", _scenes(2))]))
+        kinds = {finding["kind"] for finding in answer_mod._card_form_findings(doc, {})}
+        assert "form:identical_card_fields" in kinds
+        assert "form:identical_card_shape" not in kinds, "条数不同，不该报条数同形"
 
     def test_the_exemption_is_doing_the_work_not_a_fake_heading(self):
         """豁免必须真的在干活：同一条正文，未经豁免的 `check_segment` 会报节数问题。
@@ -216,7 +229,8 @@ class TestFormCheckOnCardText:
         未过滤的 `check_segment` 也不再报 `too_few_sections` 了。
         """
         # 2 张卡（卦的形状）：报告的 4 节门槛在这里**真的**够不到，豁免才有意义。
-        doc = parse_cards(_doc_text([_card("甲", _scenes(3)), _card("乙", _scenes(2))]))
+        doc = parse_cards(_doc_text([_card("甲", _scenes(3)),
+                                     _card("乙", _scenes(2), takeaway="")]))
         body = answer_mod._card_body(doc)
         # 卡片正文只有 4 个 `## ` 节，但都是卡名——报告门槛那条在这里真的会报
         raw = check_segment(ev.SEG_FORM, body, {})
@@ -232,7 +246,7 @@ class TestFormCheckOnCardText:
     def test_two_card_document_is_exempt_from_the_report_threshold(self):
         """卦：一卦一事、2–3 张卡。它够不到报告的 4 节门槛，靠**豁免**而不是靠凑节。"""
         doc = parse_cards(_doc_text([_card("要不要开口", _scenes(3)),
-                                     _card("等的代价", _scenes(2))]))
+                                     _card("等的代价", _scenes(2), tension="")]))
         body = answer_mod._card_body(doc)
         sections = [line for line in body.splitlines() if line.startswith("## ")]
         assert len(sections) == 2, sections

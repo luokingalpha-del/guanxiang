@@ -135,3 +135,63 @@ def keep(finding: dict) -> bool:
     不要静默吞掉一条还没量过的判据。
     """
     return finding.get("code") not in SECTION_CODES
+
+
+# ── 字段集合同形（`form:identical_card_fields`）────────────────────────────
+# P5-29 那条判据量的是"场景条数是否完全一样"，只是同形的一种表现；全貌是**非空字段集合**：
+# 如果每张卡都恰好有「金句 + 观察 + 场景 + 张力 + 尝试 + 反思」六项，
+# 那不论条数怎么变，读者看到的仍是同一个模子。
+# 实测 12 张真实盘：字段集合同形 **7/12**，差异几乎全部来自金句（金句本来就是可缺字段：
+# 5/12 张盘里有卡片没写金句）。而**场景条数**同形是 **12/12**——这两条的强度不一样：
+# 场景条数是"被模板塑形"的铁证，字段集合是半数证据。
+# 所以两条判据都留着，但要知道它们报的频率不同：条数那条几乎每份都报，
+# 字段那条大约一半。报得越多越像噪声——这也是为什么条数那条要配上提示词里的实名要求。
+FIELD_SHAPE_KIND = "form:identical_card_fields"
+FIELD_SHAPE_CODE = "identical_card_fields"
+CARD_FIELDS = ("takeaway", "observe", "scenes", "tension", "attempt", "reflect")
+
+
+def field_sets(cards) -> list[tuple[str, ...]]:
+    """每张卡的「非空字段集合」，按卡片顺序。
+
+    空列表与空串都算"没写"：`scenes: []` 与 `scenes: [""]` 在读者眼里都是空白。
+    """
+    out: list[tuple[str, ...]] = []
+    for card in cards or ():
+        present = []
+        for name in CARD_FIELDS:
+            value = card.get(name) if isinstance(card, dict) else getattr(card, name, None)
+            if isinstance(value, (list, tuple)):
+                filled = any(str(item).strip() for item in value)
+            else:
+                filled = bool(str(value or "").strip())
+            if filled:
+                present.append(name)
+        out.append(tuple(sorted(present)))
+    return out
+
+
+def identical_card_fields(cards) -> bool:
+    """所有卡的非空字段集合是否完全相同（卡片 ≥2 张才判）。"""
+    sets = field_sets(list(cards or ()))
+    if len(sets) < MIN_CARDS:
+        return False
+    if len(set(sets)) != 1:
+        return False
+    return len(sets[0]) >= 2
+
+
+def field_findings(cards) -> list[dict]:
+    """字段集合同形的事件形状 findings。"""
+    if not identical_card_fields(cards):
+        return []
+    sets = field_sets(list(cards or ()))
+    return [{
+        "kind": FIELD_SHAPE_KIND,
+        "code": FIELD_SHAPE_CODE,
+        "reason": (f"{len(sets)} 张卡的非空字段完全一样（都是 {' + '.join(sets[0])}）："
+                   "读者没读第二张卡就猜到了形状——每张卡该按内容取舍字段，"
+                   "只有机制和场景的就只写这两项，值得给金句和尝试的再写"),
+        "detail": f"各卡字段：{' / '.join('+'.join(s) for s in sets)}",
+        "severity": "advisory",
+    }]

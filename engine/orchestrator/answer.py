@@ -223,6 +223,8 @@ def _card_form_findings(doc, charts: dict) -> list[dict]:
     if not doc.cards:
         return []
     findings = card_form.findings(doc.cards)
+    # 字段集合同形：比"场景条数同形"更全的一层，两条可以同时报（条数一样 ≠ 字段一样）。
+    findings.extend(card_form.field_findings(doc.cards))
     # 报告门槛类判据（≥4 节、每节 ≥2 分点）不适用于卡片：卡片的"节"就是卡片本身，
     # 3 张卡的输出永远够不到 4 节。这里**显式豁免**，并在 `card_form.SECTION_CODES`
     # 里写清为什么——而不是给文档拼两个假小节让判据闭嘴（那叫喂甜）。
@@ -298,7 +300,9 @@ ADVISORY_KINDS = {"quality:thin_reason", "quality:unstructured_reason",
                   # 卡片骨架同形（`engine/reading/card_form.py`）：卡片路径独有的判据。
                   # 它的 reason 是「每张卡的场景条数完全一样」这种**排版**判断，
                   # 不是事实错误——漏在这里会让它按硬伤处理，直接触发整份重写。
-                  "form:identical_card_shape"}
+                  "form:identical_card_shape",
+                  # 字段集合同形（`card_form.field_findings`）：同样是排版判断，不是事实错误。
+                  "form:identical_card_fields"}
 
 
 def _is_advisory(finding: dict) -> bool:

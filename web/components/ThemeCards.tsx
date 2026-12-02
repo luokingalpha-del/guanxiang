@@ -28,6 +28,22 @@ export type Depth = "brief" | "standard" | "expert";
 
 const DEPTH_LABEL: Record<Depth, string> = { brief: "简洁", standard: "标准", expert: "专业" };
 
+/**
+ * 分点字段（`scenes` / `reflect`）的清洗：剔除空条目与首尾空白。
+ *
+ * 后端现在按内容取舍，「场景」可能只写一条，也可能整段没有。空条目要是漏到版面上，
+ * 读者看到的会是一个孤零零的圆点、或者一个跟着空白的「想一想」——
+ * 那比不显示更糟，因为它看起来像坏了。统一在这里剔干净，
+ * 下面各处只需要判 `length > 0`，不会再出现"标题在、内容空"的一行。
+ *
+ * 非字符串条目按没有处理：宁可少一条，也不要往版面上印 `[object Object]`。
+ */
+function cleanList(items?: string[] | null): string[] {
+  return (items ?? [])
+    .map((item) => (typeof item === "string" ? item.trim() : ""))
+    .filter((item) => item.length > 0);
+}
+
 export default function ThemeCards({
   insight,
   cards,
@@ -107,6 +123,18 @@ function CardBlock({ card, sessionId, depth }: {
   const evidence = useMemo(() => card.evidence ?? [], [card.evidence]);
   const warn = (card.quality ?? []).length > 0 || (card.blocked ?? []).length > 0;
 
+  // 六个字段里只有「卡名 + 观察」是骨架，其余都可能整段没有（见 lib/reading.ts）。
+  // 缺失在线上有两种样子：键不出现（`undefined`）与空串/空数组。这里统一收敛成
+  // "空字符串 / 空数组"，下面每个区块只判一次真假——缺就整段不渲染，
+  // 不写「暂无」「待补充」之类的填充词：宁可不显示，也不编一条出来。
+  const takeaway = (card.takeaway ?? "").trim();
+  const observe = (card.observe ?? "").trim();
+  const tension = (card.tension ?? "").trim();
+  const attempt = (card.attempt ?? "").trim();
+  const scenes = cleanList(card.scenes);
+  const reflect = cleanList(card.reflect);
+  const anchors = cleanList(card.anchors);
+
   return (
     <li className="grid grid-cols-[auto_1fr] gap-x-5 border-b rule pb-9">
       <span className="num pt-1">{String(card.index + 1).padStart(2, "0")}</span>
@@ -121,24 +149,32 @@ function CardBlock({ card, sessionId, depth }: {
         </h3>
 
         {/* 金句：慢读者靠它一秒抓重点，扫读者滑过去也知道这张卡在说什么。
-            放卡头而不是卡尾——它是"骨头"，不是总结。 */}
-        {card.takeaway && (
+            放卡头而不是卡尾——它是"骨头"，不是总结。
+            没有金句就整段不渲染：卡名（h3）下面直接接观察，不留空行、
+            不补一句占位。卡头因此仍是满的，读者不会看到"开头是空的"。 */}
+        {takeaway && (
           <p className="mt-2.5 font-serif text-[1.12rem] leading-[1.75] tracking-[0.04em] text-ink/75">
             <span aria-hidden className="mr-2 text-[#8f241c]/70">「</span>
-            {card.takeaway}
+            {takeaway}
             <span aria-hidden className="ml-0.5 text-[#8f241c]/70">」</span>
           </p>
         )}
 
-        <p className="mt-3 text-[15px] leading-[1.95] text-ink/85">
-          <AnchoredText text={card.observe} />
-        </p>
+        {/* 观察是骨架里必填的那一句：它缺了，这张卡就没有可读的正文。
+            所以不摆一个空段落占位——这一行也一起不渲染。 */}
+        {observe && (
+          <p className="mt-3 text-[15px] leading-[1.95] text-ink/85">
+            <AnchoredText text={observe} />
+          </p>
+        )}
 
         {depth !== "brief" && (
           <>
-            {card.scenes.length > 0 && (
+            {/* 场景可以只有一条：一条就是一行，不加序号，也不为了对齐凑满三条
+                （凑出来的那几条正是"套话感"的来源）。空条目已在 cleanList 里剔掉。 */}
+            {scenes.length > 0 && (
               <ul className="mt-3 space-y-1.5">
-                {card.scenes.map((scene, index) => (
+                {scenes.map((scene, index) => (
                   <li key={index} className="flex gap-2 text-[13.5px] leading-[1.9] text-ink/65">
                     <span className="mt-[0.55em] h-1 w-1 shrink-0 rounded-full bg-ink/25" />
                     <span><AnchoredText text={scene} /></span>
@@ -147,36 +183,45 @@ function CardBlock({ card, sessionId, depth }: {
               </ul>
             )}
 
-            {card.tension && (
+            {/* 三处小标（张力 / 可尝试 / 想一想）都放在条件**里面**：字段缺了，
+                连同小标一起不渲染。这是本组件最容易退化成"空标题行"的地方——
+                一旦把标签挪到条件外面、只留内容在条件里，页面就会出现
+                一个写着「张力」后面什么都没有的行。 */}
+            {tension && (
               <p className="mt-3 text-[13.5px] leading-[1.95] text-ink/65">
                 <span className="mr-2 text-[11.5px] tracking-[0.1em] text-[#8a6a2a]/80">张力</span>
-                <AnchoredText text={card.tension} />
+                <AnchoredText text={tension} />
               </p>
             )}
 
-            {card.attempt && (
+            {attempt && (
               <p className="mt-3 border-l-2 border-[#8f241c]/35 pl-4 text-[13.5px]
                             leading-[1.95] text-ink/80">
                 <span className="mr-2 text-[11.5px] tracking-[0.1em] text-[#8f241c]/70">可尝试</span>
-                <AnchoredText text={card.attempt} />
+                <AnchoredText text={attempt} />
               </p>
             )}
 
-            {card.reflect.length > 0 && (
+            {/* 反思可以是 1 条，也可以整段没有。1 条就是一句追问，不需要序号；
+                多条仍并排在同一行（"想一想"紧跟第一问，是刻意的紧凑设计）。 */}
+            {reflect.length > 0 && (
               <p className="mt-3 text-[13px] leading-[1.9] text-ink/55">
                 <span className="mr-2 text-[11.5px] tracking-[0.1em] text-ink/35">想一想</span>
-                {card.reflect.join("　")}
+                {reflect.join("　")}
               </p>
             )}
           </>
         )}
 
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11.5px]">
-          {depth !== "brief" && (
+          {/* 没有锚点就不留这颗按钮：写着「盘面依据（0）」、点开又是空的，
+              读者会以为页面坏了。依据是这张卡的溯源，缺了是后端的硬错（card:no_anchor），
+              界面上只负责不把缺口画成一个能点的空抽屉。 */}
+          {depth !== "brief" && anchors.length > 0 && (
             <button type="button" onClick={() => setOpenEvidence((prev) => !prev)}
                     className="border-b border-dashed border-ink/25 pb-px text-ink/45
                                transition-colors hover:text-ink/70">
-              {openEvidence ? "收起盘面依据" : `盘面依据（${card.anchors.length}）`}
+              {openEvidence ? "收起盘面依据" : `盘面依据（${anchors.length}）`}
             </button>
           )}
           <Feedback sessionId={sessionId} index={card.index} verdict={verdict}
