@@ -86,6 +86,20 @@ def card_range(charts: dict | None = None) -> tuple[int, int]:
     """本会话的卡片张数契约：(下限, 上限)。"""
     return GUA_CARD_RANGE if "gua" in (charts or {}) else (CARD_MIN, CARD_MAX)
 SCENE_MIN = 2
+# 金句字数上限（`theme_cards.md` 的契约：≤16 字）。
+# 为什么单独立一个常数：这个数在提示词、注释、检查器三处出现，写死三份就会漂——
+# 真实基线里四张卡的金句分别是 17/19/23/17 字，全员超标而测试全绿，
+# 正是因为"规格"只写在提示词和注释里，没有一条判据在执行它。
+TAKEAWAY_MAX = 16
+
+# 句式骨架复用上限：同一个修辞骨架在整份文档里最多出现几次。
+# 「不是A，是B」本身是好句式（它把对比讲清楚），但一份 1457 字的解读里用 5 次，
+# 读者读到的是模板而不是内容。上限取 2：一次立骨架、一次强化，第三次起就是套路。
+FRAME_MAX = 2
+FRAMES = {
+    "不是A，是B": re.compile(r"不是[^。！？\n]{1,20}[，,]\s*是"),
+    "越A越B": re.compile(r"越[^。！？\n]{0,8}越"),
+}
 
 
 @dataclass
@@ -404,6 +418,12 @@ def check_card(card: Card, charts: dict) -> list[dict]:
         add("card:no_reflection", f"「{card.title}」没有反思问题")
     if not card.takeaway:
         add("card:no_takeaway", f"「{card.title}」没有金句（读者扫读时抓不到重点）")
+    elif len(card.takeaway) > TAKEAWAY_MAX:
+        # 金句是读者唯一会单独摘走的那一句；超了就变成"摘要"，
+        # 而摘要没人愿意转发——这条规格一直只写在提示词里。
+        add("card:takeaway_too_long",
+            f"「{card.title}」的金句 {len(card.takeaway)} 字，超过 {TAKEAWAY_MAX} 字："
+            "金句要能被单独摘出来，长了就没人摘")
     if card.reflect:
         # 灾难化问法把"自省"变成"预演最坏结果"，焦虑的人读完会更紧（docs/55 §3）。
         for question in card.reflect:
@@ -436,6 +456,18 @@ def check_card(card: Card, charts: dict) -> list[dict]:
     findings.extend(_jargon_problems(card, charts))
     return findings
 
+
+def frame_counts(doc: CardsDoc) -> dict[str, int]:
+    """整份文档里各句式骨架各用了几次。
+
+    为什么必须整份一起数：`check_card` 是逐卡判的，而"三张卡的金句都用同一个骨架"
+    这件事单看一张卡永远发现不了——每张卡内部都只有一次。
+    """
+    text = " ".join([doc.insight]
+                    + [card.takeaway for card in doc.cards]
+                    + [field for card in doc.cards
+                       for field in (card.observe, card.tension, card.attempt, *card.scenes)])
+    return {name: len(pattern.findall(text)) for name, pattern in FRAMES.items()}
 
 def check_cards(doc: CardsDoc, charts: dict | None = None) -> list[dict]:
     """整份文档的自检：卡数、洞察、逐卡字段、语气、锚点。"""
@@ -477,6 +509,16 @@ def check_cards(doc: CardsDoc, charts: dict | None = None) -> list[dict]:
 
     for card in doc.cards:
         findings.extend(check_card(card, charts))
+
+    # 句式复用要看整份文档：单卡内部只有一次，骨架复用是跨卡发生的。
+    for name, count in frame_counts(doc).items():
+        if count > FRAME_MAX:
+            findings.append({
+                "kind": "card:repeated_frame",
+                "reason": (f"「{name}」这个句式全文用了 {count} 次（上限 {FRAME_MAX} 次）："
+                           "同一个骨架反复出现，读者读到的就是模板"),
+                "severity": "advisory", "card": "",
+            })
     return findings
 
 
