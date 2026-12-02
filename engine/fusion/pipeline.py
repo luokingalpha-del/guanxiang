@@ -25,6 +25,7 @@ from engine.llm.base import LLMProvider, Message, collect
 from engine.reading.barnum import scan_quality
 from engine.reading.prompt_builder import load_system_prompt
 from engine.reading.safety import check_safety, detect_crisis, pick_crisis_response
+from engine.reading.verify import ratio_or_none
 
 FUSION_PROMPT = "fusion_system.md"
 
@@ -213,13 +214,22 @@ def build_fusion_report(
         # 反过来（"只要截断就重写"）实测有代价：r5 那份 §0–§6 全齐的报告被丢掉，
         # 用户拿到的是纯事实层——比交付一份完整的报告更糟。
         if _ok(problems):
+            # 分母是**这份报告实际写了多少条盘面锚点**，分子是其中核得过的。
+            # 旧代码在这里**硬写** `"hit_rate": 1.0`：于是"整份融合报告一条锚点都没有"
+            # 与"锚点全中"在报告层面给出同一个 100%，而这个数正是下游判断
+            # "事实层是否可信"的依据（0 条锚点 = 什么都没核过，却显示完美）。
+            # 新契约：无锚点 → `hit_rate: None` + `no_samples: True`（见 verify.ratio_or_none）。
+            anchor_total = count_anchors(text)
+            anchor_ok = anchor_total - len(problems["anchors"])
             return FusionOutcome(
                 text=text,
                 facts=facts,
                 attempts=attempts,
                 checks={
-                    "anchors": count_anchors(text),
-                    "hit_rate": 1.0,
+                    "anchor_total": anchor_total,
+                    "anchor_ok": anchor_ok,
+                    "hit_rate": ratio_or_none(anchor_ok, anchor_total),
+                    "no_samples": anchor_total == 0,
                     "insight_rows": len(re.findall(_TABLE_ROW, text)),
                     "finish_reason": meta.get("finish_reason") or "",
                 },

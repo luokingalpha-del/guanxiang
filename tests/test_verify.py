@@ -9,6 +9,7 @@ from engine.reading.verify import (
     check_anchors,
     check_entities,
     fact_check,
+    ratio_or_none,
     resolve_path,
 )
 
@@ -128,6 +129,35 @@ class TestFactResult:
         """没写锚点不算事实漂移（由抽检与 Prompt 约束治理），但实体越界仍要拦。"""
         assert fact_check("今年还不错。", bazi_chart, "bazi").ok is True
         assert fact_check("今年遇到甲子。", bazi_chart, "bazi").ok is False
+
+    def test_zero_anchors_reports_no_rate_not_100_percent(self, bazi_chart):
+        """0 分母**不许**报 100%：没有样本 ≠ 样本全对（P5-42）。
+
+        这不是削弱断言而是口径修正：上面那条钉的是 `ok`（语义不变，仍为 True），
+        这条钉的是**数字**——`hit_rate is None` + `no_samples is True`。
+        旧口径下"整份报告一条锚点都没有"与"锚点全中"算出同一个 1.0，
+        于是 `hit_rate < 1.0` 这个漂移判据对前者永远不触发，"事实层干净"这句话
+        其实没有任何样本支撑（`_tools/live_out/r5-bazi.md`、
+        `_tools/_scratch/baseline/c10_1982_chongqing.md` 都是这种 0 锚点真实样本）。
+        """
+        result = fact_check("今年还不错。", bazi_chart, "bazi")
+        assert result.ok is True
+        assert result.anchor_total == 0
+        assert result.hit_rate is None
+        assert result.no_samples is True
+        # 无样本不是漂移：不许因为"没数"触发重写（ok 语义与重写判据都没变）
+        assert result.requires_rewrite is False
+        data = result.to_dict()
+        assert data["hit_rate"] is None and data["no_samples"] is True
+        # 第二本账（知识库引用）同一口径：一条没引也不报 100%
+        assert data["kb_hit_rate"] is None
+
+    def test_rate_helper_is_the_single_gate_for_zero_denominator(self):
+        """口径只允许有一处：`ratio_or_none(ok, total)`，0 分母 → None。"""
+        assert ratio_or_none(0, 0) is None
+        assert ratio_or_none(3, 3) == 1.0
+        assert ratio_or_none(1, 2) == pytest.approx(0.5)
+        assert ratio_or_none(0, 2) == 0.0
 
     def test_resolve_path_edge_cases(self):
         assert resolve_path({"a": {"b": 1}}, ["a", "b"]) == 1

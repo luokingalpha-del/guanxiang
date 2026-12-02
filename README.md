@@ -275,7 +275,8 @@ provider = DeepSeekProvider()          # 从环境变量读取密钥，不写死
 
 outcome = build_reading("bazi", chart, provider)
 print(outcome.text)
-print(outcome.facts["hit_rate"])       # 锚点命中率，必须 100%
+print(outcome.facts["hit_rate"])       # 盘面锚点命中率：有锚点时必须 100%
+print(outcome.facts["no_samples"])     # True = 一条锚点都没有 → hit_rate 是 None，不是 100%
 if outcome.degraded:
     print("已降级为结构化输出：", outcome.attempts)   # 审计留痕
 

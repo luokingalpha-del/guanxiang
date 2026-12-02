@@ -1,4 +1,4 @@
-﻿"""解读流水线测试：生成 → 安全 → 事实 → 重写 → 降级。全部离线。"""
+"""解读流水线测试：生成 → 安全 → 事实 → 重写 → 降级。全部离线。"""
 
 from __future__ import annotations
 
@@ -62,6 +62,37 @@ class TestFactDrift:
         assert outcome.attempts[0]["fact_ok"] is False
         assert outcome.attempts[0]["fact_hit_rate"] < 1.0
         assert outcome.attempts[-1]["pass"] == 2
+
+
+class TestAuditLedgers:
+    """审计要把"没有样本"与"样本全对"分开，且两本账各有错因（P5-42）。"""
+
+    def test_zero_anchor_pass_is_audited_as_no_samples(self, bazi_chart):
+        """0 锚点的报告进审计后是 `fact_hit_rate=None`，不是 1.0。
+
+        旧审计里这一格是 1.0——复盘时它和"锚点全中"长得一模一样，
+        于是"这份报告什么都没核到"这件事在审计里看不见。
+        """
+        outcome = build_reading("bazi", bazi_chart, FakeProvider(["今年还不错。"]))
+        first = outcome.attempts[0]
+        assert first["fact_ok"] is True
+        assert first["fact_hit_rate"] is None
+        assert first["fact_no_samples"] is True
+
+    def test_kb_error_with_clean_anchors_keeps_a_reason(self, bazi_chart, clean_report):
+        """KB 引用是编的、盘面锚点全对 → `fact_ok=False` 但 `anchor_errors` 空。
+
+        P5-39 把 KB 错误从锚点账里拆出去之后，审计只剩盘面那一栏，于是这种报告
+        表现为"红灯 + 错因空"。`kb_errors` 补上后错因可查。
+        """
+        bad = clean_report + "\n传统读法见[citation:kb.nonexistent.one]。\n"
+        outcome = build_reading("bazi", bazi_chart, FakeProvider([bad]))
+        first = outcome.attempts[0]
+        assert first["fact_ok"] is False
+        assert first["anchor_errors"] == []
+        assert first["fact_hit_rate"] == 1.0 and first["fact_no_samples"] is False
+        assert first["kb_total"] == 1 and first["kb_ok"] == 0
+        assert [e["reason"] for e in first["kb_errors"]] == ["kb_not_matched"]
 
 
 class TestSafetyOverride:

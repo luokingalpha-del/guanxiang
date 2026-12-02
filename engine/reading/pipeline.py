@@ -309,6 +309,9 @@ def _audit(pass_no: int, safety: SafetyResult, facts: FactResult | None,
 
     `finish_reason` 与思考字数也记进来：真实模型第一次跑就出现"预算被思考吃光、
     正文写到一半停住"，而审计里看不出这件事——那等于体检报告不记身高。
+
+    两本账各记一条：盘面锚点（`anchor_errors`）与知识库引用（`kb_errors`）。
+    只记前一本时，"KB 全是编的、锚点全对"的报告会表现为 `fact_ok=False` 且错因列表为空。
     """
     ending = meta or {}
     return {
@@ -318,12 +321,26 @@ def _audit(pass_no: int, safety: SafetyResult, facts: FactResult | None,
         "barnum_hits": list(safety.barnum_hits),
         "generic_advice_count": len(safety.generic_advice),
         "fact_ok": None if facts is None else facts.ok,
-        "fact_hit_rate": None if facts is None else round(facts.hit_rate, 4),
+        # 无样本 → None（不是 1.0）：审计里的"100%"以前会被读成"事实层干净"，
+        # 而 0 锚点的报告其实**什么都没验到**。`fact_no_samples` 是这条支路的显式标记，
+        # 让复盘的人一眼分清"全对"和"没量"。
+        "fact_hit_rate": None if facts is None or facts.hit_rate is None
+        else round(facts.hit_rate, 4),
+        "fact_no_samples": None if facts is None else facts.no_samples,
         "unknown_entities": [] if facts is None else [u["value"] for u in facts.unknown_entities],
         # 只记"哪个锚点、因为什么"就够复盘；不记整段正文（正文可能很长且含生辰）
         "anchor_errors": [] if facts is None else [
             {"anchor": e.get("anchor"), "reason": e.get("reason")}
             for e in facts.anchor_errors
+        ],
+        # 第二本账必须同样留痕：P5-39 把 KB 错误从 `anchor_errors` 里拆出去之后，
+        # "KB 引用全是编的、盘面锚点全对"这种报告会出现 `fact_ok=False` 但**错因空**——
+        # 审计看见了红灯却查不到为什么，等于体检报告只写"不健康"。
+        "kb_total": None if facts is None else facts.kb_total,
+        "kb_ok": None if facts is None else facts.kb_ok,
+        "kb_errors": [] if facts is None else [
+            {"anchor": e.get("anchor"), "reason": e.get("reason")}
+            for e in facts.kb_errors
         ],
         "finish_reason": ending.get("finish_reason"),
         "reasoning_chars": ending.get("reasoning_chars"),

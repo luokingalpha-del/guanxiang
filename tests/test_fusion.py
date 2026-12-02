@@ -7,6 +7,7 @@ from datetime import date
 import pytest
 
 from engine.fusion.checks import (
+    ANCHOR_RE,
     check_fusion_anchors,
     check_fusion_entities,
     check_fusion_structure,
@@ -238,6 +239,43 @@ class TestFusionPipeline:
         assert outcome.degraded is False
         assert outcome.crisis is False
         assert "1.1 八字" in outcome.text
+
+    def test_hit_rate_is_measured_not_hardcoded(self, fusion_bundle, clean_fusion_report):
+        """`checks["hit_rate"]` 必须是**算出来的**（P5-42 之前是硬写常量 1.0）。
+
+        硬写的那一版，数字与证据脱钩：即便一条锚点都没核过也显示 100%，
+        下游无法区分"锚点全中"和"没量"。
+        """
+        outcome = build_fusion_report(fusion_bundle, FakeProvider([clean_fusion_report]))
+        checks = outcome.checks
+        assert checks["anchor_total"] == count_anchors(clean_fusion_report)
+        assert checks["anchor_total"] >= 12
+        assert checks["anchor_ok"] == checks["anchor_total"]
+        assert checks["hit_rate"] == 1.0
+        assert checks["no_samples"] is False
+
+    def test_no_anchor_branch_reports_no_samples(self, fusion_bundle, clean_fusion_report,
+                                                 monkeypatch):
+        """0 锚点的成功分支报"无样本"，不报 100%（P5-42）。
+
+        现规则下这条分支到不了 0 锚点：结构闸门要求交叉洞察表格存在、且每行
+        两个体系各有原生依据（`missing_insight_table` / `single_system_insight`），
+        所以天然 ≥2 条锚点。这里把内容闸门置空，**只隔离出命中率这条算术**，
+        钉住"分母为 0 不许给百分比"这个契约本身。
+        """
+        import engine.fusion.pipeline as fp
+
+        stripped = ANCHOR_RE.sub("", clean_fusion_report)
+        assert count_anchors(stripped) == 0
+        monkeypatch.setattr(fp, "check_fusion_anchors", lambda text, bundle: [])
+        monkeypatch.setattr(fp, "check_fusion_structure", lambda text, bundle: [])
+        monkeypatch.setattr(fp, "check_fusion_entities", lambda text, bundle: [])
+        monkeypatch.setattr(fp, "scan_quality", lambda *a, **kw: [])
+        outcome = build_fusion_report(fusion_bundle, FakeProvider([stripped]))
+        assert outcome.degraded is False
+        assert outcome.checks["anchor_total"] == 0
+        assert outcome.checks["hit_rate"] is None
+        assert outcome.checks["no_samples"] is True
 
     def test_facts_layer_overrides_model_section_one(self, fusion_bundle, clean_fusion_report):
         lie = clean_fusion_report.replace("（由程序回填）", "日柱其实是丙戌，占星上升在天蝎。")

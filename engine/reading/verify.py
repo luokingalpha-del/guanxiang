@@ -6,6 +6,8 @@
 1. 锚点可解析：[八字.日主.强弱=身弱] 必须能在 chart_json 里找到对应字段且取值一致。
 2. 实体不越界：报告里出现的每个干支/纳音/牌名，都必须在 chart_json 里出现过。
 3. 命中率统计：锚点命中率 <100% 视为事实漂移，触发重写。
+   **分母为 0 时不报百分比**：`hit_rate is None` 且 `no_samples is True`。
+   0 条锚点既不是"全对"也不是"全错"，是"没量到"——见 `ratio_or_none`。
 
 v1 已知范围限制（诚实声明，不做假承诺）：
 - 只校验 60 甲子、纳音、牌名、锚点取值；**不**校验十神词频（模型可合法讨论大运十神，
@@ -402,13 +404,31 @@ _POSITION_FIELD = {"牌": "card", "牌名": "card", "位": "orientation", "正�
 MISSING = object()
 
 
+def ratio_or_none(ok_count: int, total: int) -> float | None:
+    """**唯一口径**：分母为 0 就是"没有样本"，返回 `None`，**不返回 1.0**。
+
+    为什么单独抽出来：这个倍数在本仓有四个读者（读取侧 `fact_check`、融合侧
+    `build_fusion_report`、审计 `_audit`、会话 `checks["facts"]`），口径散在各处
+    就会漂。旧写法 `1.0 if total == 0 else ok / total` 造成的是**统计污染**而不只是
+    好看不好看：一份 0 锚点的报告与一份锚点全中的报告算出同一个 100%，于是
+    `hit_rate < 1.0` 这个漂移判据对前者永远不触发，"事实层干净"这个结论就没有样本支撑
+    （docs/68 §2；`tests/test_citation_form_unified.py` 记录的外壳漏检就是这样被藏住的）。
+
+    `None` 与 `1.0` 的区别不是程度而是**语义**：前者是"没量"，后者是"量了且全对"。
+    下游要显示时请走 `no_samples`（显示"无样本"/"—"），不要再把 `None` 当 1.0 用。
+    """
+    return None if total == 0 else ok_count / total
+
+
 @dataclass
 class FactResult:
     ok: bool
     # —— 第一本账：盘面锚点（能指回 chart_json 的字段）
     anchor_total: int = 0
     anchor_ok: int = 0
-    hit_rate: float = 1.0
+    # 0 条锚点 → `None`（见 `ratio_or_none`）。类型因此是"可空"，凡是拿它比大小的
+    # 地方都要先判 None——这是刻意的：让"没样本"在下游无法被误当成 100%。
+    hit_rate: float | None = None
     anchor_errors: list[dict] = field(default_factory=list)
     # —— 第二本账：知识库引用（指向本盘命中的 `knowledge[].id`）
     #
@@ -425,23 +445,44 @@ class FactResult:
     jargon: list[dict] = field(default_factory=list)
 
     @property
-    def kb_hit_rate(self) -> float:
-        return 1.0 if self.kb_total == 0 else self.kb_ok / self.kb_total
+    def no_samples(self) -> bool:
+        """**样本不足**的显式标记：一条盘面锚点都没有，`hit_rate` 因此是 `None`。
+
+        为什么要有这个布尔而不是"下游自己看 `hit_rate is None`"：`None` 在 Python 里
+        太容易被 `or 1.0` / `x or 0` 顺手吃掉，一个显式的正向标记让"无样本"这条
+        支路在审计、报告页、统计脚本里都必须被**显式**处理，而不是静默退化成 0% 或 100%。
+        与 `hit_rate is None` **等价且总是相等**（都由 `anchor_total == 0` 决定），
+        这样两者不可能互相漂移。
+        """
+        return self.anchor_total == 0
+
+    @property
+    def kb_hit_rate(self) -> float | None:
+        # 同一口径的第二本账：一条知识条目都没引时"引用命中率 100%"是同一句谎。
+        # 无引用 → None（+ `kb_total == 0`），不返回 1.0。
+        return ratio_or_none(self.kb_ok, self.kb_total)
 
     @property
     def requires_rewrite(self) -> bool:
-        return (not self.ok) or self.hit_rate < 1.0
+        # 无样本不算漂移（0 条锚点由抽检与 Prompt 约束治理，见
+        # `tests/test_verify.py::test_no_anchor_means_no_anchor_error`），
+        # 所以 `hit_rate is None` 时这一项为假——`ok` 语义没有因此改变。
+        if not self.ok:
+            return True
+        return self.hit_rate is not None and self.hit_rate < 1.0
 
     def to_dict(self) -> dict:
         return {
             "ok": self.ok,
             "anchor_total": self.anchor_total,
             "anchor_ok": self.anchor_ok,
-            "hit_rate": round(self.hit_rate, 4),
+            # 无样本 → null：宁可让下游拿到"没有数"，也不给它一个假的 100%。
+            "hit_rate": None if self.hit_rate is None else round(self.hit_rate, 4),
+            "no_samples": self.no_samples,
             "anchor_errors": self.anchor_errors,
             "kb_total": self.kb_total,
             "kb_ok": self.kb_ok,
-            "kb_hit_rate": round(self.kb_hit_rate, 4),
+            "kb_hit_rate": None if self.kb_hit_rate is None else round(self.kb_hit_rate, 4),
             "kb_errors": self.kb_errors,
             "unknown_entities": self.unknown_entities,
             "jargon": self.jargon,
@@ -1531,14 +1572,17 @@ def fact_check(text: str, chart: dict, kind: str) -> FactResult:
 
     total = len(board)
     ok_count = total - len(anchor_errors)
-    rate = 1.0 if total == 0 else ok_count / total
+    # 0 条锚点 → None（`no_samples`），不是 1.0：见 `ratio_or_none`。
+    rate = ratio_or_none(ok_count, total)
     kb_total = len(kb_rows)
     kb_ok = kb_total - len(kb_errors)
 
     # 知识库引用核不上 = 编造引用，照样算失败（ok=False），
     # 但**不进**盘面锚点的分母：那是两套证据制度。
+    # `rate is None`（无样本）在这里等价于旧的 `rate >= 1.0` 恒真分支，ok 语义不变。
     return FactResult(
-        ok=(not anchor_errors and not kb_errors and not unknown and rate >= 1.0),
+        ok=(not anchor_errors and not kb_errors and not unknown
+            and (rate is None or rate >= 1.0)),
         anchor_total=total,
         anchor_ok=max(ok_count, 0),
         hit_rate=rate,
@@ -1560,9 +1604,15 @@ def build_rewrite_instruction(result: FactResult) -> str:
         parts.append(f"- {err['anchor']}：{err['detail']}")
     for item in result.unknown_entities:
         parts.append(f"- 「{item['value']}」{item['detail']}，请删除或替换为 JSON 中存在的值")
-    if result.hit_rate < 1.0:
+    if result.hit_rate is None:
+        # 无样本时**不报百分比**：把"没有锚点"说成"命中率 0%/100%"都是在编数字。
+        # 但错误条数照说——那是确凿的事实，而且重写需要它。
+        if result.anchor_errors:
+            parts.append(f"- 有 {len(result.anchor_errors)} 条锚点核不上，"
+                         "但报告里没有可统计的盘面锚点，命中率无法计算（按条修正上面几条）")
+    elif result.hit_rate < 1.0:
         parts.append(f"- 锚点命中率 {result.hit_rate:.0%}，必须做到 100%：每个论断都要能指回字段")
-    if result.kb_total and result.kb_hit_rate < 1.0:
+    if result.kb_total and result.kb_hit_rate is not None and result.kb_hit_rate < 1.0:
         parts.append(f"- 知识库引用命中 {result.kb_ok}/{result.kb_total}：id 必须逐字复制 "
                      f"`knowledge[].id`，写不出来的条目就不许引")
     parts.append("输出结构与安全边界保持不变。")
