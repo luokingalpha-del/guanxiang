@@ -28,7 +28,15 @@ from dataclasses import dataclass, field
 MARK_INSIGHT = "洞察"
 MARK_THEMES = "主题"
 MARK_BOUNDARY = "边界"
-MARKER_RE = re.compile(r"^\s*(?:<{2,4}\s*(洞察|主题|边界)\s*>{2,4})\s*$", re.MULTILINE)
+# 计划段（P5-31）：模型在写卡之前先声明「每张卡几分场景」。
+# 为什么加这一段：改措辞两次都没能改变卡片形状（15/15 张盘的场景条数完全相同），
+# 说明条数是模板的一部分。计划是一个**可检查的承诺**——先声明，再交付，能对账。
+MARK_PLAN = "计划"
+MARKER_RE = re.compile(r"^\s*(?:<{2,4}\s*(洞察|主题|边界|计划)\s*>{2,4})\s*$", re.MULTILINE)
+
+# 计划行：`- 表达方式 | 3` / `表达方式：3` / `* 表达方式｜2`
+PLAN_LINE_RE = re.compile(
+    r"^\s*(?:[-*·•]\s*)?(?P<title>[^|｜:：\n]{2,40}?)\s*[|｜:：]\s*(?P<count>\d{1,2})\s*条?\s*$")
 
 # 卡片标题：`## 表达方式` / `## 关系中的安全感`
 CARD_HEAD_RE = re.compile(r"^##\s+(?P<title>.+?)\s*$", re.MULTILINE)
@@ -131,11 +139,14 @@ class CardsDoc:
     insight: str = ""
     cards: list[Card] = field(default_factory=list)
     boundary: list[str] = field(default_factory=list)
+    # 卡片计划：[(卡名, 场景条数), …]。空表示模型没给计划（不报，见 `plan_findings`）。
+    plan: list[tuple[str, int]] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return {"insight": self.insight,
                 "cards": [card.to_dict() for card in self.cards],
-                "boundary": self.boundary}
+                "boundary": self.boundary,
+                "plan": [{"title": title, "scenes": count} for title, count in self.plan]}
 
 
 def _split_sections(text: str) -> dict[str, str]:
@@ -213,6 +224,7 @@ def parse_cards(text: str) -> CardsDoc:
     if current:
         blocks.append("\n".join(current))
     doc.cards = [_parse_card(block) for block in blocks if block.strip()]
+    doc.plan = parse_plan(text)
 
     boundary_text = sections.get(MARK_BOUNDARY) or ""
     for line in boundary_text.split("\n"):
@@ -469,6 +481,53 @@ def frame_counts(doc: CardsDoc) -> dict[str, int]:
                        for field in (card.observe, card.tension, card.attempt, *card.scenes)])
     return {name: len(pattern.findall(text)) for name, pattern in FRAMES.items()}
 
+def parse_plan(text: str) -> list[tuple[str, int]]:
+    """`<<<计划>>>` 段 → [(卡名, 场景条数), …]。缺失或解析不出返回 `[]`。
+
+    宽松：`- 甲 | 3` / `甲：3` / `* 甲｜2条` 都认。
+    为什么不严：计划的用处是"对账"，格式挑食会让模型的小偏差变成整段失效，
+    那样我们测到的是格式服从度，不是形状。
+    """
+    section = _split_sections(text or "").get(MARK_PLAN) or ""
+    plan: list[tuple[str, int]] = []
+    for line in section.split("\n"):
+        hit = PLAN_LINE_RE.match(line)
+        if not hit:
+            continue
+        plan.append((hit.group("title").strip(), int(hit.group("count"))))
+    return plan
+
+
+def plan_findings(doc: CardsDoc) -> list[dict]:
+    """计划段的判据：全同 → `plan:uniform`；说与做不一致 → `plan:mismatch`。
+
+    计划缺失**不报**：它是实验性结构，缺了不影响读者；报出来会给每份旧样本加一条
+    常驻黄条。计划到底出不出现，由测量脚本统计（`_tools/_scratch/_p531_plan.py`），
+    不靠判据喊。
+    """
+    if not doc.plan:
+        return []
+    findings: list[dict] = []
+    counts = [count for _, count in doc.plan]
+    if len(set(counts)) == 1 and len(counts) >= 2:
+        findings.append({
+            "kind": "plan:uniform",
+            "reason": (f"计划里 {len(counts)} 张卡的场景条数全都是 {counts[0]} 条："
+                       "连计划都没打算让形状不同——先想清楚哪张卡值得几个具体场面，再动笔"),
+            "severity": "advisory", "card": ""})
+    actual = {card.title: len([s for s in card.scenes if str(s).strip()]) for card in doc.cards}
+    for title, planned in doc.plan:
+        written = actual.get(title)
+        if written is None or written == planned:
+            continue
+        findings.append({
+            "kind": "plan:mismatch",
+            "reason": (f"计划说「{title}」写 {planned} 条场景，实际写了 {written} 条："
+                       "计划与交付不一致，读者看到的就不是你想好的那份"),
+            "severity": "advisory", "card": title})
+    return findings
+
+
 def check_cards(doc: CardsDoc, charts: dict | None = None) -> list[dict]:
     """整份文档的自检：卡数、洞察、逐卡字段、语气、锚点。"""
     charts = charts or {}
@@ -507,6 +566,7 @@ def check_cards(doc: CardsDoc, charts: dict | None = None) -> list[dict]:
                          "reason": "没有写边界声明（时间精度 / 宫位 / 行运倾向）",
                          "severity": "advisory", "card": ""})
 
+    findings.extend(plan_findings(doc))
     for card in doc.cards:
         findings.extend(check_card(card, charts))
 
