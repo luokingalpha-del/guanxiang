@@ -29,7 +29,8 @@ MARK_INSIGHT = "洞察"
 MARK_THEMES = "主题"
 MARK_BOUNDARY = "边界"
 # 计划段（P5-31）：模型在写卡之前先声明「每张卡几分场景」。
-# 为什么加这一段：改措辞两次都没能改变卡片形状（15/15 张盘的场景条数完全相同），
+# 为什么加这一段：改措辞两次都没能改变卡片形状（15 次实跑、其中 12 份落盘，
+# 全部场景条数完全相同），
 # 说明条数是模板的一部分。计划是一个**可检查的承诺**——先声明，再交付，能对账。
 MARK_PLAN = "计划"
 MARKER_RE = re.compile(r"^\s*(?:<{2,4}\s*(洞察|主题|边界|计划)\s*>{2,4})\s*$", re.MULTILINE)
@@ -94,11 +95,21 @@ def card_range(charts: dict | None = None) -> tuple[int, int]:
     """本会话的卡片张数契约：(下限, 上限)。"""
     return GUA_CARD_RANGE if "gua" in (charts or {}) else (CARD_MIN, CARD_MAX)
 SCENE_MIN = 2
-# 金句字数上限（`theme_cards.md` 的契约：≤16 字）。
-# 为什么单独立一个常数：这个数在提示词、注释、检查器三处出现，写死三份就会漂——
-# 真实基线里四张卡的金句分别是 17/19/23/17 字，全员超标而测试全绿，
-# 正是因为"规格"只写在提示词和注释里，没有一条判据在执行它。
-TAKEAWAY_MAX = 16
+# 金句字数上限。
+#
+# 曾经是 16 字（"能被单独摘出来的那一句"）。噪声审计（12 份真实样本、37 张有金句的卡）
+# 量出来的长度分布是：中位数 16、p75 19、p90 21、最大 23——**超 16 字的占 49%**。
+# 一条被一半输出违反的硬规格，是规格定错了，不是模型失手：一次写 3–5 张卡、
+# 每张都要一句 ≤16 字还能单独摘出来的判断，稳定做不到。
+#
+# 改成 21（= p90）：规格仍然"短"，但能把 86% 的真实金句装进去；
+# 超出的那 14% 才是真该改的长句。这个数不是拍的，是分布的第 90 百分位。
+TAKEAWAY_MAX = 21
+
+# 洞察句上限（`theme_cards.md`：「一句话，≤40 字」）。
+# 原来阈值写死 `> 60` 而 reason 文案说"契约要求 ≤40 字"——文案与实现不一致，
+# 属于"规格写在三处就会漂"的典型。现在三处共用一个常数。
+INSIGHT_MAX = 40
 
 # 句式骨架复用上限：同一个修辞骨架在整份文档里最多出现几次。
 # 「不是A，是B」本身是好句式（它把对比讲清楚），但一份 1457 字的解读里用 5 次，
@@ -132,6 +143,36 @@ class Card:
                 "observe": self.observe, "scenes": self.scenes,
                 "tension": self.tension, "attempt": self.attempt,
                 "reflect": self.reflect, "anchors": self.anchors}
+
+
+# ── 「待核」标记该由什么触发 ────────────────────────────────────────────────
+# 界面上的「· 待核」（`ThemeCards.tsx:124`）用的是 `answer._card_event` 给的 `quality`。
+# 噪声审计发现：44 张卡里 31 张挂着这个标记（70%），绝大多数是因为"金句比规格长了三个字"。
+# 于是"这条结论有没有依据"和"这句话是不是太长"共用一个标记——信任信号被风格意见污染，
+# 用户学到的只是"标题旁边一直有个点"，整个标记的可信度一起被吃掉。
+#
+# 所以把卡片 findings 分成两桶：
+#   - **溯源/事实类**（决定「待核」）：锚点能不能解析、引的是不是那个体系、引文对不对得上。
+#     这类问题的后果是"读者无法核实这句话"，必须让他知道。
+#   - **风格/篇幅类**（不进界面，只进 metrics）：长了、少了、句式重复、术语没解释。
+#     这类问题的后果是"可以写得更好"，不该占用信任标记。
+# 判据本身一条没删——只是出口分开了。
+TRUST_KIND_PREFIXES = ("anchor", "quote")
+TRUST_KINDS = frozenset({"card:no_anchor", "insight:jargon"})
+
+
+def is_trust_finding(finding: dict) -> bool:
+    """这条 finding 是不是"读者无法核实"级别的问题（决定卡片是否标「待核」）。
+
+    口径按 kind 前缀判，不按 severity：`card:no_anchor` 是 fatal，
+    但它和 `anchor:path_not_found` 这类 advisory 属于同一桶——都是信任问题。
+    `insight:jargon` 例外地算信任类：术语没解释等于读者看不懂，
+    而"看不懂"和"没依据"对读者的后果相同。
+    """
+    kind = str(finding.get("kind") or "")
+    if kind in TRUST_KINDS:
+        return True
+    return any(kind.startswith(prefix) for prefix in TRUST_KIND_PREFIXES)
 
 
 @dataclass
@@ -549,9 +590,9 @@ def check_cards(doc: CardsDoc, charts: dict | None = None) -> list[dict]:
         findings.append({"kind": "shape:no_insight", "reason": "缺一句话洞察",
                          "severity": "advisory", "card": ""})
     else:
-        if len(doc.insight) > 60:
+        if len(doc.insight) > INSIGHT_MAX:
             findings.append({"kind": "shape:long_insight",
-                             "reason": f"洞察句 {len(doc.insight)} 字，契约要求 ≤40 字",
+                             "reason": f"洞察句 {len(doc.insight)} 字，契约要求 ≤{INSIGHT_MAX} 字",
                              "severity": "advisory", "card": ""})
         jargon = [word for word in JARGON_WORDS if word in doc.insight]
         jargon += [hit.group(0) for pattern in JARGON_PATTERNS

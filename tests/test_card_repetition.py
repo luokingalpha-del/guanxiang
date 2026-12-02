@@ -64,9 +64,17 @@ class TestTakeawayLength:
             check_card(_card(takeaway="一" * (TAKEAWAY_MAX + 1)), {}))
 
     def test_the_reason_carries_both_numbers(self):
-        findings = [f for f in check_card(_card(takeaway="一" * 23), {})
+        """理由里必须同时给实际多少字和上限多少字，否则读者不知道该删几个字。
+
+        P5-32 把上限从 16 改成 21（实测 p90），所以用常量 + 1 造样本，
+        不再写死数字——写死就会在规格调整时变成假失败。
+        """
+        length = TAKEAWAY_MAX + 2
+        findings = [f for f in check_card(_card(takeaway="一" * length), {})
                     if f["kind"] == "card:takeaway_too_long"]
-        assert findings and "23" in findings[0]["reason"] and "16" in findings[0]["reason"]
+        assert findings
+        assert str(length) in findings[0]["reason"]
+        assert str(TAKEAWAY_MAX) in findings[0]["reason"]
 
     def test_a_real_baseline_takeaway_is_caught(self):
         """真实基线里最长的那一句（23 字）：『你扛得住重活，扛不住"没人告诉你做到哪算完"』。"""

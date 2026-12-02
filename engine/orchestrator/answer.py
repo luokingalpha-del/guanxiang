@@ -153,11 +153,21 @@ def _card_event(card, index: int, charts: dict, check_card) -> ev.Event:
     from engine.orchestrator.evidence import explain
 
     findings = check_card(card, charts)
+    # `quality` 只装"读者无法核实"的那一类（见 cards.is_trust_finding）：
+    # 它驱动界面上的「· 待核」。风格类（金句型太长、句式重复、少了某个字段）
+    # 走 `style`，进 metrics、不进界面——审计实测 70% 的卡原本都挂着「待核」，
+    # 绝大多数原因是"金句长了三个字"，那会让整个标记失去意义。
+    from engine.orchestrator.cards import is_trust_finding
+
     return ev.card({**card.to_dict(),
                     # 溯源层：锚点翻成人话，相位补容许度（只有完整盘面里有）
                     "evidence": explain(card.anchors, charts),
                     "quality": [{"kind": f["kind"], "reason": f["reason"]}
-                                for f in findings if f["severity"] != "fatal"],
+                                for f in findings
+                                if f["severity"] != "fatal" and is_trust_finding(f)],
+                    "style": [{"kind": f["kind"], "reason": f["reason"]}
+                              for f in findings
+                              if f["severity"] != "fatal" and not is_trust_finding(f)],
                     "blocked": [f["reason"] for f in findings
                                 if f["severity"] == "fatal"]},
                    index=index)
