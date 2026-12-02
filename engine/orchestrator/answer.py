@@ -11,7 +11,9 @@ from typing import Iterator
 
 from engine.common.errors import EngineUnavailableError, describe
 from engine.orchestrator import events as ev
-from engine.orchestrator.segment_check import (SLOT_SEGMENT, check_segment,
+from engine.orchestrator.segment_check import (INTERNAL_LANGUAGE_KIND, SLOT_SEGMENT,
+                                               check_segment,
+                                               internal_language_doc_findings,
                                                parse_suggestions, summarize)
 
 
@@ -206,6 +208,11 @@ def _card_event(card, index: int, charts: dict, check_card) -> ev.Event:
     from engine.orchestrator.evidence import explain
 
     findings = check_card(card, charts)
+    # 内部语言（P5-55）：一份解读只报一条，出口在整篇那一半
+    # （`_doc_level_findings` → `SEG_FORM` 黄条）。逐卡再报一遍的话，
+    # 3 张卡就是 3 条同样的「· 待核」——同一件事被数了三遍。
+    # 判据本体仍在 `cards.check_card` 里（单元级照报），这里只换出口。
+    findings = [f for f in findings if f.get("kind") != INTERNAL_LANGUAGE_KIND]
     # `quality` 只装"读者无法核实"的那一类（见 cards.is_trust_finding）：
     # 它驱动界面上的「· 待核」。风格类（金句型太长、句式重复、少了某个字段）
     # 走 `style`，进 metrics、不进界面——审计实测 70% 的卡原本都挂着「待核」，
@@ -297,6 +304,12 @@ def _doc_level_findings(doc, charts: dict, focus_label: str) -> list[dict]:
       `quality`），而这条 finding 挂在洞察句上、不挂任何一张卡。所以它进整篇 warn——
       这与它"此前从未发出过"相比已经是改进；要让它点亮标记，得先有「洞察」自己的
       界面位，那是产品决定，不在这一轮。
+    - `quality:internal_language`（读者可见文本里的内部语言，P5-55）→ advisory，
+      同样**是信任类**（`cards.TRUST_KINDS`），但它的产物是"整篇一条"：
+      `cards._doc_internal_language_problems` 把整份的命中词去重后收进一条，
+      detail 列全。逐卡出口（`_card_event`）与逐段出口（`_close_segment`）都
+      不再发它——同一份解读里报 N 次只是把同一个标记重复点亮，读者分不出
+      这是一处还是三处。它**不触发重写**（P5-38 血账），所以只走这条 warn。
     - `cards:none`（解析不出卡）→ **fatal**，但出口不是这里：它与 `degraded` 是同一条
       事实（不假装这是卡文档、原文照发），由 `degraded` 那一路承担，不重复报一条黄条。
       这也是今天唯一的整篇级 fatal——`check_cards` 里 `severity="fatal"` 只出现在它身上。
@@ -355,6 +368,10 @@ def _card_form_findings(doc, charts: dict, text: str = "") -> list[dict]:
     # 报告门槛类判据（≥4 节、每节 ≥2 分点）不适用于卡片：卡片的"节"就是卡片本身，
     # 3 张卡的输出永远够不到 4 节。这里**显式豁免**，并在 `card_form.SECTION_CODES`
     # 里写清为什么——而不是给文档拼两个假小节让判据闭嘴（那叫喂甜）。
+    #
+    # 这条豁免只按 `code` 挡 `SECTION_CODES` 那两条节判据。`quality:internal_language`
+    # （P5-55）的整篇出口走 `_doc_level_findings`，不经过这里——它不该被 P5-29 的
+    # 节形状豁免顺手挡掉（那是给 `too_few_sections` / `section_without_bullets` 定的）。
     findings.extend(
         finding for finding in check_segment(ev.SEG_FORM, _card_body(doc), charts,
                                              deep=False, shape="cards")
@@ -434,8 +451,15 @@ def stream_answer(writer, ctx: dict, *, charts: dict | None = None,
     # `shape="three_part"`：三段式的契约里没有 `## ` 节（`chat_system.md` 只要求
     # 结论/依据/建议三段）。不声明形状的话，报告/卡片的「≥4 个 `## ` 节」会量到它头上，
     # 实测星座 2/2 每份都挂一条「只有 0 个节」——那是判据套错了入口，不是输出变差。
-    form_findings = _marker_deviations(writer) + check_segment(
-        ev.SEG_FORM, joined, charts, deep=False, shape="three_part")
+    #
+    # 内部语言（P5-55）排在第一位：它是三段式**整份一条**的出口（逐段那三处
+    # 已经在 `_close_segment` 收掉了）。理由见 `segment_check.internal_language_doc_findings`：
+    # 同一句「本仓未收底本」在结论段和依据段各报一次，读者分不出是一处还是三处。
+    # 这里扫的是**终稿** `joined`（重写后的正文），所以重写把它改掉了就不会报。
+    form_findings = (internal_language_doc_findings(joined)
+                     + _marker_deviations(writer)
+                     + check_segment(ev.SEG_FORM, joined, charts, deep=False,
+                                     shape="three_part"))
     if form_findings:
         yield ev.segment(ev.SEG_FORM, status="warn",
                          why=summarize(form_findings), detail=form_findings)
@@ -564,6 +588,10 @@ def _close_segment(writer, seg: str, buffers: dict, ctx: dict, charts: dict,
     # `buffers` 就是这份解读的**兄弟段**：结论段的引文豁免要读依据段（P5-52）。
     # 逐段判据本身没有变——多给的只是"同一份里别的段写了什么"这个上下文。
     findings = check_segment(seg, text, charts, deep=deep, siblings=buffers)
+    # 内部语言（P5-55）：这里**不出口**。一份解读只在收尾的 `SEG_FORM` 黄条里
+    # 报一条（见 `stream_answer`）；逐段各报一遍等于同一件事数三遍。
+    # 判据本体没动——`check_segment` 单测仍逐段照报，只是产线换出口。
+    findings = [f for f in findings if f.get("kind") != INTERNAL_LANGUAGE_KIND]
     budget = getattr(tier, "rewrites", 0)
     rewriter = getattr(writer, "rewrite", None)
 
@@ -588,7 +616,10 @@ def _close_segment(writer, seg: str, buffers: dict, ctx: dict, charts: dict,
         except EngineUnavailableError:
             fixed = ""
         if fixed:
-            after = check_segment(seg, fixed, charts, deep=deep, siblings=buffers)
+            # 重写后的复核同样不出口内部语言：整篇那一遍会扫最终 `buffers`。
+            after = [f for f in check_segment(seg, fixed, charts, deep=deep,
+                                              siblings=buffers)
+                     if f.get("kind") != INTERNAL_LANGUAGE_KIND]
             buffers[seg] = fixed
             yield ev.corrected(seg, fixed, why=summarize(findings))
             if after:

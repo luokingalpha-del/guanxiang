@@ -156,7 +156,12 @@ class TestThreePartPath:
         assert all(f["kind"] == INTERNAL_LANGUAGE_KIND for f in reason + advice)
 
     def test_it_is_advisory_and_never_rewrites(self):
-        """P5-38 的血账：让"改文章"去修这类句子，实测越改越糟。"""
+        """P5-38 的血账：让"改文章"去修这类句子，实测越改越糟。
+
+        P5-55 改了出口：产线从"每段各报一条"变成"收尾 `SEG_FORM` 整份一条"，
+        所以下面把 `SEG_FORM` 的 detail 一起收进来，并断言**恰好一条**——
+        这是收紧，不是放宽（改前这里是 3 段 × 2 个词 = 6 条）。
+        """
         assert INTERNAL_LANGUAGE_KIND in ADVISORY_KINDS
         assert _is_fatal([{"kind": INTERNAL_LANGUAGE_KIND}]) is False
 
@@ -181,11 +186,14 @@ class TestThreePartPath:
         assert writer.rewrites == 0
         assert not [e for e in events if e.type == ev.CORRECTED]
         detail = [finding for e in events
-                  if isinstance(e.data, dict) and e.data.get("seg") in ev.SEGMENTS
+                  if isinstance(e.data, dict)
+                  and e.data.get("seg") in ev.SEGMENTS + (ev.SEG_FORM,)
                   for finding in (e.data.get("detail") or [])]
-        assert {f["kind"] for f in detail} >= {INTERNAL_LANGUAGE_KIND}
-        assert {f["term"] for f in detail} >= {"本仓", "底本",
-                                               "zd.shizi.temper", "counter"}
+        doc_level = [f for f in detail if f["kind"] == INTERNAL_LANGUAGE_KIND]
+        assert len(doc_level) == 1, doc_level
+        assert set(doc_level[0]["terms"]) >= {"本仓", "底本",
+                                              "zd.shizi.temper", "counter"}
+        assert doc_level[0]["severity"] == "advisory"
 
 
 class TestCardPath:

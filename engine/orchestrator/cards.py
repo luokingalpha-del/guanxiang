@@ -579,6 +579,30 @@ def _internal_language_problems(card: Card) -> list[dict]:
     return findings
 
 
+def _doc_internal_language_problems(doc: CardsDoc) -> list[dict]:
+    """整份解读 → **至多一条**内部语言 finding（P5-55）。
+
+    改前（P5-54）：判据只在 `check_card` 里、按卡跑。3 张卡各漏一句内部话，
+    产线上就是 3 条同样的「· 待核」，而整篇出口（`check_cards(per_card=False)`）
+    一条都不报——判据在自己人的单测里看得见，在整篇这一半看不见。用户不会
+    觉得"这里有 3 个问题"，只会觉得这个标记一直是亮的。
+
+    改后：整篇只报一条，`detail` 把去重后的命中词/id 全列出来。判据本体仍是
+    `segment_check.internal_language_doc_findings`（与三段式同一个函数）。
+
+    扫的文本 = 洞察 + 每张卡的 `_card_text` + 边界。`_card_text` 必须算进来：
+    c1 那句「判据卡里的禄神一条 verdict 为「无对应」」在**依据行**（`raw`）里，
+    只扫 `_prose_text` 会漏（P5-54 已经踩过这一格）。
+    """
+    from engine.orchestrator.segment_check import internal_language_doc_findings
+
+    parts = [doc.insight]
+    parts.extend(_card_text(card) for card in doc.cards)
+    parts.extend(str(item) for item in (doc.boundary or ()))
+    body = "\n".join(part for part in parts if str(part).strip())
+    return internal_language_doc_findings(body)
+
+
 def _jargon_problems(card: Card, charts: dict) -> list[dict]:
     """卡片正文里的黑话有没有紧跟一句白话（`lexicon.scan` 的 `untranslated`）。
 
@@ -1438,8 +1462,8 @@ def check_cards(doc: CardsDoc, charts: dict | None = None, *,
                 focus_label: str = "", per_card: bool = True) -> list[dict]:
     """整份文档的自检：卡数、洞察、计划对账、句式复用（+ 逐卡字段、语气、锚点）。
 
-    `per_card=False` 只跑**整篇那一半**（卡数 / 洞察 / 边界 / 计划 / 句式复用），
-    逐卡那部分留给调用方自己的出口。`answer.stream_cards` 就是这么用的：
+    `per_card=False` 只跑**整篇那一半**（卡数 / 洞察 / 边界 / 计划 / 句式复用 /
+    内部语言），逐卡那部分留给调用方自己的出口。`answer.stream_cards` 就是这么用的：
     逐卡结论已经由 `_card_event` 分别进了 `quality` / `style` / `blocked`，
     整篇检查再报一遍会让界面上的「待核」翻倍。
 
@@ -1485,6 +1509,10 @@ def check_cards(doc: CardsDoc, charts: dict | None = None, *,
                          "severity": "advisory", "card": ""})
 
     findings.extend(plan_findings(doc, focus_label))
+    # 读者可见文本里的内部语言（P5-55）：**整篇一条**，排在逐卡那半之外——
+    # 所以 `per_card=False` 时照跑。出口是 `answer._doc_level_findings` 的
+    # `SEG_FORM` 黄条（P5-40 建的那条路），逐卡事件不再各报一遍。
+    findings.extend(_doc_internal_language_problems(doc))
     if per_card:
         for card in doc.cards:
             findings.extend(check_card(card, charts))

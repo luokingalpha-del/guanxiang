@@ -834,6 +834,7 @@ def _reason_structure_hints(text: str) -> list[dict]:
 # 引用外壳 `[citation:…]`，和 `check_entities` / `barnum` 用的是同一份口径。
 # **引用外壳里的 id 是契约要求的机器语法**（`[citation:zd.shizi.work]`），
 # 先摘壳再判，判的才是"读者真的看到的散文"；另写一套正文比对正则不是本判据的活。
+# 另一类机器语法是卡片的 `判据：` 行（契约要求写 id），由 `JUDGMENT_LINE_RE` 另摘。
 INTERNAL_FIELD_WORDS = ("verdict", "counter", "evidence", "knowledge", "anchors")
 INTERNAL_FIELD_RE = re.compile(
     r"(?<![A-Za-z])(" + "|".join(INTERNAL_FIELD_WORDS) + r")(?![A-Za-z])",
@@ -856,6 +857,13 @@ INTERNAL_IMPL_WORDS = ("本仓", "底本", "判据卡", "判据条目", "知识�
                        "命中条目", "未命中", "没命中")
 INTERNAL_LANGUAGE_KIND = "quality:internal_language"
 INTERNAL_LANGUAGE_CODE = "internal_language"
+# 卡片契约要求每张卡另起一行写机器语法 `判据：bz.x、bz.y`（theme_cards.md:183-188）。
+# `_parse_card` 把它读进 `Card.judgments`，界面展示的是解析后的**原文/出处**
+# （web/components/ThemeCards.tsx:246-261），不是这一行的 id。所以它和
+# `[citation:…]` 一样是机器语法：扫描读者可见文本前先摘掉。
+# 不摘的后果是**每张挂了判据的卡**都会因为契约规定的这一行被判成内部语言
+# ——判据从"偶尔泄漏"变成"每份必报"，正是本条最该避免的噪声。
+JUDGMENT_LINE_RE = re.compile(r"^[ \t]*判据[ \t]*[：:].*$", re.MULTILINE)
 
 
 def internal_language_hits(text: str) -> list[tuple[str, str]]:
@@ -864,7 +872,9 @@ def internal_language_hits(text: str) -> list[tuple[str, str]]:
     返回的是"命中了什么"：调用方要靠它告诉读者/维护者该改哪一处。
     不返回整段正文——诊断信息里贴一长段只会让人再读一遍文章。
     """
-    body = strip_anchors(text or "")
+    # 归一化只有一份：先摘机器语法（`判据：` 行、锚点、`[citation:…]` 外壳），
+    # 再判读者真正看到的散文。摘壳的口径复用 `verify.strip_anchors`，不另写一套。
+    body = strip_anchors(JUDGMENT_LINE_RE.sub(" ", text or ""))
     if not body.strip():
         return []
     found: list[tuple[int, str]] = []
@@ -899,6 +909,13 @@ def internal_language_hits(text: str) -> list[tuple[str, str]]:
 def internal_language_findings(text: str) -> list[dict]:
     """读者可见文本里的内部语言 → findings（每条 finding 指出一个命中词/id）。
 
+    这是**判据本体**：给一段文本，指出里面每一个（去重后的）命中词。
+    逐卡/逐段的自检直接调它（`cards.check_card`、`check_segment`、单测）。
+
+    产线出口不是它，而是 `internal_language_doc_findings`（P5-55）：一份解读
+    只报一条整篇级 finding，否则 3 张卡就是 3 条同样的「· 待核」、三段式
+    三个段就是三条同样的黄条——读者看到的是"这台机器一直在说自己的话"。
+
     出口：`quality:internal_language`、advisory、**绝不触发重写**。
     - 为什么是 quality 而不是 style：读者真会看见不该看的东西，后果与
       "核不到/看不懂"同类（见 `cards.is_trust_finding` 的分桶口径），
@@ -919,6 +936,42 @@ def internal_language_findings(text: str) -> list[dict]:
             "severity": "advisory",
         })
     return findings
+
+
+def internal_language_doc_findings(text: str) -> list[dict]:
+    """整份解读 → **至多一条** doc 级内部语言 finding（P5-55）。
+
+    与 `internal_language_findings` 的关系是"同一个判据、两种出口"：
+    - 判据本体仍只有一份，也就是上面那个函数与 `internal_language_hits`；
+      这里不另写正则，只把去重后的命中词收进同一条 finding。
+    - 为什么整篇一条：内部语言是**高频**的（P5-53 六份真样本里 3 份命中）。
+      逐卡报的话，3 卡图每份 3 条「· 待核」、2 卡卦也有 2 条；逐段报的话，
+      同一句「本仓未收底本」在结论段和依据段各报一次。读者分不清这是一处
+      还是三处，最后把整个标记当噪音。整篇一条 + `detail` 列全，报的是
+      "这份里有 2 处内部话，分别是 X 和 Y"，可改、可数。
+
+    `detail` 必须列全去重后的命中词（不是只报第一个）：维护者要照着它改。
+    `terms` 给机器读；`term` 保留"首次出现的那一个"，与逐词出口同形。
+
+    出口：`quality:internal_language`、advisory、**绝不触发重写**（理由同上）。
+    """
+    hits = internal_language_hits(text)
+    if not hits:
+        return []
+    terms = [term for term, _snippet in hits]
+    return [{
+        "kind": INTERNAL_LANGUAGE_KIND,
+        "code": INTERNAL_LANGUAGE_CODE,
+        "term": terms[0],
+        "terms": terms,
+        "reason": (f"读者可见文本里出现 {len(terms)} 处内部语言：{'、'.join(terms)}。"
+                   "这些是给我们看的字段名/条目 id/实现说明，不是给读者的话；"
+                   "改成读者能懂的解释，条目 id 只能放进 [citation:<id>] 外壳里"),
+        "detail": (f"命中 {len(terms)} 处：{'、'.join(terms)}；"
+                   f"首处原文：{hits[0][1]}"),
+        "severity": "advisory",
+        "card": "",
+    }]
 
 
 def check_segment(seg: str, text: str, charts: dict | None = None,
