@@ -21,8 +21,10 @@ def client():
 
 
 class TestCards:
-    def test_fifteen_cards_three_per_focus(self):
-        assert len(CARDS) == 15
+    def test_three_cards_per_focus(self):
+        """每个方向 3 张。总数由方向数推出，不再写死 15——加了第 6 个方向
+        （academic）之后，硬编码的数字只会变成"忘了改就红、改了也说不清"的噪声。"""
+        assert len(CARDS) == 3 * len(FOCUS_LABEL)
         for focus in FOCUS_LABEL:
             n = sum(1 for c in CARDS if c.focus == focus)
             assert n == 3, f"{focus} 应有 3 张，实际 {n}"
@@ -77,7 +79,7 @@ class TestSpreadFor:
 class TestQuestionsEndpoint:
     def test_serves_all_cards_with_labels(self, client):
         data = client.get("/api/tarot/questions").json()
-        assert len(data["cards"]) == 15
+        assert len(data["cards"]) == len(CARDS)
         assert data["focus_order"] == list(FOCUS_LABEL)
         assert [t["value"] for t in data["tiers"]] == ["quick", "standard", "deep"]
         first = data["cards"][0]

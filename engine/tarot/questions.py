@@ -42,8 +42,11 @@ DEEP_SPREADS = ("diamond", "moon", "horseshoe", "celtic")
 # tier → 牌阵（deep 走卡片自带）
 TIER_SPREAD = {"quick": "single", "standard": "three"}
 
+# 与 `engine/orchestrator/oneshot.py::FOCUS_LABEL` 同一套 key（前端的
+# `FOCUS_OPTIONS` 是这份表的镜像）。`academic` 是**学业**（升学/考试/求学/
+# 专业选择），`study` 是**成长**（学习成长，偏个人成长）——两个方向，别合并。
 FOCUS_LABEL = {"overall": "整体", "career": "事业", "love": "感情",
-               "money": "财运", "study": "成长"}
+               "money": "财运", "academic": "学业", "study": "成长"}
 
 
 @dataclass(frozen=True)
@@ -79,6 +82,22 @@ CARDS: tuple[QuestionCard, ...] = (
                  "五位定位根源与阻力，不预测收益"),
     QuestionCard("money_direction", "接下来该往哪个方向使劲", "money", "moon",
                  "四阶段：起意、推动、显形、收束"),
+
+    # ── 学业 ──────────────────────────────────────────────
+    # 塔罗**参与**学业方向，不是"跳过"。理由：入口的「看哪个方向」是所有入口
+    # 共用的一份 `FOCUS_OPTIONS`，而 `TarotEntry` 按 `focus` 过滤问题卡
+    # （web/components/Entries.tsx:451）。少给一个方向，用户点「学业」会得到
+    # 空白卡片区——界面会一直停在"正在取问题卡…"，而且**不报错**。
+    # 所以"每个 focus 3 张"的断言不删、按新方向补齐（见 `_assert_consistent`）。
+    #
+    # 与「成长」三张的分工：这里只问"学业处境"（升学岔路、专业、择校），
+    # 「成长」保持原来的"转方向/学不进去/考试前景"，不搬卡、不改 id。
+    QuestionCard("academic_further", "读研还是先工作，怎么选", "academic", "horseshoe",
+                 "七位权衡：把时间成本与经济压力一起摊开"),
+    QuestionCard("academic_major", "该选哪个专业方向", "academic", "diamond",
+                 "五位拆开兴趣、能力与出路，不预测录取"),
+    QuestionCard("academic_school", "两所学校，选哪一个", "academic", "diamond",
+                 "五位比较：把现实条件与心里的偏好分开摆"),
 
     # ── 成长 ──────────────────────────────────────────────
     QuestionCard("study_pivot", "现在转方向还来得及吗", "study", "horseshoe",
@@ -129,7 +148,10 @@ def spread_for(tier: str, card: QuestionCard | None) -> str:
 
 
 def _assert_consistent() -> None:
-    assert len(CARDS) == 15, len(CARDS)
+    # 卡数不写死字面量：加了第 6 个方向（academic）之后，硬编码的 15 会变成
+    # "每加一个方向就得改一处数字、忘了就红"的陷阱。真正的约束是下面那条
+    # "每个 focus 3 张"——两条一起看才钉得住（tests/test_tarot_questions.py 同源）。
+    assert len(CARDS) == 3 * len(FOCUS_LABEL), len(CARDS)
     assert len({c.id for c in CARDS}) == len(CARDS), "问题卡 id 重复"
     assert len({c.text for c in CARDS}) == len(CARDS), "问题卡文案重复"
     for card in CARDS:

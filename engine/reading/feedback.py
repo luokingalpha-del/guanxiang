@@ -23,9 +23,17 @@
 from __future__ import annotations
 
 # 与前端 `FOCUS_OPTIONS`、后端 `ReadingIn.focus` 同一套取值
-FOCUS_ORDER = ("overall", "career", "love", "money", "study")
+#
+# `academic`（学业）= 升学/考试/求学/专业选择，与 `study`（成长）是两个方向，
+# 不合并。排序把 academic 放在 study 之前：学业是具体处境（与事业/感情/钱财同级），
+# `study` 是更泛的那一格，留在末尾当兜底；前端「换个方向再看」与这张表同序。
+FOCUS_ORDER = ("overall", "career", "love", "money", "academic", "study")
+# 说明一处**顺手修的既有口径不一致**：`study` 原标签是「学业」，与
+# `oneshot.FOCUS_LABEL`（学习成长）和前端（成长）都对不上；加上 academic 之后
+# 更会出现两个方向都叫「学业」（「承接上次」里分不清该看哪块）。
+# 按权威口径统一成「成长」——改的是标签，不是方向本身。
 FOCUS_LABEL = {"overall": "整体", "career": "事业", "love": "感情",
-               "money": "钱财", "study": "学业"}
+               "money": "钱财", "academic": "学业", "study": "成长"}
 DONE_WEIGHT = {"done": 1.0, "partial": 0.5, "not_done": 0.0}
 
 

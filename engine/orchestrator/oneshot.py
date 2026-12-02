@@ -40,8 +40,13 @@ from engine.ziwei.liunian import attach_liunian
 MODES_SUPPORTED = ("chart", "zodiac", "tarot", "gua")
 STEP_LABEL = {"chart": "正在排盘", "zodiac": "正在识象", "tarot": "正在抽牌",
               "gua": "正在起卦"}
+# 关注点（focus）→ 中文标签。`academic`（学业：升学、考试、求学、专业选择）与
+# `study`（学习成长：偏个人成长）是**两个不同的方向**，不合并、不改名——
+# 前者问"这次升学/考试该怎么走"，后者问"我想长成什么样的人"。
+# 顺序上 academic 紧挨在 study 之前：学业是和事业/感情/钱财同级的**具体处境**，
+# 成长是更泛的那一格（前端列表与 `engine/reading/feedback.py::FOCUS_ORDER` 同序）。
 FOCUS_LABEL = {"overall": "整体运势", "career": "事业工作", "love": "感情关系",
-               "money": "财务收入", "study": "学习成长"}
+               "money": "财务收入", "academic": "学业", "study": "学习成长"}
 CHART_KINDS = ("bazi", "ziwei", "astro")
 
 
@@ -109,6 +114,10 @@ def _description(req: ReadingRequest, charts: dict, today: _dt.date) -> dict:
         "kind_label": KIND_LABEL.get(kind, "命盘"),
         "secondary": [k for k in charts if k != "bazi"],
         "intent": {"domain": req.focus, "action": "advice", "confidence": 1.0},
+        # 方向的中文标签：卡片路径要拿它和计划段里声明的方向对账
+        #（实测「选事业」那次四张卡里三张是通用标题，见 docs/65 §6-26）。
+        # 只在这里查表，不让 orchestrator 反向 import 本模块——那会成环。
+        "focus_label": FOCUS_LABEL.get(req.focus, ""),
         "slots": req.slots,
         "charts": charts,
         "user_text": _focus_text(req),

@@ -104,6 +104,11 @@ class SynastryIn(BaseModel):
         default=None, max_length=2, description="显示用标签，默认「甲方/乙方」")
     kinds: list[Literal["bazi", "ziwei", "astro"]] = ["bazi", "astro", "ziwei"]
     # 解读侧重：合盘不像单人盘那样有"想问什么"，只按"从哪一面对起"分流。
+    #
+    # 与 `ReadingIn.focus`（看哪个**生活方向**）**不是同一套取值**，别把
+    # career/love/academic 那套搬进来：合盘的 focus 只决定"以哪张盘为主"，
+    # 白名单与 `engine/orchestrator/synastry_reading.py::FOCUS_TEXT` 一一对应
+    # （那边 `FOCUS_TEXT.get(focus, ...)` 的兜底也不是"任意值可用"）。
     focus: Literal["overall", "bazi", "astro", "ziwei"] = "overall"
 
 
@@ -168,7 +173,12 @@ class ReadingIn(BaseModel):
     slots: dict[str, Any] = Field(default_factory=dict,
                                   description="chart: 生辰+性别+城市；zodiac: 只需 birth_date")
     zodiac_sign: str | None = Field(default=None, description="不填则按 birth_date 推断")
-    focus: Literal["overall", "career", "love", "money", "study"] = "overall"
+    # 六个方向：`academic`（学业：升学/考试/求学/专业选择）与 `study`
+    # （学习成长：偏个人成长）是两个方向，不合并。白名单而不是任意字符串——
+    # 下游按 focus 分桶（engine/reading/feedback.py:focus_stats）并按 focus 出
+    # 塔罗问题卡（engine/tarot/questions.py:CARDS）；放进任意字符串等于
+    # "看起来支持，实际空转"。
+    focus: Literal["overall", "career", "love", "money", "academic", "study"] = "overall"
     question: str = Field(default="", max_length=200,
                           description="tarot 自由输入的问题；用问题卡时可留空，由 card_id 决定")
     card_id: str | None = Field(

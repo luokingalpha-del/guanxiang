@@ -38,6 +38,12 @@ MARKER_RE = re.compile(r"^\s*(?:<{2,4}\s*(洞察|主题|边界|计划)\s*>{2,4})
 # 计划行：`- 表达方式 | 3` / `表达方式：3` / `* 表达方式｜2`
 PLAN_LINE_RE = re.compile(
     r"^\s*(?:[-*·•]\s*)?(?P<title>[^|｜:：\n]{2,40}?)\s*[|｜:：]\s*(?P<count>\d{1,2})\s*条?\s*$")
+# 方向行：`方向：事业工作` / `- 方向 | 事业`。
+# 为什么要模型自己写这一行：`focus` 到提示词只是一句"看我的事业工作"，
+# 实测（同一张盘 4 次真跑）财运方向对题、事业方向四张卡里三张是通用标题。
+# 让模型先把方向写下来，才能对它自己的落点对账——这比任何词表判据都可靠。
+PLAN_DIRECTION_RE = re.compile(
+    r"^\s*(?:[-*·•]\s*)?方向\s*[|｜:：]\s*(?P<value>.+?)\s*$")
 
 # 卡片标题：`## 表达方式` / `## 关系中的安全感`
 CARD_HEAD_RE = re.compile(r"^##\s+(?P<title>.+?)\s*$", re.MULTILINE)
@@ -182,12 +188,15 @@ class CardsDoc:
     boundary: list[str] = field(default_factory=list)
     # 卡片计划：[(卡名, 场景条数), …]。空表示模型没给计划（不报，见 `plan_findings`）。
     plan: list[tuple[str, int]] = field(default_factory=list)
+    # 计划里声明的方向（`方向：事业工作`）。空表示没声明——不报，见 `plan_findings`。
+    plan_direction: str = ""
 
     def to_dict(self) -> dict:
         return {"insight": self.insight,
                 "cards": [card.to_dict() for card in self.cards],
                 "boundary": self.boundary,
-                "plan": [{"title": title, "scenes": count} for title, count in self.plan]}
+                "plan": [{"title": title, "scenes": count} for title, count in self.plan],
+                "plan_direction": self.plan_direction}
 
 
 def _split_sections(text: str) -> dict[str, str]:
@@ -266,6 +275,7 @@ def parse_cards(text: str) -> CardsDoc:
         blocks.append("\n".join(current))
     doc.cards = [_parse_card(block) for block in blocks if block.strip()]
     doc.plan = parse_plan(text)
+    doc.plan_direction = parse_plan_direction(text)
 
     boundary_text = sections.get(MARK_BOUNDARY) or ""
     for line in boundary_text.split("\n"):
@@ -529,17 +539,45 @@ def parse_plan(text: str) -> list[tuple[str, int]]:
     为什么不严：计划的用处是"对账"，格式挑食会让模型的小偏差变成整段失效，
     那样我们测到的是格式服从度，不是形状。
     """
+    return [(title, count) for title, count, _ in parse_plan_rows(text)]
+
+
+def parse_plan_direction(text: str) -> str:
+    """计划段里声明的方向（`方向：事业工作`）。缺失返回空串。"""
     section = _split_sections(text or "").get(MARK_PLAN) or ""
-    plan: list[tuple[str, int]] = []
     for line in section.split("\n"):
-        hit = PLAN_LINE_RE.match(line)
-        if not hit:
+        hit = PLAN_DIRECTION_RE.match(line)
+        if hit:
+            return hit.group("value").strip()
+    return ""
+
+
+def parse_plan_rows(text: str) -> list[tuple[str, int, str]]:
+    """计划段 → [(卡名, 场景条数, 该卡声明的方向)]。方向行对后续卡片生效。"""
+    section = _split_sections(text or "").get(MARK_PLAN) or ""
+    rows: list[tuple[str, int, str]] = []
+    direction = ""
+    for line in section.split("\n"):
+        head = PLAN_DIRECTION_RE.match(line)
+        if head:
+            direction = head.group("value").strip()
             continue
-        plan.append((hit.group("title").strip(), int(hit.group("count"))))
-    return plan
+        hit = PLAN_LINE_RE.match(line)
+        if hit:
+            rows.append((hit.group("title").strip(), int(hit.group("count")), direction))
+    return rows
 
 
-def plan_findings(doc: CardsDoc) -> list[dict]:
+def _direction_matches(declared: str, requested: str) -> bool:
+    """方向是否对得上。两边都是中文标签，允许一方包含另一方（"事业" ⊂ "事业工作"）。"""
+    left = (declared or "").strip()
+    right = (requested or "").strip()
+    if not left or not right:
+        return True
+    return left in right or right in left
+
+
+def plan_findings(doc: CardsDoc, focus_label: str = "") -> list[dict]:
     """计划段的判据：全同 → `plan:uniform`；说与做不一致 → `plan:mismatch`。
 
     计划缺失**不报**：它是实验性结构，缺了不影响读者；报出来会给每份旧样本加一条
@@ -556,6 +594,13 @@ def plan_findings(doc: CardsDoc) -> list[dict]:
             "reason": (f"计划里 {len(counts)} 张卡的场景条数全都是 {counts[0]} 条："
                        "连计划都没打算让形状不同——先想清楚哪张卡值得几个具体场面，再动笔"),
             "severity": "advisory", "card": ""})
+    if doc.plan_direction and not _direction_matches(doc.plan_direction, focus_label):
+        findings.append({
+            "kind": "plan:focus_mismatch",
+            "reason": (f"这次看的是「{focus_label}」，计划却声明方向「{doc.plan_direction}」："
+                       "落点不对题——用户选的方向没有被当成主题，"
+                       "整份会读起来像「随便讲讲这张盘」"),
+            "severity": "advisory", "card": ""})
     actual = {card.title: len([s for s in card.scenes if str(s).strip()]) for card in doc.cards}
     for title, planned in doc.plan:
         written = actual.get(title)
@@ -569,7 +614,8 @@ def plan_findings(doc: CardsDoc) -> list[dict]:
     return findings
 
 
-def check_cards(doc: CardsDoc, charts: dict | None = None) -> list[dict]:
+def check_cards(doc: CardsDoc, charts: dict | None = None, *,
+                focus_label: str = "") -> list[dict]:
     """整份文档的自检：卡数、洞察、逐卡字段、语气、锚点。"""
     charts = charts or {}
     findings: list[dict] = []
@@ -607,7 +653,7 @@ def check_cards(doc: CardsDoc, charts: dict | None = None) -> list[dict]:
                          "reason": "没有写边界声明（时间精度 / 宫位 / 行运倾向）",
                          "severity": "advisory", "card": ""})
 
-    findings.extend(plan_findings(doc))
+    findings.extend(plan_findings(doc, focus_label))
     for card in doc.cards:
         findings.extend(check_card(card, charts))
 
@@ -623,14 +669,15 @@ def check_cards(doc: CardsDoc, charts: dict | None = None) -> list[dict]:
     return findings
 
 
-def metrics(doc: CardsDoc, text: str, charts: dict | None = None) -> dict:
+def metrics(doc: CardsDoc, text: str, charts: dict | None = None, *,
+            focus_label: str = "") -> dict:
     """给内容质量看的几个数：锚点密度、负向词、通用句、卡数。
 
     这些数进 `done` 事件的 plan，既能给界面显示，也能被 `_tools/` 的脚本抓出来
     做跨次对比（"同一份出生信息两次解读是否矛盾"就是靠它）。
     """
     charts = charts or {}
-    findings = check_cards(doc, charts)
+    findings = check_cards(doc, charts, focus_label=focus_label)
     anchors = sum(len(card.anchors) for card in doc.cards)
     harsh = sum(text.count(word) for word in HARSH_WORDS)
     generic = sum(len(pattern.findall(text)) for pattern in GENERIC_PATTERNS)

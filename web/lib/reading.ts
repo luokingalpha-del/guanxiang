@@ -2,13 +2,22 @@
 import { API_BASE } from "@/lib/api";
 
 export type ReadingMode = "chart" | "zodiac" | "tarot" | "gua";
-export type Focus = "overall" | "career" | "love" | "money" | "study";
+/**
+ * 方向（focus）：六个，与后端 `engine/reading/feedback.py::FOCUS_ORDER` 同序。
+ *
+ * `academic`（学业：升学/考试/求学/专业选择）与 `study`（成长：学习成长，偏
+ * 个人成长）是**两个不同的方向**，别合并、别改名。学业排在成长之前：前者是
+ * 具体处境，后者是更泛的那一格。
+ */
+export type Focus = "overall" | "career" | "love" | "money" | "academic" | "study";
 
+/** 入口页「看哪个方向」与结果页「换个方向再看」共用这一份顺序。 */
 export const FOCUS_OPTIONS: { value: Focus; label: string }[] = [
   { value: "overall", label: "整体" },
   { value: "career", label: "事业" },
   { value: "love", label: "感情" },
   { value: "money", label: "财运" },
+  { value: "academic", label: "学业" },
   { value: "study", label: "成长" },
 ];
 
@@ -51,9 +60,15 @@ export const SPREAD_LABEL: Record<string, string> = {
   horseshoe: "马蹄七张", celtic: "凯尔特十字",
 };
 
-/** 关注点的中文名。结果页的方向切换与历史记录共用一份，避免两处措辞不一致。 */
+/**
+ * 关注点的中文名。结果页的方向切换与历史记录共用一份，避免两处措辞不一致。
+ *
+ * 键顺序就是渲染顺序：「换个方向再看」直接遍历 `Object.keys(FOCUS_LABEL)`
+ * （web/components/ReadingView.tsx 的 switchFocus 区），必须与 FOCUS_OPTIONS 同序。
+ */
 export const FOCUS_LABEL: Record<Focus, string> = {
-  overall: "整体", career: "事业", love: "感情", money: "财运", study: "成长",
+  overall: "整体", career: "事业", love: "感情", money: "财运",
+  academic: "学业", study: "成长",
 };
 
 /** 一行字概括"这次看的是什么"。结果页副标题与历史记录都用它。 */

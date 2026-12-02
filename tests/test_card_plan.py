@@ -16,7 +16,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from engine.orchestrator.cards import (Card, CardsDoc, check_cards, parse_cards, parse_plan,
+from engine.orchestrator.cards import (Card, CardsDoc, check_cards, parse_cards,
+                                       parse_plan, parse_plan_direction, parse_plan_rows,
                                        plan_findings)
 
 
@@ -110,3 +111,90 @@ class TestPromptCarriesThePlan:
         assert "<<<计划>>>" in text
         assert "至少有一张与其它不同" in text
         assert "对得上" in text, "提示词必须要求计划与交付一致，否则计划只是装饰"
+
+class TestPlanDirection:
+    """方向进计划段（P5-33）：实测「选事业」那次四张卡里三张是通用标题。"""
+
+    def test_direction_line_is_parsed(self):
+        assert parse_plan_direction("<<<计划>>>\n方向：事业工作\n- 甲 | 3\n") == "事业工作"
+
+    def test_direction_from_pipe_form(self):
+        assert parse_plan_direction("<<<计划>>>\n- 方向 | 感情关系\n- 甲 | 2\n") == "感情关系"
+
+    def test_rows_carry_the_direction(self):
+        rows = parse_plan_rows("<<<计划>>>\n方向：事业工作\n- 甲 | 3\n- 乙 | 2\n")
+        assert rows == [("甲", 3, "事业工作"), ("乙", 2, "事业工作")]
+
+    def test_missing_direction_is_silent(self):
+        doc = _doc(PLAN + THEMES)
+        assert doc.plan_direction == ""
+        assert plan_findings(doc, "事业工作") == []
+
+    def test_matching_direction_is_not_reported(self):
+        doc = _doc("<<<计划>>>\n方向：事业\n- 表达 | 3\n- 关系 | 2\n\n" + THEMES)
+        assert doc.plan_direction == "事业"
+        assert plan_findings(doc, "事业工作") == [], "「事业」与「事业工作」应视为同一方向"
+
+    def test_mismatched_direction_is_reported(self):
+        doc = _doc("<<<计划>>>\n方向：感情关系\n- 表达 | 3\n- 关系 | 2\n\n" + THEMES)
+        findings = [f for f in plan_findings(doc, "事业工作")
+                    if f["kind"] == "plan:focus_mismatch"]
+        assert findings, plan_findings(doc, "事业工作")
+        assert "事业工作" in findings[0]["reason"] and "感情关系" in findings[0]["reason"]
+
+    def test_direction_reaches_to_dict(self):
+        doc = _doc("<<<计划>>>\n方向：事业工作\n- 表达 | 3\n- 关系 | 2\n\n" + THEMES)
+        assert doc.to_dict()["plan_direction"] == "事业工作"
+
+    def test_check_cards_passes_the_focus_through(self):
+        doc = _doc("<<<计划>>>\n方向：感情关系\n- 表达 | 3\n- 关系 | 2\n\n" + THEMES)
+        kinds = {f["kind"] for f in check_cards(doc, {}, focus_label="事业工作")}
+        assert "plan:focus_mismatch" in kinds
+
+class TestFocusLabelReachesTheJudge:
+    """方向要真的从编排层传到判据：ctx["focus_label"] → metrics → check_cards。
+
+    这条链路断在哪里都不会报错，只会让对账判据永远沉默——所以钉一条端到端的。
+    """
+
+    def _run(self, text: str, focus_label: str) -> dict:
+        from engine.orchestrator import answer as answer_mod
+
+        class _Writer:
+            name = "fake"
+
+            def __init__(self, body: str) -> None:
+                self.body = body
+
+            def stream_cards(self, ctx):
+                yield self.body
+
+        # stream_cards 不发 done：它把 facts 作为生成器的**返回值**交出去，
+        # done 事件由 oneshot.stream_reading 组装。所以这里收返回值。
+        generator = answer_mod.stream_cards(_Writer(text), {"charts": {}, "focus_label": focus_label},
+                                            charts={})
+        while True:
+            try:
+                next(generator)
+            except StopIteration as stop:
+                _text, _degraded, facts, _doc = stop.value
+                return facts
+
+    def test_mismatch_reaches_the_done_payload(self):
+        text = ("<<<计划>>>\n方向：感情关系\n- 表达 | 3\n- 关系 | 2\n\n"
+                "<<<主题>>>\n## 表达\n观察：x\n场景：\n- 一\n- 二\n- 三\n依据：[八字.日主=乙]\n\n"
+                "## 关系\n观察：y\n场景：\n- 一\n- 二\n依据：[八字.日主=乙]\n"
+                "<<<边界>>>\n- 一条\n")
+        facts = self._run(text, "事业工作")
+        assert facts["findings"] >= 1, facts
+
+    def test_matching_direction_does_not_add_findings(self):
+        """同一条正文，只换方向行：对得上的那份**恰好少一条** finding。"""
+        tail = ("<<<主题>>>\n## 表达\n观察：x\n场景：\n- 一\n- 二\n- 三\n依据：[八字.日主=乙]\n\n"
+                "## 关系\n观察：y\n场景：\n- 一\n- 二\n依据：[八字.日主=乙]\n"
+                "<<<边界>>>\n- 一条\n")
+        matching = self._run("<<<计划>>>\n方向：事业工作\n- 表达 | 3\n- 关系 | 2\n\n" + tail,
+                             "事业工作")
+        mismatching = self._run("<<<计划>>>\n方向：感情关系\n- 表达 | 3\n- 关系 | 2\n\n" + tail,
+                                "事业工作")
+        assert mismatching["findings"] == matching["findings"] + 1, (matching, mismatching)

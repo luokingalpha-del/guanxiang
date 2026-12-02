@@ -101,7 +101,10 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
     if boundary:
         yield ev.boundary(boundary)
 
-    facts = metrics(doc, text, charts)
+    # 方向（用户选的那一个，中文标签）一路传下去：check_cards 要拿它和计划里
+    # 声明的方向对账。卡片路径此前完全没有方向的概念，实测「选事业」那次
+    # 四张卡里三张是通用标题。
+    facts = metrics(doc, text, charts, focus_label=ctx.get("focus_label") or "")
     # 原始张数单独记：报告里"这次写了 8 张、展示了 5 张"要能对上
     facts["cards_written"] = len(doc.cards) + extra_cards
     # 发出去的张数：它与 `cards` 不等就说明有卡没能渲染到页面上（实测见过一次 5/4）
