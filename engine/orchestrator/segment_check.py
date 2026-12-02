@@ -268,17 +268,31 @@ def _quote_findings(seg: str, text: str, charts: dict) -> list[dict]:
     同一段正文还跑第二条判据 `quote:truncated`（P5-45，"引了前半句、掐了尾巴"），
     它的聚合口径按**原文段**逐条报（`quote_match.quote_truncations`）。两条互斥：
     截断的前提是"引到了"，而 `not_verbatim` 只在"没引到"时报。
+
+    **依据段若是合规弃权，`not_verbatim` 不报**（P5-48，与卡片路径同一条边界）。
+    契约（P5-46）允许"不引但说明理由"，所以在那一格上再说"要引就整句照抄"就是
+    在要求写手做契约刚刚允许他不做的事。判定不在这里：`quote_match.slot_abstained()`
+    就是 `quote_slot()` 的是非题，与 `_slot_findings` 同源。
+
+    只在 `SLOT_SEGMENT`（依据段）上豁免，结论段不豁免：槽**只长在依据段**上
+    （P5-46 定案，见 `SLOT_SEGMENT` 的注释），结论段的一句弃权语不能替别段免责。
+    不合规的照旧报，而且此时两条判据会同时报——一条说"你没引"，一条说"你弃权不合规"，
+    是两个不同的事实，不是重复。
     """
     if seg not in QUOTE_SEGMENTS or not text.strip():
         return []
     from engine.orchestrator.cards import QUOTE_KIND, QUOTE_TRUNCATED_KIND
-    from engine.reading.quote_match import quote_audit, quote_truncations
+    from engine.reading.quote_match import quote_audit, quote_truncations, slot_abstained
     from engine.reading.verify import PREFIX_BY_KIND
 
     findings: list[dict] = []
+    # 这一段是不是「依据」槽（`SLOT_SEGMENT`）——下面用到时它与 `_slot_findings`
+    # 读同一个常量，改一处两处一起动。
+    is_slot_segment = seg == SLOT_SEGMENT
     for kind, segments in _quote_sources_for_segment(charts).items():
         audit = quote_audit(segments, text)
-        if audit["judged"] and not audit["quoted"]:
+        if (audit["judged"] and not audit["quoted"]
+                and not (is_slot_segment and slot_abstained(text, segments))):
             given = "、".join(audit["labels"])
             findings.append({
                 "kind": QUOTE_KIND,

@@ -50,7 +50,7 @@ from dataclasses import dataclass, field
 from engine.reading.quote_match import (QUOTE_MIN_CHARS, QUOTE_RATIO, SLOT_ABSTAINED,
                                         SLOT_ABSTAIN_NO_REASON, SLOT_QUOTED, YAO_LABEL_RE,
                                         _longest_common_run, quote_audit, quote_slot,
-                                        quote_truncations)
+                                        quote_truncations, slot_abstained)
 
 # 三个段落标记。与提示词 `prompts/theme_cards.md` 一一对应。
 MARK_INSIGHT = "洞察"
@@ -835,6 +835,18 @@ def _quote_problems(card: Card, charts: dict) -> list[dict]:
     两条**互斥**：截断的前提是"引到了"（`quote_match.quote_truncation` 闸门 1），
     而 `not_verbatim` 只在"没引到"时报。
 
+    **第四条边界（P5-48）：这一格的依据行若写了合规弃权，`not_verbatim` 不报。**
+    P5-46 把契约改成必填二选一之后，"一句原话都没照抄"在弃权卡上就不再是一句
+    该被要求的话——契约刚允许他不引，这条判据还在要求他"整句照抄"，两条自相矛盾。
+    实测（P5-47 A 臂 24 份，`_tools/_scratch/p548_replay.py`）：13 条 `not_verbatim`
+    里 6 条落在合规弃权的卡上，全是误报。
+
+    "合规弃权"的判定**不在这里**：`quote_match.slot_abstained()` 就是
+    `quote_slot()` 的是非题，与 `quote:slot_missing` 同源（同一份弃权语正则、同一份
+    理由判据）。这里只决定"要不要为它闭嘴"。反过来，**不合规**的照旧报：
+    弃权语没理由、依据行空着、既无原文也无弃权语——这几种情况下两条判据会同时报，
+    那不是重复：一条说"你没引"，一条说"你弃权不合规"，是两个不同的事实。
+
     这条 metric 的口径是"连续一段对齐"，不是"分散凑够若干字"。代价是：一段
     卦辞被写手拆成两句分别引用时，这里会记一条 advisory（只进 metrics、不上界面）。
     用"分散累计"换掉它的收益是零——那正是本判据要防的自欺。
@@ -844,6 +856,7 @@ def _quote_problems(card: Card, charts: dict) -> list[dict]:
         return []
     anchored = _anchored_kinds(card)
     text = _card_text(card)
+    slot = (card.basis or "").strip()
     from engine.reading.verify import PREFIX_BY_KIND
 
     findings: list[dict] = []
@@ -851,7 +864,12 @@ def _quote_problems(card: Card, charts: dict) -> list[dict]:
         if kind not in anchored:
             continue
         audit = quote_audit(segments, text)
-        if audit["judged"] and not audit["quoted"]:
+        # 逐体系问一次弃权：豁免与 `quote:slot_missing` 同一份判据（`slot_abstained`
+        # 就是 `quote_slot` 的是非题），所以两侧永远同时闭、同时开。按体系问而不是
+        # 按整张卡问，理由与 `quote_audit` 的聚合口径相同：引了卦辞不能替八字免责。
+        # 只在"判了、没引到"时才问——引到的卡不需要豁免，少跑一遍 `_quote_hit`。
+        if (audit["judged"] and not audit["quoted"]
+                and not slot_abstained(slot, segments)):
             given = "、".join(audit["labels"])
             findings.append({
                 "kind": QUOTE_KIND,

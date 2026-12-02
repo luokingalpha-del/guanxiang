@@ -636,3 +636,48 @@ def quote_slot(slot: str, segments) -> dict:
             "head": best_head}
 
 
+# ── 合规弃权：`quote:not_verbatim` 的豁免条件（P5-48）─────────────────────────
+#
+# ## 两个判据原先为什么打架
+#
+# P5-46 把契约改成"必填二选一"（引一句原文 / 写弃权语＋理由），于是 `quote:slot_missing`
+# 对**合规弃权**闭嘴；可 `quote:not_verbatim` 还在同一条正文上报"一句原话都没照抄：
+# 要引就整句照抄"。两句话同时成立时，读者读到的是一条**假指令**：它要求写手去做
+# 契约刚刚允许他不做的事。实测（P5-47 A 臂，`_tools/_scratch/p548_replay.py`）：
+# 13 条 `not_verbatim` 里有 **6 条**落在合规弃权的卡上——全部是误报。
+#
+# ## 为什么是一个函数，不是两处各写一个判断
+#
+# "合规弃权"的定义**只能有一份**：弃权语长什么样（`SLOT_ABSTAIN_RE`）、理由算不算给了
+# （`SLOT_REASON_RE` / `SLOT_REASON_MIN_CHARS`）都在 `quote_slot` 里。消费者侧若各写
+# 一半，两份实现必然漂移，而漂移之后两边都"看起来对"（本仓为"两份裁剪逻辑"付过一次
+# 返工，见模块说明）。所以这里**只是把 `quote_slot` 的结论转成一个是非题**：
+#
+#   - `SLOT_ABSTAINED`（弃权语＋理由）→ True：槽已经交代过了，`not_verbatim` 不再报；
+#   - `SLOT_EMPTY` / `SLOT_ABSTAIN_NO_REASON` / `SLOT_DODGED` → False：没交代，
+#     `not_verbatim` 照旧报（同时 `slot_missing` 也会报它自己那一条——两条问的不是
+#     同一件事：一条说"你没引"，一条说"你的弃权不合规"，两个事实同时为真不算重复）。
+#
+# ## 它不改变任何既有口径
+#
+# 不改 `_compact` / `_quote_hit` / `QUOTE_RATIO` / `quote_slot` 的任何行为：本函数是
+# 新增的**读法**，不是新增的判据。`quote_slot` 的返回字典仍然只有五态，界限不变。
+def slot_abstained(slot: str, segments) -> bool:
+    """这条「依据」槽写的是不是**合规弃权**（弃权语＋理由）。
+
+    `slot` 与 `segments` 的含义与 `quote_slot` 完全一致（卡片路径给依据行与该体系
+    的原文段；三段式路径给依据段与原文段）。**只回答一个是非题**，因为调用方要的
+    就是"这一块算不算已经交代了"。
+
+    边界（刻意如此，两条都不是 bug）：
+
+    - **依据行空着不算弃权**：那是 `SLOT_EMPTY`，"没写"与"写了弃权语"是两件事，
+      只有后者能免除 `not_verbatim`（前者连理由都没有，谈不上交代）。
+    - **弃权语没理由不算弃权**：`SLOT_ABSTAIN_NO_REASON` 返回 False——契约要的是
+      "陈述"，不是"口号"（理由见 `SLOT_REASON_MIN_CHARS` 上面的注释）。
+    - **只认这一块自己的槽**：卡片路径是 `Card.basis`，三段式路径是依据段本身。
+      结论段不是槽（`SLOT_SEGMENT`），那里的一句弃权语不能替别段免责。
+    """
+    return quote_slot(slot, segments)["state"] == SLOT_ABSTAINED
+
+
