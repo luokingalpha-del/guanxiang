@@ -10,6 +10,15 @@
    绝对化、锚点值错 / 锚点引用了本会话没排的体系、正文里的黑话没翻成白话、
    给了原文却一句原话都没照抄）。
 
+**自检有两半，出口也必须有两个**（P5-40）：逐卡的 `check_card()`（一张卡内部说得对不对）
+与整篇的 `check_cards(..., per_card=False)`（卡数、洞察、计划对账、句式复用）。
+后半边曾经"写了但没人调"——`answer.stream_cards` 只调了前者，于是
+`card:repeated_frame` / `plan:uniform` 这类整篇级判据永远不触发。
+实测（`_tools/_scratch/baseline/`）：g6 整篇「不是A，是B」4 次、g4 3 次（上限 2），
+一条 finding 都没出。注意 g4 的 3 次里有 1 次在**卡片标题**里——`frame_counts`
+只数洞察 + 金句 + 正文字段，所以它按现口径只数到 2 次（刚好卡在上限内）。
+口径边界记在这里，本轮不改判据（改分子会动所有既有基线数字）。
+
 两条与段级校验（`segment_check.py`）对齐的判据，卡片路径此前只做了一半，这里补齐：
 「锚点引用了本会话没排的体系」（`verify.missing_namespaces` → `namespace_absent`）与
 「正文里的术语没翻成白话」（`lexicon.scan` 的 `untranslated`）。前一条卡片路径遇到时
@@ -50,7 +59,12 @@ MARK_BOUNDARY = "边界"
 # 全部场景条数完全相同），
 # 说明条数是模板的一部分。计划是一个**可检查的承诺**——先声明，再交付，能对账。
 MARK_PLAN = "计划"
-MARKER_RE = re.compile(r"^\s*(?:<{2,4}\s*(洞察|主题|边界|计划)\s*>{2,4})\s*$", re.MULTILINE)
+# 尖括号数：契约是 3 个，`{2,4}` 是**认得出来**（含写错的那种），不是宽容。
+# 写错的标记由 `marker_deviations()` 报一条 `form:marker_two_angle`——过去这里
+# 静默容忍：`<<主题>>` 照样切段，读者看到的版本与契约不符，而系统一声不响。
+MARKER_RE = re.compile(
+    r"^\s*(?P<open><{2,4})\s*(?P<name>洞察|主题|边界|计划)\s*(?P<close>>{2,4})\s*$",
+    re.MULTILINE)
 
 # 计划行：`- 表达方式 | 3` / `表达方式：3` / `* 表达方式｜2`
 PLAN_LINE_RE = re.compile(
@@ -238,8 +252,30 @@ def _split_sections(text: str) -> dict[str, str]:
     for index, match in enumerate(matches):
         start = match.end()
         end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
-        sections[match.group(1)] = text[start:end]
+        sections[match.group("name")] = text[start:end]
     return sections
+
+
+def marker_deviations(text: str) -> list[dict]:
+    """卡片标记的尖括号数不是三个 → 每条一条 `form:marker_two_angle`。
+
+    卡片路径的标记解析**一直是容忍的**（`MARKER_RE` 的 `{2,4}`），问题不在容忍：
+    问题在容忍之后什么都不说。三段路径上的同一个偏差会让整段建议丢掉
+    （`segments.py` 的模块说明，样本 z3_双子）；卡片路径轻一些——段还是切开了，
+    只是读者看到的分节与契约不符。两处判据同一条，措辞共用
+    `segments.marker_deviation`，免得同一种偏差两个说法。
+
+    advisory：这份解读可读，作废它是过度惩罚（`marker_deviation` 里有完整理由）。
+    """
+    from engine.orchestrator.segments import ANGLE_OK, marker_deviation
+
+    findings: list[dict] = []
+    for hit in MARKER_RE.finditer(text or ""):
+        opened, closed = len(hit.group("open")), len(hit.group("close"))
+        if (opened, closed) != (ANGLE_OK, ANGLE_OK):
+            findings.append(marker_deviation(hit.group("name"), hit.group(0).strip(),
+                                             opened, closed))
+    return findings
 
 
 # 判据 id 形如 `bz.tiande` / `zw.futan`：前缀两字母 + 点 + 标识符。
@@ -956,8 +992,19 @@ def plan_findings(doc: CardsDoc, focus_label: str = "") -> list[dict]:
 
 
 def check_cards(doc: CardsDoc, charts: dict | None = None, *,
-                focus_label: str = "") -> list[dict]:
-    """整份文档的自检：卡数、洞察、逐卡字段、语气、锚点。"""
+                focus_label: str = "", per_card: bool = True) -> list[dict]:
+    """整份文档的自检：卡数、洞察、计划对账、句式复用（+ 逐卡字段、语气、锚点）。
+
+    `per_card=False` 只跑**整篇那一半**（卡数 / 洞察 / 边界 / 计划 / 句式复用），
+    逐卡那部分留给调用方自己的出口。`answer.stream_cards` 就是这么用的：
+    逐卡结论已经由 `_card_event` 分别进了 `quality` / `style` / `blocked`，
+    整篇检查再报一遍会让界面上的「待核」翻倍。
+
+    这个开关存在的真正原因（P5-40）：整篇那一半**写了但从来没被调用过**——
+    卡片路径只调了 `check_card`（逐卡），于是 `card:repeated_frame`、`plan:uniform`
+    这类整篇级判据永远不触发。实测 g6 整篇「不是A，是B」4 次、g4 3 次（上限 2），
+    一条 finding 都没出。开关只是让出口能各走各的，判据本身没动。
+    """
     charts = charts or {}
     findings: list[dict] = []
 
@@ -995,8 +1042,9 @@ def check_cards(doc: CardsDoc, charts: dict | None = None, *,
                          "severity": "advisory", "card": ""})
 
     findings.extend(plan_findings(doc, focus_label))
-    for card in doc.cards:
-        findings.extend(check_card(card, charts))
+    if per_card:
+        for card in doc.cards:
+            findings.extend(check_card(card, charts))
 
     # 句式复用要看整份文档：单卡内部只有一次，骨架复用是跨卡发生的。
     for name, count in frame_counts(doc).items():

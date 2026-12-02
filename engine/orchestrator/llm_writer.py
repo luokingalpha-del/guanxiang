@@ -222,6 +222,11 @@ class LLMWriter:
         # 最近一次调用的结束信息（finish_reason / reasoning_chars）。
         # 编排器用它判断"是不是被截断了"——回放写手永远补齐三段，真模型会断在半句上。
         self.last_meta: dict = {}
+        # 最近一次 `stream()` 里**尖括号数不对**的标记（`<<建议>>>` 这类）。
+        # 标记在解析器里就被吃掉了，逐段校验只看得到「段名 + 正文」，看不到标记；
+        # 所以由写手把偏差交出去，`answer.stream_answer` 收尾时报 `form:marker_two_angle`。
+        # 与 `last_meta` 同一个模式：写手只管记录，判定留给验收层。
+        self.marker_deviations: list[dict] = []
 
     def stream(self, ctx: dict) -> Iterator[tuple[str, str]]:
         mode = pick_tier(ctx.get("user_text", ""),
@@ -235,6 +240,7 @@ class LLMWriter:
         self.last_mode = mode
         meta: dict = {}
         self.last_meta = meta
+        self.marker_deviations = []
         parser = SegmentParser()
         for chunk in self.provider.stream(build_messages(ctx),
                                           temperature=mode.temperature,
@@ -244,6 +250,8 @@ class LLMWriter:
                 yield seg, text
         for seg, text in parser.flush():
             yield seg, text
+        # 流出去了才算数：解析器在 `feed/flush` 里才见到标记。
+        self.marker_deviations = list(parser.deviations)
 
     def stream_cards(self, ctx: dict) -> Iterator[str]:
         """主题卡：**原样吐文本**，由编排器边收边切卡。

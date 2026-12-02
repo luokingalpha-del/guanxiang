@@ -36,6 +36,12 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
 
     降级：整份跑完仍解析不出卡（模型跑题/被截断）→ `degraded=True`，
     原文当一段散文发出去，**不假装有卡**。
+
+    收尾做两件整篇级的事（P5-40）：
+    - `check_cards(..., per_card=False)`——整篇那一半判据（卡数 / 洞察 / 计划对账 /
+      句式复用）。此前卡片路径只调了逐卡的 `check_card`，这一半从来没跑过；
+    - 形态提示（`SEG_FORM` warn）：整篇 findings + `card_form` 骨架判据 +
+      标记尖括号写错（`form:marker_two_angle`），全部 advisory，不改内容、不降级。
     """
     charts = charts if charts is not None else (ctx.get("charts") or {})
     from engine.orchestrator.cards import (MARK_BOUNDARY, card_range, check_card, metrics,
@@ -119,7 +125,20 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
     facts["cards_written"] = len(doc.cards) + extra_cards
     # 发出去的张数：它与 `cards` 不等就说明有卡没能渲染到页面上（实测见过一次 5/4）
     facts["cards_emitted"] = len(sent_signature)
-    degraded = not doc.cards
+    # ── 整篇级自检（P5-40）────────────────────────────────────────────────
+    # `cards.check_cards` 一直有整篇那一半（卡数 / 洞察 / 边界 / 计划对账 / 句式复用），
+    # 但卡片路径只调了**逐卡**的 `check_card`，整篇那一半从来没被调用过：
+    # 实测 g6 整篇「不是A，是B」4 次、g4 3 次（上限 2），一条 finding 都没出。
+    # 判据没错，是没人调它——这里补上出口。
+    #
+    # 只取整篇那一半（`per_card=False`）：逐卡结论已经由 `_card_event` 分别进了
+    # `quality` / `style` / `blocked`，再报一遍会让「· 待核」翻倍。
+    doc_findings = _doc_level_findings(doc, charts, ctx.get("focus_label") or "")
+    # 严重性不在这里另判一套，就按 finding 自己声明的：fatal → 整篇不可读，
+    # 与 `cards:none` 同一条约定（`degraded`：不假装这是卡文档，原文照发）。
+    # 今天唯一的整篇级 fatal 就是 `cards:none`，所以这条等价于原来的 `not doc.cards`；
+    # 写成"看 severity"是为了以后新增整篇判据时不必回来改这里。
+    degraded = not doc.cards or any(f.get("severity") == "fatal" for f in doc_findings)
     if degraded:
         if text.strip():
             yield ev.reply(text.strip(), kind="note")
@@ -130,7 +149,16 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
     # 卡片路径此前一条都没有：实测一次真实解读的事件流里没有任何 segment 事件——
     # 形态检查只接在三段路径上，而真实用户走的是 `mode=chart` 的这里。
     # 只出 advisory：不改内容、不触发重写、不降级；卡全发完了才跑，不影响流式手感。
-    form_findings = _card_form_findings(doc, charts)
+    #
+    # 顺序：**整篇级判据（`card:repeated_frame` / `plan:uniform` 那批）排在前面**。
+    # 不是因为它们更重要，而是因为它们此前完全没有出口（`check_cards` 的整篇一半
+    # 在卡片路径上从没被调用过），而 `form:*` 那批早就有了。`why` 只带前三条理由、
+    # `detail` 只带前六条——先让从来看不见的那些看见。
+    #
+    # fatal 不进这条 warn：它的出口是上面那次 `degraded`（同一条事实不报两次——
+    # 降级时已经有一条 `SEG_REASON` 的黄条，再叠一条"没有解析出卡"没有新信息）。
+    advisory_doc = [f for f in doc_findings if f.get("severity") != "fatal"]
+    form_findings = advisory_doc + _card_form_findings(doc, charts, text)
     if form_findings:
         yield ev.segment(ev.SEG_FORM, status="warn",
                          why=summarize(form_findings), detail=form_findings)
@@ -237,16 +265,77 @@ def _card_body(doc) -> str:
     return "\n".join(lines)
 
 
-def _card_form_findings(doc, charts: dict) -> list[dict]:
+def _doc_level_findings(doc, charts: dict, focus_label: str) -> list[dict]:
+    """整篇级自检：`cards.check_cards` 里**不属于任何单张卡**的那一半。
+
+    取数只做一件事：`per_card=False`（不重复报逐卡结论，那部分自有出口）。
+
+    ## 每一条整篇判据的归属与理由
+
+    口径：**骨架不对 ≠ 某句话说错**。整篇级判据伤的是"读起来像模板 / 少了半块结构"，
+    不是"这句话是编的"。fatal 的语义在卡片路径上是"对盘面断言了不存在的事实"
+    （`anchor:value_mismatch`）或"信任链断了"（`card:no_anchor`）——那些才该让读者
+    停止相信这份解读。所以除下面明说的 `cards:none` 之外，整篇级一律 advisory：
+
+    - `card:repeated_frame`（同一个句式骨架全文用了 3 次以上）→ advisory。
+      它量的是文风：句式复用读起来像模板，但每句的内容仍然是读者能核的东西。
+    - `plan:uniform` / `plan:mismatch` / `plan:focus_mismatch`（计划对账）→ advisory。
+      计划段是**实验性结构**（`cards.plan_findings` 的模块说明就写着"缺了不报"），
+      模型没学会它不等于这份解读错了；三条量的是"说与做一致"，
+      而读者拿到的那份文字并没有因此不可读。
+    - `shape:card_count` / `shape:no_insight` / `shape:no_boundary` /
+      `shape:long_insight`（张数、洞察句、边界声明）→ advisory。
+      缺一条边界声明不影响卡片正文的可核性；张数差一张也不等于内容错。
+    - `insight:jargon`（洞察句里出现术语）→ advisory，但注意它**是信任类**
+      （`cards.is_trust_finding` 为真：看不懂和没依据对读者后果相同）。
+      它没有别的出口可走：卡片事件的「· 待核」是**逐卡**的（`_card_event` 的
+      `quality`），而这条 finding 挂在洞察句上、不挂任何一张卡。所以它进整篇 warn——
+      这与它"此前从未发出过"相比已经是改进；要让它点亮标记，得先有「洞察」自己的
+      界面位，那是产品决定，不在这一轮。
+    - `cards:none`（解析不出卡）→ **fatal**，但出口不是这里：它与 `degraded` 是同一条
+      事实（不假装这是卡文档、原文照发），由 `degraded` 那一路承担，不重复报一条黄条。
+      这也是今天唯一的整篇级 fatal——`check_cards` 里 `severity="fatal"` 只出现在它身上。
+
+    反方（记下来，供复核时推翻）：`shape:no_insight` 也许该算 fatal——洞察句是读者
+    第一眼看到的"它说中了我"，缺了整篇就只剩卡片。本轮按"解读仍可读"取 advisory；
+    若台账要它进 `degraded`，`check_cards` 里改一个字段即可，这里不需要动
+    （分流读的是 finding 自己的 severity）。
+    """
+    from engine.orchestrator.cards import check_cards
+
+    return check_cards(doc, charts, focus_label=focus_label, per_card=False)
+
+
+def _marker_deviations(writer) -> list[dict]:
+    """写手在解析标记时记下的「尖括号数不对」（`segments.SegmentParser.deviations`）。
+
+    为什么要绕写手一圈：标记在解析器里就被吃掉了，`stream_answer` 手上只有
+    「段名 + 正文」，看不到标记本身。
+    为什么要 `getattr`：写手是鸭子类型的（`stream` / `rewrite`），测试里的假写手、
+    `replay` 的回放写手都没有这个属性——那表示"它不解析标记，因此没有偏差"，
+    不是"判据不成立"。
+    """
+    return list(getattr(writer, "marker_deviations", ()) or ())
+
+
+def _card_form_findings(doc, charts: dict, text: str = "") -> list[dict]:
     """卡片路径的整篇形态 findings（空列表＝没有可提示的）。
 
-    两段拼起来，都只出 advisory：
+    三段拼起来，都只出 advisory：
     - `card_form.findings`：卡片独有的判据（骨架同形），判据本体在新模块里；
     - `check_segment(SEG_FORM, …)`：复用报告路径那一套（节数/分点/加粗/emoji/对照），
-      喂的是 `_card_body` 拼出来的读者视角文档，**不新写检查逻辑**。
+      喂的是 `_card_body` 拼出来的读者视角文档，**不新写检查逻辑**；
+    - `cards.marker_deviations(text)`：标记的尖括号写少了（`<<主题>>`）。
+      卡片路径的标记解析一直容忍这种写法，但**容忍了却不说**就是这条判据要补的：
+      读者看到的分节与契约不符，系统却认为一切正常。
 
     骨架那条排在前面：事件里的 `why` 只带前三条理由，而它是卡片路径独有、
-    也最可改的一条——先看到它，才知道该动哪里。
+    也最可改的一条——先看到它，才知道该动哪里。（整篇级判据由调用方排在这一批
+    之前，理由见 `stream_cards`。）
+
+    `text` 缺省为空：那表示调用方没把原始文本交进来，**没有标记可查**，不是判据不成立
+    （`test_card_form.py` 里那几处两参调用测的是别的判据）。生产路径只有
+    `stream_cards` 一处，它恒传 `text`，端到端由 `tests/test_doc_level_checks.py` 钉住。
 
     没解析出卡（降级）时直接返回空：那段已经有一条 `SEG_REASON` 的 warn，
     空文本再跑一次形态检查只会报「只有 0 个节」这种没有信息量的条目。
@@ -264,6 +353,10 @@ def _card_form_findings(doc, charts: dict) -> list[dict]:
     findings.extend(
         finding for finding in check_segment(ev.SEG_FORM, _card_body(doc), charts, deep=False)
         if card_form.keep(finding))
+    # 标记的尖括号写错了（`<<主题>>`）：`doc` 里已经没有标记了（`parse_cards` 吃掉了），
+    # 偏差只能从**原始文本**里看出来——所以这里要 `text`，不能只靠 `doc`。
+    from engine.orchestrator.cards import marker_deviations
+    findings.extend(marker_deviations(text or ""))
     return findings
 
 
@@ -301,8 +394,14 @@ def stream_answer(writer, ctx: dict, *, charts: dict | None = None,
 
     # 全文拼好之后跑一次形态检查（整篇属性，分不出段）。只出 advisory：
     # 不改内容、不消耗重写预算、不降级——它回答的是「能不能扫读」，不是「值对不对」。
+    #
+    # 标记的尖括号数不对（`<<建议>>>`）排在最前面：它是**新变可见**的那一类。
+    # 解析器现在认得它（`segments.MARKER_RE` 的 2–4 个尖括号），但认出来不等于没事——
+    # 样本 z3_双子 就是 `<<建议>>>`，旧解析器把整段建议并进了上一段，
+    # 而 `degraded=false`：读者看到结构崩了，系统认为一切正常。
     joined = "\n".join(buffers.get(seg, "") for seg in ev.SEGMENTS if buffers.get(seg))
-    form_findings = check_segment(ev.SEG_FORM, joined, charts, deep=False)
+    form_findings = _marker_deviations(writer) + check_segment(
+        ev.SEG_FORM, joined, charts, deep=False)
     if form_findings:
         yield ev.segment(ev.SEG_FORM, status="warn",
                          why=summarize(form_findings), detail=form_findings)
@@ -336,6 +435,11 @@ ADVISORY_KINDS = {"quality:thin_reason", "quality:unstructured_reason",
                   "form:identical_card_shape",
                   # 字段集合同形（`card_form.field_findings`）：同样是排版判断，不是事实错误。
                   "form:identical_card_fields",
+                  # 标记的尖括号数不对（`segments.marker_deviation`，P5-40）：
+                  # `<<建议>>>` 这种写法**已经按对应段解析了**（那份解读可读），
+                  # 判成硬伤去重写整段是过度惩罚；它要的是被看见，不是被作废。
+                  # 两条路径共用同一个 kind（卡片标记 `洞察/主题/边界/计划` 也在内）。
+                  "form:marker_two_angle",
                   # 「材料送到写手了，正文里有没有照抄原话」（P5-38）。
                   # 它是**度量**，不是合规：契约允许改写（"要引就整句照抄"，不引也行），
                   # 所以判它"没引"不该换来一次整段重写。实测代价很具体：塔罗样本
