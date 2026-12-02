@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import AnchoredText from "@/components/AnchoredText";
 import ChartBody from "@/components/ChartBody";
 import { PRIVACY_NOTE } from "@/lib/reading";
-import { EVIDENCE_TIER_NOTE } from "@/lib/evidence";
+import { EVIDENCE_TIER_NOTE, JUDGMENT_QUOTE_NOTE } from "@/lib/evidence";
+import type { JudgmentRow } from "@/lib/charttypes";
 import { VERDICT_LABEL, fetchFeedback, postFeedback, type FeedbackMark,
          type Verdict } from "@/lib/api";
 import { clientId } from "@/lib/client";
@@ -108,13 +109,17 @@ export function ReportBody({ report }: { report: ReportPayload }) {
   // 星座仍不在这里画：太阳星座只有一条属性带、且只是 1/12 的通用描述，
   // 报告正文与页首已声明它的精度，这一轮不动它。
   const drawn = ["bazi", "ziwei", "astro", "tarot"].filter((kind) => kind in views);
+  // 本会话的判据：各盘 view 各带自己那份（后端 `index_of` 不设条数上限），
+  // 在 `lib/report.ts` 里按 id 合并成一块。**没有就整块不渲染**——
+  // 例如只有占星盘的会话命中 0 条，画一个空抽屉会让人以为页面坏了。
+  const judgments = report.judgments;
   const disclaimer = report.disclaimer.replace(/^>\s*/, "").trim();
   // 本次用到哪几格技法：报告会被截图转发，它得自己交代"这些结论背后是什么"。
   // 只列 implemented / computable——不做的格子归能力地图页，不在这里铺免责。
   const capabilities = report.capabilities ?? [];
   const provisional = capabilities.filter((item) => item.state === "computable");
   const hasNothing = !rows.length && !blocks.length && !items.length && !lineText
-    && drawn.length === 0;
+    && drawn.length === 0 && judgments.length === 0;
 
   return (
     <>
@@ -156,6 +161,18 @@ export function ReportBody({ report }: { report: ReportPayload }) {
           <p className="mt-16 border-t rule pt-7 text-[13px] leading-[2] text-ink/50">
             这次会话还没有能成段的盘面内容。重新起一次盘，四段才会齐。
           </p>
+        )}
+
+        {/* 五、原典判据：放在四段之后、盘面之前。
+            四段讲"这张盘说了什么"，这里回答"凭什么这么说"——它比盘面更接近
+            读者要的那个"可查"，所以不放附录；但也不是正文（正文是解读），
+            所以不带解读口吻，只摆原文与出处。 */}
+        {judgments.length > 0 && (
+          <section>
+            <SectionHead ordinal="五" title="原典判据"
+                         hint={`${judgments.length} 条 · 原文照录`} />
+            <JudgmentList rows={judgments} />
+          </section>
         )}
 
         {drawn.length > 0 && (
@@ -543,6 +560,54 @@ function GoldenLine({ text, basis, note }: { text: string; basis: string[]; note
         {note && <p className="mt-1.5 text-[10.5px] leading-[1.9] tracking-[0.06em] text-ink/30">{note}</p>}
       </figcaption>
     </figure>
+  );
+}
+
+/* ── 五、原典判据：原文 + 出处 + 同向性 + 档位 ─────────────── */
+
+/**
+ * 本会话命中的原典判据，**全部**列出来（`judgment_cards.index_of` 不设条数上限）。
+ *
+ * 与解读页「原典依据（N）」的关系：同一条判据在两页上是**同一份数据、同一个形状**
+ * （后端 `judgment_cards.resolve` 给的 `id/claim/quote/source/verdict/grade`），
+ * 所以这里不做任何再加工——不截断引文、不把 `quote` 概括成一句、
+ * 不把「原典部分支持」写成「有原文支持」。
+ *
+ * 为什么要把 `grade`（档位）单独摆出来：`verdict`（同向性）说的是"这条读法与原典
+ * 同不同向"，`grade` 说的是"原典支持到哪一层"。只给同向性，读者会把
+ * 「支持」当成「原书就是这么说的」——这两件事中间还差一层原典覆盖度。
+ *
+ * 为什么整块跟着 `rows` 走：`rows` 为空时 ReportBody 直接不渲染本节
+ * （占星会话 0 条判据就是这样），不给空抽屉。
+ */
+function JudgmentList({ rows }: { rows: JudgmentRow[] }) {
+  return (
+    <>
+      <ul className="mt-8 space-y-7">
+        {rows.map((row, index) => (
+          <li key={row.id} className="grid grid-cols-[2.1rem_minmax(0,1fr)] gap-x-4 border-b rule pb-6 last:border-b-0">
+            <span className="num pt-1 text-[10px] tabular-nums tracking-[0.16em] text-ink/30">
+              {String(index + 1).padStart(2, "0")}
+            </span>
+            <div>
+              {/* 引文一字不改：不加省略号、不截断、不改排比、不翻译。
+                  `whitespace-pre-wrap` 保留原文自己的换行（韵文体靠它才不会糊成一段）。 */}
+              <blockquote className="whitespace-pre-wrap border-l-2 border-[#8f241c]/30 pl-4
+                                     font-serif text-[14px] leading-[2] tracking-[0.02em] text-ink/80">
+                {row.quote}
+              </blockquote>
+              <div className="mt-2.5 flex flex-wrap items-baseline gap-x-4 gap-y-1
+                              text-[11px] tracking-[0.04em] text-ink/40">
+                {row.source && <span>{row.source}</span>}
+                {row.verdict && <span className="text-[#8f241c]/70">同向性：{row.verdict}</span>}
+                {row.grade && <span>档位：{row.grade}</span>}
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-4 text-[11px] leading-[1.9] text-ink/35">{JUDGMENT_QUOTE_NOTE}</p>
+    </>
   );
 }
 

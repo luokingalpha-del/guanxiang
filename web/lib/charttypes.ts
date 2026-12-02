@@ -138,6 +138,8 @@ export interface ZiweiView {
    * **缺席不是空数据，而是"这次没请求这一层"**——界面要明说，不能留空白。
    */
   flying?: ZiweiFlying | null;
+  /** 本盘命中的原典判据（`api/viewmodel.py::view_for` 统一挂）；没有就不出现 */
+  judgments?: JudgmentRow[];
 }
 
 export interface AstroPlanet {
@@ -278,6 +280,61 @@ export interface BaziShensha {
   note: string;
 }
 
+/**
+ * 取用一法（`engine/orchestrator/summary.py::yongshen_methods`）。
+ *
+ * `favorable` / `basis` / `scope` 是引擎原文（`engine/bazi/strength.py`），
+ * 界面**只排版、不概括**：把"取印生身、比劫帮身"缩成"用水木"就是把依据丢了。
+ *
+ * `available: false` 表示**引擎判过、这一法本盘不出**（不是"没算"）：
+ * 调候只论冬暖夏润、通关只覆盖「身弱叠官杀最重取印」一格，条件写在 `scope` 里。
+ * 那时候 `favorable` 为空、`basis` 为空串——不补造一个用神。
+ */
+export interface YongshenMethod {
+  method: string;        // 扶抑 / 调候 / 通关
+  available: boolean;
+  favorable: string[];
+  basis: string;
+  scope: string;
+}
+
+/**
+ * 取用三法并列（P5-41）。**不给"最终用神"**：谁主谁从是流派主张，
+ * 报告只并列、不裁决（`verdict_note` 就是这句产品口径，前端不许改写）。
+ *
+ * 界面判断"要不要写分歧段"看的是 `divergence` 有没有字，**不是** `agrees`：
+ * 旧盘 `agrees` 为 null（引擎那时还没跑过并列取法），拿它判会凭空多出一段分歧。
+ */
+export interface YongshenMethods {
+  rows: YongshenMethod[];
+  /** true/false = 引擎判过是否一致；null = 旧盘只带扶抑，无从判断 */
+  agrees: boolean | null;
+  /** 分歧说明（引擎原文），一致时为空串 */
+  divergence: string;
+  /** 月令所属季节：春/夏/秋/冬（调候只论冬暖夏润，读者需要知道月令属哪季） */
+  season: string;
+  /** 引擎口径：三种取法各自到哪一层、哪些格未判 */
+  note: string;
+  /** 产品口径：不替你裁定 / 本次一致。无分歧与旧盘时为相应的那一句 */
+  verdict_note: string;
+}
+
+/**
+ * 一条原典判据（`engine/reading/judgment_cards.py::resolve` 的展示形状）。
+ *
+ * `quote` 是**原典原文，一字不改**；`source` 是「书名·卷次」；
+ * `verdict` 同向性（支持/弱支持/反向/无对应），`grade` 档位（原典部分支持/反证入仓…）。
+ * 解读页的「原典依据（N）」与报告页的「原典判据」用的是同一个形状、同一份数据。
+ */
+export interface JudgmentRow {
+  id: string;
+  claim?: string;
+  quote: string;
+  source: string;
+  verdict: string;
+  grade?: string;
+}
+
 export interface BaziView {
   pillars: BaziPillar[];
   missing_hour: boolean;
@@ -289,6 +346,10 @@ export interface BaziView {
   relations: BaziRelation[];
   shensha: BaziShensha;
   knowledge: ChartKnowledge[];
+  /** 取用三法并列（扶抑/调候/通关）。盘里没有取用数据的老会话没有这个键 */
+  yongshen_methods?: YongshenMethods;
+  /** 本盘命中的原典判据；没有就不出现（不画空抽屉） */
+  judgments?: JudgmentRow[];
 }
 
 /**

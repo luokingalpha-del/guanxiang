@@ -11,6 +11,7 @@
  */
 
 import { reportJsonUrl } from "@/lib/api";
+import type { JudgmentRow } from "@/lib/charttypes";
 
 /* ── 类型（照抄后端字段名） ─────────────────────────────────── */
 
@@ -164,6 +165,10 @@ export interface ReportPayload {
   /** `charts` 是盘面原始数据（审计用）；`views` 是可画版本，与 `/api/chart` 同一套视图模型。
    *  `views` 缺省时只是不画盘，不影响正文——老会话没有它。 */
   appendix: { charts: Record<string, unknown>; views: Record<string, unknown> };
+  /** 本会话命中的原典判据（原文 + 出处 + 同向性 + 档位），**不设条数上限**。
+   *  形状由后端 `judgment_cards.resolve` 给（与解读页同一份），这里只按 id 合并各盘的几份；
+   *  空数组＝本会话没有判据，报告页整块不渲染。 */
+  judgments: JudgmentRow[];
   /** 本次用到的技法格子（docs/56）：implemented 可作主证，computable 只能作旁证。
    *  老会话没有这段，缺省按空数组处理——不补造。 */
   capabilities?: ReportCapability[];
@@ -334,6 +339,43 @@ export function knowledgeIndex(charts: Record<string, unknown> | undefined): Rec
   return out;
 }
 
+/**
+ * 本会话的原典判据：各盘 view 各带自己那一份（后端 `view_for` 挂的
+ * `judgment_cards.resolve` 形状），这里按 id 合并成一块。
+ *
+ * 为什么合并放在前端、裁形状放在后端：形状（原文/出处/同向性/档位）必须与
+ * 解读页逐字一致，那只能由 Python 的 `resolve` 定义一次；而"本会话有哪几张盘"
+ * 只有报告页知道（`appendix.views` 是所有盘共用的通道，视图函数只看得到自己那一张）。
+ * 合并规则刻意做成最笨的一种：按视图顺序拼接、同 id 只留第一份——
+ * 与后端 `index_of` 的 `setdefault` 同义，读者看到的条数因此等于
+ * `index_of(charts)` 的条数（`tests/test_p541_report_yongshen_and_judgments.py`
+ * 用同一规则对账过）。
+ */
+export function sessionJudgments(views: Record<string, unknown> | undefined): JudgmentRow[] {
+  const seen = new Set<string>();
+  const out: JudgmentRow[] = [];
+  for (const view of Object.values(views ?? {})) {
+    if (!isRecord(view)) continue;
+    const rows = Array.isArray(view.judgments) ? view.judgments : [];
+    for (const row of rows) {
+      if (!isRecord(row)) continue;
+      const id = str(row.id);
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      out.push({
+        id,
+        claim: str(row.claim) || undefined,
+        // 原文一字不改：这里只做「有没有」的判断，不做任何裁剪/截断/换行处理。
+        quote: str(row.quote),
+        source: str(row.source),
+        verdict: str(row.verdict),
+        grade: str(row.grade) || undefined,
+      });
+    }
+  }
+  return out;
+}
+
 function normalizeSection(value: unknown): ReportSection | null {
   if (!isRecord(value)) return null;
   const title = str(value.title);
@@ -371,6 +413,7 @@ export function asReport(value: unknown): ReportPayload | null {
       .map(normalizeSection)
       .filter((section): section is ReportSection => section !== null),
     appendix: { charts, views },
+    judgments: sessionJudgments(views),
     disclaimer: str(value.disclaimer),
     markdown: str(value.markdown),
     messages: typeof value.messages === "number" ? value.messages : 0,

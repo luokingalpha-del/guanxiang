@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 
 import AnchoredText from "@/components/AnchoredText";
-import { EVIDENCE_TIER_NOTE } from "@/lib/evidence";
+import { EVIDENCE_TIER_NOTE, JUDGMENT_QUOTE_NOTE } from "@/lib/evidence";
 
 
 /**
@@ -256,7 +256,7 @@ function CardBlock({ card, sessionId, depth }: {
               </li>
             ))}
             <li className="pt-1 text-[11.5px] leading-[1.8] text-ink/40">
-              原典原文照录，未改写。书名与卷次可自行核对。
+              {JUDGMENT_QUOTE_NOTE}
             </li>
           </ul>
         )}

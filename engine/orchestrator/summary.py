@@ -150,3 +150,129 @@ def _gua_summary(record: dict) -> str:
 SUMMARY = {"bazi": _bazi_summary, "ziwei": _ziwei_summary,
            "astro": _astro_summary, "tarot": _tarot_summary,
            "zodiac": _zodiac_summary, "gua": _gua_summary}
+
+
+# ── 取用三法的展示形状（P5-41）─────────────────────────────────────────────
+# 引擎早就算好了三种取法（`engine/bazi/strength.py::yongshen_variants`），
+# 但此前没有任何页面专门讲它：分歧只由引擎补一行到「边界」。
+# 这一层是**展示形状**，只定义一次，两个页面从同一处拿（照 `tarot_cards` 的先例：
+# 同一字段在两页长得不一样，读者会以为其中一处更权威）。
+#
+# 三条不变量（`tests/test_p541_report_yongshen_and_judgments.py` 逐条钉住）：
+# ① 取什么 / 依据 / 边界**逐字**来自 `yongshen.candidates`，不概括、不重写；
+# ② **不替用户裁决**：只并列，不给"最终用神"。谁主谁从是流派主张（docs/68 §5 第 2 条
+#    已按 A「永不裁决」既成事实处理），所以块尾那句产品口径是固定文案，
+#    不许被改写成"综合来看建议只取 X"；
+# ③ 无分歧时不硬造分歧说明（`divergence` 为空就整段不出现）。
+
+# 传统三法。顺序固定：扶抑是顶层 `favorable` 的取法，先列它，
+# 读者才知道报告其它地方那个"喜用"是谁的口径。
+YONGSHEN_METHODS = ("扶抑", "调候", "通关")
+YONGSHEN_METHOD_FIELDS = ("method", "available", "favorable", "basis", "scope")
+YONGSHEN_FIELDS = ("rows", "agrees", "divergence", "season", "note", "verdict_note")
+
+# 扶抑的边界：它只看力量，不看季节（`strength._fuyi` 的取用口径）。
+FUYI_SCOPE = "按力量取用，不看季节"
+
+# 某一法**本盘不出**时给读者的边界句。两句都是引擎自己的判定条件，不是我们补的结论：
+# 调候只论冬暖夏润、春秋不硬给用神（`strength.tiaohou_candidate` 的注释与返回 None 分支）；
+# 通关只覆盖「身弱且官杀为全局最重取印」一格（`strength.tongguan_candidate`）。
+# 换个说法讲这两句会让界面比引擎走得更远，所以照引擎的条件写，不再解释。
+METHOD_ABSENT_SCOPE = {
+    "调候": "本盘不作调候论：只有冬月论暖、夏月论润，春秋两季不硬给用神",
+    "通关": "本盘不属通关那一格：只有「身弱且官杀为全局最重」才取印化杀生身",
+}
+
+# 产品口径（docs/68 §5-2 的 A 口径）。**这句话是给读者看的定心丸，不是建议**：
+# 报告不裁决不等于报告没意见，而是把"谁主谁从"这件事还给读者与流派。
+VERDICT_LINE = "谁主谁从是流派主张，本报告不替你裁定。"
+AGREES_LINE = "本次已出的取法结论一致，没有需要并列的分歧。"
+LEGACY_NOTE = "本盘是并列取法之前的旧盘，只带扶抑一种取法。"
+
+
+def yongshen_methods(chart: dict) -> dict | None:
+    """`yongshen` → 三法并列的展示块；盘里没有取用数据就返回 None（界面整块不渲染）。
+
+    为什么要逐法占一行、连"本盘不出"也占一行：只列引擎真给出的那几行时，
+    读者看到一行会以为"只有这一种取法"，而真相是另两法**判过但不出**
+    （或旧盘根本没有并列取法）。把"没出"和"没算"分开说清，才不会把
+    "这一法本盘不适用"读成"这一法我们不会"。
+    """
+    ys = (chart or {}).get("yongshen") or {}
+    if not isinstance(ys, dict) or not ys:
+        return None
+    candidates = ys.get("candidates")
+    # `candidates` 存在 = 引擎跑过三法（P5-34b 之后）；只有顶层 `favorable` = 旧盘。
+    evaluated = isinstance(candidates, list) and bool(candidates)
+    by_method: dict[str, dict] = {}
+    for cand in candidates if isinstance(candidates, list) else []:
+        if isinstance(cand, dict) and cand.get("method"):
+            by_method.setdefault(str(cand["method"]), cand)
+
+    rows: list[dict] = []
+    for method in YONGSHEN_METHODS:
+        cand = by_method.get(method)
+        if cand is not None:
+            rows.append({
+                "method": method,
+                "available": True,
+                # 引文一字不改：`favorable` / `basis` / `scope` 原样搬，不截断不概括。
+                "favorable": [str(item) for item in (cand.get("favorable") or [])],
+                "basis": str(cand.get("basis") or ""),
+                "scope": str(cand.get("scope") or ""),
+            })
+            continue
+        if evaluated:
+            rows.append({"method": method, "available": False, "favorable": [],
+                         "basis": "", "scope": METHOD_ABSENT_SCOPE[method]})
+        elif method == "扶抑" and ys.get("favorable"):
+            # 旧盘的顶层 `favorable` 按口径就是扶抑（`strength.yongshen` 的 docstring：
+            # 顶层保留扶抑是为了向后兼容）。其余两法旧盘没算过，不替它补一行。
+            rows.append({
+                "method": method,
+                "available": True,
+                "favorable": [str(item) for item in ys.get("favorable") or []],
+                "basis": str(ys.get("basis") or ""),
+                "scope": FUYI_SCOPE,
+            })
+
+    divergence = str(ys.get("divergence") or "")
+    if divergence:
+        verdict_note = VERDICT_LINE
+    elif evaluated and ys.get("agrees") is True:
+        verdict_note = AGREES_LINE
+    else:
+        # 旧盘（`agrees` 不存在）两句话都不说：既不能声称一致，也没有分歧可并列。
+        verdict_note = ""
+    return {
+        "rows": rows,
+        # 三态：True/False = 引擎判过是否一致；None = 旧盘没带并列取法，无从判断。
+        # 界面**不**用这个字段决定要不要写分歧段，用的是 `divergence` 有没有字——
+        # 否则旧盘会凭空多出一段"取法不一致"。
+        "agrees": bool(ys.get("agrees")) if evaluated else None,
+        "divergence": divergence,
+        "season": str(ys.get("season") or ""),
+        "note": str(ys.get("note") or (LEGACY_NOTE if not evaluated else "")),
+        "verdict_note": verdict_note,
+    }
+
+
+# 原典判据一行的字段集。真源是 `engine/reading/judgment_cards.py::resolve`
+# （解读页的「原典依据（N）」用的就是它），这里不另裁一份——报告页与解读页
+# 对同一条判据必须是同一个形状、同一份数据。
+JUDGMENT_FIELDS = ("id", "claim", "quote", "source", "verdict", "grade")
+
+
+def judgment_rows(charts: dict | None) -> list[dict]:
+    """本会话可查原文与出处的判据（**不设条数上限**，与写手的 ≤6 条不同）。
+
+    报告页是"事后可核"的产物：写手只拿到前几条（`cards_from` 每体系上限 6），
+    报告却要能把这张会话命中的判据全摆出来——少列一条，读者就会以为
+    那一条不存在。条数在这里不受限，裁剪只在写手那一侧发生。
+
+    形状直接用 `judgment_cards.resolve`：解读页的卡片也走这个函数，
+    所以"两页同一条判据逐字段相等"是构造上成立的，再由测试逐字段比一遍钉住。
+    """
+    from engine.reading.judgment_cards import index_of, resolve
+
+    return resolve(list(index_of(charts)), charts)

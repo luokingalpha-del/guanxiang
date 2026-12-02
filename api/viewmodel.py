@@ -10,6 +10,9 @@
 from __future__ import annotations
 
 from engine.knowledge.schema import card_view
+# 展示形状的单一定义处（照 `summary.tarot_cards` 的先例）：这两个函数产出的字段，
+# 解读页与报告页都在用，所以视图层只搬运、不再裁一次。
+from engine.orchestrator.summary import judgment_rows, yongshen_methods
 
 # 紫微十二宫的传统 4×4 环形排布：巳午未申 在上，寅丑子亥 在下
 BRANCH_GRID: dict[str, tuple[int, int]] = {
@@ -395,7 +398,7 @@ def bazi_view(chart: dict) -> dict:
     dayun = chart.get("dayun") or {}
     if isinstance(dayun, list):          # 兼容旧结构，别让视图层崩
         dayun = {"list": dayun}
-    return {
+    view = {
         "pillars": rows,
         "missing_hour": not (pillars.get("time") or {}).get("ganzhi"),
         # 键名必须照引擎实际字段：day_master_strength 里是 `verdict`、pattern 里是 `selected`。
@@ -416,6 +419,14 @@ def bazi_view(chart: dict) -> dict:
         # 传统读法：不是盘面事实，界面必须显式标出这一区别。
         "knowledge": knowledge_view(chart),
     }
+    # 取用三法并列（P5-41）：展示形状只在 `summary.yongshen_methods` 定义一次，
+    # 这里**不另裁一份**——解读页的盘面（`/api/chart`）与报告页的附录
+    # （`/session/{id}/report` 的 `appendix.views`）都走本函数，所以两边同一个形状。
+    # 盘里没有取用数据（老会话/未排八字）时不加这个键，组件按"整块不渲染"兜底。
+    methods = yongshen_methods(chart)
+    if methods:
+        view["yongshen_methods"] = methods
+    return view
 
 
 def tarot_view(chart: dict) -> dict:
@@ -494,5 +505,25 @@ VIEWS = {"bazi": bazi_view, "ziwei": ziwei_view, "astro": astro_view,
 
 
 def view_for(kind: str, chart: dict) -> dict | None:
+    """盘 → 视图。**顺带挂上这张盘命中的原典判据**（P5-41）。
+
+    判据为什么挂在 view 上、而不是报告层另开一段：`api/report.py` 的
+    `_views_of` 只按体系把 `view_for` 的结果搬进 `appendix.views`，视图是
+    唯一能同时被"解读页（/api/chart）"与"报告页（appendix.views）"拿到的通道。
+    把展示形状放在这一处，两页就不可能有第二种裁法。
+
+    判据没有就**不加这个键**（与 `reference` 同一个约定）：空数组会让界面
+    画一个点开是空的抽屉，读者以为页面坏了。报告页把所有体系的那几份
+    合成一块（`web/lib/report.ts::sessionJudgments`）——一条判据不许按体系
+    拆成两处，读者会以为是两拨证据。
+    """
     builder = VIEWS.get(kind)
-    return builder(chart) if builder and chart else None
+    if not (builder and chart):
+        return None
+    view = builder(chart)
+    if not view:
+        return view
+    rows = judgment_rows({kind: chart})
+    if rows:
+        view["judgments"] = rows
+    return view

@@ -31,6 +31,10 @@ export default function BaziPillars({ view }: { view: BaziView }) {
         {view.dayun_direction && <span>大运：{view.dayun_direction}</span>}
       </div>
 
+      {/* 取用三法紧跟在强弱/格局之后：它读的就是"日主强弱 → 取什么"这一条线，
+          放在四柱关系与神煞之前，读者顺着往下看不会先被术语打断。 */}
+      <YongshenMethods methods={view.yongshen_methods} />
+
       <Relations items={view.relations} />
       <Shensha shensha={view.shensha} />
 
@@ -50,6 +54,64 @@ export default function BaziPillars({ view }: { view: BaziView }) {
           放中间会让读者以为"四柱关系"和它是一类东西。 */}
       <KnowledgeList items={view.knowledge} />
     </div>
+  );
+}
+
+/**
+ * 取用三法并列：扶抑 / 调候 / 通关，各一行「取什么 · 依据 · 边界」。
+ *
+ * 三条硬规矩（与 `api/viewmodel.py` 的取舍、docs/68 §5-2 的 A 口径一致）：
+ * ① **并列，不裁决**。界面不给"最终用神"，也不写"综合来看建议取水"——
+ *    谁主谁从是流派主张，`verdict_note` 那句就是产品口径，逐字来自后端，不在这里改写。
+ * ② 有分歧才写分歧，且写的是引擎原文（`divergence`）。一致时只留 `verdict_note`
+ *    的一句"一致"，不硬造一段分歧说明。
+ * ③ 「本盘不出」也要占一行：只列引擎给出的那几法，读者会以为别的取法不存在。
+ *    调候/通关的缺席是**判过但不出**（条件写在 `scope` 里），不是"没算"。
+ *
+ * 只在有数据时渲染：老会话的盘没有 `yongshen_methods` 键，整块不出现——
+ * 摆一个空标题比不显示更糟，读者会以为盘算坏了。
+ */
+function YongshenMethods({ methods }: { methods?: BaziView["yongshen_methods"] }) {
+  if (!methods || methods.rows.length === 0) return null;
+  const divergence = (methods.divergence ?? "").trim();
+  const verdictNote = (methods.verdict_note ?? "").trim();
+  const note = (methods.note ?? "").trim();
+  return (
+    <section className="border-t rule pt-3">
+      <p className="label">
+        取用三法
+        {methods.season && <span className="ml-2 text-ink/35">月令属{methods.season}</span>}
+      </p>
+      <ul className="mt-2 space-y-1.5">
+        {methods.rows.map((row) => (
+          <li key={row.method} className="text-[11.5px] leading-[1.9] text-ink/65">
+            <span className="mr-2 inline-block w-[2.5em] text-ink/45">{row.method}</span>
+            {row.available ? (
+              <>
+                <span className="text-[#8f241c]/85">{row.favorable.join("、")}</span>
+                {row.basis && <span className="ml-2 text-ink/55">依据：{row.basis}</span>}
+                {row.scope && <span className="ml-2 text-ink/35">边界：{row.scope}</span>}
+              </>
+            ) : (
+              <span className="text-ink/40">
+                本盘不出{row.scope && <span className="ml-2">（{row.scope}）</span>}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+      {divergence && (
+        <p className="mt-2.5 border-l-2 border-[#8f241c]/35 pl-3 text-[11.5px]
+                      leading-[1.95] text-ink/70">
+          <span className="mr-2 text-[#8f241c]/75">取法不一致</span>
+          {divergence}
+        </p>
+      )}
+      {verdictNote && (
+        <p className="mt-1.5 text-[11.5px] leading-[1.9] text-ink/50">{verdictNote}</p>
+      )}
+      {note && <p className="mt-1.5 text-[10.5px] leading-[1.85] text-ink/35">口径：{note}</p>}
+    </section>
   );
 }
 
