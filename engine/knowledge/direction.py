@@ -300,6 +300,34 @@ def describe(rule_id: str) -> str | None:
     return template.format(anchor=record.get("anchor") or "")
 
 
+def uncited(rule_id: str, cited) -> str | None:
+    """最强判定的那段**在不在该条目的依据里**；不在就返回一句人话，在就返回 None。
+
+    为什么要这条检查（P5-22）：direction.json 与 
+ules_*.py 是两份独立的数据，
+    它们各自都自洽，**但没人保证它们指向同一段**。P5-21 就撞到过这个缝：
+    z.ditian.tongguan 的最强判定来自〈戰合論〉，而依据只引了〈通隔論〉——
+    读者拿到一个在自己能查的那段里找不到的 anchor，这正是本项目最想消灭的
+    「看起来可核」。修法是给该条目补上那个段落（_ditian_two()），
+    而不是把判定挪回去迎合依据。
+
+    cited 收 (book, paragraph) 的集合，不直接收 Rule：direction 是数据层，
+    反过来依赖 schema/
+ules_* 会让判定在讲哪一段这件事与条目定义互相牵扯。
+    """
+    record = verdict_for(rule_id)
+    if not record:
+        return None
+    book = str(record.get("book") or "").strip()
+    paragraph = str(record.get("paragraph") or "").strip()
+    pairs = {(str(b).strip(), str(p).strip()) for b, p in cited}
+    if (book, paragraph) in pairs:
+        return None
+    return (f"{rule_id} 的最强判定（{record.get('verdict')}）落在 {book}/{paragraph}，"
+            f"但这条依据只引了 {sorted(p for _, p in pairs)}：读者找不到那个 anchor，"
+            "请把该段落补进依据，不要为了对上而改判定")
+
+
 def payload(rule_id: str) -> dict | None:
     """结构化版本，给 `match()` 塞进命中条目（模型与前端都从这一处取）。"""
     record = verdict_for(rule_id)

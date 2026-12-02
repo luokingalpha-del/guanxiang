@@ -413,6 +413,17 @@ class Citation:
                     "混进一个真实来源，主源就把 book/paragraph 指向那本书，"
                     "K1 会照常计数、K6 里却再也看不见这条——两头都被美化")
 
+        # 同书同段出现两次＝把一段算成两个来源。它不会让 corroborated/verified 通过
+        # （那两条要求两本不同书），但会把"依据有两段原文"这句话变成假话：
+        # 读者以为找到了第二处佐证，其实还是同一段。
+        located = [(source.book.strip(), source.paragraph.strip())
+                   for source in self.sources if source.paragraph.strip()]
+        duplicated = {pair for pair in located if located.count(pair) > 1}
+        if duplicated:
+            problems.append(
+                f"同一段落出现了不止一次：{sorted(duplicated)}——"
+                "同书不同段才是两处落点，同一段重复不构成第二个来源")
+
         books = [source.book for source in self.sources if source.book.strip()]
         distinct_books = set(books)
         # 独立来源：口诀汇编与本工具自撰在实例化时标了 independent=False，

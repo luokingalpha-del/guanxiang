@@ -292,13 +292,23 @@ def _gaps(items: list[dict], source_rows: list[dict]) -> list[dict]:
                    "pending_items": len(pending_items), "total": total},
     })
 
-    single = [item for item in items if len(item["sources"]) == 1]
+    # P5-22：判据从"来源个数"改成"独立来源的 distinct book 数"。
+    # 原来的写法与它自己的 `need`（补第二个**不同书**的来源）不一致：
+    # 同书两段合引会让 `len(sources)` 变 2，于是这条缺口少一条，而互校能力一点没长。
+    # 数 distinct book 才是"能不能升到 corroborated"的真实障碍，也与 K2 的分桶同口径。
+    def _independent_books(item: dict) -> set[str]:
+        return {str(source.get("book") or "").strip()
+                for source in item["sources"]
+                if source.get("independent") and str(source.get("book") or "").strip()}
+
+    single = [item for item in items if len(_independent_books(item)) < 2]
     gaps.append({
         "key": "single_source",
-        "title": "每条只有 1 个来源",
-        "statement": f"{len(single)}/{total} 条的来源链只有 1 个 Source。"
-                     f"状态机要求 corroborated 至少 2 个，所以这批条目在结构上就到不了第二档。",
-        "need": "补第二个不同书的来源（同书不同印次不算）",
+        "title": "可互校的独立来源不足 2 个",
+        "statement": f"{len(single)}/{total} 条的独立来源不足 2 个（distinct 书名为准）。"
+                     f"状态机要求 corroborated 至少 2 个独立来源，所以这批条目在结构上"
+                     f"就到不了第二档；同一本书的两段原文不算两个来源。",
+        "need": "补第二个不同书的来源（同书不同印次、同书不同段落都不算）",
         "counts": {"single_source": len(single), "total": total},
     })
 

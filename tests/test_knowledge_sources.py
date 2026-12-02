@@ -128,7 +128,7 @@ class TestEveryRuleIsLegal:
                 assert rule.citation.verified is True, rule.id
 
     def test_every_entry_carries_the_sources_its_status_needs(self):
-        """来源数必须与档位匹配：cited 恰好 1 个，corroborated/verified 至少 2 个。
+        """来源数必须与档位匹配：cited 单段或同书多段，corroborated/verified 至少 2 个（跨书）。
 
         P3 时这条写死"恰好 1 个"，因为那时全部是 cited。P4 起紫微仍是 1 个来源（决策 4：
         上限就是 cited+卷次），八字那几条要凑两个独立来源才能升 verified——
@@ -139,9 +139,20 @@ class TestEveryRuleIsLegal:
             citation = rule.citation
             assert citation.sources, f"{rule.id} 在 cited 档却没有 Source"
             if citation.status == STATUS_CITED:
-                assert len(citation.sources) == 1, \
-                    f"{rule.id} 是 cited 却有 {len(citation.sources)} 个来源：" \
-                    "多余来源要么按 corroborated 申报，要么就是没核对过的堆积"
+                # P5-22 起 cited 允许"同书两段合引"（名字在一段、机制在另一段）。
+                # 它不构成第二个独立来源，所以档位不动、K1/K2 不动；
+                # 跨书两个来源仍然必须按 corroborated 申报——这条没放宽。
+                if len(citation.sources) > 1:
+                    books = {s.book for s in citation.sources}
+                    paragraphs = [s.paragraph for s in citation.sources]
+                    assert len(books) == 1, (
+                        f"{rule.id} 是 cited 却引了 {len(books)} 本书："
+                        "跨书的第二个来源必须按 corroborated 申报，否则就是没核对过的堆积")
+                    assert len(set(paragraphs)) == len(paragraphs), (
+                        f"{rule.id} 的多个来源里有重复段落 {paragraphs}："
+                        "同一段不构成第二处落点")
+                    assert all(p.strip() for p in paragraphs), (
+                        f"{rule.id} 的同书合引里有来源缺段落定位：{paragraphs}")
             else:
                 assert len(citation.sources) >= 2, rule.id
             for source in citation.sources:

@@ -165,6 +165,29 @@ def cite_many(text: str, level: str, *sources_: Source,
                     sources=tuple(sources_), status=status, paragraph=primary.paragraph)
 
 
+def cite_same_book(text: str, level: str, *sources_: Source,
+                   status: str = STATUS_CITED) -> Citation:
+    """同书多段合引：一本书里的两处原文各说一半时用它。
+
+    为什么需要这个入口：`cite_many()` 能装任意多来源，但"两个来源属于同一本书"这件事
+    没有在类型上表达出来，而它恰恰有一条**很容易被误解**的性质——
+    同书两段**不算两个独立来源**（`Citation.validate()` 里 corroborated/verified
+    要求两本不同书，同祖本互校等于自证）。开一个名字里带 `same_book` 的工厂，
+    是要让"我知道这不是两个独立来源"写在调用处，而不是靠读者自己推断。
+
+    代价是多一段原文要核：两段的 url/revision/quote 都会在报告里出现，
+    任一段改字都会让 `verify_canon_index` 抓出来。
+    """
+    if len({(source.book, source.paragraph) for source in sources_}) < len(sources_):
+        raise ValueError(
+            "同书多段合引必须段落各不相同：同一段给两次不构成两处落点")
+    if len({source.book for source in sources_}) > 1:
+        raise ValueError(
+            "同书多段合引不该混进另一本书：跨书合引用 cite_many()/cite_two_books()，"
+            "两者对档位的含义不同（跨书才可能 corroborated）")
+    return cite_many(text, level, *sources_, status=status)
+
+
 def common(text: str, source: Source = ZIPING_TONGXING) -> Citation:
     """通行说法档的简写（八字侧默认子平，紫微侧显式传紫微那本）。
 

@@ -79,9 +79,9 @@ from __future__ import annotations
 
 from engine.knowledge.schema import (Citation, Rule, LEVEL_COMMON, STATUS_VERIFIED,
                                      STRENGTH_CORROBORATE, STRENGTH_MAIN)
-from engine.knowledge.sources import (ZIPING_TONGXING, cite, cite_many, common,
-                                      derived, from_index, mnemonic,
-                                      mnemonic_source)
+from engine.knowledge.sources import (ZIPING_TONGXING, cite, cite_many,
+                                      cite_same_book, common, derived, from_index,
+                                      mnemonic, mnemonic_source)
 
 
 def _c(text: str) -> Citation:
@@ -114,6 +114,22 @@ def _ditian(text: str, key: str) -> Citation:
     读代码的人一眼能看见来源。
     """
     return cite(text, LEVEL_COMMON, from_index("滴天髓", key))
+
+
+def _ditian_two(text: str, first: str, second: str) -> Citation:
+    """同书两段合引（《滴天髓》）：**名字与机制分别落在两段**时用它。
+
+    什么时候需要它：`bz.ditian.tongguan` 就是标本——claim 里「原书叫通关」的**名字**
+    在〈通隔論〉，「合站在谁旁边决定吉凶方向」的**机制**在〈戰合論〉。
+    只挂一段，读者就会拿着 A 段的引文去找 B 段的 anchor。
+
+    为什么不用 `_two_books()`：那个工厂要两本**不同**的书，因为它的用途是升
+    `corroborated`（两个独立来源互校）。同书两段不是两个独立来源——
+    它只是"同一本书里两处都说了"，档位、K1、K2 都不该因此变好。
+    """
+    return cite_same_book(text, LEVEL_COMMON,
+                          from_index("滴天髓", first),
+                          from_index("滴天髓", second))
 
 
 def _two_books(text: str, level: str, first: tuple[str, str],
@@ -566,8 +582,9 @@ RULES: tuple[Rule, ...] = (
                 "紧接着那句「一见关通，满局皆顺遂」是吉断，本盘不取吉断，只取"
                 "「有中间物牵住就不成直接对冲」这一层结构。**平移须知**：原书的通关以五行为对象"
                 "（如木土之间隔火），本盘把它平移到四柱的冲合关系上，这一步平移不在原文里。",
-        citation=_ditian("关隔与通关：被间阻或被刑冲，取引用/和/制使其相通",
-                         "通隔論·關隔與通關"),
+        citation=_ditian_two(
+            "关隔与通关：被间阻或被刑冲，取引用/和/制使其相通",
+            "通隔論·關隔與通關", "戰合論·動局有能合而靜"),
         strength=STRENGTH_CORROBORATE, topic="关系",
     ),
     Rule(

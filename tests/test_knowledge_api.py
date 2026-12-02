@@ -228,9 +228,18 @@ class TestSourceListIsDeduped:
             assert row["count"] == len(expected)
 
     def test_rows_sum_to_one_row_per_citation(self, payload):
-        """每条条目恰好有 1 个来源（本轮即为真），所以行引用数之和应等于条目数。"""
-        citations = sum(len(rule.citation.sources) for rule in _all_rules())
-        assert sum(row["count"] for row in payload["sources"]) == citations
+        """一行只算一次：行计数之和＝(条目, 书, 版本) 三元组的个数。
+
+        P5-22 之前这条写的是「＝来源实例数」，隐含"每条条目的每个书只出现一次"。
+        `bz.ditian.tongguan` 变成"同书两段合引"之后这个前提破了：它有两个 `Source`、
+        同一个 book，而来源表按 (book, edition) 分行、每行按条目去重，于是
+        实例数是 66、行计数之和是 65。
+        新的判据比原来更严格——它明说"同一本书在同一行只算一次"，
+        把"同书两段不该在来源表里重复计数"这件事变成断言，而不是让它悄悄差 1。
+        """
+        pairs = {(rule.id, source.book, source.edition)
+                 for rule in _all_rules() for source in rule.citation.sources}
+        assert sum(row["count"] for row in payload["sources"]) == len(pairs)
 
     def test_books_without_text_have_no_paragraph(self, payload):
         """没拿到文本的书不可能有段落落点——有的话就是编的。"""
@@ -259,7 +268,11 @@ class TestGapsAreComputed:
                            if any(source.paragraph.strip()
                                   and source.paragraph != rule.citation.text
                                   for source in rule.citation.sources))
-        single = sum(1 for rule in rules if len(rule.citation.sources) == 1)
+        # P5-22：缺口判据是"独立来源的 distinct book 数 < 2"，不是"来源个数 == 1"。
+        # 复算必须用同一个判据，否则这条测试只是把接口的实现抄了一遍。
+        single = sum(1 for rule in rules
+                     if len({source.book for source in rule.citation.sources
+                             if source.independent and source.book.strip()}) < 2)
         pending = sum(1 for rule in rules
                       if any(not source.retrieved for source in rule.citation.sources))
 
