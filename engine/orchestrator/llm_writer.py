@@ -35,16 +35,26 @@ GUA_CARDS_PATH = Path(__file__).resolve().parent / "prompts" / "gua_cards.md"
 BAZI_KEYS = ("pillars", "day_master_strength", "pattern", "yongshen", "dayun", "liunian")
 ZIWEI_KEYS = ("core", "palaces", "sihua", "dayun")
 ASTRO_KEYS = ("angles", "houses", "planets", "aspects", "balance")
-TAROT_KEYS = ("draw",)
+# 塔罗：`draw` 是抽到什么，`positions` 是"这个位置在问什么、要防什么"，
+# `analysis` 是大阿卡纳占比/逆位张数/花色与元素分布/缺失花色——三个都是可核对的事实。
+# P5-36 之前只发 `draw`：旧报告路径（`prompt_builder.py` 的 `prompt_view`）本来是发的，
+# 现役写手路径把它丢了。实测后果是写手只能按牌名自由联想，牌位契约看不见。
+TAROT_KEYS = ("draw", "positions", "analysis")
 
 # 合盘没有"该发哪几个键"的问题：它发的是 `synastry_view.prompt_view()` 裁好的表，
 # 不是引擎原始结果——那张表里的键名与锚点白名单一一对应，模型不用做翻译。
-# 卦：整个 record 都是解读材料（声明、时间、农历、卦象、体用、不确定项），
+# 卦：整个 record 都是解读材料（声明、时间、农历、卦象、体用、不确定项、卦辞爻辞），
 # 但 `warnings` 与 `textual` 不给模型：前者是界面提醒，后者是"我们引的原文版本不够硬"
 # 这件事本身——写手知道得越多越容易把它当素材复述，而这句话应由界面说，不由解读说。
 # 少给一条就少一处被误抄的机会。
+#
+# **`texts` 是 P5-36 补的**：`prompts/gua_cards.md` 明确要求"引用卦辞爻辞原文"，
+# 而这里一直没有把 `texts` 发出去——提示词要的东西 payload 里没有，是契约自相矛盾。
+# 实测（18 份真模型样本）卦辞引用 0/6，而同批 `texts.available` 是 6/6。
+# 补上之后材料才可能进输出；`texts.note` 自己写着"单一来源、未做第二版本对校"，
+# 这份边界也随材料一起到写手手里，比藏起来更安全。
 GUA_KEYS = ("declaration", "when", "place", "true_solar", "lunar", "raw", "cast",
-            "anchors", "uncertain")
+            "texts", "anchors", "uncertain")
 FIELDS = {"bazi": BAZI_KEYS, "ziwei": ZIWEI_KEYS, "astro": ASTRO_KEYS, "tarot": TAROT_KEYS,
           "gua": GUA_KEYS}
 SYNASTRY_KEY = "synastry"
