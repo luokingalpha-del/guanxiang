@@ -426,8 +426,13 @@ def tarot_view(chart: dict) -> dict:
 
     `cards` 直接复用语流页面用的 `summary.tarot_cards`：同一份数据结构，
     同一个组件渲染，两边不会各画一套（docs/33）。
+
+    牌上的 `reference`（韦特原文 + 出处 + 同向性档位）也来自那一份：`tarot_cards`
+    已经在牌上挂好了展示形状，这里**不再另裁一次**——报告页与阅读页看到的是
+    同一个字段、同一种形状（`engine/tarot/reference.py::display_block`）。
     """
     from engine.orchestrator.summary import tarot_cards
+    from engine.tarot import reference as tarot_reference
 
     draw = chart.get("draw") or {}
     analysis = chart.get("analysis") or {}
@@ -436,7 +441,7 @@ def tarot_view(chart: dict) -> dict:
     for card in cards:
         meta = positions.get(card["position"]) or {}
         card["watch"] = meta.get("watch") or ""
-    return {
+    view = {
         "cards": cards,
         "spread": draw.get("spread") or "",
         "spread_name": draw.get("spread_name") or "",
@@ -454,6 +459,13 @@ def tarot_view(chart: dict) -> dict:
         "reproduce": chart.get("reproduce") or {},
         "warnings": chart.get("warnings") or [],
     }
+    # 原文的公共说明（书名、引的是哪一段、逆位口径）。措辞由
+    # `reference.texts_meta` 统一给，与阅读页同一个函数；盘里没有 `texts`
+    #（P5-37 之前存进会话的老盘）就不加这个键，组件按"整块不渲染"兜底。
+    texts = chart.get("texts") or {}
+    if texts:
+        view["texts"] = tarot_reference.texts_meta(texts)
+    return view
 
 
 def zodiac_view(chart: dict) -> dict:

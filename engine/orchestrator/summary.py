@@ -73,24 +73,41 @@ def tarot_cards(chart: dict) -> list[dict]:
     界面上要能说出这句话，否则"牌义来自原典"就只是一句宣称（docs/62 §7）。
     真源在 `meanings.source_of`（缺牌抛错）；这里渲染遇到不认识的牌名给空串，
     不让一个手工拼坏了的盘把报告页打成 500——**不认识的牌不能冒充有出处**。
+
+    `reference` 是这张牌的韦特原文块（`engine/tarot/reference.py::card_text`）的**展示
+    形状**：逐字引文 + 出处 + 同向性档位。**两个页面都从这里拿**——阅读页的 chart 事件
+    （`oneshot._card_payload`）与报告页的 view（`viewmodel.tarot_view`）都调用本函数，
+    所以牌上只有一个 `reference` 键、只有一种形状。裁剪放在
+    `reference.display_block`（同一个定义），不在这里各写一套：
+    同一个字段在两页长得不一样，读者会以为其中一处更权威。
     """
+    from engine.tarot import reference as tarot_reference
     from engine.tarot.meanings import MEANINGS
 
     asks = {p.get("name"): p.get("asks") for p in chart.get("positions") or []}
+    # 原文块与 `draw.cards` 同序等长（`reference.texts_for` 按位生成），所以按**位**配；
+    # 配上之后再核一次牌名，对不上就不挂（这一张没有原文块，界面整块不渲染），
+    # 而不是把 A 牌的引文挂到 B 牌名下——那种错比"没有原文"贵得多，
+    # 读者会照着一段不相关的英文去核对结论。
+    blocks = (chart.get("texts") or {}).get("cards") or []
     cards = []
-    for item in (chart.get("draw") or {}).get("cards") or []:
+    for index, item in enumerate((chart.get("draw") or {}).get("cards") or []):
         orientation = item.get("orientation") or ""
         reversed_ = orientation == "逆位" or item.get("reversed") is True
         position = item.get("position") or ""
         name = item.get("card") or item.get("name") or ""
-        cards.append({
+        card = {
             "position": position,
             "name": name,
             "reversed": reversed_,
             "is_major": bool(item.get("is_major")),
             "asks": asks.get(position) or "",
             "source": (MEANINGS.get(name) or {}).get("source", ""),
-        })
+        }
+        block = blocks[index] if index < len(blocks) else None
+        if block and block.get("card") == name:
+            card["reference"] = tarot_reference.display_block(block)
+        cards.append(card)
     return cards
 
 

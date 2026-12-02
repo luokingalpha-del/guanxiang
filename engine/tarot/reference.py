@@ -390,3 +390,39 @@ def texts_for(draw: dict) -> dict:
         "scale": provenance_counts(),
         "cards": blocks,
     }
+
+# -------------------------------------------------------------- 展示形状（两页共用）
+#
+# `card_text()` 给的是**证据形状**：带 url / revision（重取引文用的坐标）与 keywords。
+# 界面有两处要用它——流式页的 chart 事件（`oneshot._card_payload`）与报告页的 view
+# （`viewmodel.tarot_view`）——两处必须是**同一个裁剪**：同一个字段在两页长得不一样，
+# 读者会以为其中一处更权威。
+#
+# 为什么把裁剪放在这里、而不是继续留在 `oneshot` 里让 `summary` 反向 import：
+# `engine/orchestrator/oneshot.py` 顶层就 `from engine.orchestrator.summary import ...`，
+# `summary` 再 import `oneshot` 会成环（先 import summary 时 oneshot 半初始化，
+# 那一侧的 import 会当场 ImportError）。裁剪本身也只是"怎么砍 `card_text()` 的返回"，
+# 与数据同处一个文件，加字段时不会只加一处；另有一组测试钉住两页逐字段相等
+# （`tests/test_tarot_report_texts.py`）。
+DISPLAY_FIELDS = ("card", "orientation", "available", "quote", "page", "section",
+                  "english_support", "provenance", "provenance_why", "provenance_scope",
+                  "our_reading", "note", "no_quote_reason", "reversed_note")
+
+
+def display_block(block: dict) -> dict:
+    """一张牌的原文块裁成展示形状。**quote 原样出去**——截断就是把证据变成摘要。
+
+    只丢 url / revision / keywords：前两个是重取引文用的坐标（留在盘与报告里），
+    后一个已经在中文读法里出现过（与 knowledge 卡片只发 `CARD_FIELDS` 同一条理由：
+    证据形状 ≠ 展示形状）。
+    """
+    out = {key: block.get(key, "") for key in DISPLAY_FIELDS}
+    out["available"] = bool(block.get("available"))
+    return out
+
+
+def texts_meta(texts: dict) -> dict:
+    """`texts` 块里与具体牌无关的那三项：书名、引的是哪一段、逆位口径。"""
+    return {"source": texts.get("source", ""),
+            "what_is_quoted": texts.get("what_is_quoted", ""),
+            "doctrine": texts.get("doctrine", "")}

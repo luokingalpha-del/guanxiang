@@ -101,8 +101,13 @@ export function ReportBody({ report }: { report: ReportPayload }) {
   // 后端已校验过锚点 id 必须真实命中，所以这里查不到只可能是接口降级。
   const knowledge = knowledgeIndex(charts);
   const hasCharts = Object.keys(charts).length > 0;
-  // 能画的盘：八字/紫微/星盘。塔罗与星座不是"盘"，其数据在解读正文里。
-  const drawn = ["bazi", "ziwei", "astro"].filter((kind) => kind in views);
+  // 能画的盘：八字/紫微/星盘，**加上塔罗牌阵**。
+  // 塔罗不是"盘"，但它有专门的呈现（`TarotSpread`：牌位 + 正逆 + 韦特原文与出处），
+  // 后端也一直在 `appendix.views.tarot` 里给这份数据——不画它，等于把抽牌结果与
+  // 那几张牌的原文藏在 JSON 里（docs/33 当初补这个 view 就是为了这件事）。
+  // 星座仍不在这里画：太阳星座只有一条属性带、且只是 1/12 的通用描述，
+  // 报告正文与页首已声明它的精度，这一轮不动它。
+  const drawn = ["bazi", "ziwei", "astro", "tarot"].filter((kind) => kind in views);
   const disclaimer = report.disclaimer.replace(/^>\s*/, "").trim();
   // 本次用到哪几格技法：报告会被截图转发，它得自己交代"这些结论背后是什么"。
   // 只列 implemented / computable——不做的格子归能力地图页，不在这里铺免责。
