@@ -51,6 +51,15 @@ P5-37 为"两份裁剪逻辑"返工过一次：`6a1166a` 把塔罗原文块的�
 只是门槛**分长度**：尾巴下限 6 → 2，并补上一条"断点必须落在字中间"的判据。
 为什么不是把引用率阈值往下调——实测两类断点在引用率上完全重叠（见
 `quote_truncation` 的"短档"一节），引用率做不了分离器。理由与代价都写在那个函数里。
+
+## 第三条：槽有没有交代（P5-46）
+
+`quote_slot` 判的不是"引得好不好"，而是**「依据」这一格填了没有**：契约要求它必填
+二选一（抄一句原文 / 写一句弃权语＋理由），`quote_slot` 只说填的是哪一个。
+它和上面两条不同族：那两条量"抄得像不像"，这条量"写手躲没躲"。
+所以它的出口也不同——`style`（只进 metrics），不进 `quality`（「待核」）；
+三条都**不触发重写**：P5-38 的血账是引用类度量一旦触发重写，重写会把英文原句
+塞进中文正文。
 """
 
 from __future__ import annotations
@@ -495,4 +504,135 @@ def quote_truncations(segments, body: str) -> list[dict]:
             continue
         rows.append({"label": str(label), **hit})
     return rows
+
+
+# ── 「依据」槽：必填二选一（`quote:slot_missing`，P5-46）─────────────────────
+#
+# ## 为什么要有这一条
+#
+# P5-45 之后判据侧已经到边界了：6 份真样本里 `quote:not_verbatim` 16 条，
+# 另做一次**不靠判据**的独立复核（枚举原文所有窗口、只去空白、纯 `in`），
+# 35 对（原文 × 正文）里 32 对零字重合——**真模型一句原文都不抄**。
+# 两条引文判据（`not_verbatim` 判"一句没抄"、`truncated` 判"抄了半句"）都在、都 advisory，
+# 再往上加第三条只会扩误报面。瓶颈不在判据，在**写手肯不肯抄**。
+#
+# 所以 P5-46 动的是契约：`依据：` 那一行从"贴锚点"改成**必填二选一**——
+# ① 抄一句与本卡结论直接相关的原文（逐字、不掐半句）；或
+# ② 写一句弃权语并**给出理由**。
+# 本函数判的就是这一格：写手填了哪一个。它量的是**躲没躲**，不是"读者核不核得到"。
+#
+# ## 为什么"没引到"在这里不设 `judged` 闸门
+#
+# `quote_audit` 在原文全短于 `QUOTE_MIN_CHARS` 时返回 `judged=False`，调用方必须闭嘴
+# （"宁可不判，也不逐条误报"，见那个常数的注释）。那是对的——它判的是**"引了没有"**，
+# 而短原文"没引"在字面上分不清是引用还是凑巧。本函数判的是**"槽有没有交代"**：
+# 短原文被整段抄进槽里时 `_quote_hit` 照样认（`run == len(want)`），所以
+# "槽里既没有原文、也没有弃权语"在**任何原文长度下**都是一句真话，不需要长度门槛。
+# 这也是本函数**不调 `quote_audit`** 的原因（它的早退会把短原文整档跳过），
+# 而比对本身仍然共用 `_quote_hit`——与 `quote_truncations` 同一种分工：
+# 聚合口径不同，归一化与阈值只有一份。
+#
+# ## 弃权语为什么必须带理由
+#
+# 只要说一句「本盘无合适可引原文」就能交差的话，这句话会立刻变成新的套话：
+# 每张卡都写一遍，写手与读者都不再相信它——那是把"允许不引"重新变成"允许沉默"。
+# 理由是把弃权从**口号**变成**陈述**的唯一成分（"原文只给了盘面值、没有原典条目"
+# 是能复核的）。所以没给理由也报，只是 reason 里说明缺的是理由。
+SLOT_ABSTAIN_RE = re.compile(
+    r"(?:无|没有|没|找不到|未见|暂无|缺乏|缺)\S{0,6}?(?:原文|引文|原典)"
+    r"|放弃引用|放弃引文|不做引用|不宜引|不引原文")
+
+# "给了理由"的判法（两条任一即可，判定见 `quote_slot`）：
+SLOT_REASON_RE = re.compile(r"(因为|由于|原因|理由是|理由如下|皆因|盖因|出于)")
+# 没有连词时，弃权语**后面**至少还要有这么多字（归一化口径）。取 8：一个具体的
+# "为什么没有"，八个字才说得成一句（「只有盘面值」「没有原典条目」正好 5–7 字，
+# 撑不起一句陈述；「原文表里没有这一卦的落点」14 字，够了）。
+SLOT_REASON_MIN_CHARS = 8
+
+# 四种状态。前两种不报，后三种各报一条（`code` 就是机器可判的那个）。
+SLOT_QUOTED = "quoted"                     # 槽里抄了原文
+SLOT_ABSTAINED = "abstained"               # 槽里写了弃权语 + 理由
+SLOT_ABSTAIN_NO_REASON = "abstain_no_reason"   # 弃权了，但没说为什么
+SLOT_DODGED = "no_quote_no_abstain"        # 既没引、也没弃权（只贴了锚点）
+SLOT_EMPTY = "empty"                       # 「依据：」行是空的
+
+
+def quote_slot(slot: str, segments) -> dict:
+    """「依据」槽填了哪一个：抄原文 / 弃权＋理由 / 弃权没理由 / 都没写 / 空。
+
+    `slot` 是**读者看到的那一行依据**（卡片路径是「依据：」的内容本身，
+    三段式路径是依据段全文）；`segments` 是本会话**真的发给写手**的那批原文
+    （`[(段标签, 原文)]`，由 `cards._quote_sources` / `_tarot_quotes` 提供，
+    本模块不负责"原文从哪来"，见模块说明）。
+
+    返回 `{"state", "code", "label", "abstain", "has_reason", "head"}`：
+
+    - `state`：`SLOT_QUOTED` / `SLOT_ABSTAINED` / `SLOT_ABSTAIN_NO_REASON` /
+      `SLOT_DODGED` / `SLOT_EMPTY`；
+    - `code`：直接当 finding 的 `code`（`quoted` / `abstained` 时为空串）；
+    - `label`：命中的那一段原文的标签（只在 `quoted` 时有意义）；
+    - `abstain`：认出来的那句弃权语（报告里贴原话，别让写手猜）；
+    - `has_reason`：弃权语后面跟没跟理由；
+    - `head`：原文开头几个字（`SLOT_DODGED` 时给报告用，与 `quote_audit` 同源）。
+
+    ## 判据顺序（就是语义顺序）
+
+    1. 槽是空的 → `SLOT_EMPTY`。空槽与"没锚点"是同一行的两面，但问题不同：
+       没锚点问"凭什么这么说"，空槽问"原典这一格交代了吗"。
+    2. 槽里有一句原文被逐字引到（逐段问 `_quote_hit`，同一份归一化与阈值）→
+       `SLOT_QUOTED`。**短原文整段出现也算**——那不是凑巧，是逐字。
+       （这里不走 `quote_audit`：它在"原文全短于 `QUOTE_MIN_CHARS`"时整段跳过，
+       理由见下面那段注释。）
+    3. 槽里认得出弃权语 → 看有没有理由（`SLOT_REASON_RE`，或弃权语之后
+       还有 `SLOT_REASON_MIN_CHARS` 个以上的实字）：有 → `SLOT_ABSTAINED`；
+       没有 → `SLOT_ABSTAIN_NO_REASON`。
+    4. 都没有 → `SLOT_DODGED`。
+
+    ## 什么情况下会误判（写给人看，不是免责声明）
+
+    - **引了原文却没挂引号、写在自己的话里** → 仍算 `SLOT_QUOTED`（本判据不看引号，
+      只看字；`quote:truncated` 另判"引全没引全"）。
+    - **理由写在弃权语之前、且不带连词**（「原文只给了盘面值，本盘无可引原文」）→
+      认成"没理由"。这是**故意的漏判方向**：把"弃权语前面的一切"都当理由，
+      等于把紧挨着的锚点也算成理由——那会让这一格永远通过。
+    - **"引哪一句"这一格判不了**：契约要求引"与本卡结论直接相关"的那一句、
+      同一条原文整篇只许用一次，但"相关"和"凑数"在字面上同形（引「元亨」也是逐字）。
+      这是 `quote_truncation` 那边就写过的同一条边界（选引 vs 掐断），
+      本批只量"躲没躲"，不量"挑得好不好"——后者靠采样人眼对账，不靠判据。
+    """
+    text = str(slot or "").strip()
+    if not text:
+        return {"state": SLOT_EMPTY, "code": "empty_slot", "label": "",
+                "abstain": "", "has_reason": False, "head": ""}
+
+    # 逐段问 `_quote_hit`（同一份归一化、同一个阈值），**不调 `quote_audit`**：
+    # 后者在"所有原文都短于 `QUOTE_MIN_CHARS`"时会提前返回 `judged=False` 并
+    # 整段跳过（它的 docstring 写着"短段也能证明引过"，但那条早退把这一步挡掉了）。
+    # 那个早退对"有没有引"是对的——短原文的"没引"分不清是引用还是凑巧；
+    # 对"槽里填了哪个"却不对：短原文被整段抄进槽里就是逐字，而一个字没抄
+    # 同样是一句真话。所以这里自己遍历（与 `quote_truncations` 同一种做法：
+    # 聚合口径不同，比对实现共用）。
+    best_label, best_head, best_run = "", "", 0
+    for label, quote in segments or ():
+        ok, run = _quote_hit(str(quote), text)
+        if ok:
+            return {"state": SLOT_QUOTED, "code": "", "label": str(label),
+                    "abstain": "", "has_reason": False,
+                    "head": _compact(quote)[:QUOTE_HEAD_CHARS]}
+        if run > best_run:
+            best_label, best_run = str(label), run
+            best_head = _compact(quote)[:QUOTE_HEAD_CHARS]
+
+    hit = SLOT_ABSTAIN_RE.search(text)
+    if not hit:
+        return {"state": SLOT_DODGED, "code": "no_quote_no_abstain", "label": best_label,
+                "abstain": "", "has_reason": False, "head": best_head}
+
+    has_reason = bool(SLOT_REASON_RE.search(text)) or \
+        len(_compact(text[hit.end():])) >= SLOT_REASON_MIN_CHARS
+    return {"state": SLOT_ABSTAINED if has_reason else SLOT_ABSTAIN_NO_REASON,
+            "code": "" if has_reason else "abstain_without_reason",
+            "label": "", "abstain": hit.group(0), "has_reason": has_reason,
+            "head": best_head}
+
 

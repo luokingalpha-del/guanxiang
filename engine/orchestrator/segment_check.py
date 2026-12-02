@@ -334,6 +334,72 @@ def _quote_findings(seg: str, text: str, charts: dict) -> list[dict]:
     return findings
 
 
+# 只在这**一段**上判「槽」：依据段就是卡片路径的「依据：」行在三段式里的对应物
+# （它讲"我凭什么这么说"）。结论段不判，两条理由：
+# 1. 卡片路径的槽也只在依据行上——两条路径必须是同一个落点，否则"契约改了有没有效"
+#    在两侧量到的不是同一件事；
+# 2. 结论段已经有 `quote:not_verbatim` 一条（`_quote_findings` 对 verdict 与 reason
+#    各判一条），再加一条会在同一段上刷两句几乎一样的话，
+#    而 `tests/test_quote_segment.py` 钉着"一段只有一条引文 finding"这个粒度。
+SLOT_SEGMENT = "reason"
+
+
+def _slot_findings(seg: str, text: str, charts: dict) -> list[dict]:
+    """依据段有没有交代原典：抄一句，还是写一句弃权语＋理由（P5-46）。
+
+    与卡片路径同一条判据、同一个 kind、同一份比对（`quote_match.quote_slot`）——
+    两侧各写一遍的话，"什么算弃权语""理由算不算给了"会立刻分叉，
+    而分叉之后两边都"看起来对"（本模块 `_quote_findings` 已经为同一个理由写过一次）。
+
+    与 `_quote_findings` 的两处**故意不同**：
+
+    1. **原文来源取全部体系的并集**，不按体系逐条判：依据段只有一段，它引到哪个体系
+       的原话都算交代了这一格；按体系报会把"引了塔罗、没引卦"算成躲。
+    2. **一段只报一条**，理由同卡片侧（一行只有一处修法）。
+
+    边界与 `quote:not_verbatim` 完全一致：本会话没给过原文（`_quote_sources_for_segment`
+    为空）就一条都不报——"能引就必引"的前半句没有定义时，后半句无从谈起。
+    """
+    if seg != SLOT_SEGMENT or not text.strip():
+        return []
+    from engine.orchestrator.cards import QUOTE_SLOT_KIND
+    from engine.reading.quote_match import SLOT_ABSTAIN_NO_REASON, SLOT_ABSTAINED, SLOT_QUOTED
+    from engine.reading.quote_match import quote_slot
+
+    sources = _quote_sources_for_segment(charts)
+    segments = [pair for pairs in sources.values() for pair in pairs]
+    if not segments:
+        return []
+    state = quote_slot(text, segments)
+    if state["state"] in (SLOT_QUOTED, SLOT_ABSTAINED):
+        return []
+
+    given = "、".join(label for pairs in sources.values() for label, _q in pairs)
+    if state["state"] == SLOT_ABSTAIN_NO_REASON:
+        reason = (f"依据段写了弃权语「{state['abstain']}」，但没给理由："
+                  "弃权语不带理由会变成新的套话——补一句为什么没有可引的原文"
+                  "（哪张盘、缺哪一条、原文表里没有落点）")
+    else:
+        reason = (f"依据段既没有原文、也没有弃权语：本会话给过原文（{given}），"
+                  + (f"最接近的是开头「{state['head']}…」，"
+                     if state["head"] else "")
+                  + "但这一段里既没抄一句，也没说明为什么不能引。"
+                  "契约是必填二选一——能引就必引（逐字、整句），"
+                  "不能引就写弃权语＋理由")
+    return [{
+        "kind": QUOTE_SLOT_KIND,
+        "code": state["code"],
+        "slot": state["state"],
+        "reason": reason,
+        "detail": given,
+        # advisory，与 `not_verbatim` 同一档：不进 `_is_fatal`，**不触发重写**
+        # （`answer.ADVISORY_KINDS`）。P5-38 的血账：引用类度量一旦触发重写，
+        # 重写会把 100+ 词的英文 PKT 原句塞进中文正文。
+        "severity": "advisory",
+        "segment_label": _SEGMENT_LABEL.get(seg, seg),
+    }]
+
+
 # 深度版依据段的结构项。**只做提示，不判死**：
 # 用户要的是"更深"，但这些是格式判断——把它判死等于"因为少写一个小标题，
 # 整篇解读消失"，与 `_quality_is_fatal` 里 fear_framing 的取舍同一个道理。
@@ -482,6 +548,9 @@ def check_segment(seg: str, text: str, charts: dict | None = None,
     # 原文有没有真的被引出来：只在结论 / 依据两段上判（建议段不算，
     # 理由见 `QUOTE_SEGMENTS`）。advisory，不影响 `_is_fatal`。
     findings.extend(_quote_findings(seg, text, charts))
+    # 「依据」这一格填了没有（P5-46）：抄一句原文，或弃权语＋理由。
+    # 只在依据段上判（理由见 `SLOT_SEGMENT`），advisory、不重写。
+    findings.extend(_slot_findings(seg, text, charts))
 
     if seg == "reason" and deep and text.strip():
         findings.extend(_reason_structure_hints(text))

@@ -183,9 +183,13 @@ def _incomplete(card) -> bool:
 
 
 def _signature(card) -> tuple:
-    """卡的指纹：标题 + 各字段 + 锚点。用来判断"这张卡收尾时要不要重发"。"""
+    """卡的指纹：标题 + 各字段 + 锚点 + 依据行。用来判断"这张卡收尾时要不要重发"。
+
+    `basis` 在里面：依据行是「引用槽」的落点（P5-46），收尾重发若因为别处没变而跳过，
+    页面上那张卡的依据行就是流式阶段那一版——而自检量的是最终版。两侧必须是同一份东西。
+    """
     return (card.title, card.observe, tuple(card.scenes), card.tension,
-            card.attempt, tuple(card.reflect), tuple(card.anchors))
+            card.attempt, tuple(card.reflect), tuple(card.anchors), card.basis)
 
 
 def _resolve_judgments(ids, charts) -> list[dict]:
@@ -452,7 +456,13 @@ ADVISORY_KINDS = {"quality:thin_reason", "quality:unstructured_reason",
                   # 拿整段重写去修它，实测会把英文原句塞进中文正文（P5-38）。
                   # 与上一条不同的是**出口**：这条进 `quality`（读者拿半句回原文查，
                   # 查不到），上一条进 `style`（正文根本没挂引号，没有"对不上"的东西）。
-                  "quote:truncated"}
+                  "quote:truncated",
+                  # 「依据」这一格既没抄原文、也没写弃权语（P5-46）。同为引用类**度量**，
+                  # 所以同样不重写，理由与上面两条一字不差——而且这一条更不该重写：
+                  # 它量的是"写手躲没躲"，重写只会让同一段再躲一次（实测里引用类重写
+                  # 的花费全是白花）。出口与 `not_verbatim` 同桶：`cards.STYLE_KINDS`
+                  # （只进 metrics，不点亮「· 待核」）。
+                  "quote:slot_missing"}
 
 
 def _is_advisory(finding: dict) -> bool:

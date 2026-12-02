@@ -47,8 +47,9 @@ from dataclasses import dataclass, field
 # `QUOTE_MIN_CHARS` / `QUOTE_RATIO` / `_longest_common_run` 在本模块**没被用到**，
 # 但仍然从这里再出口：它们原本长在本文件、被 `tests/test_quote_verbatim.py` 直接
 # import（那份测试一条都不许改）。搬走实现、留下取用路径，比让测试改 import 安全。
-from engine.reading.quote_match import (QUOTE_MIN_CHARS, QUOTE_RATIO, YAO_LABEL_RE,
-                                        _longest_common_run, quote_audit,
+from engine.reading.quote_match import (QUOTE_MIN_CHARS, QUOTE_RATIO, SLOT_ABSTAINED,
+                                        SLOT_ABSTAIN_NO_REASON, SLOT_QUOTED, YAO_LABEL_RE,
+                                        _longest_common_run, quote_audit, quote_slot,
                                         quote_truncations)
 
 # 三个段落标记。与提示词 `prompts/theme_cards.md` 一一对应。
@@ -177,6 +178,14 @@ class Card:
     # 这张卡挂了哪几条原典判据（`判据：bz.tiande、bz.xing.zhizhi` 里的 id）。
     # 它是"结论有没有原典支撑"的唯一凭证：锚点只证明盘面值对，判据才证明判断有出处。
     judgments: list[str] = field(default_factory=list)
+    # 「依据：」那一行的**全文**（锚点之外还有字：引文、弃权语、解释句）。
+    #
+    # 为什么要留全文：`anchors` 只收 `[体系.字段=值]` 命中的那几段，依据行里
+    # 其余的字**不落在任何字段上**——而 P5-46 的「引用槽」就在那些字里
+    # （抄一句原文 / 写一句弃权语）。不留全文，槽里填了什么就只能从 `raw` 里正则猜，
+    # 进程外（采样脚本、报告页）更是完全看不见。
+    # 它进 `to_dict()`：卡片事件是"读者看到的那张卡"的唯一出口，槽的内容也在其中。
+    basis: str = ""
     raw: str = ""
 
     def to_dict(self) -> dict:
@@ -184,7 +193,7 @@ class Card:
                 "observe": self.observe, "scenes": self.scenes,
                 "tension": self.tension, "attempt": self.attempt,
                 "reflect": self.reflect, "anchors": self.anchors,
-                "judgments": self.judgments}
+                "judgments": self.judgments, "basis": self.basis}
 
 
 # ── 「待核」标记该由什么触发 ────────────────────────────────────────────────
@@ -213,7 +222,13 @@ TRUST_KINDS = frozenset({"card:no_anchor", "insight:jargon"})
 # 截断的那一截（「元亨。利牝马」）按原样在原文里**查不到**，读者核的时候对不上；
 # 而 `quote:not_verbatim` 的正文根本没挂引号，读者没有"对不上"的东西。两条判据
 # 语义相反，所以出口也相反：一个进 `style`，一个进 `quality`。
-STYLE_KINDS = frozenset({"quote:not_verbatim"})
+#
+# `quote:slot_missing`（P5-46）与 `quote:not_verbatim` 同一桶，理由同样不是"读者核不到"：
+# 它量的是**写手躲没躲**（依据行里既没原话也没弃权语）。读者手上的东西一个字没少
+# ——锚点照旧可核、正文照旧可读；不见的那一格是"我凭什么这么判"的自述。
+# 把它点成「· 待核」会让每张没引原文的卡再挂一个点（实测那一批是 16/16），
+# 与 P5-32 修掉的那个问题（70% 的卡挂着点）一模一样。
+STYLE_KINDS = frozenset({"quote:not_verbatim", "quote:slot_missing"})
 
 
 def is_trust_finding(finding: dict) -> bool:
@@ -317,6 +332,8 @@ def _parse_card(block: str) -> Card:
             elif key == "尝试":
                 card.attempt = value
             elif key == "依据":
+                # 依据行的全文（见 `Card.basis`）：多条时按出现顺序接起来。
+                card.basis = f"{card.basis} {value}".strip() if card.basis else value
                 card.anchors.extend(match.group(0) for match in ANCHOR_RE.finditer(value))
             elif key == "判据":
                 card.judgments.extend(JUDGMENT_ID_RE.findall(value))
@@ -599,6 +616,10 @@ QUOTE_KIND = "quote:not_verbatim"
 # 两条判据**互斥**：截断的前提是"引到了"（`quote_truncation` 闸门 1），所以同一段
 # 正文不会同时命中。
 QUOTE_TRUNCATED_KIND = "quote:truncated"
+# 「依据」这一行填了没有（P5-46）。与前两条同族（同一份原文来源、同一套归一化），
+# 但量的是**写手躲没躲**：依据行里既没有逐字原文、也没有"弃权语＋理由"。
+# 出口进 `style`（`STYLE_KINDS`），advisory，**不触发重写**——理由见那个常数的注释。
+QUOTE_SLOT_KIND = "quote:slot_missing"
 
 
 def _yao_quotes(item) -> tuple[str, str] | None:
@@ -880,6 +901,89 @@ def _quote_problems(card: Card, charts: dict) -> list[dict]:
     return findings
 
 
+def _slot_problems(card: Card, charts: dict) -> list[dict]:
+    """「依据」这一行有没有交代原典：抄一句，还是写一句弃权语＋理由（P5-46）。
+
+    **为什么在卡片这一格判**：契约（`prompts/theme_cards.md` / `gua_cards.md`）把
+    依据行改成必填二选一，而"填了没有"是这一行自己的事——`quote:not_verbatim` 判的是
+    "整张卡有没有抄到"，一张卡只要在正文里引到一句就通过，依据行可以是空的；
+    `quote:truncated` 判的是"抄全没抄全"。两者都问不出"这一格躲过去了没有"。
+
+    三条边界（与 `_quote_problems` 同源，理由也同源）：
+
+    1. **必须确实给过原文**：`_quote_sources` 为空（没给 `texts`、或知识库条目都没有
+       原典落点）时，本判据**一条都不报**——"能引就必引、不能引要说明"里的前半句
+       没有定义，后半句就无从谈起。与 `_judgment_problems` 里"没有判据就不要求写判据"
+       是同一条边界。
+    2. **一张卡只报一条**：依据行只有一行，修法只有一处（"去补那一行"），
+       按体系报会在同一行上刷三条一样的话。
+    3. **只判挂了该体系锚点的卡**（非空槽时）：一张只挂八字锚点的卡没有义务抄卦辞。
+       空槽例外——**槽空着就是空着**，与挂了哪个体系的锚点无关（那种卡通常同时
+       缺锚点，会再吃一条 `card:no_anchor`；两条问的不是同一件事：一条问
+       "凭什么这么说"，一条问"原典这一格交代了没有"）。
+
+    两条 kind 的分工记在这里，免得下次有人想合并：`quote:not_verbatim` 是"整张卡
+    一段都没抄"，本判据是"依据行这一格没交代"。一张卡可以只犯其中一条、也可以两条都犯
+    （正文抄了、依据行没写；或反过来）。合并会让 report 里出现"一句原话都没照抄"
+    出现在明明引了原话的卡上——那是假话。
+    """
+    sources = _quote_sources(charts or {})
+    if not sources:
+        return []
+
+    anchored = _anchored_kinds(card)
+    segments = [pair for kind, pairs in sources.items() if kind in anchored
+                for pair in pairs]
+    slot = (card.basis or "").strip()
+    state = quote_slot(slot, segments) if slot else None
+
+    if state is None:                       # 依据行是空的
+        every = "、".join(label for pairs in sources.values() for label, _q in pairs)
+        return [{
+            "kind": QUOTE_SLOT_KIND,
+            "code": "empty_slot",
+            "slot": "",
+            "system": "",
+            "reason": (f"「{card.title}」的「依据：」行是空的：本会话给过原文"
+                       f"（{every}），"
+                       "这一行却一个字没写。契约要求它必填二选一——"
+                       "抄一句与本卡结论直接相关的原文（逐字），或写一句弃权语并说明理由"),
+            "detail": "",
+            "severity": "advisory",
+            "card": card.title,
+        }]
+    if state["state"] in (SLOT_QUOTED, SLOT_ABSTAINED) or not segments:
+        return []
+
+    given = "、".join(label for _kind, pairs in sources.items() if _kind in anchored
+                     for label, _q in pairs)
+    if state["state"] == SLOT_ABSTAIN_NO_REASON:
+        reason = (f"「{card.title}」的「依据：」行写了弃权语「{state['abstain']}」，"
+                  "但没给理由：弃权语不带理由会变成新的套话（每张卡写一遍，"
+                  "谁都不再信它）。补一句**为什么没有可引的原文**——"
+                  "例如「原典条目只落在盘面值上，没有对应这一条的原文」")
+    else:
+        reason = (f"「{card.title}」的「依据：」行既没有原文、也没有弃权语："
+                  f"本会话给过原文（{given}），"
+                  + (f"最接近的是开头「{state['head']}…」，"
+                     if state["head"] else "")
+                  + "但这一行里既没抄一句，也没说明为什么不能引。"
+                  "契约是必填二选一——能引就必引（逐字、整句），"
+                  "不能引就写弃权语＋理由")
+    return [{
+        "kind": QUOTE_SLOT_KIND,
+        "code": state["code"],
+        "slot": slot,
+        "system": next((kind for kind in sources if kind in anchored), ""),
+        "reason": reason,
+        "detail": given,
+        # advisory：它不是编造，也不是"读者核不到"（锚点照旧可核）。升成 fatal 会让
+        # 每一份没引原文的解读都发不出去，而契约允许弃权。
+        "severity": "advisory",
+        "card": card.title,
+    }]
+
+
 def check_card(card: Card, charts: dict) -> list[dict]:
     """一张卡的自检。返回 finding 列表，空列表表示这张卡合格。"""
     findings: list[dict] = []
@@ -939,6 +1043,7 @@ def check_card(card: Card, charts: dict) -> list[dict]:
     findings.extend(_anchor_problems(card, charts))
     findings.extend(_jargon_problems(card, charts))
     findings.extend(_quote_problems(card, charts))
+    findings.extend(_slot_problems(card, charts))
     return findings
 
 
@@ -1133,4 +1238,9 @@ def metrics(doc: CardsDoc, text: str, charts: dict | None = None, *,
         # 按原文段计数（一条卦辞被掐 = 1，一条爻辞被掐 = 1），所以它可能大于卡数。
         "quote_truncations": sum(1 for finding in findings
                                  if finding.get("kind") == QUOTE_TRUNCATED_KIND),
+        # 「依据」这一格没交代的卡数（P5-46）。它单列，不与 `quote_misses` 合并：
+        # 前者量"整张卡抄没抄"，这条量"依据行躲没躲"，一张卡可以只犯其中一条。
+        # 这两个数一起看才能回答"契约改了之后写手有没有照做"。
+        "quote_slot_missing": sum(1 for finding in findings
+                                  if finding.get("kind") == QUOTE_SLOT_KIND),
     }
