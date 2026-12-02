@@ -211,7 +211,12 @@ class Card:
 #     这类问题的后果是"可以写得更好"，不该占用信任标记。
 # 判据本身一条没删——只是出口分开了。
 TRUST_KIND_PREFIXES = ("anchor", "quote")
-TRUST_KINDS = frozenset({"card:no_anchor", "insight:jargon"})
+TRUST_KINDS = frozenset({"card:no_anchor", "insight:jargon",
+                         # P5-54：读者真会看见内部字段名/条目 id/实现说明。
+                         # 它的后果与「看不懂/核不到」同类，所以进 quality（点亮「· 待核」），
+                         # 而不是 style（只进 metrics）。`quality:` 前缀不在
+                         # `TRUST_KIND_PREFIXES` 里，所以必须在这里显式列出来。
+                         "quality:internal_language"})
 # 前缀落在信任桶里、语义却不在的一类：`quote:not_verbatim`。
 #
 # 「本会话给过原文，正文里一句原话都没照抄」是**生产侧**的度量（送出去的 vs 回抄的），
@@ -552,6 +557,26 @@ def _scan_kind(charts: dict) -> str | None:
             return kind
     # 没有盘（无盘自检）时不限定体系：那正是"审计全表"的用法（`lexicon._kinds_of`）。
     return None
+
+
+def _internal_language_problems(card: Card) -> list[dict]:
+    """这张卡的读者可见文字里有没有内部判定语言与条目 id（P5-54）。
+
+    扫的是 `_card_text`（raw + 金句 + 正文），不是 `_prose_text`：P5-53 的
+    c1 样本把「判据卡里的禄神一条 verdict 为「无对应」」写在**依据行**里，
+    而依据行落在 `raw` 上，不在 `PROSE_FIELDS` 里。读者看得到那一行，
+    判据就必须扫到那一行。
+
+    判据本体只有一份：`segment_check.internal_language_findings`（三段式同源），
+    这里只负责把它挂到卡片上并补卡名。
+    """
+    from engine.orchestrator.segment_check import internal_language_findings
+
+    findings = internal_language_findings(_card_text(card))
+    for finding in findings:
+        finding["card"] = card.title
+        finding["reason"] = f"「{card.title}」{finding['reason']}"
+    return findings
 
 
 def _jargon_problems(card: Card, charts: dict) -> list[dict]:
@@ -1303,6 +1328,9 @@ def check_card(card: Card, charts: dict) -> list[dict]:
 
     findings.extend(_anchor_problems(card, charts))
     findings.extend(_jargon_problems(card, charts))
+    # 读者可见文字里的内部语言（P5-54）：与黑话同属"读者看不懂/不该看"，
+    # 但它的来源是我们自己的判定层，不是术语表，所以单独一条判据。
+    findings.extend(_internal_language_problems(card))
     findings.extend(_quote_problems(card, charts))
     findings.extend(_slot_problems(card, charts))
     findings.extend(_overweight_problems(card, charts))

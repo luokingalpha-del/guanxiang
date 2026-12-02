@@ -24,6 +24,7 @@ from engine.reading.verify import (
     check_anchors,
     check_entities,
     missing_namespaces,
+    strip_anchors,
 )
 
 # 前缀→模块名与"有哪些前缀"都**只从 verify 取**：此前这里各写一份，
@@ -820,9 +821,110 @@ def _reason_structure_hints(text: str) -> list[dict]:
     return out
 
 
+# ── 读者可见文本里的内部语言（P5-54）──────────────────────────────────────
+# 判什么：读者眼前的那份文字里，有没有出现**我们内部**的判定语言与 id。
+# 为什么必须有这一条：P5-53 的 6 份真样本里有 3 份把内部话写给了读者——
+#   c1 卡 4 依据行：「判据卡里的禄神一条 verdict 为「无对应」…」
+#   z1 建议段：「依据：zd.shizi.temper 的 counter」
+#   z1 依据段：「本仓未收西方占星底本，只有通行读法、无底本可校」
+# 这三句都不是"说得对不对"的问题，是**读者根本不该看见这一层**：
+# 他不知道 verdict/counter 是什么，也没法拿 zd.shizi.temper 去核任何东西。
+#
+# 归一化只有一份：`verify.strip_anchors`——它同时摘掉盘面锚点 `[八字.…=…]` 与
+# 引用外壳 `[citation:…]`，和 `check_entities` / `barnum` 用的是同一份口径。
+# **引用外壳里的 id 是契约要求的机器语法**（`[citation:zd.shizi.work]`），
+# 先摘壳再判，判的才是"读者真的看到的散文"；另写一套正文比对正则不是本判据的活。
+INTERNAL_FIELD_WORDS = ("verdict", "counter", "evidence", "knowledge", "anchors")
+INTERNAL_FIELD_RE = re.compile(
+    r"(?<![A-Za-z])(" + "|".join(INTERNAL_FIELD_WORDS) + r")(?![A-Za-z])",
+    re.IGNORECASE)
+# 字段名只在**中文句子里**才算内部语言。塔罗的 PKT 原句是整段英文，
+# `evidence` / `counter` 这类词出现在纯英文片段里是**原文**，不是我们的字段名
+# ——判它等于把引文判成违规（P5-38 反复踩过"引用 vs 正文"这条线）。
+# 代价写清：一句完全用英文写的内部话会漏判；这种输出本身就不是这份产品的中文正文。
+_CJK_RE = re.compile(r"[\u4e00-\u9fff]")
+FIELD_CONTEXT_CHARS = 8
+# 知识条目 id：`zd.` / `bz.` / `zw.` / `KB.`。前缀前不许再粘字母数字/点，
+# 否则 `abc.zd.foo` 这类英文串会被误判成 id。
+INTERNAL_ID_RE = re.compile(
+    r"(?<![A-Za-z0-9_.])(?:zd|bz|zw)\.[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*"
+    r"|(?<![A-Za-z0-9_.])KB\.[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*")
+# 实现说明：只收这一批**确定是内部话**的词，不做"像不像 AI 腔"的泛化判断
+# （那会把正常书面语一起打进来，变成满屏误报）。「本仓」比「本仓库」窄：
+# 读者文本里不会出现；「底本」指我们有没有原典落点这件事，同样不是给读者看的。
+INTERNAL_IMPL_WORDS = ("本仓", "底本", "判据卡", "判据条目", "知识条目", "知识库条目",
+                       "命中条目", "未命中", "没命中")
+INTERNAL_LANGUAGE_KIND = "quality:internal_language"
+INTERNAL_LANGUAGE_CODE = "internal_language"
+
+
+def internal_language_hits(text: str) -> list[tuple[str, str]]:
+    """[(命中的词或 id, 它所在的那一小段原文)]，按首次出现排序、同一个词只报一次。
+
+    返回的是"命中了什么"：调用方要靠它告诉读者/维护者该改哪一处。
+    不返回整段正文——诊断信息里贴一长段只会让人再读一遍文章。
+    """
+    body = strip_anchors(text or "")
+    if not body.strip():
+        return []
+    found: list[tuple[int, str]] = []
+    for match in INTERNAL_FIELD_RE.finditer(body):
+        start, end = match.span()
+        window = body[max(0, start - FIELD_CONTEXT_CHARS):end + FIELD_CONTEXT_CHARS]
+        if not _CJK_RE.search(window):
+            continue                      # 纯英文片段：那是原文引文，不是字段名
+        found.append((start, match.group(0)))
+    for match in INTERNAL_ID_RE.finditer(body):
+        found.append((match.start(), match.group(0)))
+    for word in INTERNAL_IMPL_WORDS:
+        start = body.find(word)
+        if start >= 0:
+            found.append((start, word))
+    found.sort(key=lambda pair: pair[0])
+
+    out: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for start, term in found:
+        key = term.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        # 只截命中词前后各 30 字：理由里要能一眼看到它，又不至于把整篇再贴一遍。
+        left = max(0, start - 30)
+        right = min(len(body), start + len(term) + 30)
+        out.append((term, body[left:right].replace("\n", " ").strip()))
+    return out
+
+
+def internal_language_findings(text: str) -> list[dict]:
+    """读者可见文本里的内部语言 → findings（每条 finding 指出一个命中词/id）。
+
+    出口：`quality:internal_language`、advisory、**绝不触发重写**。
+    - 为什么是 quality 而不是 style：读者真会看见不该看的东西，后果与
+      "核不到/看不懂"同类（见 `cards.is_trust_finding` 的分桶口径），
+      卡片路径该点亮「· 待核」；
+    - 为什么 advisory：P5-38 的血账——让"改文章"去修这类句子，实测是把正文
+      越改越糟（1600 字压成 900 字、四层结构掉成两层）。它要的是被看见。
+    """
+    findings: list[dict] = []
+    for term, snippet in internal_language_hits(text):
+        findings.append({
+            "kind": INTERNAL_LANGUAGE_KIND,
+            "code": INTERNAL_LANGUAGE_CODE,
+            "term": term,
+            "reason": (f"读者会看到内部语言「{term}」：这是给我们看的字段名/条目 id/"
+                       "实现说明，不是给读者的话。改成读者能懂的解释；"
+                       "条目 id 只能放进 [citation:<id>] 外壳里。"),
+            "detail": snippet,
+            "severity": "advisory",
+        })
+    return findings
+
+
 def check_segment(seg: str, text: str, charts: dict | None = None,
                   *, advice_required: bool = True, deep: bool = False,
-                  siblings: dict[str, str] | None = None) -> list[dict]:
+                  siblings: dict[str, str] | None = None,
+                  shape: str = report_form.DEFAULT_SHAPE) -> list[dict]:
     """返回 findings：[{kind, reason, detail}]；空列表 = 通过。
 
     `deep=True` 时对依据段多查三项结构（四层齐全、字数、是否写了分歧/失效），
@@ -831,11 +933,16 @@ def check_segment(seg: str, text: str, charts: dict | None = None,
     `siblings` 是**同一份解读的其余段**（`{seg: 正文}`，`answer._close_segment`
     传整份 `buffers`）：结论段的引文豁免要读依据段，见 `_quote_findings` 的 P5-52。
     不给（逐段单测、离线单段重放）时只看本段，与 P5-48 的口径一致。
+
+    `shape` 只对 `seg == SEG_FORM` 有意义：它声明**这份整篇文本来自哪个入口**
+    （`report` / `cards` / `three_part`），见 `engine/reading/form.py` 的
+    `SECTIONED_SHAPES`。三段式没有 `## ` 节，不能拿报告/卡片的节结构判据量它；
+    默认 `"report"` 保持既有调用方（报告与单测）的行为不变。
     """
     # 整篇级形态检查：判的是「整篇能不能扫读」，所以不按段跑
     # （理由见 `engine/reading/form.py` 的模块说明）。
     if seg == report_form.SEGMENT_NAME:
-        return report_form.findings(text)
+        return report_form.findings(text, shape=shape)
 
     text = text or ""
     charts = charts or {}
@@ -890,6 +997,10 @@ def check_segment(seg: str, text: str, charts: dict | None = None,
     for finding in scan_barnum(text):
         findings.append({"kind": f"quality:{finding.kind}", "reason": finding.reason,
                          "detail": finding.text[:80]})
+
+    # 读者眼前有没有内部语言（P5-54）：三段都要扫（结论/依据/建议都可能漏出来），
+    # 与卡片路径（`cards._internal_language_problems`）共用这同一份判据。
+    findings.extend(internal_language_findings(text))
 
     # 原文有没有真的被引出来：只在结论 / 依据两段上判（建议段不算，
     # 理由见 `QUOTE_SEGMENTS`）。advisory，不影响 `_is_fatal`。

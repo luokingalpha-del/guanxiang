@@ -16,6 +16,11 @@
 
 ## 口径（每条都能在文本上机械判定，不靠感觉）
 
+0. **先声明入口形状**（P5-54）：「至少 4 个 `## ` 节」只对**契约里真有节**的入口成立
+   ——长文报告（模板 9 节）与卡片（节就是卡名）。三段式（结论/依据/建议，
+   `chat_system.md`）**没有 `## ` 节**，所以 `lint_body(..., shape="three_part")`
+   不判 `too_few_sections` / `section_without_bullets`（见 `SECTIONED_SHAPES`）。
+   这不是把阈值放低：同一段文本用 `"report"` / `"cards"` 量，这两条照样会报。
 1. **分节**：至少 4 个 `## ` 节，且次序就是模板给的次序（本文件只数节，不判内容）。
 2. **分点**：除总览/口径/不可用结论这类"清单节"外，每个判定节至少 2 个分点（`- ` 或 `1. `）。
 3. **一点一件事**：单个分点 ≤ 90 字。超过就是把两三件事塞进一条，读者扫不到。
@@ -59,6 +64,23 @@ MIN_SECTIONS = 4
 MIN_BULLETS = 2
 MAX_BULLETS_PER_SECTION = 8
 
+# ── 入口形状：哪些入口的契约里真有 `## ` 节（P5-54）─────────────────────────
+# 同一条判据不能套在所有入口上。三条路径的"节"不是同一件事：
+#   - `"report"`：长文报告，模板本身就是 9 个 `## ` 节（bazi_system.md 等）；
+#   - `"cards"`：卡片的"节"就是卡名（`answer._card_body` 里每张卡一个 `## {卡名}`）；
+#   - `"three_part"`：三段式（结论 / 依据 / 建议，`chat_system.md`）**没有 `## ` 节**。
+#
+# P5-53 实测：星座 2/2 都报「只有 0 个 `## ` 节」。三段式的输出本来就不该有节，
+# 这不是"输出变差"，是判据被套到了不适用它的入口上。所以把"入口有没有节"
+# 变成显式参数——而不是把阈值放低（那会让卡片 / 报告路径也失去这条判据）。
+DEFAULT_SHAPE = "report"
+SHAPES = frozenset({"report", "cards", "three_part"})
+SECTIONED_SHAPES = frozenset({"report", "cards"})
+# 需要"节"才成立的判据。卡片路径的豁免（`card_form.keep`）也从这里取，
+# 不再各写一份字面量。`too_many_bullets` 不在里面：它量的是"一节里分点太多"，
+# 节存在时它照样成立，卡片路径也一直保留它。
+SECTION_CODES = frozenset({"too_few_sections", "section_without_bullets"})
+
 
 def _sections(text: str) -> list[tuple[str, list[str]]]:
     """切成 [(标题, 该节正文行)]。第一个 `## ` 之前的内容不进任何节。"""
@@ -71,8 +93,19 @@ def _sections(text: str) -> list[tuple[str, list[str]]]:
     return out
 
 
-def lint_body(text: str) -> list[dict]:
-    """返回形态问题（空列表＝形态合格）。每条都有 `code` 与 `detail`，severity 一律 advisory。"""
+def lint_body(text: str, *, shape: str = DEFAULT_SHAPE) -> list[dict]:
+    """返回形态问题（空列表＝形态合格）。每条都有 `code` 与 `detail`，severity 一律 advisory。
+
+    `shape` 声明**这份文本来自哪个入口**，只影响"需要 `## ` 节才成立"的那几条
+    （`SECTION_CODES`）：
+    - `"report"`（默认）：长文报告，节是契约的一部分；
+    - `"cards"`：卡片，节就是卡名；
+    - `"three_part"`：三段式，契约里没有 `## ` 节，`too_few_sections` /
+      `section_without_bullets` 在这里没有定义（见 `SECTIONED_SHAPES` 的注释）。
+    其余判据（分点过长、加粗、emoji、对照、元话语）与入口无关，一律照判。
+    """
+    if shape not in SHAPES:
+        raise ValueError(f"未知入口形状：{shape}")
     problems: list[dict] = []
 
     def add(code: str, detail: str) -> None:
@@ -81,7 +114,7 @@ def lint_body(text: str) -> list[dict]:
 
     body = text or ""
     sections = _sections(body)
-    if len(sections) < MIN_SECTIONS:
+    if shape in SECTIONED_SHAPES and len(sections) < MIN_SECTIONS:
         add("too_few_sections",
             f"只有 {len(sections)} 个 `## ` 节，至少要 {MIN_SECTIONS} 个："
             "没有分节的报告是一坨字，读者扫不到重点，也没法只读他关心的那一节")
@@ -91,7 +124,8 @@ def lint_body(text: str) -> list[dict]:
         prose = [line for line in lines if line.strip() and not BULLET_RE.match(line)
                  and not line.lstrip().startswith(("|", "```", ">"))]
         if not any(word in title for word in LISTISH):
-            if len(bullets) < MIN_BULLETS and len(prose) <= 2:
+            if (shape in SECTIONED_SHAPES and len(bullets) < MIN_BULLETS
+                    and len(prose) <= 2):
                 add("section_without_bullets",
                     f"「{title}」既没有分点、正文也只有 {len(prose)} 行："
                     "判定节要么分点，要么就是还没写")
@@ -170,14 +204,15 @@ def _contrast_problems(body: str) -> list[dict]:
     return out
 
 
-def findings(text: str) -> list[dict]:
+def findings(text: str, *, shape: str = DEFAULT_SHAPE) -> list[dict]:
     """事件层的形状：与段级 findings 一样带 `kind`/`reason`/`severity`。
 
     `kind` 取 `form:<code>`，与既有的 `quality:*` 同一套命名——
     `answer.ADVISORY_KINDS` 靠这个前缀决定"只标黄、不重写"。
+    `shape` 原样传给 `lint_body`：三段式入口不该被报告/卡片的节结构判据量。
     """
     out: list[dict] = []
-    for problem in lint_body(text):
+    for problem in lint_body(text, shape=shape):
         out.append({
             "kind": f"form:{problem['code']}",
             "code": problem["code"],

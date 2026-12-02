@@ -123,8 +123,12 @@ class TestPipelineEmitsIt:
 
         class WallWriter:
             def stream(self, ctx):
-                yield "verdict", "这张盘整体偏静，日主乙木生于巳月，月令火旺偏弱。"
-                yield "reason", "因为月令是火，帮扶合计一点零五、耗泄五点一五，所以取生扶。"
+                # P5-54：三段式的契约里没有 `## ` 节，整篇形态检查不再用
+                # "≥4 个节"量它（那是报告/卡片的判据）。这条用例要钉的是
+                # "整篇形态检查仍然接在三段路径上"，所以换一条对三段式成立的
+                # 判据来触发 `form` 事件（元话语超过 2 处）；下面的断言一字未改。
+                yield "verdict", "这一节先看 12 月 3 日的月令。接下来看日主强度。"
+                yield "reason", "总的来说偏弱，所以取生扶。"
 
             def rewrite(self, seg, text, findings, ctx):   # 不该被调到
                 raise AssertionError("形态问题不该触发重写")

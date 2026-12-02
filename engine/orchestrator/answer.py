@@ -356,7 +356,8 @@ def _card_form_findings(doc, charts: dict, text: str = "") -> list[dict]:
     # 3 张卡的输出永远够不到 4 节。这里**显式豁免**，并在 `card_form.SECTION_CODES`
     # 里写清为什么——而不是给文档拼两个假小节让判据闭嘴（那叫喂甜）。
     findings.extend(
-        finding for finding in check_segment(ev.SEG_FORM, _card_body(doc), charts, deep=False)
+        finding for finding in check_segment(ev.SEG_FORM, _card_body(doc), charts,
+                                             deep=False, shape="cards")
         if card_form.keep(finding))
     # 标记的尖括号写错了（`<<主题>>`）：`doc` 里已经没有标记了（`parse_cards` 吃掉了），
     # 偏差只能从**原始文本**里看出来——所以这里要 `text`，不能只靠 `doc`。
@@ -430,8 +431,11 @@ def stream_answer(writer, ctx: dict, *, charts: dict | None = None,
     # 样本 z3_双子 就是 `<<建议>>>`，旧解析器把整段建议并进了上一段，
     # 而 `degraded=false`：读者看到结构崩了，系统认为一切正常。
     joined = "\n".join(buffers.get(seg, "") for seg in ev.SEGMENTS if buffers.get(seg))
+    # `shape="three_part"`：三段式的契约里没有 `## ` 节（`chat_system.md` 只要求
+    # 结论/依据/建议三段）。不声明形状的话，报告/卡片的「≥4 个 `## ` 节」会量到它头上，
+    # 实测星座 2/2 每份都挂一条「只有 0 个节」——那是判据套错了入口，不是输出变差。
     form_findings = _marker_deviations(writer) + check_segment(
-        ev.SEG_FORM, joined, charts, deep=False)
+        ev.SEG_FORM, joined, charts, deep=False, shape="three_part")
     if form_findings:
         yield ev.segment(ev.SEG_FORM, status="warn",
                          why=summarize(form_findings), detail=form_findings)
@@ -509,7 +513,14 @@ ADVISORY_KINDS = {"quality:thin_reason", "quality:unstructured_reason",
                   # 实测里它只会把同一段再写一遍，或者写得更短。
                   # 出口与 `not_verbatim` 同桶（`cards.STYLE_KINDS`，不点亮「· 待核」）：
                   # 引文是逐字的，读者核得到——问题不是"核不到"，是"核到了也没用"。
-                  "quote:padding"}
+                  "quote:padding",
+                  # 读者可见文本里的内部语言（P5-54）：内部字段名、知识条目 id、
+                  # "本仓未收/无底本"这类实现说明。**绝不让它触发重写**——P5-38 的
+                  # 血账是"改文章会越改越糟"（1600 字压成 900 字、四层结构掉两层）；
+                  # 这条要的是被看见、被记账，不是让系统替写手再写一遍。
+                  # 分桶是 quality（读者真会看见不该看的东西，与"看不懂/核不到"同类），
+                  # 卡片路径的「· 待核」靠 `cards.TRUST_KINDS` 里的同名 kind 点亮。
+                  "quality:internal_language"}
 
 
 def _is_advisory(finding: dict) -> bool:

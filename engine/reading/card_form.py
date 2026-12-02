@@ -45,6 +45,11 @@
 
 from __future__ import annotations
 
+# 这两个 code 只在**一处**定义：`engine/reading/form.SECTION_CODES`。
+# 卡片路径（这里）与三段式路径（`form.findings(shape="three_part")`）都从它取，
+# 免得"哪条判据需要 `## ` 节"出现两份口径、改一处漏一处。
+from engine.reading.form import SECTION_CODES
+
 # 事件形状与 `form.findings` 一致：`kind` 带 `form:` 前缀，`answer.ADVISORY_KINDS`
 # 靠这个前缀把它认成提示级（只标黄，不当硬伤、不触发重写）。
 CARD_SHAPE_KIND = "form:identical_card_shape"
@@ -123,7 +128,7 @@ def findings(cards) -> list[dict]:
 # 其余形态判据在卡片路径上照常生效：`bullet_too_long`（场景一条塞太多）、
 # `too_many_bold`、`bold_without_explanation`、`emoji_in_body`、
 # `too_many_meta_openers`、`contrast_without_form`、`too_many_bullets`。
-SECTION_CODES = frozenset({"too_few_sections", "section_without_bullets"})
+# 名单只有一份：`SECTION_CODES` 来自 `engine/reading/form.py`（P5-54 收拢）。
 
 
 def keep(finding: dict) -> bool:
