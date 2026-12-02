@@ -493,6 +493,21 @@ class FactResult:
 # ---------------------------------------------------------------- 取值与比对
 
 def resolve_path(obj, path: list[str]):
+    """按路径取值；**取不到时返回 `MISSING` 哨兵**——不是 `None`，也不是 `[]`。
+
+    `MISSING` 是本模块的 `object()` 常量，因此它在布尔语境里**恒为真**：
+    `resolve_path(...) or []`、`if not value:`、`value == None` 这三种写法对它
+    **全部失效**，哨兵会一路传下去，最终以 `TypeError` 的形式炸在某个迭代/拼接处——
+    报的是"代码 bug"，而不是"这条锚点解析不到"（P5-42：塔罗 `位置.<名>.牌` 配非塔罗盘
+    就是这样崩的）。判断一律用 `is`：
+
+        value = resolve_path(chart, path)
+        if value is MISSING:
+            return None, MISSING        # 走 check_anchors 的 path_not_found 通道
+
+    "解析不到"是一条**判据结果**，不是异常；能解析但值为 `None` / `""` / `[]` /
+    `False` 的情况照原样返回，由 `_value_matches` 区分"空值"与"不存在"。
+    """
     cur = obj
     for seg in path:
         if isinstance(cur, dict) and seg in cur:
@@ -841,7 +856,17 @@ def _resolve_alias(body: str, chart: dict, kind: str):
                "意义": "meaning"}.get(parts[-1]) if len(parts) == 3 else None
         if sub:
             name = parts[1]
-            for idx, item in enumerate(resolve_path(chart, ["draw", "cards"]) or []):
+            cards = resolve_path(chart, ["draw", "cards"])
+            # 这张盘里没有抽牌块（跨体系误用：塔罗锚点配八字/紫微盘，或盘本身不完整）。
+            # 旧写法是 `resolve_path(...) or []`——`MISSING` 是 truthy 的 `object()`，
+            # `or []` 是**空操作**，于是拿哨兵去 `enumerate()`：
+            # `TypeError: 'object' object is not iterable`。判据崩成了"代码 bug"，
+            # 而正确的说法是"这条锚点核对不到，因为盘里没有塔罗抽牌数据"（P5-42）。
+            # 现在返回"试过的盘面路径 + MISSING"，由 `check_anchors` 走既有的
+            # `path_not_found` 通道，并由 `_missing_block` 把那句话说出来。
+            if not isinstance(cards, list):
+                return ["draw", "cards"], MISSING
+            for idx, item in enumerate(cards):
                 if item.get("position") != name:
                     continue
                 path = ["draw", "cards", str(idx), sub]
@@ -877,8 +902,13 @@ def _resolve_alias(body: str, chart: dict, kind: str):
         return None, MISSING
 
     # 兜底：允许直接写 JSON 路径（如 八字.pillars.day.ganzhi）
+    #
+    # 解析不到时**不返回那条字面路径**：它只是模型自己写下的键，解析不到只说明
+    # "没有这个字段"，不说明"盘里缺了哪一块"。两者混为一谈会让错误说明把
+    # "字段名写错"讲成"缺数据"——`_missing_block` 靠"有没有路径"来分这两句话。
     path = body.split(".")
-    return path, resolve_path(chart, path)
+    value = resolve_path(chart, path)
+    return (path, value) if value is not MISSING else (None, MISSING)
 
 
 def _split_expected(expected: str) -> set[str]:
@@ -1031,6 +1061,30 @@ def _alias_path(alias: str, kind: str) -> list[str]:
     return tables.get(kind, {}).get(alias) or []
 
 
+def _missing_block(kind: str, path, chart: dict) -> str:
+    """解析不到时，说清"盘里缺的是哪一块"——只说**能证明整块不在**的那种。
+
+    为什么需要它：`_resolve_alias` 解析不到时返回 `(试过的盘面路径, MISSING)`
+    （见各分支的 `return ["palaces", str(idx)], MISSING`）。`check_anchors` 原先把
+    这条路径丢掉了，于是"塔罗锚点配了一张非塔罗盘"只能报成"字段不存在"——
+    模型照着改写三遍也改不对，因为它该改的是**引用哪张盘**（P5-42）。
+
+    为什么必须再核一遍这块数据：路径有时指向"这一条"，不是"这一整块"。
+    `神煞.<星名>` 找不到时路径是 `["shensha", "list"]`，而那块在盘里好好的——
+    缺的是里面那颗星。把这种情况说成"缺数据"是另一种误报，所以这里用
+    `resolve_path` 复核：整块解析得到就闭嘴，把措辞留给调用方的"你可能想用的是"。
+
+    `path` 为 `None`（兜底直译 JSON 路径的分支）时也闭嘴：那说明模型写的是字面键，
+    解析不到就是字段名不对，不是盘里缺一块。
+    """
+    if not isinstance(path, list) or not path:
+        return ""
+    if resolve_path(chart, path) is not MISSING:
+        return ""
+    where = ".".join(str(seg) for seg in path)
+    return f"这张盘的{kind}部分没有 {where} 这块数据"
+
+
 # 锚点前缀 → "这套数据在盘里长什么样"。跨模式引用时用来说明缺的是什么。
 _NAMESPACE_DATA = {
     "八字": "四柱干支（年月日时、十神、大运、流年）",
@@ -1145,9 +1199,14 @@ def check_anchors(text: str, chart: dict) -> list[dict]:
             suggestions = _suggest_alias(kind, key, chart)
             hint = (f"你可能想用的是：{'、'.join(suggestions)}" if suggestions
                     else "白名单里没有这个字段，只能用 Prompt 表格里逐字列出的别名")
+            # 能证明"整块数据不在"时先说这句：那时缺的不是字段名，是这张盘不具备
+            # 该体系的数据（跨体系误用就是这一例）。证不出来就只报字段不存在。
+            block = _missing_block(kind, path, chart)
+            detail = (f"{block}，{key} 无从核对。{hint}" if block
+                      else f"字段 {key} 不存在。{hint}")
             errors.append({
                 "anchor": raw, "reason": "path_not_found",
-                "detail": f"字段 {key} 不存在。{hint}",
+                "detail": detail,
                 "suggest": suggestions,
             })
             continue
