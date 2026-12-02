@@ -14,6 +14,7 @@
 - ("三合五行", 五行)          三合成局的五行
 - ("三会五行", 五行)          三会成方的五行
 - ("日主旺衰", 身强|身弱|中和)  日主强弱判定（读盘上的 `day_master_strength.verdict`）
+- ("太阳星座", 星座名)          星座入口那张事实表里的 `sign` 正是这颗
 
 `日主旺衰` 是 P5-13 加的，加它的理由与代价都写在这里：
 **理由**：滴天髓的衰旺论/从化论整篇都在讲"旺""衰""极"，没有这个谓词，那几张原典页
@@ -24,6 +25,15 @@
 `counter` 必须写明"这一层是以本工具的身强身弱为入口，原书的分层更细"。
 **测试**：`tests/test_knowledge.py::TestBaziStrengthPredicate` 穷举三个取值，
 并证明第四种写法会抛 `PredicateError`（不许静默返回 False）。
+
+`太阳星座` 是 P5-37 加的（星座入口的知识层，`engine/knowledge/rules_zodiac.py`）。
+**理由**：星座入口的"盘"只有一张 11 字段的事实表，用户只给了太阳星座——没有出生时刻，
+行星落宫与相位在这条入口里**根本没有输入**（不是没写代码）。没有这个谓词，那 36 条读法
+就只能挂在一句笼统的"白羊座如何如何"上，等于把回忆的活又还给模型。
+**代价**：它只读 `chart["sign"]`，所以它证明的是"这张表是白羊"，证明不了盘上有任何别的结构。
+凡是要多一层结构的读法（上升、月亮、宫位）这条路走不了——想写就得先有出生时刻，别硬编。
+**测试**：`tests/test_knowledge.py::TestZodiacSignPredicate` 穷举命中／不命中，
+并证明写错星座名、拿非星座盘求值都会抛 `PredicateError`（不许静默返回 False）。
 """
 
 from __future__ import annotations
@@ -132,6 +142,25 @@ def holds(chart: dict, system: str, pred: tuple) -> bool:
                 "盘上没有 day_master_strength.verdict：日主旺衰谓词读不到，"
                 "不是「盘不符合」，是没算（别把缺数据当成不命中）")
         return verdict == verdict_wanted
+    if name == "太阳星座":
+        _, wanted = pred
+        if system != "zodiac":
+            raise PredicateError("太阳星座谓词只用于星座入口")
+        # 延迟导入：`engine.zodiac.knowledge.facts()` 会回调 `knowledge.match()`，
+        # 顶层 import 会把"包还没装好就先读星座表"这一步带进来（同 direction 的理由）。
+        from engine.zodiac.knowledge import ORDER
+
+        if wanted not in ORDER:
+            # 静默 False 会让整批 36 条集体不命中而没人报错，
+            # 那正是本模块开头写的那个坑（三合系神煞、术语表都栽在这上面）。
+            raise PredicateError(
+                f"太阳星座只有 {ORDER} 这十二个取值，收到 {wanted!r}")
+        sign = chart.get("sign")
+        if not sign:
+            raise PredicateError(
+                "盘上没有 sign：太阳星座谓词读不到，不是「盘不符合」，"
+                "是这张盘根本不是星座入口（别把缺输入当成不命中）")
+        return sign == wanted
     raise PredicateError(f"未知谓词：{name}")
 
 

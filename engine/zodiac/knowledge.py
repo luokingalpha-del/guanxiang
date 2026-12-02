@@ -93,7 +93,7 @@ def facts(sign: str, month: int | None = None, day: int | None = None) -> dict |
     boundary = ""
     if month and day:
         boundary = boundary_warning(int(month), int(day))
-    return {
+    out = {
         "sign": sign,
         "range": f"{begin[0]:02d}-{begin[1]:02d} 至 {end[0]:02d}-{end[1]:02d}",
         "element": item["element"],
@@ -108,6 +108,27 @@ def facts(sign: str, month: int | None = None, day: int | None = None) -> dict |
         "boundary": boundary,
         "is_boundary": bool(boundary),
     }
+    # 知识库：命中的读法、依据、反例。模型接线，不回忆（P5-37）。
+    # 为什么挂在事实表上而不是在 orchestrator 里另拼一张表：谓词读的就是这张表，
+    # 表在哪定义，接线就该在哪——拼在别处迟早出现"事实表改了、条目还在看旧字段"。
+    out["knowledge"] = entries(out)
+    return out
+
+
+def entries(chart: dict) -> list[dict]:
+    """把这张事实表喂给知识库，返回命中的条目（正文里 `[KB.zd.…]` 的可回指 id）。
+
+    只有 11 个字段为什么也能挂条目：谓词只问「这张表是不是白羊」，不问行星、宫位、相位——
+    那些在这条入口里**没有输入**（用户只给星座，`ReadingRequest.zodiac_sign` 之外没有出生时刻），
+    所以条目也只写太阳星座能承载的那一层（`engine/knowledge/rules_zodiac.py` 的 docstring）。
+
+    延迟导入 `engine.knowledge`：`rules_zodiac` / `match` 在导入期就会构造条目，
+    而本模块被 `engine.orchestrator.oneshot` 在模块级导入；顶层 import 会把
+    "知识库还没装好就先查表"这一步带进来（`engine/knowledge/direction.py` 记过同类的事）。
+    """
+    from engine.knowledge import match
+
+    return match("zodiac", chart)
 
 
 def boundary_warning(month: int, day: int) -> str:

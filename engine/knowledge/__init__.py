@@ -26,7 +26,7 @@ P4 之后不再是"全部 cited"：八字的 3 条已升 `verified`（两个独�
 
 from __future__ import annotations
 
-from engine.knowledge import rules_bazi, rules_ziwei
+from engine.knowledge import rules_bazi, rules_ziwei, rules_zodiac
 from engine.knowledge.match import PredicateError, holds, match as _match
 from engine.knowledge.schema import (Citation, LEVEL_COMMON, LEVELS, LEVEL_DERIVED,
                                      LEVEL_MNEMONIC, OUTBOUND_STATUSES, Rule,
@@ -46,6 +46,11 @@ def rules_for(kind: str) -> tuple[Rule, ...]:
         return rules_ziwei.RULES
     if kind in ("bazi", "八字"):
         return rules_bazi.RULES
+    if kind in ("zodiac", "星座"):
+        # 星座入口（P5-37）。谓词只有一个（("太阳星座", 星座名)），条目见 `rules_zodiac`。
+        # 这批全部是标注式收录（泛称出处、无段落定位），所以 `located_count("zodiac")` 恒为 0
+        # ——那不是缺陷，是"查过、西方占星在本仓没有底本"这件事的如实结果。
+        return rules_zodiac.RULES
     return ()
 
 
@@ -59,6 +64,13 @@ def stats() -> dict:
 
     `by_status` 与 `by_level` 并列：同理，
     「有多少条是 cited」这种数字必须从表里数出来，不许在文档里手写。
+
+    **星座（`rules_zodiac`）不在这里**：本函数的返回值与 `/api/knowledge` 的
+    `counts.by_system` 是同一组数（`tests/test_knowledge_api.py` 直接比对两者），
+    而那一页的体系清单是 `api/routes/knowledge.py:47` 的 `SYSTEM_ORDER = ("ziwei", "bazi")`。
+    把星座塞进这里会让两者当场不等；要让星座上那一页，得连体系筛选、页面与前端一起改，
+    那是另一批的事。星座的条数由 `len(rules_for("zodiac"))` 现算，
+    `tests/test_knowledge_zodiac.py` 用加法式钉住。
     """
     out = {}
     for kind, rules in (("ziwei", rules_ziwei.RULES), ("bazi", rules_bazi.RULES)):

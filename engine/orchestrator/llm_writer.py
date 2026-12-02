@@ -40,6 +40,14 @@ ASTRO_KEYS = ("angles", "houses", "planets", "aspects", "balance")
 # P5-36 之前只发 `draw`：旧报告路径（`prompt_builder.py` 的 `prompt_view`）本来是发的，
 # 现役写手路径把它丢了。实测后果是写手只能按牌名自由联想，牌位契约看不见。
 TAROT_KEYS = ("draw", "positions", "analysis")
+# 星座：`charts.zodiac` 与 `ctx["zodiac"]` 本来是同一份事实表（`zodiac.facts()`），
+# 以前这里没有 zodiac 键，`_compact()` 走了"没有白名单就整份发"的分支——能跑，
+# 但等于没有契约。P5-37 把键列出来，顺手钉住两件事：
+#   ① `knowledge` 必须在列表里，漏写就等于把知识条目悄悄从写手的材料里删掉
+#      （白名单是过滤器，不是备忘录：少写一个键不会报错，只会让那一层消失）；
+#   ② 这张表只有太阳星座，没有行星/宫位/相位——别在这里期待本命盘字段。
+ZODIAC_KEYS = ("sign", "range", "element", "modality", "ruler", "season", "traits",
+               "blindspot", "disclaimer", "boundary", "is_boundary", "knowledge")
 
 # 合盘没有"该发哪几个键"的问题：它发的是 `synastry_view.prompt_view()` 裁好的表，
 # 不是引擎原始结果——那张表里的键名与锚点白名单一一对应，模型不用做翻译。
@@ -56,7 +64,7 @@ TAROT_KEYS = ("draw", "positions", "analysis")
 GUA_KEYS = ("declaration", "when", "place", "true_solar", "lunar", "raw", "cast",
             "texts", "anchors", "uncertain")
 FIELDS = {"bazi": BAZI_KEYS, "ziwei": ZIWEI_KEYS, "astro": ASTRO_KEYS, "tarot": TAROT_KEYS,
-          "gua": GUA_KEYS}
+          "gua": GUA_KEYS, "zodiac": ZODIAC_KEYS}
 SYNASTRY_KEY = "synastry"
 
 

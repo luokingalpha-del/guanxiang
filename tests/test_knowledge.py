@@ -204,6 +204,45 @@ class TestBaziStrengthPredicate:
             holds({"day_master_strength": {"verdict": "身强"}}, "ziwei", ("日主旺衰", "身强"))
 
 
+class TestZodiacSignPredicate:
+    """`太阳星座` 谓词：命中、不命中、写错都炸（P5-37 加，星座入口的知识层）。
+
+    为什么这个谓词值得单独穷举：星座入口的"盘"只有一张事实表，用户只给了太阳星座
+    （没有出生时刻），所以"命中"这件事的全部信息就是 `sign` 这一个字段——
+    它一旦静默返回 False，那批 36 条会**集体**不命中而没有人报错，
+    正是 `match.py` 开头写的那个坑（三合系神煞、术语表都栽在这上面）。
+    """
+
+    @staticmethod
+    def _chart(sign: str) -> dict:
+        return {"sign": sign}
+
+    def test_the_same_sign_hits(self):
+        assert holds(self._chart("白羊"), "zodiac", ("太阳星座", "白羊")) is True
+
+    @pytest.mark.parametrize("other", ["金牛", "处女", "双鱼"])
+    def test_another_sign_misses(self, other):
+        assert holds(self._chart("白羊"), "zodiac", ("太阳星座", other)) is False
+
+    def test_a_sign_the_table_does_not_have_raises(self):
+        """「蛇夫」是真实存在却被通行星座表排除的第十三个：写了就炸。"""
+        with pytest.raises(PredicateError):
+            holds(self._chart("蛇夫"), "zodiac", ("太阳星座", "蛇夫"))
+
+    def test_missing_sign_is_an_error_not_a_miss(self):
+        """没有 sign 说明这张盘不是星座入口：抛错，不许把"缺输入"当成"不符合"。"""
+        with pytest.raises(PredicateError):
+            holds({}, "zodiac", ("太阳星座", "白羊"))
+
+    def test_empty_sign_is_an_error_not_a_miss(self):
+        with pytest.raises(PredicateError):
+            holds({"sign": ""}, "zodiac", ("太阳星座", "白羊"))
+
+    def test_it_refuses_non_zodiac_systems(self):
+        with pytest.raises(PredicateError):
+            holds({"sign": "白羊"}, "bazi", ("太阳星座", "白羊"))
+
+
 class TestStarFacts:
     def test_tiankui_and_tianyue_are_never_in_the_same_palace(self):
         """天魁/天钺永远相差六位，所以"魁钺同宫"是不可能的。
