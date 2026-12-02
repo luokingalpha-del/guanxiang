@@ -163,7 +163,8 @@ SUMMARY = {"bazi": _bazi_summary, "ziwei": _ziwei_summary,
 # ② **不替用户裁决**：只并列，不给"最终用神"。谁主谁从是流派主张（docs/68 §5 第 2 条
 #    已按 A「永不裁决」既成事实处理），所以块尾那句产品口径是固定文案，
 #    不许被改写成"综合来看建议只取 X"；
-# ③ 无分歧时不硬造分歧说明（`divergence` 为空就整段不出现）。
+# ③ 无分歧时不硬造分歧说明（`divergence` 为空就整段不出现；
+#    没有分歧句也不是"引擎没意见"——一致这一档自己也分三句，见下面那一节）。
 
 # 传统三法。顺序固定：扶抑是顶层 `favorable` 的取法，先列它，
 # 读者才知道报告其它地方那个"喜用"是谁的口径。
@@ -186,7 +187,30 @@ METHOD_ABSENT_SCOPE = {
 # 产品口径（docs/68 §5-2 的 A 口径）。**这句话是给读者看的定心丸，不是建议**：
 # 报告不裁决不等于报告没意见，而是把"谁主谁从"这件事还给读者与流派。
 VERDICT_LINE = "谁主谁从是流派主张，本报告不替你裁定。"
-AGREES_LINE = "本次已出的取法结论一致，没有需要并列的分歧。"
+# ── 一致句：`agrees` 的语义在 P5-43 改过，文案必须分档 ──────────────────────
+# 旧 `agrees` 是"各法候选集合相等"，而扶抑给 2–3 个、调候/通关各给 1 个，
+# 集合永不可能相等——旧 `agrees=True` 只等价于"只有扶抑一法出了候选"。
+# 旧文案「本次已出的取法结论一致」就是被那条判据逼出来的降级话：它读起来像
+# "三法算出了同一个答案"，而真相是另外两法本盘不作论。
+#
+# 新判据是"各法**主用神**（`favorable[0]`，见 `strength.primary_of`）是否重合"，
+# 于是"没有分歧"这一档自己也分三句，各说各的真话（第四档是有分歧的 VERDICT_LINE）：
+# ① 多法出候选且主用神重合 → 才配说"一致"，但仍须交代只是**主用神**一致：
+#    次要候选各法不同（扶抑身强给 3 个、调候只给 1 个），说成"结论一致"就又过了头。
+# ② 只有一法出候选 → 这是**空真**：没有第二个说法可以不一致。必须写成"只有一法"，
+#    否则等于把旧缺陷换句话留着。
+# ③ 日主判**中和** → 扶抑自己写着「不显急需之用神」（`strength._fuyi`），此时它
+#    `favorable[0]` 只是顺序结果，说成"扶抑的主用神"就是替引擎改口。这一档只说
+#    "没有相反的取舍"，并**明确**不把它算作"主用神一致"——不加这一档的后果是：
+#    同一屏上扶抑那行的依据写着"不显急需之用神"，我们的脚注却说"主用神一致"，
+#    读者只能信更响的那句。
+AGREES_LINE = ("本次已出的取法（{methods}）主用神一致，都落在「{on}」；"
+               "各法的次要候选不尽相同，依据见各行。")
+SINGLE_METHOD_LINE = ("本次只有{method}一法出候选，其余取法本盘不作论（条件见各行）；"
+                      "没有第二种说法可以对照，这不是「三法一致」。")
+NEUTRAL_VERDICT_LINE = ("本次已出的取法（{methods}）没有相反的取舍，都指向「{on}」；"
+                        "但日主判中和，扶抑自己写着「不显急需之用神」——这一格只有先后，"
+                        "没有非取不可的用神，所以这里不把它算作「主用神一致」。")
 LEGACY_NOTE = "本盘是并列取法之前的旧盘，只带扶抑一种取法。"
 
 
@@ -197,6 +221,23 @@ def yongshen_methods(chart: dict) -> dict | None:
     读者看到一行会以为"只有这一种取法"，而真相是另两法**判过但不出**
     （或旧盘根本没有并列取法）。把"没出"和"没算"分开说清，才不会把
     "这一法本盘不适用"读成"这一法我们不会"。
+
+    `verdict_note` 有四档，判据是引擎的 `agrees` / `agree_on`（P5-43 起是"各法主用神
+    是否重合"，此前是"候选集合相等"，见 `strength.yongshen_variants`）：
+
+    - 有 `divergence` → `VERDICT_LINE`（一个字都不许改的那句）；
+    - 只出一法 → `SINGLE_METHOD_LINE`：说清"只有一法，无从对照"，不许写成"一致"；
+    - 多法且 `agree_on` 有值、日主判**中和** → `NEUTRAL_VERDICT_LINE`：说"没有相反的
+      取舍"，并明说不算"主用神一致"（扶抑那一格自己写着"不显急需之用神"）；
+    - 多法且 `agree_on` 有值 → `AGREES_LINE`：说"主用神一致"并点名落在哪个五行，
+      同时交代次要候选各法不同。
+
+    旧盘（P5-43 之前存进会话）没有 `agree_on`：**不**声称主用神一致。旧盘的
+    `agrees=True` 在旧判据下必然只出了扶抑一法，所以它走"只有一法"那一档——那句话在
+    新旧判据下都成立（都是空真），不算改口。旧盘里 `agrees=False` 的那些，多数是旧判据
+    把"扶抑与通关同取一个印"也判成了分歧，于是会保守地显示成有分歧：这不说假话
+    （`divergence` 逐字列着各法自己的取法与依据），只是比新判据更保守；要按新口径
+    得重排这张盘。
     """
     ys = (chart or {}).get("yongshen") or {}
     if not isinstance(ys, dict) or not ys:
@@ -237,16 +278,30 @@ def yongshen_methods(chart: dict) -> dict | None:
             })
 
     divergence = str(ys.get("divergence") or "")
+    # 出了候选的那几法（旧盘只有扶抑一行）。数条数是为了把"多法主用神一致"与
+    # "只有一法、无从对照"分成两句——这两件事旧文案混成了一句，正是本批要修的地方。
+    available = [row["method"] for row in rows if row["available"]]
+    agree_on = str(ys.get("agree_on") or "")
+    # 中和只能读引擎自己的判词（`day_master_strength.verdict`），不在这里重算强弱。
+    verdict = str(((chart or {}).get("day_master_strength") or {}).get("verdict") or "")
     if divergence:
         verdict_note = VERDICT_LINE
-    elif evaluated and ys.get("agrees") is True:
-        verdict_note = AGREES_LINE
+    elif not (evaluated and ys.get("agrees") is True):
+        # 两句话都不说：既不能声称一致（`agree_on` 缺失 = 旧盘没按新判据算过，
+        # 或引擎真判出了不一致），也没有分歧句可并列（divergence 为空）。
+        verdict_note = ""
+    elif len(available) == 1:
+        verdict_note = SINGLE_METHOD_LINE.format(method=available[0])
+    elif agree_on and verdict == "中和":
+        verdict_note = NEUTRAL_VERDICT_LINE.format(
+            methods="、".join(available), on=agree_on)
+    elif agree_on:
+        verdict_note = AGREES_LINE.format(methods="、".join(available), on=agree_on)
     else:
-        # 旧盘（`agrees` 不存在）两句话都不说：既不能声称一致，也没有分歧可并列。
         verdict_note = ""
     return {
         "rows": rows,
-        # 三态：True/False = 引擎判过是否一致；None = 旧盘没带并列取法，无从判断。
+        # 三态：True/False = 引擎判过各法**主用神**是否重合；None = 旧盘没带并列取法。
         # 界面**不**用这个字段决定要不要写分歧段，用的是 `divergence` 有没有字——
         # 否则旧盘会凭空多出一段"取法不一致"。
         "agrees": bool(ys.get("agrees")) if evaluated else None,

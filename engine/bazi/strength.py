@@ -209,7 +209,10 @@ def yongshen(strength: dict, day_master_wuxing: str, *,
     **为什么顶层不改成"综合结论"**：三种取法会给出不同答案，谁主谁从是流派主张，
     不是算得出来的东西。把其中一种抬成"综合结论"，等于用界面替用户裁决。
     所以顶层保留扶抑（既有报告、锚点、测试都依赖它），其余并列在 `candidates` 里，
-    再用 `agrees` 告诉调用方"这几种说法是否一致"。
+    再用 `agrees` / `agree_on` 告诉调用方"各法的**主用神**是否重合"。
+
+    `agrees` 的语义在 P5-43 变过（集合相等 → 主用神重合），改之前就把
+    `agrees` 当"集合一致"用的调用方要重读一遍 `yongshen_variants` 的 docstring。
     """
     variants = yongshen_variants(strength, balance or {}, day_master_wuxing, month_zhi)
     base = variants["base"]
@@ -222,6 +225,7 @@ def yongshen(strength: dict, day_master_wuxing: str, *,
         "season": season_of(month_zhi),
         "candidates": variants["candidates"],
         "agrees": variants["agrees"],
+        "agree_on": variants["agree_on"],
         "divergence": variants["divergence"],
         "note": ("顶层 favorable 为扶抑取法；调候只到寒暖一层（未到逐日干×月令专表），"
                  "通关只覆盖「身弱叠官杀最重取印」一格，病药/从格/化格未判。"
@@ -303,11 +307,81 @@ def tongguan_candidate(strength: dict, balance: dict, day_master_wuxing: str) ->
     }
 
 
+def primary_of(candidate: dict) -> str:
+    """一法的**主用神**：`favorable` 里的第一个五行（没有候选就给空串）。
+
+    **为什么取第一个，而不是另定一套"代表性"规则**：本模块三种取法给出的
+    `favorable` 都是**有序**的，而且顺序与同一候选 `basis` 那句话里数出来的先后
+    一致——扶抑身弱返回 `["水","木"]`，它的 basis 就是「取印（水）生身、比劫（木）帮身」；
+    身强返回 `["火","土","金"]`，basis 是「取食伤（火）泄、财（土）耗、官杀（金）制」。
+    这个顺序既不是字母序也不是集合序，是**这一法先手要用的那个**排在前面。
+    调候与通关各只给一个，那一个自然就是它的主用神。
+
+    换个说法：主用神不是我挑的代表，是这一法自己在 `favorable` 里声明的先后；
+    这里只是把"第一个"读出来，没有第二套权重。
+
+    **代价与它会误导的场合**写在 `yongshen_variants` 的 docstring 里（那里是
+    `agrees` 的定义处，读者要连着看）。
+    """
+    favorable = (candidate or {}).get("favorable") or []
+    return str(favorable[0]) if favorable else ""
+
+
 def yongshen_variants(strength: dict, balance: dict, day_master_wuxing: str,
                       month_zhi: str = "") -> dict:
-    """三种取法并列 → `candidates` + `agrees` + `divergence`。
+    """三种取法并列 → `candidates` + `agrees` + `agree_on` + `divergence`。
 
-    **不替用户裁决**：传统上三种取法会给出不同答案，那属于看盘人的主张与流派差异。
+    ## `agrees` 的语义在 P5-43 变过（这是变更说明的第一处，另一处在提交说明里）
+
+    - 旧：各法候选**集合**是否相等。
+    - 新：各法**主用神**（`primary_of`：`favorable[0]`）是否重合；重合在哪个五行
+      由 `agree_on` 给出（不重合是 `None`）。
+
+    旧判据为什么必须换：扶抑一般给 2–3 个五行、调候给 1 个、通关给 1 个，两个集合
+    **永远不可能相等**，所以旧 `agrees=True` 只等价于"只有扶抑一法出了候选"，什么
+    都没说——而界面上那句"已出的取法一致"就是被这条判据逼出来的降级文案。
+    换判据之前还漏报了一类真实的一致：`tongguan_candidate` 只在身弱时成立，而
+    `_fuyi` 身弱取 `[印, 比劫]`，两法的第一个**恒为同一个印**，旧判据却把它们判成
+    "有分歧"，引擎于是往「边界」里补一句不存在的分歧。
+
+    ## 主用神为什么取 `favorable[0]`
+
+    `favorable` 是有序的，顺序就是 `basis` 那句话里的先后（理由见 `primary_of`）。
+    调候/通关各只给一个，自成一个主用神。没有第二套权重表，也就没有第二处真源。
+
+    ## 代价
+
+    1. 第二、第三候选（身强时的财与官杀、身弱时的比劫）被压成"次要"，
+       所以 `agrees=True` **不等于**"各法给出同一张用神表"，它只说"各法先手取的
+       是同一个五行"。次要候选仍然逐法完整躺在 `candidates` 里，界面按行展示。
+    2. 只有一法出候选时 `agrees` 也是 `True`——那是**空真**（没有第二个说法可以
+       不一致），不是"三法一致"。调用方要自己数 `candidates` 的条数再决定措辞
+       （`engine/orchestrator/summary.py` 就把这两档分成两句文案）。
+
+    ## 什么情况下它会给出误导
+
+    1. `verdict == "中和"`：`_fuyi` 自己写着"不显急需之用神"，此时 `favorable[0]`
+       只是一个排序结果。拿它跟调候对齐或不对齐都没有实义，`agrees` 只是名义布尔值。
+    2. 另一法点名的五行**在**扶抑候选里、但排在第二三位时（例：日主火身弱、冬月
+       调候取火，扶抑给 `[木(印), 火(比劫)]`），`agrees=False` 会读成"两法相反"，
+       实际是"同向、轻重不同"。所以 `divergence` 逐法写出**完整**候选，读者能自己
+       看出这一层，而不是只看到两个孤零零的元素。
+    3. 反之，两法主用神相同而候选表相差很大时（例：身强冬月，扶抑给 3 个、调候只给
+       火），`agrees=True` 也不代表两法取用表相同——第 1 条代价的具体样子。
+
+    ## `divergence` 的触发条件跟着 `agrees` 走，句子格式一字未改
+
+    它仍是"不一致时逐法写出取法与依据"的那句引擎原文（`answer.py` 往「边界」补的
+    那一行就取自它）。判据换了，触发条件必须跟着换，否则会出现 `agrees=True` 却同时
+    带着分歧句的矛盾；句子本身、候选的字段都没有动。
+    另：能触发分歧的**只可能来自调候**。通关只在身弱成立，而扶抑身弱先取印
+    （`_fuyi` 给 `[印, 比劫]`），所以扶抑与通关的第一个五行**恒相同**——旧判据把
+    它们也判成"有分歧"，引擎于是往「边界」补了一句不存在的分歧。
+    三法同时出候选时 `agrees` 仍可能因调候不同而为 False，那是真分歧，不许一并翻成一致。
+
+    ## 仍然不替用户裁决
+
+    判据换了，态度没换：主用神重合只说"各法先手同向"，谁主谁从仍是流派主张。
     报告可以并列、可以说明分歧在哪，但不该把其中一种包装成唯一标准答案。
     """
     base = _fuyi(strength, day_master_wuxing)
@@ -320,15 +394,17 @@ def yongshen_variants(strength: dict, balance: dict, day_master_wuxing: str,
     if extra:
         candidates.append(extra)
 
-    distinct = {tuple(sorted(candidate["favorable"])) for candidate in candidates}
-    agrees = len(distinct) == 1
+    primaries = [primary_of(candidate) for candidate in candidates]
+    # 主用神重合在哪个五行；有任何一法取不出主用神，就当没判出一致。
+    agree_on = primaries[0] if primaries[0] and len(set(primaries)) == 1 else None
+    agrees = agree_on is not None
     divergence = ""
     if not agrees:
         divergence = "；".join(
             f"{candidate['method']}取{'/'.join(candidate['favorable'])}（{candidate['basis']}）"
             for candidate in candidates)
-    return {"candidates": candidates, "agrees": agrees, "divergence": divergence,
-            "base": base}
+    return {"candidates": candidates, "agrees": agrees, "agree_on": agree_on,
+            "divergence": divergence, "base": base}
 
 
 def _fuyi(strength: dict, day_master_wuxing: str) -> dict:

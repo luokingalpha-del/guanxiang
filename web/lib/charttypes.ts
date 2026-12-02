@@ -304,10 +304,12 @@ export interface YongshenMethod {
  *
  * 界面判断"要不要写分歧段"看的是 `divergence` 有没有字，**不是** `agrees`：
  * 旧盘 `agrees` 为 null（引擎那时还没跑过并列取法），拿它判会凭空多出一段分歧。
+ * `verdict_note` 按 `agrees` 分档（多法主用神一致 / 只有一法 / 日主中和 / 有分歧），
+ * 每一档都是后端算好的一句话，前端原样显示、不拼接不改写。
  */
 export interface YongshenMethods {
   rows: YongshenMethod[];
-  /** true/false = 引擎判过是否一致；null = 旧盘只带扶抑，无从判断 */
+  /** true/false = 引擎判过各法**主用神**（`favorable[0]`）是否重合；null = 旧盘，无从判断 */
   agrees: boolean | null;
   /** 分歧说明（引擎原文），一致时为空串 */
   divergence: string;

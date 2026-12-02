@@ -26,11 +26,13 @@
 
 样本是两个真盘（都是 `build_bazi_chart` 现算，不是手搭的字典）：
 - 分歧：1985-06-25 夏生 → 扶抑取火/土、调候取水（正是 docs/68 里点名的那个盘）；
-- 一致：1990-09-18 秋生 → 只有扶抑出候选，`agrees=true`。
-  **注意这个"一致"的真实含义**：本版 `agrees` 是"去重后只有一种答案"，
-  而扶抑给 2–3 个五行、调候/通关各给 1 个，两种候选永远不可能相等——
-  所以 `agrees=true` 在本版**等价于"只有一法出了候选"**。界面上那句话写的是
-  "本次已出的取法结论一致"，不是"三种取法算出了同一个答案"。
+- 单法：1990-09-18 秋生 → 只有扶抑出候选。
+  **这个"只有一法"曾经被写成了"一致"**：P5-43 之前 `agrees` 是"去重后只有一种答案"，
+  而扶抑给 2–3 个五行、调候/通关各给 1 个，两种候选永远不可能相等——于是
+  `agrees=true` 在当时**等价于"只有一法出了候选"**。P5-43 把判据换成"各法主用神
+  是否重合"（`strength.primary_of`），这句文案也跟着分成"多法主用神一致"与
+  "只有一法、无从对照"两句，分档断言见
+  `tests/test_p543_yongshen_primary_agreement.py`；本文件只留"单法不说一致"这一条。
 """
 
 from __future__ import annotations
@@ -206,14 +208,21 @@ class TestDivergenceIsShownButNotArbitrated:
                     _engine_candidates(diverging)[row["method"]]["favorable"])
 
     def test_an_agreeing_chart_does_not_get_an_invented_divergence(self, agreeing):
-        """`agrees=true` 就正常展示，不硬造一段分歧说明。"""
+        """这张盘只有扶抑一法出候选：不许硬造分歧，也**不许**把一法说成"一致"。
+
+        P5-41 时这里断言的是"等于 `AGREES_LINE`（已出的取法结论一致）"。P5-43 换了
+        `agrees` 的判据之后，同一张盘的 `agrees` 仍是 True，但那是**空真**（没有第二个
+        说法可以不一致），旧文案把空真说成了"一致"。所以断言换成单法那一句，并加钉
+        "这一句里不许出现主用神一致"——不是放宽，是把原来那句**说得过头**的话收回来。
+        """
         block = _block(agreeing)
         assert block["agrees"] is True
         assert block["divergence"] == ""
-        assert block["verdict_note"] == sm.AGREES_LINE
+        assert block["verdict_note"] == sm.SINGLE_METHOD_LINE.format(method="扶抑")
+        assert "主用神一致" not in block["verdict_note"], "一法出候选不许说成一致"
         dumped = json.dumps(block, ensure_ascii=False)
         assert "取法不一致" not in dumped
-        # `AGREES_LINE` 自己也带「分歧」二字（"没有需要并列的分歧"），所以这里查的是
+        # `SINGLE_METHOD_LINE` 自己也带「一致」二字（"这不是三法一致"），所以这里查的是
         # 有没有把它写成"有不一致"——查字面会被自己的口径句绊倒。
         assert "不一致" not in block["verdict_note"]
 
