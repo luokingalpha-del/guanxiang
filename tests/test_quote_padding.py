@@ -327,7 +327,7 @@ class TestCardPath:
         # `anchor` / `quality:anchor_not_used` 会正常触发重写——那是另一档问题，
         # 本条测试量的只是"引用类度量花不花重写预算"。
         monkeypatch.setattr(answer, "check_segment",
-                            lambda seg, text, charts, deep=False:
+                            lambda seg, text, charts, deep=False, **kw:
                             segment_check._padding_findings(seg, text, charts))
 
         class _Writer:

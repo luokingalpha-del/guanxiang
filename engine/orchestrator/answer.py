@@ -11,7 +11,8 @@ from typing import Iterator
 
 from engine.common.errors import EngineUnavailableError, describe
 from engine.orchestrator import events as ev
-from engine.orchestrator.segment_check import check_segment, parse_suggestions, summarize
+from engine.orchestrator.segment_check import (SLOT_SEGMENT, check_segment,
+                                               parse_suggestions, summarize)
 
 
 class _Flag:
@@ -375,6 +376,11 @@ def stream_answer(writer, ctx: dict, *, charts: dict | None = None,
     flag = _Flag()
     buffers: dict[str, str] = {}
     current: str | None = None
+    # 暂扣的段：只有「结论段等依据段」这一次（P5-52）。
+    # 结论段的引文豁免要读依据段有没有合规弃权，而依据段总在结论段**之后**才到；
+    # 不扣住的话，`_close_segment` 手里永远只有结论段自己，豁免等于没做。
+    # 扣住的只是验收徽标（正文 deltas 早已流出去），提交顺序仍是 结论→依据→建议。
+    held: list[str] = []
 
     try:
         for seg, chunk in writer.stream(ctx):
@@ -384,15 +390,35 @@ def stream_answer(writer, ctx: dict, *, charts: dict | None = None,
                 current = seg
                 buffers.setdefault(seg, "")
             elif seg != current:
-                yield from _close_segment(writer, current, buffers, ctx, charts, tier, flag)
+                if current == "verdict" and seg == SLOT_SEGMENT:
+                    # 依据段还没写完，先扣住结论段（理由见上面 `held` 的注释）。
+                    held.append(current)
+                else:
+                    # 到了这里：依据段已收齐，或这份解读根本没有依据段（截断输出）。
+                    # 先把暂扣的段按现在的兄弟段判掉，再判当前段。
+                    for pending in held:
+                        yield from _close_segment(writer, pending, buffers, ctx,
+                                                  charts, tier, flag)
+                    held.clear()
+                    yield from _close_segment(writer, current, buffers, ctx,
+                                              charts, tier, flag)
                 current = seg
                 buffers.setdefault(seg, "")
             buffers[seg] = buffers.get(seg, "") + chunk
             yield ev.delta(seg, chunk)
     except EngineUnavailableError as exc:
+        # 与旧行为对齐：结论段在对依据段的切换时就已经提交过了；
+        # 现在它被暂扣，异常退出前要补交，否则这一段会凭空少一条验收结果。
+        for pending in held:
+            yield from _close_segment(writer, pending, buffers, ctx, charts, tier, flag)
+        held.clear()
         yield ev.error(**describe(exc))
         return "", True, []
 
+    # 收尾顺序：先交暂扣的结论段（此时依据段若存在已在 `buffers` 里），再交当前段。
+    for pending in held:
+        yield from _close_segment(writer, pending, buffers, ctx, charts, tier, flag)
+    held.clear()
     if current is not None:
         yield from _close_segment(writer, current, buffers, ctx, charts, tier, flag)
 
@@ -463,6 +489,12 @@ ADVISORY_KINDS = {"quality:thin_reason", "quality:unstructured_reason",
                   # 的花费全是白花）。出口与 `not_verbatim` 同桶：`cards.STYLE_KINDS`
                   # （只进 metrics，不点亮「· 待核」）。
                   "quote:slot_missing",
+                  # 「某一张塔罗牌」这一格既没引原文、也没写弃权语（P5-52）。
+                  # 与 `quote:slot_missing` 同族、同一档：它量的是**某一处躲没躲**，
+                  # 不是整段有没有内容。同样 advisory、**不重写**——这一条的修法是
+                  # "为这一张补一句"，整段重写不知道补哪一张，只会把同一段再写一遍。
+                  # 出口与 `quote:slot_missing` 同桶（`cards.STYLE_KINDS`）。
+                  "quote:card_slot_missing",
                   # 「正文里逐字原文占了多少字」超了上限（P5-49）。同为引用类**度量**，
                   # 所以同样不重写——而且这一条的理由最硬：违规现象本身就是"正文里
                   # 出现了一大段英文原文"，让整段重写去修它，P5-38 实测的结果是把
@@ -518,7 +550,9 @@ def _close_segment(writer, seg: str, buffers: dict, ctx: dict, charts: dict,
                    tier, flag: _Flag) -> Iterator[ev.Event]:
     text = buffers.get(seg, "")
     deep = bool(ctx.get("deep"))
-    findings = check_segment(seg, text, charts, deep=deep)
+    # `buffers` 就是这份解读的**兄弟段**：结论段的引文豁免要读依据段（P5-52）。
+    # 逐段判据本身没有变——多给的只是"同一份里别的段写了什么"这个上下文。
+    findings = check_segment(seg, text, charts, deep=deep, siblings=buffers)
     budget = getattr(tier, "rewrites", 0)
     rewriter = getattr(writer, "rewrite", None)
 
@@ -543,7 +577,7 @@ def _close_segment(writer, seg: str, buffers: dict, ctx: dict, charts: dict,
         except EngineUnavailableError:
             fixed = ""
         if fixed:
-            after = check_segment(seg, fixed, charts, deep=deep)
+            after = check_segment(seg, fixed, charts, deep=deep, siblings=buffers)
             buffers[seg] = fixed
             yield ev.corrected(seg, fixed, why=summarize(findings))
             if after:

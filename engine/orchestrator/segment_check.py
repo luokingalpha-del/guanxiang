@@ -17,7 +17,7 @@ from __future__ import annotations
 import re
 
 from engine.reading import form as report_form
-from engine.reading.barnum import TIME_WINDOW_RE, scan_barnum
+from engine.reading.barnum import TIME_WINDOW_RE, scan_barnum, split_sentences
 from engine.reading.verify import (
     ANCHOR_RE,
     KIND_BY_PREFIX,
@@ -257,7 +257,8 @@ def _quote_sources_for_segment(charts: dict) -> dict[str, list[tuple[str, str]]]
     return sources
 
 
-def _quote_findings(seg: str, text: str, charts: dict) -> list[dict]:
+def _quote_findings(seg: str, text: str, charts: dict,
+                    *, siblings: dict[str, str] | None = None) -> list[dict]:
     """结论/依据段里，本会话给过的原文有没有一句被逐字引到（一个体系最多报一条）。
 
     聚合口径与卡片路径共用 `quote_match.quote_audit()`：该体系所有 ≥
@@ -274,10 +275,19 @@ def _quote_findings(seg: str, text: str, charts: dict) -> list[dict]:
     在要求写手做契约刚刚允许他不做的事。判定不在这里：`quote_match.slot_abstained()`
     就是 `quote_slot()` 的是非题，与 `_slot_findings` 同源。
 
-    只在 `SLOT_SEGMENT`（依据段）上豁免，结论段不豁免：槽**只长在依据段**上
-    （P5-46 定案，见 `SLOT_SEGMENT` 的注释），结论段的一句弃权语不能替别段免责。
-    不合规的照旧报，而且此时两条判据会同时报——一条说"你没引"，一条说"你弃权不合规"，
-    是两个不同的事实，不是重复。
+    只在 `SLOT_SEGMENT`（依据段）上豁免，结论段**不因自己**的一句弃权语免责：
+    槽只长在依据段上（P5-46 定案，见 `SLOT_SEGMENT` 的注释），写在结论段里的
+    弃权语既不能替依据段交代，也不改变"结论段没抄原话"这个事实。
+
+    **结论段读兄弟段（P5-52）**：一份解读里依据段若对某个体系写了合规弃权，
+    结论段就不再为同一个体系报 `not_verbatim`——契约允许这一份不引，结论段
+    跟着免责是"整份"这件事，不是"这一段"。兄弟段由调用方给（`answer._close_segment`
+    传整份 `buffers`）；单独调用不带 `siblings` 时行为与 P5-48 完全一致。
+    注意这里**只读兄弟段自己的弃权状态**，不看结论段自己写没写弃权语：
+    `slot_abstained()` 判的是"这一段交代了没有"，替别段算命就是把豁免放宽。
+
+    不合规的照旧报（空槽 / 弃权没理由 / 只贴锚点），而且此时两条判据会同时报——
+    一条说"你没引"，一条说"你弃权不合规"，是两个不同的事实，不是重复。
     """
     if seg not in QUOTE_SEGMENTS or not text.strip():
         return []
@@ -289,10 +299,16 @@ def _quote_findings(seg: str, text: str, charts: dict) -> list[dict]:
     # 这一段是不是「依据」槽（`SLOT_SEGMENT`）——下面用到时它与 `_slot_findings`
     # 读同一个常量，改一处两处一起动。
     is_slot_segment = seg == SLOT_SEGMENT
+    # 兄弟段的依据正文：结论段的豁免读它（P5-52）。只有结论段读，理由见 docstring。
+    sibling_slot = str((siblings or {}).get(SLOT_SEGMENT) or "")
+    exempt_by_sibling = seg == "verdict" and bool(sibling_slot.strip())
     for kind, segments in _quote_sources_for_segment(charts).items():
         audit = quote_audit(segments, text)
-        if (audit["judged"] and not audit["quoted"]
-                and not (is_slot_segment and slot_abstained(text, segments))):
+        # 豁免有且只有两个来源：本段自己是槽且合规弃权，或（结论段）兄弟依据段
+        # 对该体系合规弃权。两处都问 `slot_abstained()`，没有第二套判法。
+        excused = ((is_slot_segment and slot_abstained(text, segments))
+                   or (exempt_by_sibling and slot_abstained(sibling_slot, segments)))
+        if audit["judged"] and not audit["quoted"] and not excused:
             given = "、".join(audit["labels"])
             findings.append({
                 "kind": QUOTE_KIND,
@@ -544,6 +560,187 @@ def _padding_findings(seg: str, text: str, charts: dict) -> list[dict]:
     }]
 
 
+# ── 塔罗逐张牌的依据槽（`quote:card_slot_missing`，P5-52）───────────────────────
+#
+# `quote:slot_missing` 是**整段**依据的槽：一段里引了任意一张牌的原文就整段通过。
+# 实测漏判（P5-47 A 臂 t4）：三张牌里两张引了 PKT、第三张「权杖侍从」244 字原文在手，
+# 只按牌面读、一句弃权语都没有，而 `slot_missing=0`——它被同段其它牌的引用盖住了。
+# 契约不需要改：`prompt_builder.TAROT_QUOTE_RULES` 早写着"这一张不引必须在「依据」
+# 里写出来（弃权语＋理由）"，缺的只是机器判据（P5-46「能引就必引 / 不能引要说明」同源）。
+#
+# ## 段落与牌怎么对应：不新增契约，靠**句子点名了谁**
+#
+# 塔罗没有卡片路径那种「依据：」行，依据段是一段散文。对应关系不靠猜：
+# - 每条牌的句子必带牌名（以及 `[塔罗.位置.<位>.牌=<名>]` 锚点，锚点里也含牌名）；
+# - 引文常跟在下一句（"这张牌的引文讲的是「…」"），那一句**不点名任何牌**，并入上一张；
+# - 一旦遇到点了别的牌名的句子就停——t4 里星币骑士的引文句出现在权杖侍从的锚点**之后**，
+#   只有按"句子点名了谁"才分得开（按锚点切区间会把它算到权杖侍从头上）。
+# 切句复用 `barnum.split_sentences()`，不在这里另写一套分句正则。
+#
+# ## 什么时候报（两条边界，宁可不判也不误报）
+#
+# 1. **整段已经没交代**（`quote_slot` 给 `DODGED` / `ABSTAIN_NO_REASON` / `EMPTY`）时
+#    本函数闭嘴：`_slot_findings` 已经为这一段报了一条"整段既没引也没弃权"，
+#    再按三张牌各报一条是同一件事刷三遍（P5-46 对卡片侧的取舍同此：一处修法一条）。
+#    本函数只在**整段通过、某一张没通过**时开口——那正是漏判的那一格。
+# 2. **整段合规弃权**不自动豁免每一张：契约允许的是"这一张不引要说出来"，一句只
+#    点了某一张牌的弃权语，不能替其它牌交代（否则 P5-46 那个"一张牌盖住全段"的漏
+#    判会在逐张这一层重新出现）。不点名任何牌的弃权句才按**整段的交代**算
+#    （`unanchored`）——契约给的例子就是"这三张牌都是…，PKT 没有对应原句"这种写法。
+#    这一档刻意选漏判方向：把紧挨着某张牌的一句话算成只替那张牌免责，会让其它牌
+#    永远通过；但"只替一张牌免责"的弃权语已经不算宽——它自己说出了范围。
+#
+# 出口：`style`（`cards.STYLE_KINDS`）＋ advisory ＋ **绝不触发重写**
+# （`answer.ADVISORY_KINDS`）。P5-38 的血账：引用类度量触发重写，重写会把英文原句
+# 塞进中文正文；而且这一条的修法是"为这一张补一句"，整段重写不知道补哪一张。
+
+
+def _tarot_card_slots(chart: dict) -> list[dict]:
+    """这一手塔罗**每一张有原文的牌**：`{label, name, position, quote}`。
+
+    原文与"写手到底拿到没有"那道闸门**不在这里**：直接复用 `cards._tarot_quotes`
+    （它读 `llm_writer.FIELDS["tarot"]`，P5-39 起才有 `texts`）。本函数只多给两样：
+    牌名（在依据段里认领句子）与牌位（报告里说清是哪一张）。
+    `texts.cards[]` 与抽牌结果**按位同序**（`tarot_reference.texts_for` 保证），
+    所以牌位按下标取，不按牌名反查——同一张牌在不同牌阵里可能出现在两个位置。
+    """
+    from engine.orchestrator.cards import _tarot_quotes
+
+    allowed = list(_tarot_quotes(chart))
+    if not allowed:
+        return []
+    # 生产路径的 chart 带 `draw`；离线重放（P5-47 的 SSE 日志）只有展示形状 `cards`。
+    drawn = list((chart.get("draw") or {}).get("cards")
+                 or chart.get("cards") or [])
+    slots: list[dict] = []
+    for index, block in enumerate((chart.get("texts") or {}).get("cards") or []):
+        if not isinstance(block, dict):
+            continue
+        quote = str(block.get("quote") or "").strip()
+        if not quote:
+            continue
+        orientation = str(block.get("orientation") or "正位")
+        name = str(block.get("card") or "")
+        label = f"{orientation}·{name or '牌'}"
+        if (label, quote) not in allowed:
+            continue
+        position = ""
+        if index < len(drawn) and isinstance(drawn[index], dict):
+            position = str(drawn[index].get("position") or "")
+        slots.append({"label": label, "name": name, "position": position,
+                      "quote": quote})
+    return slots
+
+
+def _tarot_card_unit(sentences: list[str], name: str, names: set[str]) -> str:
+    """这张牌在依据段里的「自己那几块」：点名它的句子 ＋ 紧跟的续句。
+
+    `names` 是本手牌的全部牌名——续句一旦点了别的牌名就停，理由见上面那段注释
+    （t4 星币骑士的引文句排在权杖侍从的锚点之后）。
+    """
+    if not name:
+        return ""
+    own = [index for index, sentence in enumerate(sentences) if name in sentence]
+    if not own:
+        return ""
+    picked: set[int] = set()
+    for index in own:
+        picked.add(index)
+        cursor = index + 1
+        while cursor < len(sentences):
+            sentence = sentences[cursor]
+            if any(other and other in sentence for other in names):
+                break
+            picked.add(cursor)
+            cursor += 1
+    return "".join(sentences[index] for index in sorted(picked))
+
+
+def _tarot_card_findings(seg: str, text: str, charts: dict) -> list[dict]:
+    """塔罗依据段里，**某一张牌**既没引原文、也没写弃权语（`quote:card_slot_missing`）。
+
+    只在依据段上判（`SLOT_SEGMENT`）；只在“整段通过了、某一张没通过”时开口
+    （边界 1，见上面那段注释）；本会话没给过这家塔罗原文就一条都不报。
+    """
+    if seg != SLOT_SEGMENT or not text.strip():
+        return []
+    chart = (charts or {}).get("tarot")
+    if not isinstance(chart, dict):
+        return []
+    slots = _tarot_card_slots(chart)
+    if not slots:
+        return []
+    from engine.orchestrator.cards import QUOTE_CARD_SLOT_KIND
+    from engine.reading.quote_match import (SLOT_ABSTAINED, SLOT_ABSTAIN_NO_REASON,
+                                            SLOT_QUOTED, _quote_hit, quote_slot,
+                                            slot_abstained)
+
+    all_segments = [(slot["label"], slot["quote"]) for slot in slots]
+    segment_state = quote_slot(text, all_segments)
+    # 边界 1：整段本身没交代 → `_slot_findings` 已经报过，逐牌不再重复。
+    # 边界 2 不在这里：整段合规弃权**不**自动豁免每一张（一句点了某一张的弃权语
+    # 不能替其它牌交代），免责仍要逐张看它自己的句子或那句不点名任何牌的话。
+    if segment_state["state"] not in (SLOT_QUOTED, SLOT_ABSTAINED):
+        return []
+
+    sentences = split_sentences(text)
+    if not sentences:
+        return []
+    names = {slot["name"] for slot in slots if slot["name"]}
+    unanchored = "".join(sentence for sentence in sentences
+                         if not any(name in sentence for name in names))
+    findings: list[dict] = []
+    for slot in slots:
+        label, quote = slot["label"], slot["quote"]
+        quoted, run = _quote_hit(quote, text)
+        if quoted:
+            continue
+        unit = _tarot_card_unit(sentences, slot["name"], names)
+        state = quote_slot(unit, [(label, quote)])
+        if state["state"] == SLOT_ABSTAINED:
+            continue
+        # 不点名任何牌的弃权句算整段的交代（边界 2 的后半；故意的漏判方向）。
+        if unanchored and slot_abstained(unanchored, [(label, quote)]):
+            continue
+        head = (quote[:40] + "…") if len(quote) > 40 else quote
+        detail = f"{label}（{slot['position'] or '牌位未知'}）原文：{head}"
+        if state["state"] == SLOT_ABSTAIN_NO_REASON:
+            code = state["code"]
+            reason = (f"塔罗「{label}」这一张写了弃权语「{state['abstain']}」，但没给理由："
+                      "一张牌一格的弃权语不带理由，就会变成每张牌都抄一遍的套话——"
+                      "补一句这一张为什么不能引（档位、原文表里缺哪一段、逆位读法不出自原典）")
+        elif not unit:
+            code = "card_not_mentioned"
+            reason = (f"依据段没有提到塔罗「{label}」这一张：本会话给过它 {len(quote)} 字"
+                      "PKT 原文，而这一段既没有逐字引到、也没有为这一张写弃权语。"
+                      "三张牌漏一张，读者会以为那一张不必交代")
+        else:
+            code = "no_quote_no_abstain"
+            reason = (f"塔罗「{label}」这一张没有引到足够的原文、也没有写弃权语："
+                      f"本会话给过它 {len(quote)} 字 PKT 原文，"
+                      f"这一段里与它最接近的连续对齐只有 {run} 字（门槛是「整句照抄」）。"
+                      "同一段依据里别的牌引到了，不能替这一张交代——"
+                      "能引就把这一句抄完，不能引就写明这一张为什么不引")
+        findings.append({
+            "kind": QUOTE_CARD_SLOT_KIND,
+            "code": code,
+            "system": "tarot",
+            "card": label,
+            "position": slot["position"],
+            "slot": state["state"],
+            "reason": reason,
+            "detail": detail,
+            # advisory，逐层都 advisory（与 `quote:slot_missing` 同档）：
+            # - 不 fatal：`answer._is_fatal` 只认事实类与空洞类；
+            # - **不重写**（`answer.ADVISORY_KINDS`）：P5-38 血账，引用类度量触发重写
+            #   会把英文原句塞进中文正文；
+            # - 出口与 `quote:slot_missing` 同桶（`cards.STYLE_KINDS`，不点亮「· 待核」）。
+            "severity": "advisory",
+            "segment_label": _SEGMENT_LABEL.get(seg, seg),
+        })
+    return findings
+
+
 # 深度版依据段的结构项。**只做提示，不判死**：
 # 用户要的是"更深"，但这些是格式判断——把它判死等于"因为少写一个小标题，
 # 整篇解读消失"，与 `_quality_is_fatal` 里 fear_framing 的取舍同一个道理。
@@ -624,11 +821,16 @@ def _reason_structure_hints(text: str) -> list[dict]:
 
 
 def check_segment(seg: str, text: str, charts: dict | None = None,
-                  *, advice_required: bool = True, deep: bool = False) -> list[dict]:
+                  *, advice_required: bool = True, deep: bool = False,
+                  siblings: dict[str, str] | None = None) -> list[dict]:
     """返回 findings：[{kind, reason, detail}]；空列表 = 通过。
 
     `deep=True` 时对依据段多查三项结构（四层齐全、字数、是否写了分歧/失效），
     全部是提示级，不进 `_quality_is_fatal` 的结构计数（见 answer.py）。
+
+    `siblings` 是**同一份解读的其余段**（`{seg: 正文}`，`answer._close_segment`
+    传整份 `buffers`）：结论段的引文豁免要读依据段，见 `_quote_findings` 的 P5-52。
+    不给（逐段单测、离线单段重放）时只看本段，与 P5-48 的口径一致。
     """
     # 整篇级形态检查：判的是「整篇能不能扫读」，所以不按段跑
     # （理由见 `engine/reading/form.py` 的模块说明）。
@@ -691,13 +893,17 @@ def check_segment(seg: str, text: str, charts: dict | None = None,
 
     # 原文有没有真的被引出来：只在结论 / 依据两段上判（建议段不算，
     # 理由见 `QUOTE_SEGMENTS`）。advisory，不影响 `_is_fatal`。
-    findings.extend(_quote_findings(seg, text, charts))
+    # `siblings` 一起传下去：结论段的豁免要读依据段（P5-52）。
+    findings.extend(_quote_findings(seg, text, charts, siblings=siblings))
     # 正文里逐字原文占的字数超了没有（P5-49）：同样只在结论/依据两段上判，
     # advisory、不重写（理由见 `_overweight_findings` 上面的那段）。
     findings.extend(_overweight_findings(seg, text, charts))
     # 「依据」这一格填了没有（P5-46）：抄一句原文，或弃权语＋理由。
     # 只在依据段上判（理由见 `SLOT_SEGMENT`），advisory、不重写。
     findings.extend(_slot_findings(seg, text, charts))
+    # 塔罗把同一问下沉到**一张牌一格**（P5-52）：整段引了别的牌不代表这一张交代了。
+    # 只在"整段通过、某一张没通过"时开口（边界见 `_tarot_card_findings`），advisory。
+    findings.extend(_tarot_card_findings(seg, text, charts))
     # 依据里引的原文值不值钱（P5-50）：太短 / 只有吉凶断语。同样是依据段上的判据，
     # advisory、不重写；排在 `_slot_findings` 之后——"槽填了没有"是更基本的一问。
     findings.extend(_padding_findings(seg, text, charts))

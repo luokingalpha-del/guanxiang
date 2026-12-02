@@ -242,8 +242,13 @@ TRUST_KINDS = frozenset({"card:no_anchor", "insight:jargon"})
 # `quote:truncated` 正好相反：那里读者**查不到**，所以那条才进 `quality`。
 # 判成 quality 会让"引了一句原文但内容很少"点亮「· 待核」，而读者核得到的东西
 # 不是信任问题——那是引用质量的账。
+#
+# `quote:card_slot_missing`（P5-52）与 `quote:slot_missing` 同一桶、同一条理由：
+# 它量的是"某一张牌躲没躲"，不是"读者核不到"——那段依据里其它牌的原文都在，
+# 锚点也照旧可核。
 STYLE_KINDS = frozenset({"quote:not_verbatim", "quote:slot_missing",
-                         "quote:overweight", "quote:padding"})
+                         "quote:overweight", "quote:padding",
+                         "quote:card_slot_missing"})
 
 
 def is_trust_finding(finding: dict) -> bool:
@@ -665,6 +670,14 @@ QUOTE_OVERWEIGHT_KIND = "quote:overweight"
 # 判据一字不差（P5-38 血账），另外还有一条本判据特有的：修法是"换一句有内容的来引"，
 # 而整段重写不知道要引哪一句，实测里它只会把同一段再写一遍，或者写得更短。
 QUOTE_PADDING_KIND = "quote:padding"
+# 塔罗**逐张牌**的依据槽（P5-52）。`quote:slot_missing` 是**整段**依据的槽：
+# 一段里引了任意一张牌的原文就整段通过，于是"某一张牌既没引、也没弃权"被
+# 其他牌的引用盖住（实测 A 臂 t4 权杖侍从：244 字 PKT 原文在手、只按牌面读、
+# 无弃权语，`slot_missing=0`）。这条把同一份判据下沉到**一张牌一格**。
+# 契约不需要改：`prompt_builder.TAROT_QUOTE_RULES` 早写着"这一张不引必须在
+# 「依据」里写出来（弃权语＋理由）"，缺的是机器判据，不是措辞。
+# 出口与 `QUOTE_SLOT_KIND` 同一桶（`STYLE_KINDS`），advisory、**绝不触发重写**。
+QUOTE_CARD_SLOT_KIND = "quote:card_slot_missing"
 
 
 def _yao_quotes(item) -> tuple[str, str] | None:
