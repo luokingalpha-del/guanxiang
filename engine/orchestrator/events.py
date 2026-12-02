@@ -39,6 +39,13 @@ SEG_REASON = "reason"
 SEG_ADVICE = "advice"
 SEGMENTS = (SEG_VERDICT, SEG_REASON, SEG_ADVICE)
 
+# 整篇级提示段（P5-25）：形态检查回答的是「整篇能不能扫读」，
+# 不是「某一段写得对不对」，所以它塞不进上面三段里的任何一段。
+# 单独列常量而不是加进 SEGMENTS：SEGMENTS 是「生成器按顺序吐的三段」，
+# 加进去会连带改变「缺段」的判定与 `joined` 的拼装。
+SEG_FORM = "form"  # 与 engine.reading.form.SEGMENT_NAME 同值（有测试钉住）
+EMITTABLE = SEGMENTS + (SEG_FORM,)
+
 # 状态名（docs/09 §3）
 S0, S1, S2, S3, S4, S5, SX = "S0", "S1", "S2", "S3", "S4", "S5", "SX"
 
@@ -121,7 +128,7 @@ def segment(seg: str, *, status: str = "ok", anchors: list[dict] | None = None,
     只给 `why` 的话，用户看到"锚点校验失败"，而排查的人不知道失败在哪——
     真实链路里这意味着每次都要重跑一遍模型才能定位。
     """
-    if seg not in SEGMENTS:
+    if seg not in EMITTABLE:
         raise ValueError(f"未知段落：{seg}")
     data: dict = {"seg": seg, "status": status}
     if anchors:

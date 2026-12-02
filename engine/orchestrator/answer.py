@@ -185,6 +185,14 @@ def stream_answer(writer, ctx: dict, *, charts: dict | None = None,
     if current is not None:
         yield from _close_segment(writer, current, buffers, ctx, charts, tier, flag)
 
+    # 全文拼好之后跑一次形态检查（整篇属性，分不出段）。只出 advisory：
+    # 不改内容、不消耗重写预算、不降级——它回答的是「能不能扫读」，不是「值对不对」。
+    joined = "\n".join(buffers.get(seg, "") for seg in ev.SEGMENTS if buffers.get(seg))
+    form_findings = check_segment(ev.SEG_FORM, joined, charts, deep=False)
+    if form_findings:
+        yield ev.segment(ev.SEG_FORM, status="warn",
+                         why=summarize(form_findings), detail=form_findings)
+
     advice = buffers.get("advice", "")
     items = parse_suggestions(advice)
     if items:
@@ -192,7 +200,6 @@ def stream_answer(writer, ctx: dict, *, charts: dict | None = None,
     elif advice:
         flag.value = True             # 建议段没解析出合格条目 → 不假装有建议
 
-    joined = "\n".join(buffers.get(seg, "") for seg in ev.SEGMENTS if buffers.get(seg))
     return joined, flag.value, items
 
 
@@ -201,7 +208,13 @@ def stream_answer(writer, ctx: dict, *, charts: dict | None = None,
 # 用它们换一次整段重写，实测会把 1600 字的四层依据压成更短的一段——越修越薄。
 ADVISORY_KINDS = {"quality:thin_reason", "quality:unstructured_reason",
                   "quality:missing_counter", "quality:prose_reason",
-                  "quality:long_bullets"}
+                  "quality:long_bullets",
+                  # 形态（P5-25）：节数/分点/加粗/emoji/对照写法，全是「怎么排」。
+                  # 判成硬伤会让报告为排版重写，实测越修越薄。
+                  "form:too_few_sections", "form:section_without_bullets",
+                  "form:too_many_bullets", "form:bullet_too_long",
+                  "form:too_many_bold", "form:bold_without_explanation",
+                  "form:emoji_in_body", "form:contrast_without_form"}
 
 
 def _is_advisory(finding: dict) -> bool:

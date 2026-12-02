@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import re
 
+from engine.reading import form as report_form
 from engine.reading.barnum import TIME_WINDOW_RE, scan_barnum
 from engine.reading.verify import (
     ANCHOR_RE,
@@ -284,6 +285,11 @@ def check_segment(seg: str, text: str, charts: dict | None = None,
     `deep=True` 时对依据段多查三项结构（四层齐全、字数、是否写了分歧/失效），
     全部是提示级，不进 `_quality_is_fatal` 的结构计数（见 answer.py）。
     """
+    # 整篇级形态检查：判的是「整篇能不能扫读」，所以不按段跑
+    # （理由见 `engine/reading/form.py` 的模块说明）。
+    if seg == report_form.SEGMENT_NAME:
+        return report_form.findings(text)
+
     text = text or ""
     charts = charts or {}
     findings: list[dict] = []

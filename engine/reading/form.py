@@ -47,6 +47,11 @@ EMOJI_RE = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF]")
 # 这些节是清单/口径节，允许只写一行或不分点
 LISTISH = ("总览", "口径", "不可用", "待补充", "依据", "建议", "盘面", "牌阵", "表")
 
+# 事件契约里的段名（engine/orchestrator/events.py 的 SEG_FORM 同值）。
+# 这里重报一份字面量而不是 import events：form 属于 reading 层，
+# 让 reading 反向依赖 orchestrator 会在别的入口（报告页、知识台账）带进整条事件栈。
+SEGMENT_NAME = "form"
+
 MAX_BULLET_CHARS = 90
 MAX_BOLD = 8
 BOLD_EXPLAIN_WINDOW = 30
@@ -123,4 +128,60 @@ def lint_body(text: str) -> list[dict]:
                 f"第 {index} 行正文里有 emoji：「{line.strip()[:20]}」："
                 "emoji 只用在标题上帮扫读，正文里会显得像营销文案")
 
+    problems.extend(_contrast_problems(body))
+
     return problems
+
+
+# ── 并列对照 ────────────────────────────────────────────────────────────────
+# 定死的写法：`对照：<甲名>：<甲的表现>／<乙名>：<乙的表现>`（一行，可挂在分点下）。
+# 为什么必须定死：不固定就没法判——"丙子较旺，丁丑较静"、"前者…后者…"、
+# 甚至两句分开写的都算并列，判据只能靠猜。定死之后正则就是判据，写的人也知道该长什么样。
+CONTRAST_RE = re.compile(
+    r"^\s*(?:[-*]\s+|\d+[.、]\s+)?对照[：:]\s*"
+    r"[^：:／]{1,12}[：:]\s*\S.*?[／]\s*[^：:／]{1,12}[：:]\s*\S")
+
+
+def _contrast_problems(body: str) -> list[dict]:
+    """提到「对照」的每一行，都必须长成固定写法。
+
+    为什么判"提到就管"而不是"看着像并列就管"：后者要猜。前者可判可教——
+    模型只要不写这两个字，就不会被这条规则盯上；写了，就必须写成固定形状。
+    """
+    out: list[dict] = []
+    for line in body.splitlines():
+        # 只管**当成标签用**的那种「对照：」（行首或有冒号紧跟）。像「与上一步对照来看」
+        # 这种顺带提到的说法不该被判——判据只覆盖声明出来的对照，不去猜哪句在对比。
+        # 代价说清：写「与前者相比…」能绕过这条规则。那是语义判断，
+        # 硬做成关键词匹配只会误伤（见模块说明）。
+        if not re.search(r"对照[：:]", line):
+            continue
+        if CONTRAST_RE.match(line):
+            continue
+        out.append({
+            "code": "contrast_without_form",
+            "detail": (f"「{line.strip()[:20]}…」提到对照但没写成固定形状："
+                       "应写成「对照：甲名：甲的表现／乙名：乙的表现」——"
+                       "两边各说一次，不许用「前者/后者」含混带过"),
+            "severity": "advisory",
+            "kind": "form",
+        })
+    return out
+
+
+def findings(text: str) -> list[dict]:
+    """事件层的形状：与段级 findings 一样带 `kind`/`reason`/`severity`。
+
+    `kind` 取 `form:<code>`，与既有的 `quality:*` 同一套命名——
+    `answer.ADVISORY_KINDS` 靠这个前缀决定"只标黄、不重写"。
+    """
+    out: list[dict] = []
+    for problem in lint_body(text):
+        out.append({
+            "kind": f"form:{problem['code']}",
+            "code": problem["code"],
+            "reason": problem["detail"],
+            "detail": problem["detail"],
+            "severity": "advisory",
+        })
+    return out

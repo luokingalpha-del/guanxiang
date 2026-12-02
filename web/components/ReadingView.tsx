@@ -22,7 +22,13 @@ import { FOCUS_LABEL, READING_URL, subtitle, type GuaSubject, type ReadingCard,
 import { knowledgeIndex } from "@/lib/report";
 import { streamChat, type ErrorPayload } from "@/lib/sse";
 
-const SEG_LABEL: Record<string, string> = { verdict: "结论", reason: "依据", advice: "建议" };
+const SEG_LABEL: Record<string, string> = {
+  verdict: "结论",
+  reason: "依据",
+  advice: "建议",
+  // 整篇级提示（P5-25）：不是某一段的结论，而是「整篇能不能扫读」的黄条
+  form: "形态",
+};
 const KIND_LABEL: Record<string, string> = {
   bazi: "八字", ziwei: "紫微斗数", astro: "西方本命盘", tarot: "塔罗", zodiac: "太阳星座",
   gua: "卦象",
