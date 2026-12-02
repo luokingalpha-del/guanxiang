@@ -684,10 +684,17 @@ def _knowledge_quotes(chart: dict) -> list[tuple[str, str]]:
 def _quote_sources(charts: dict) -> dict[str, list[tuple[str, str]]]:
     """本会话**确实给过**的原文：体系 kind → [(段标签, 原文)]。
 
-    塔罗不在里面，是有意的：它的盘面里没有"原文"这种东西——`draw` 只有牌名 /
-    位置 / 正逆位（`engine/tarot/vendor/tarot_draw.py:62-67`），`positions` 是我们
-    自己写的一句位置语义，`analysis` 是统计。没有原典可逐字引，就不该报"没引用"。
-    哪天塔罗盘里真出现原文（例如牌义原文进 `texts`），在这里加一条即可。
+    塔罗不在里面，理由分两层，第二层是 P5-37 之后才成立的：
+
+    1. 它**不走卡片路径**：`oneshot` 里只有 `chart` 与 `gua` 走 `stream_cards`，
+       塔罗走 `stream_answer`（三段式）。本模块的 `check_card` 对它根本不会被调用。
+    2. 它的原文现在**是有的**（P5-37 给 `build_tarot_draw` 加了 `texts`，韦特 1911 逐字引文
+       随抽牌卡下发到界面）。所以"塔罗盘面没有原文"这句话在 P5-37 之后**已经不成立**，
+       当初写在这里的理由也随之作废——留着是因为第 1 条仍然成立，这条判据仍碰不到塔罗。
+
+    真要覆盖塔罗，落点不在卡片模块，而在三段式的 `segment_check`：
+    那才是塔罗实际走的检查链。这行注释就是那个下一批的入口，别在这里硬塞一条
+    永远不会被调用的分支。
     """
     out: dict[str, list[tuple[str, str]]] = {}
     for kind, chart in (charts or {}).items():
@@ -728,7 +735,8 @@ def _quote_problems(card: Card, charts: dict) -> list[dict]:
 
     三条边界，缺一条都会变成逐条误报：
     1. **必须确实给过原文**：卦看 `texts.available`，八字/紫微看 `knowledge` 里
-       能裁成判据卡的那几条（`_quote_sources`）。塔罗没有原文，自然不在场。
+       能裁成判据卡的那几条（`_quote_sources`）。塔罗不在场——它走三段式，
+       本函数不会被调用（P5-37 之后它有原文了，但路径不对，见 `_quote_sources`）。
     2. **卡必须挂了那个体系的锚点**：一张只挂八字锚点的卡没有义务抄卦辞。
        与 `judgment:none`（"没挂判据就不管"）同构。
     3. **一个体系只报一条，且只在"一段都没引"时报**：引了卦辞没引爻辞不算问题
