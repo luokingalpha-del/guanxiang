@@ -129,6 +129,7 @@ def lint_body(text: str) -> list[dict]:
                 "emoji 只用在标题上帮扫读，正文里会显得像营销文案")
 
     problems.extend(_contrast_problems(body))
+    problems.extend(_meta_problems(body))
 
     return problems
 
@@ -185,3 +186,28 @@ def findings(text: str) -> list[dict]:
             "severity": "advisory",
         })
     return out
+
+
+# ── 元话语 ──────────────────────────────────────────────────────────────────
+# 元话语是"交代我要说什么"，不是"说什么"：这一节回答 / 接下来 / 总的来说 / 需要注意的是。
+# 为什么限量而不禁绝：开头一句"这份报告怎么读"是有用的（用户给的参考图也有），
+# 但它**全篇只能有一次**。十节十句导语，读者读到的是目录不是判断。
+META_OPENER_RE = re.compile(
+    r"(这一节|本节|下一节|接下来|首先|其次|最后|总的来说|总之|综上所述|"
+    r"需要注意的是|值得一提的是|换句话说|简单来说|可以说|从这个角度看)")
+
+MAX_META_OPENERS = 2
+
+
+def _meta_problems(body: str) -> list[dict]:
+    hits = META_OPENER_RE.findall(body)
+    if len(hits) <= MAX_META_OPENERS:
+        return []
+    return [{
+        "code": "too_many_meta_openers",
+        "detail": (f"全文有 {len(hits)} 处导语（{'、'.join(hits[:5])}…），"
+                   f"上限 {MAX_META_OPENERS} 处：开头交代一次读法就够了，"
+                   "之后每节第一句应当是判断"),
+        "severity": "advisory",
+        "kind": "form",
+    }]

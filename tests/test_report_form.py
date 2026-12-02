@@ -151,3 +151,19 @@ class TestPromptCarriesTheRules:
     def test_the_rules_name_the_checker(self):
         """提示词里点名检查器，模型才知道这些不是建议。"""
         assert "engine/reading/form.py" in load_system_prompt("bazi_system.md")
+
+
+class TestMetaOpeners:
+    """元话语限量（P5-26）：开头交代一次读法够用，十节十句导语就是十句套话。"""
+
+    def test_two_openers_are_tolerated(self):
+        assert "too_many_meta_openers" not in _codes(
+            "这一节先看月令。\n接下来看大运。")
+
+    def test_three_openers_are_flagged(self):
+        assert "too_many_meta_openers" in _codes(
+            "这一节先看月令。\n接下来看大运。\n总的来说要平衡。")
+
+    def test_the_golden_sample_opens_each_section_with_a_judgement(self):
+        """金样板里有两处导语（都在阈值内）；这条测试是提醒：再往里加导语就会红。"""
+        assert "too_many_meta_openers" not in _codes(GOLDEN)

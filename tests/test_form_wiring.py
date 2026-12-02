@@ -84,6 +84,7 @@ class TestFindingsShape:
             "## 1. 甲\n\n- **乙**先算出来\n",                        # bold_without_explanation
             "## 1. 甲\n\n正文里有个🔆符号\n",                        # emoji_in_body
             "## 1. 甲\n\n对照：前者较旺，后者较静\n",                # contrast_without_form
+            "## 1. 甲\n\n这一节回答甲。\n接下来看乙。\n总的来说丙。\n",  # too_many_meta_openers
         ]
         seen = set()
         for sample in samples:

@@ -214,7 +214,8 @@ ADVISORY_KINDS = {"quality:thin_reason", "quality:unstructured_reason",
                   "form:too_few_sections", "form:section_without_bullets",
                   "form:too_many_bullets", "form:bullet_too_long",
                   "form:too_many_bold", "form:bold_without_explanation",
-                  "form:emoji_in_body", "form:contrast_without_form"}
+                  "form:emoji_in_body", "form:contrast_without_form",
+                  "form:too_many_meta_openers"}
 
 
 def _is_advisory(finding: dict) -> bool:
