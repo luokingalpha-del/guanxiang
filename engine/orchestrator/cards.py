@@ -48,7 +48,7 @@ PLAN_DIRECTION_RE = re.compile(
 # 卡片标题：`## 表达方式` / `## 关系中的安全感`
 CARD_HEAD_RE = re.compile(r"^##\s+(?P<title>.+?)\s*$", re.MULTILINE)
 # 字段行：`观察：…` `张力：…` `尝试：…` `依据：…`
-FIELD_RE = re.compile(r"^\s*(?P<key>金句|观察|场景|张力|尝试|反思|依据)\s*[：:]\s*(?P<value>.*)$")
+FIELD_RE = re.compile(r"^\s*(?P<key>金句|观察|场景|张力|尝试|反思|依据|判据)\s*[：:]\s*(?P<value>.*)$")
 BULLET_RE = re.compile(r"^\s*(?:[-·•*]|\d+[.、)])\s+(?P<text>.+)$")
 ANCHOR_RE = re.compile(r"\[(?P<prefix>[^\[\].]+)\.[^\[\]]+?=(?P<value>[^\[\]]*)\]")
 
@@ -142,13 +142,17 @@ class Card:
     attempt: str = ""
     reflect: list[str] = field(default_factory=list)
     anchors: list[str] = field(default_factory=list)
+    # 这张卡挂了哪几条原典判据（`判据：bz.tiande、bz.xing.zhizhi` 里的 id）。
+    # 它是"结论有没有原典支撑"的唯一凭证：锚点只证明盘面值对，判据才证明判断有出处。
+    judgments: list[str] = field(default_factory=list)
     raw: str = ""
 
     def to_dict(self) -> dict:
         return {"title": self.title, "takeaway": self.takeaway,
                 "observe": self.observe, "scenes": self.scenes,
                 "tension": self.tension, "attempt": self.attempt,
-                "reflect": self.reflect, "anchors": self.anchors}
+                "reflect": self.reflect, "anchors": self.anchors,
+                "judgments": self.judgments}
 
 
 # ── 「待核」标记该由什么触发 ────────────────────────────────────────────────
@@ -210,6 +214,11 @@ def _split_sections(text: str) -> dict[str, str]:
     return sections
 
 
+# 判据 id 形如 `bz.tiande` / `zw.futan`：前缀两字母 + 点 + 标识符。
+# 只认这个形状，避免把「紫微斗数」「三命通会」这类词当 id 收进来。
+JUDGMENT_ID_RE = re.compile(r"[a-z]{2,4}\.[a-z0-9_]+(?:\.[a-z0-9_]+)*")
+
+
 def _parse_card(block: str) -> Card:
     """一张卡的正文 → Card。`场景:` 下面的短横线行归到 scenes。"""
     lines = block.split("\n")
@@ -239,6 +248,8 @@ def _parse_card(block: str) -> Card:
                 card.attempt = value
             elif key == "依据":
                 card.anchors.extend(match.group(0) for match in ANCHOR_RE.finditer(value))
+            elif key == "判据":
+                card.judgments.extend(JUDGMENT_ID_RE.findall(value))
             elif key == "场景" and value:
                 card.scenes.append(value)
             elif key == "反思" and value:
@@ -456,6 +467,40 @@ def _jargon_problems(card: Card, charts: dict) -> list[dict]:
             "severity": "advisory",
             "card": card.title,
         })
+    findings.extend(_judgment_problems(card, charts))
+    return findings
+
+
+def _judgment_problems(card: Card, charts: dict) -> list[dict]:
+    """卡片声明的判据 id 是否真实存在，以及"有锚点却一条判据都没挂"。
+
+    **为什么必须在卡片这一格查**：锚点校验只能证明"盘面这个值存在"，
+    证明不了"这个判断有原典根据"。读者看到的「依据」按钮点开是盘面路径，
+    不是原典——想核"凭什么这么判"就到此为止。判据 id 是补这一格的凭证。
+
+    两条都是 advisory：`judgment:none` 在模型还没学会写 `判据：` 之前必然满屏，
+    升成 fatal 等于让所有解读都发不出去。先量，再决定要不要收紧。
+    """
+    from engine.reading.judgment_cards import index_of
+
+    known = index_of(charts)
+    if not card.judgments:
+        # 只有"我们真的给过判据"时，没挂才算问题。会话里没有判据（占星盘 0 条、
+        # 调用方没传 charts）却强求「判据：」这一行，等于逐条误报——
+        # 与 `_absent_namespace` 里"charts 为空就别报"是同一条边界。
+        if card.anchors and known:
+            return [{"kind": "judgment:none", "severity": "advisory", "card": card.title,
+                     "reason": "这张卡只有盘面依据、没有原典判据：结论能核到"
+                               "「盘面值对不对」，核不到「凭什么这么判」"}]
+        return []
+
+    findings: list[dict] = []
+    for ident in card.judgments:
+        if ident not in known:
+            findings.append({"kind": "judgment:unknown_id", "severity": "advisory",
+                             "card": card.title,
+                             "reason": f"判据 `{ident}` 不在本会话提供的判据里："
+                                       "这是编造出处，读者按它会查不到东西"})
     return findings
 
 

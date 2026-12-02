@@ -200,7 +200,8 @@ def _compute(bi: BirthInput, hour: int, minute: int) -> dict:
     balance = st.wuxing_balance(list(positions_for_rules.values()), pillars["day"]["gan_wuxing"])
     strength = st.day_master_strength(positions_for_rules, pillars["day"]["gan"])
     pattern = st.pattern_candidates(positions_for_rules, pillars["day"]["gan"])
-    ys = st.yongshen(strength, pillars["day"]["gan_wuxing"])
+    ys = st.yongshen(strength, pillars["day"]["gan_wuxing"],
+                     balance=balance, month_zhi=pillars["month"]["zhi"])
 
     return {
         "solar_time": solar_detail,

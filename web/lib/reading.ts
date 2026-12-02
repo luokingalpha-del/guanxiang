@@ -198,6 +198,11 @@ export interface ReadingCard {
   /** 依据锚点 `[体系.字段=值]`（契约保证有）。 */
   anchors?: string[];
   quality?: { kind: string; reason: string }[];
+  /** 风格类 finding（篇幅/句式/措辞）：只进统计，不上「待核」标记。 */
+  style?: { kind: string; reason: string }[];
+  /** 原典判据（后端解析后的原文+出处）。空数组 = 本会话没有判据，界面不显示入口。 */
+  judgments?: { id: string; claim?: string; quote: string; source: string;
+                verdict: string; grade?: string }[];
   blocked?: string[];
 }
 

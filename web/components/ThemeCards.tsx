@@ -22,6 +22,10 @@ import { EVIDENCE_TIER_NOTE } from "@/lib/evidence";
 export type ReadingCard = import("@/lib/reading").ReadingCard & {
   /** 后端翻好的溯源行（含容许度/入相出相）；没有时退回只显示锚点原文 */
   evidence?: { system: string; field: string; value: string; detail?: string }[];
+  // 原典判据（P5-34）：卡片挂的判据 id 由后端解析成原文 + 出处后随卡片事件下发。
+  // 没有它时整块不渲染——「原典依据（0）」点开是空的，读者会以为页面坏了。
+  judgments?: { id: string; claim?: string; quote: string; source: string;
+                verdict: string; grade?: string }[];
 };
 
 export type Depth = "brief" | "standard" | "expert";
@@ -121,6 +125,8 @@ function CardBlock({ card, sessionId, depth }: {
   const [openEvidence, setOpenEvidence] = useState(false);
   const [verdict, setVerdict] = useState<string>("");
   const evidence = useMemo(() => card.evidence ?? [], [card.evidence]);
+  const judgments = useMemo(() => card.judgments ?? [], [card.judgments]);
+  const [openJudgments, setOpenJudgments] = useState(false);
   const warn = (card.quality ?? []).length > 0 || (card.blocked ?? []).length > 0;
 
   // 六个字段里只有「卡名 + 观察」是骨架，其余都可能整段没有（见 lib/reading.ts）。
@@ -224,9 +230,36 @@ function CardBlock({ card, sessionId, depth }: {
               {openEvidence ? "收起盘面依据" : `盘面依据（${anchors.length}）`}
             </button>
           )}
+          {/* 原典依据：这是「凭什么这么判」的入口。盘面依据回答"值对不对"，
+              原典依据回答"判断有没有出处"——两件事，所以两颗按钮，不合并。 */}
+          {judgments.length > 0 && (
+            <button type="button" onClick={() => setOpenJudgments((prev) => !prev)}
+                    className="border-b border-dashed border-ink/25 pb-px text-ink/45
+                               transition-colors hover:text-ink/70">
+              {openJudgments ? "收起原典依据" : "原典依据（" + judgments.length + "）"}
+            </button>
+          )}
           <Feedback sessionId={sessionId} index={card.index} verdict={verdict}
                     onPick={setVerdict} />
         </div>
+
+        {openJudgments && judgments.length > 0 && (
+          <ul className="mt-3 space-y-2 rounded-sm bg-[#f7f3e8]/70 px-4 py-3">
+            {judgments.map((row, index) => (
+              <li key={index} className="text-[12px] leading-[1.9] text-ink/65">
+                <blockquote className="border-l-2 border-[#8f241c]/25 pl-2.5
+                                       text-ink/70">{row.quote}</blockquote>
+                <div className="mt-1 flex flex-wrap items-baseline gap-x-2 text-[11.5px] text-ink/40">
+                  <span>{row.source}</span>
+                  {row.verdict && <span className="text-[#8f241c]/70">同向性：{row.verdict}</span>}
+                </div>
+              </li>
+            ))}
+            <li className="pt-1 text-[11.5px] leading-[1.8] text-ink/40">
+              原典原文照录，未改写。书名与卷次可自行核对。
+            </li>
+          </ul>
+        )}
 
         {(openEvidence || depth === "expert") && evidence.length > 0 && (
           <>

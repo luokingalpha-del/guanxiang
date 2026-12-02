@@ -202,35 +202,152 @@ def pattern_candidates(positions: dict, day_gan: str) -> dict:
     }
 
 
-def yongshen(strength: dict, day_master_wuxing: str) -> dict:
-    """简易扶抑法喜用神。明确标注 disputed。"""
+def yongshen(strength: dict, day_master_wuxing: str, *,
+             balance: dict | None = None, month_zhi: str = "") -> dict:
+    """取用：顶层仍是扶抑法（向后兼容），`candidates` 另给调候与通关。
+
+    **为什么顶层不改成"综合结论"**：三种取法会给出不同答案，谁主谁从是流派主张，
+    不是算得出来的东西。把其中一种抬成"综合结论"，等于用界面替用户裁决。
+    所以顶层保留扶抑（既有报告、锚点、测试都依赖它），其余并列在 `candidates` 里，
+    再用 `agrees` 告诉调用方"这几种说法是否一致"。
+    """
+    variants = yongshen_variants(strength, balance or {}, day_master_wuxing, month_zhi)
+    base = variants["base"]
+    return {
+        "favorable": base["favorable"],
+        "unfavorable": base["unfavorable"],
+        "basis": base["basis"],
+        "method": "简易扶抑法",
+        "disputed": True,
+        "season": season_of(month_zhi),
+        "candidates": variants["candidates"],
+        "agrees": variants["agrees"],
+        "divergence": variants["divergence"],
+        "note": ("顶层 favorable 为扶抑取法；调候只到寒暖一层（未到逐日干×月令专表），"
+                 "通关只覆盖「身弱叠官杀最重取印」一格，病药/从格/化格未判。"
+                 "三种取法分歧时报告应并列，不得只留一种。"),
+    }
+
+# ── 取用：三种取法并列 ─────────────────────────────────────────────────────
+# 调候只做到"寒暖燥湿"这一层，不到《穷通宝鉴》逐日干×月令的专表。
+SEASON_BY_BRANCH = {"寅": "春", "卯": "春", "辰": "春", "巳": "夏", "午": "夏", "未": "夏",
+                    "申": "秋", "酉": "秋", "戌": "秋", "亥": "冬", "子": "冬", "丑": "冬"}
+
+
+def season_of(month_zhi: str) -> str:
+    """月令所属季节。寅卯辰春、巳午未夏、申酉戌秋、亥子丑冬。"""
+    return SEASON_BY_BRANCH.get((month_zhi or "").strip(), "")
+
+
+def tiaohou_candidate(balance: dict, month_zhi: str) -> dict | None:
+    """调候候选：冬月取火暖局、夏月取水润局。春秋不作调候论。
+
+    **口径改过一次，理由记录在这里**：第一版按寒/燥是否真的成立判（火不敌水才取火），
+    实测漏判——1990-12 子月那盘局中火不少，于是冬生这个事实被力量对比否掉了。
+    但《穷通宝鉴》的调候是**按月令气候取用**，不按五行计数取用：冬生就该论暖，
+    局中火多只说明寒不重，不构成不作调候论。所以现在按月令判，
+    把局中实际火/水写进 asis（让读者知道寒到什么程度），不再用它决定报不报。
+
+    春秋两季不作调候论：那两个季节没有寒暖极端，硬给一个用神是编的。
+    """
+    season = season_of(month_zhi)
+    weighted = (balance or {}).get("weighted") or {}
+    fire = float(weighted.get("火", 0.0))
+    water = float(weighted.get("水", 0.0))
+    if season == "冬":
+        return {
+            "method": "调候",
+            "favorable": ["火"],
+            "basis": f"月支{month_zhi}属冬，月令当寒，调候取火暖局（局中火{fire:g}）",
+            "scope": "只按季节取：冬月论暖、夏月论润，不到逐日干×月令专表",
+            "disputed": True,
+        }
+    if season == "夏":
+        return {
+            "method": "调候",
+            "favorable": ["水"],
+            "basis": f"月支{month_zhi}属夏，月令当燥，调候取水润局（局中水{water:g}）",
+            "scope": "只按季节取：冬月论暖、夏月论润，不到逐日干×月令专表",
+            "disputed": True,
+        }
+    return None
+
+
+def tongguan_candidate(strength: dict, balance: dict, day_master_wuxing: str) -> dict | None:
+    """通关候选：官杀最重又身弱 → 取印化杀生身（官杀 → 印 → 日主）。
+
+    只覆盖这一格。财旺攻身、食伤太重、印重夺食这些格另有取法，本版不判，
+    边界写在返回值的 `scope` 与顶层 `note` 里——**不假装全覆盖**。
+    """
     from engine.common.calendar import WUXING_KE, WUXING_SHENG
 
     day = day_master_wuxing
-    sheng_me = next(k for k, v in WUXING_SHENG.items() if v == day)      # 印
-    wo_sheng = WUXING_SHENG[day]                                         # 食伤
-    wo_ke = WUXING_KE[day]                                               # 财
-    ke_me = next(k for k, v in WUXING_KE.items() if v == day)            # 官杀
+    sheng_me = next(k for k, v in WUXING_SHENG.items() if v == day)   # 印
+    ke_me = next(k for k, v in WUXING_KE.items() if v == day)         # 官杀
 
-    verdict = strength["verdict"]
-    if verdict == "身弱":
-        fav = [sheng_me, day]
-        unfav = [ke_me, wo_ke, wo_sheng]
-        basis = f"日主{day}偏弱，取印（{sheng_me}）生身、比劫（{day}）帮身"
-    elif verdict == "身强":
-        fav = [wo_sheng, wo_ke, ke_me]
-        unfav = [day, sheng_me]
-        basis = f"日主{day}偏强，取食伤（{wo_sheng}）泄、财（{wo_ke}）耗、官杀（{ke_me}）制"
-    else:
-        fav = [wo_sheng, wo_ke]
-        unfav = []
-        basis = f"日主{day}中和，不显急需之用神，宜随大运流年顺势取用（{wo_sheng}/{wo_ke}）"
-
+    if (strength or {}).get("verdict") != "身弱":
+        return None
+    weighted = (balance or {}).get("weighted") or {}
+    if not weighted:
+        return None
+    heaviest = max(weighted, key=lambda w: weighted[w])
+    if heaviest != ke_me:
+        return None
     return {
-        "favorable": fav,
-        "unfavorable": unfav,
-        "basis": basis,
-        "method": "简易扶抑法",
+        "method": "通关",
+        "favorable": [sheng_me],
+        "basis": (f"日主{day}身弱而{ke_me}（官杀，{weighted[ke_me]:g}）为全局最重，"
+                  f"取印（{sheng_me}）化杀生身，使克战转为相生"),
+        "scope": "只有一格：身弱叠官杀最重取印通关",
         "disputed": True,
-        "note": "调候、通关、病药等取用法未纳入；高精度需求需按流派口径复核。",
     }
+
+
+def yongshen_variants(strength: dict, balance: dict, day_master_wuxing: str,
+                      month_zhi: str = "") -> dict:
+    """三种取法并列 → `candidates` + `agrees` + `divergence`。
+
+    **不替用户裁决**：传统上三种取法会给出不同答案，那属于看盘人的主张与流派差异。
+    报告可以并列、可以说明分歧在哪，但不该把其中一种包装成唯一标准答案。
+    """
+    base = _fuyi(strength, day_master_wuxing)
+    candidates = [{"method": "扶抑", "favorable": list(base["favorable"]),
+                   "basis": base["basis"], "scope": "按力量取用，不看季节", "disputed": True}]
+    extra = tiaohou_candidate(balance, month_zhi)
+    if extra:
+        candidates.append(extra)
+    extra = tongguan_candidate(strength, balance, day_master_wuxing)
+    if extra:
+        candidates.append(extra)
+
+    distinct = {tuple(sorted(candidate["favorable"])) for candidate in candidates}
+    agrees = len(distinct) == 1
+    divergence = ""
+    if not agrees:
+        divergence = "；".join(
+            f"{candidate['method']}取{'/'.join(candidate['favorable'])}（{candidate['basis']}）"
+            for candidate in candidates)
+    return {"candidates": candidates, "agrees": agrees, "divergence": divergence,
+            "base": base}
+
+
+def _fuyi(strength: dict, day_master_wuxing: str) -> dict:
+    """扶抑法本体：从 `yongshen()` 抽出来，让两条取法共用同一份口径。"""
+    from engine.common.calendar import WUXING_KE, WUXING_SHENG
+
+    day = day_master_wuxing
+    sheng_me = next(k for k, v in WUXING_SHENG.items() if v == day)
+    wo_sheng = WUXING_SHENG[day]
+    wo_ke = WUXING_KE[day]
+    ke_me = next(k for k, v in WUXING_KE.items() if v == day)
+
+    verdict = (strength or {}).get("verdict")
+    if verdict == "身弱":
+        return {"favorable": [sheng_me, day], "unfavorable": [ke_me, wo_ke, wo_sheng],
+                "basis": f"日主{day}偏弱，取印（{sheng_me}）生身、比劫（{day}）帮身"}
+    if verdict == "身强":
+        return {"favorable": [wo_sheng, wo_ke, ke_me], "unfavorable": [day, sheng_me],
+                "basis": f"日主{day}偏强，取食伤（{wo_sheng}）泄、财（{wo_ke}）耗、官杀（{ke_me}）制"}
+    return {"favorable": [wo_sheng, wo_ke], "unfavorable": [],
+            "basis": f"日主{day}中和，不显急需之用神，宜随大运流年顺势取用（{wo_sheng}/{wo_ke}）"}
+

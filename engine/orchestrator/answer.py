@@ -98,6 +98,16 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
     boundary = list(doc.boundary)
     if extra_cards:
         boundary.append(f"这次模型多写了 {extra_cards} 张卡，已按契约只展示前 {limit} 张。")
+    # 取用分歧由引擎补一条到「边界」：调候与扶抑给出不同答案时，这是读者该知道的事。
+    #
+    # 为什么由后端补、不交给模型写：实测（P5-34b，真模型 1 次）卡片正文里
+    # 「用神/调候/扶抑」出现 0 次——卡片文体讲处境不讲取用，所以让写手"记得说分歧"
+    # 等于让它违反自己的文体。这句是盘面层的事实，由引擎逐字给出最可靠。
+    divergence = ((charts or {}).get("bazi") or {}).get("yongshen") or {}
+    if divergence.get("agrees") is False and divergence.get("divergence"):
+        line = f"取用有分歧：{divergence['divergence']}。两种取法都成立，取决于你更需要哪一种。"
+        if not any("取用" in item for item in boundary):
+            boundary.append(line)
     if boundary:
         yield ev.boundary(boundary)
 
@@ -150,6 +160,13 @@ def _signature(card) -> tuple:
             card.attempt, tuple(card.reflect), tuple(card.anchors))
 
 
+def _resolve_judgments(ids, charts) -> list[dict]:
+    """判据 id → 可展示的原典条目。**不改引文**，只做查表。"""
+    from engine.reading.judgment_cards import resolve
+
+    return resolve(list(ids or ()), charts)
+
+
 def _card_event(card, index: int, charts: dict, check_card) -> ev.Event:
     """一张卡 + 它自己的自检结果。fatal 的卡也发，但把原因写进 `blocked`：
     少一张卡比"整篇没了"好，界面会把它标成待核。"""
@@ -165,6 +182,9 @@ def _card_event(card, index: int, charts: dict, check_card) -> ev.Event:
     return ev.card({**card.to_dict(),
                     # 溯源层：锚点翻成人话，相位补容许度（只有完整盘面里有）
                     "evidence": explain(card.anchors, charts),
+                    # 判据 id 解析成"原文 + 出处"，界面可以直接展示；
+                    # 查不到的 id 原样返回（`verdict: unknown`），不静默吞掉。
+                    "judgments": _resolve_judgments(card.judgments, charts),
                     "quality": [{"kind": f["kind"], "reason": f["reason"]}
                                 for f in findings
                                 if f["severity"] != "fatal" and is_trust_finding(f)],

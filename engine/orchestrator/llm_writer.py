@@ -154,6 +154,14 @@ def build_payload(ctx: dict) -> dict:
     }
     if ctx.get("zodiac"):
         out["zodiac"] = ctx["zodiac"]
+    # 原典判据卡（P5-34）。引擎早就算好了，只是此前从没发给写手——
+    # 写手只拿到 pins/l强度/格局这类结论碎片，于是"写事"只能靠一般社会经验。
+    # 不截断引文（引文一字不改），只限条数；没有判据的会话不加这个键。
+    from engine.reading.judgment_cards import cards_from
+
+    judgments = cards_from(charts)
+    if judgments:
+        out["judgment_cards"] = judgments
     return out
 
 
