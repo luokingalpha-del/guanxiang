@@ -636,6 +636,147 @@ def quote_slot(slot: str, segments) -> dict:
             "head": best_head}
 
 
+# ── 正文引文占比上限（`quote:overweight`，P5-49）───────────────────────────────
+#
+# ## 为什么要有第四条（这一条量的东西与前三条都不同）
+#
+# 前三条都判**有没有**（引了吗 / 引全了吗 / 槽交代了吗）。P5-47 的 24 份真样本
+# （`_tools/_scratch/p547/{A,B}`）暴露的是另一件事：**引得太多了**。
+# 塔罗 12 份里有 9 份的依据段把韦特 PKT 的整句英文原样贴进来（一段 3 句、
+# 每句 60–200 字符），中文正文被切成"中文一句 + 英文一段"的形状：读者拿到的是
+# 一份必须自己读英文才能核对的解读。前三条判据对这一格**全部安静**——它确实引了、
+# 引全了、槽也交代了。占比是第四件事，只能有第四条判据。
+#
+# ## 口径：正文，不是「依据」
+#
+# 「依据：」行（卡片路径 `Card.basis`）是读者核对用的槽，P5-46 刚把它改成必填
+# 二选一：**那里的引文是合规的**，不该被这条判据管。所以本函数只吃调用方给的
+# "散文正文"（卡片路径 `cards._reader_prose` = 金句 + 观察/场景/张力/尝试/反思；
+# 三段式是 verdict 段与 reason 段；建议段不判）。"哪几块算正文"留在调用方，
+# 本模块只管聚合口径——与本模块其他函数同一种分工。
+#
+# 三段式的 reason 段**照判**（它就是卡片路径「依据：」行的对应物，`SLOT_SEGMENT`
+# 写着这件事），取舍与实测在这里：P5-47 的 24 份样本里，英文墙 7 处**全部**在
+# reason 段、verdict 段一处 0%（`p549_measure.txt`）；豁免 reason 等于这条判据
+# 一份都报不出来。豁免的是"卡片那一行依据"，不是"三段式的依据段"。
+#
+# ## 占比怎么算（逐字，不是"像不像"）
+#
+# 把正文按 `_compact`（去空白与标点）＋ `_fold`（只折 ASCII 大小写）归一化，
+# 再用**原文所有 `QUOTE_MIN_CHARS` 字窗口**去标正文里被原文覆盖到的位置，
+# 占比 = 被覆盖字数 / 正文字数。为什么窗口取 `QUOTE_MIN_CHARS`(6) 而不是新定一个数：
+# 那个常数在本模块里的含义正是"多长的连续原文才算引到了"（`_quote_hit` 对短原文
+# 走的就是"整段 6 字以上"），再定第二个"多长算一个字"只会多一套口径。
+# 窗口并集覆盖法等价于"所有长度 ≥6 的连续对齐段"，所以一句 100 字的英文原句
+# 会被整段计入，而 6 个字的偶然撞车最多贡献 6 个字（占比里可忽略，见下面的实测）。
+#
+# 不做的事：不判"引的是哪一句""相关不相关"（那是 `quote_truncation` 与采样人眼的
+# 边界），**不改写任何原文**——本判据只报告，一个字都不动（本仓铁律：引文一字不改）。
+QUOTE_SHARE_WINDOW = QUOTE_MIN_CHARS
+
+# 占比上限。这个数是**量出来的**，不是拍的：`_tools/_scratch/p549_measure.py`
+# 拿 P5-47 的 24 份真样本（A/B 两臂 × 卦/塔罗 × 三类措辞）逐块算占比，输出在
+# `_tools/_scratch/p549_measure.txt`。分布（正文 = `cards._reader_prose` /
+# 三段式的 verdict 段与 reason 段；**不含「依据」**）：
+#
+#   卦   36 张卡（正文 218–347 字）：34 张 0%，B g2 4.1%(13/317)、B g6 5.7%(18/314)、
+#        A g6 2.4%(7/291) —— 中文底本一份都没贴进正文
+#   塔罗 verdict 段 12 份：全 0%
+#   塔罗 reason 段 12 份：0%(2) / 3.5%(1) / 19.0%(1) / 22.6%(1) ‖ 33.7% / 35.3% /
+#        43.0% / 50.7% / 53.9% / 60.3% / 69.7%
+#
+# 于是两个簇之间的空档是 **22.6% → 33.7%**（11.1 个百分点）。取中点 28%：
+# 对下界留 5.4 个点、对上界留 5.7 个点，两边等距。
+#
+# 为什么不取 15%（"看起来合适"）：15% 会把 B 臂 t3/t6（19.0%、22.6% 那一档，
+# 也就是"中文正文里夹一句英文原话当例子"——P5-47 里这是可读的最差一档但还没成墙）
+# 一起报进来，等于把阈值定在干净簇内部。为什么不取 40%：A 臂 t4（35.3%，
+# docs/68 §6.7 点名的那一份）会漏。**阈值必须落在空档里，而空档是数据给的。**
+#
+# 口径敏感性（同一份脚本的旁列，见 `p549_measure.txt`）：
+#   - 窗口 8 / 10 / 12 重算，两个簇与空档一字不变（22.6%–33.7%）——空档不是窗口挑出来的；
+#   - **剔掉锚点**（`[塔罗.位置.过去.牌=…]`，`_jargon_problems` 有剔的先例）会让整簇上移：
+#     同样的 28% 下会多报 B 臂 t4（22.6% → 32.5%），干净簇上界升到 23.8%、
+#     脏簇下界落到 32.5%，空档从 11.1 个点缩到 8.7 个点。所以本判据**不剔锚点**：
+#     量的是"这段文字本身有多长、其中多少字是原文"，锚点也是写手写出来的字；
+#     剔掉它换来的语义纯度要用 2.4 个百分点的空档去买，而且正好把"中文里夹一句
+#     英文原话"那一档（B t4）推进脏簇——阈值会变得两边都吃紧。
+QUOTE_SHARE_LIMIT = 0.28
+
+
+def _window_grams(want: str, window: int) -> set[str]:
+    """一段归一化原文的全部 `window` 字窗口（用来标正文里被它覆盖到的位置）。"""
+    if len(want) < window:
+        return set()
+    return {want[start:start + window] for start in range(len(want) - window + 1)}
+
+
+def quote_share(segments, body: str) -> dict:
+    """正文里有多少字是**逐字照搬原文**：占比口径（不是"引没引"）。
+
+    `segments` 与 `body` 的含义与 `quote_audit` 一致（`[(段标签, 原文)]` 与本会话
+    真发给写手的那批原文；`body` 是读者读到的那一段散文）。返回：
+
+        {"judged", "share", "chars", "body_chars", "window",
+         "labels", "per_label"}
+
+    - `judged=False`：正文为空，或**所有原文都短于 `QUOTE_SHARE_WINDOW`**——
+      6 字以下的原文本模块本来就判不了（见 `QUOTE_MIN_CHARS`），占比也判不了，
+      调用方必须闭嘴（"宁可不判，也不逐条误报"）；
+    - `share`：被原文逐字覆盖的字数 / 正文字数，三位小数；
+    - `chars` / `body_chars`：分子分母的原始字数（`_compact` 口径），报告里要贴出来，
+      否则读者无法判断"超了多少"；
+    - `per_label`：各段原文各被贴了多少字（报告里指出是哪几句堆进来的）。
+
+    归一化与本模块其他判据**同一份**：`_compact` ＋ `_fold`（只折 ASCII 大小写，
+    理由见 `_fold`——大小写与标点是排版，不是内容）。不转繁简、不忽略助词。
+
+    ## 边界（写给人看）
+
+    - **正文里合法的引用也会被计入**：这是故意的。判据量的不是"这句引用合不合规"，
+      而是"读者读到的字里有多少不是中文解读"。一句 9 字的卦辞夹在 400 字正文里
+      只占 2%，触不到阈值；触到阈值的一定是"整段原文当正文"。
+    - **同一段原文被贴两遍会重复计入**（两处位置都算），因为读者确实读了两遍。
+    - **英文与中文一起用同一套字号**：`_compact` 只去标点空白，不区分语种。这是
+      有意的：判据不该"只抓英文"，它抓的是"逐字原文占了多少"——中文底本贴多了
+      同样是可读性回退，只是 P5-47 样本里没走到那一步。
+    """
+    got = _fold(_compact(body))
+    rows = [(str(label), _fold(_compact(quote))) for label, quote in segments or ()]
+    rows = [(label, want) for label, want in rows if want]
+    empty = {"judged": False, "share": 0.0, "chars": 0, "body_chars": len(got),
+             "window": QUOTE_SHARE_WINDOW, "labels": [], "per_label": {}}
+    if not got or not rows:
+        return empty
+    # 窗口 → 它出自哪几段原文。一段原文的所有窗口合起来 = "这段原文的任何 ≥window
+    # 字的连续片段"，所以正文里命中窗口的位置**并集**就是"被原文逐字覆盖的字"。
+    grams: dict[str, set[str]] = {}
+    for label, want in rows:
+        for gram in _window_grams(want, QUOTE_SHARE_WINDOW):
+            grams.setdefault(gram, set()).add(label)
+    if not grams:                       # 原文全短于窗口：与 `judged=False` 同义
+        return empty
+    per_label: dict[str, set[int]] = {label: set() for label, _want in rows}
+    covered: set[int] = set()
+    for start in range(len(got) - QUOTE_SHARE_WINDOW + 1):
+        labels = grams.get(got[start:start + QUOTE_SHARE_WINDOW])
+        if not labels:
+            continue
+        span = range(start, start + QUOTE_SHARE_WINDOW)
+        covered.update(span)
+        for label in labels:
+            per_label[label].update(span)
+    labels = [label for label, _want in rows
+              if per_label.get(label)]
+    return {"judged": True,
+            "share": round(len(covered) / len(got), 3),
+            "chars": len(covered),
+            "body_chars": len(got),
+            "window": QUOTE_SHARE_WINDOW,
+            "labels": labels,
+            "per_label": {label: len(per_label[label]) for label in labels}}
+
+
 # ── 合规弃权：`quote:not_verbatim` 的豁免条件（P5-48）─────────────────────────
 #
 # ## 两个判据原先为什么打架

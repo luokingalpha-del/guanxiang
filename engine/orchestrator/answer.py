@@ -462,7 +462,14 @@ ADVISORY_KINDS = {"quality:thin_reason", "quality:unstructured_reason",
                   # 它量的是"写手躲没躲"，重写只会让同一段再躲一次（实测里引用类重写
                   # 的花费全是白花）。出口与 `not_verbatim` 同桶：`cards.STYLE_KINDS`
                   # （只进 metrics，不点亮「· 待核」）。
-                  "quote:slot_missing"}
+                  "quote:slot_missing",
+                  # 「正文里逐字原文占了多少字」超了上限（P5-49）。同为引用类**度量**，
+                  # 所以同样不重写——而且这一条的理由最硬：违规现象本身就是"正文里
+                  # 出现了一大段英文原文"，让整段重写去修它，P5-38 实测的结果是把
+                  # 100+ 词的英文原句塞进中文结论段。**只记账，不修**。
+                  # 出口与 `not_verbatim` 同桶（`cards.STYLE_KINDS`，卡片不进「· 待核」）；
+                  # 三段式那边没有 style/quality 两桶，advisory 一律进 `ev.segment` 的黄条。
+                  "quote:overweight"}
 
 
 def _is_advisory(finding: dict) -> bool:

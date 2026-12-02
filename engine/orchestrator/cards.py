@@ -48,9 +48,10 @@ from dataclasses import dataclass, field
 # 但仍然从这里再出口：它们原本长在本文件、被 `tests/test_quote_verbatim.py` 直接
 # import（那份测试一条都不许改）。搬走实现、留下取用路径，比让测试改 import 安全。
 from engine.reading.quote_match import (QUOTE_MIN_CHARS, QUOTE_RATIO, SLOT_ABSTAINED,
-                                        SLOT_ABSTAIN_NO_REASON, SLOT_QUOTED, YAO_LABEL_RE,
-                                        _longest_common_run, quote_audit, quote_slot,
-                                        quote_truncations, slot_abstained)
+                                        SLOT_ABSTAIN_NO_REASON, SLOT_QUOTED,
+                                        QUOTE_SHARE_LIMIT, YAO_LABEL_RE,
+                                        _longest_common_run, quote_audit, quote_share,
+                                        quote_slot, quote_truncations, slot_abstained)
 
 # 三个段落标记。与提示词 `prompts/theme_cards.md` 一一对应。
 MARK_INSIGHT = "洞察"
@@ -228,7 +229,13 @@ TRUST_KINDS = frozenset({"card:no_anchor", "insight:jargon"})
 # ——锚点照旧可核、正文照旧可读；不见的那一格是"我凭什么这么判"的自述。
 # 把它点成「· 待核」会让每张没引原文的卡再挂一个点（实测那一批是 16/16），
 # 与 P5-32 修掉的那个问题（70% 的卡挂着点）一模一样。
-STYLE_KINDS = frozenset({"quote:not_verbatim", "quote:slot_missing"})
+#
+# `quote:overweight`（P5-49）同理进 `style`：它量的是**正文里原文占了多少字**
+# （可读性），不是"读者核不到"——正文里贴的全是逐字原文，读者拿去对原文一句不差，
+# 核得比谁都准。反过来，把它点成「· 待核」会让"引得很足"的卡挂点，与判据
+# 想说的那句话正好相反。
+STYLE_KINDS = frozenset({"quote:not_verbatim", "quote:slot_missing",
+                         "quote:overweight"})
 
 
 def is_trust_finding(finding: dict) -> bool:
@@ -509,6 +516,23 @@ def _prose_text(card: Card) -> str:
     return "\n".join(part for part in parts if part)
 
 
+def _reader_prose(card: Card) -> str:
+    """读者读到的**散文正文**：金句 + `_prose_text`（= `_card_text` 去掉 `raw`）。
+
+    为什么要单独一个函数（P5-49）：`_card_text` 把 `raw` 也算进来，而 `raw` 里装的
+    正是「依据：」行（引文槽）与锚点——判"引文占了正文多少字"时，把依据行算进分母
+    等于让写手**引得越多、占比越低**，判据当场反号。
+    所以正文 = `_card_text` 的三段里去掉 `raw` 那一段，剩 `takeaway` + `_prose_text`。
+    这不是新造一套字段口径：两个函数读的是同一份 `PROSE_FIELDS`，
+    `_card_text(card) == "\\n".join(raw, _reader_prose(card))` 由
+    `tests/test_quote_overweight.py` 钉住（改一处漏一处会立刻红）。
+
+    金句（`takeaway`）算进来：它是最容易被整句换成原文的一格（"直接贴上判词"），
+    而它不在 `PROSE_FIELDS` 里只是因为术语扫描不扫它（金句本来就该是白话短句）。
+    """
+    return "\n".join(part for part in (card.takeaway, _prose_text(card)) if part)
+
+
 def _scan_kind(charts: dict) -> str | None:
     for kind in _SCAN_KINDS:
         if kind in (charts or {}):
@@ -620,6 +644,11 @@ QUOTE_TRUNCATED_KIND = "quote:truncated"
 # 但量的是**写手躲没躲**：依据行里既没有逐字原文、也没有"弃权语＋理由"。
 # 出口进 `style`（`STYLE_KINDS`），advisory，**不触发重写**——理由见那个常数的注释。
 QUOTE_SLOT_KIND = "quote:slot_missing"
+# 正文里逐字原文占了多少字（P5-49）。前三条判**有没有**，这条判**多了没有**：
+# P5-47 的样本里塔罗依据段把整句韦特英文贴进来，中文解读被切成"中文一句＋英文一段"。
+# 出口进 `style`（`STYLE_KINDS`），advisory、**绝不触发重写**——P5-38 的血账：
+# 引用类度量触发重写，重写会把英文原句塞进中文正文，我们自己踩过。
+QUOTE_OVERWEIGHT_KIND = "quote:overweight"
 
 
 def _yao_quotes(item) -> tuple[str, str] | None:
@@ -1002,6 +1031,68 @@ def _slot_problems(card: Card, charts: dict) -> list[dict]:
     }]
 
 
+def _overweight_problems(card: Card, charts: dict) -> list[dict]:
+    """这张卡的**散文正文**里，逐字原文占的字数超了上限没有（`quote:overweight`）。
+
+    与 `_quote_problems` 的三道边界完全一致（给过原文、挂了那个体系的锚点、
+    一个体系一条），只有一处**故意不同**：喂给判据的正文是 `_reader_prose(card)`
+    ——**不含「依据：」行**。P5-46 刚把依据行改成必填二选一，那一格里的引文是合规的，
+    拿占比去管它等于"罚它照做"。管的是散文正文里贴了多少原文（读者要读的中文）。
+
+    阈值与分布不在这里：`quote_match.QUOTE_SHARE_LIMIT` 的注释里写着 24 份真样本
+    量出来的两簇（干净 ≤22.6% / 英文墙 ≥33.7%）与空档中点。这里只负责把数报出来。
+
+    出口：`style`（`STYLE_KINDS`）、advisory、**不触发重写**。P5-38 的血账写在这儿：
+    引用类度量一旦触发重写，重写会把英文原句塞进中文正文——用"改一篇它读不懂的
+    英文墙"去修"英文墙"，方向是反的。宁可只记账。
+
+    **一个字都不改**：本函数只读正文、只报占比（本仓铁律，引文一字不改）。
+    """
+    sources = _quote_sources(charts or {})
+    if not sources:
+        return []
+    anchored = _anchored_kinds(card)
+    body = _reader_prose(card)
+    if not body.strip():
+        return []
+    from engine.reading.verify import PREFIX_BY_KIND
+
+    findings: list[dict] = []
+    for kind, segments in sources.items():
+        if kind not in anchored:
+            continue
+        data = quote_share(segments, body)
+        if not data["judged"] or data["share"] <= QUOTE_SHARE_LIMIT:
+            continue
+        worst = sorted(data["per_label"].items(), key=lambda item: -item[1])
+        findings.append({
+            "kind": QUOTE_OVERWEIGHT_KIND,
+            "code": "overweight",
+            "system": kind,
+            "share": data["share"],
+            "quoted_chars": data["chars"],
+            "body_chars": data["body_chars"],
+            "segments": data["labels"],
+            "reason": (f"「{card.title}」的正文 {data['chars']}/{data['body_chars']} 字"
+                       f"是{PREFIX_BY_KIND.get(kind, kind)}原文的逐字照搬"
+                       f"（{data['share']:.0%}，上限 {QUOTE_SHARE_LIMIT:.0%}）："
+                       f"堆进来的是「{'、'.join(label for label, _n in worst)}」。"
+                       "正文是给读者读的中文，原话应该待在「依据：」行里——"
+                       "那里引多少都合规，正文里贴整段原文等于让读者自己读原文"),
+            "detail": "、".join(f"{label} {count} 字" for label, count in worst),
+            # advisory，**不触发重写**。卡片路径本来就不重写（`_card_event` 只把
+            # findings 分成 `quality` / `style` / `blocked` 三桶），但同一个 kind
+            # 也会从三段式路径发出来（`segment_check._overweight_findings`），
+            # 那条路真的会重写——所以 `answer.ADVISORY_KINDS` 里必须有它。
+            # 记在这里是为了下一个读者不必再想一遍：让这条去触发重写，就是让系统
+            # 去"修"一篇它读不懂的英文墙（P5-38 实测：重写把 100+ 词的英文原句
+            # 塞进了中文正文，用"改文章"满足一个引用度量的代价由读者承担）。
+            "severity": "advisory",
+            "card": card.title,
+        })
+    return findings
+
+
 def check_card(card: Card, charts: dict) -> list[dict]:
     """一张卡的自检。返回 finding 列表，空列表表示这张卡合格。"""
     findings: list[dict] = []
@@ -1062,6 +1153,7 @@ def check_card(card: Card, charts: dict) -> list[dict]:
     findings.extend(_jargon_problems(card, charts))
     findings.extend(_quote_problems(card, charts))
     findings.extend(_slot_problems(card, charts))
+    findings.extend(_overweight_problems(card, charts))
     return findings
 
 
@@ -1261,4 +1353,10 @@ def metrics(doc: CardsDoc, text: str, charts: dict | None = None, *,
         # 这两个数一起看才能回答"契约改了之后写手有没有照做"。
         "quote_slot_missing": sum(1 for finding in findings
                                   if finding.get("kind") == QUOTE_SLOT_KIND),
+        # 正文里逐字原文占比超上限的卡数（P5-49）。与前三个数一起看才是完整的引用账：
+        # "没引"（quote_misses）→"抄了半句"（quote_truncations）→"槽躲了"
+        # （quote_slot_missing）→"**贴太多**"（这一条）。三个都是 0 而这条大于 0，
+        # 说明契约的松紧从"不肯引"翻到了另一头——那正是 P5-47 抓到的形状。
+        "quote_overweight": sum(1 for finding in findings
+                                if finding.get("kind") == QUOTE_OVERWEIGHT_KIND),
     }

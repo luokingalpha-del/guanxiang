@@ -348,6 +348,75 @@ def _quote_findings(seg: str, text: str, charts: dict) -> list[dict]:
     return findings
 
 
+# ── 正文里逐字原文占了多少字（`quote:overweight`，P5-49）──────────────────────
+#
+# 判**多了没有**，不是"有没有"：前两条（`not_verbatim` / `truncated`）与「槽」
+# （`slot_missing`）都在这 24 份样本上安静，因为它们问的都是"引没引"。
+# P5-47 暴露的是反面：塔罗依据段把韦特 PKT 的整句英文原样贴进来（实测一段 3 句、
+# 每句 60–200 字符），中文解读被切成"中文一句＋英文一段"。
+#
+# **判哪几段**：与引文判据同一个集合 `QUOTE_SEGMENTS`（`verdict` 与 `reason`），
+# 建议段不判（建议里的引用是正常的，理由见那个常数的注释）。
+#
+# 依据段**照判**，这一条是本批最容易搞错的地方，所以把数据写在这里：
+# `_tools/_scratch/p549_measure.py` 拿 P5-47 的 24 份样本逐段量占比，
+# **英文墙 7 处全部落在 reason 段，verdict 段 12 份一律 0%**（`p549_measure.txt`）。
+# 豁免 reason 段 = 这条判据在这批样本上一份都报不出来，等于没做。
+# 豁免的是**卡片路径那一行「依据：」**（`Card.basis`，`cards._reader_prose` 不算它）
+# ——那里的引文是 P5-46 刚强制的、合规的；而 reason 段是整段散文，读者要读的就是它。
+#
+# 出口：advisory + `answer.ADVISORY_KINDS`（不重写）。理由与另外三条引用类判据
+# 一字不差（P5-38 血账）：引用类度量一旦触发重写，重写会把英文原句塞进中文正文。
+# 三段式没有卡片路径那套 `quality`/`style` 两桶——advisory 一律进 `ev.segment` 的
+# 黄条（`detail`），所以这里不需要（也不能）再声明一次出口桶。
+def _overweight_findings(seg: str, text: str, charts: dict) -> list[dict]:
+    """这一段正文里，逐字原文占的字数超了上限没有（`quote:overweight`）。
+
+    与 `_quote_findings` 同一份原文来源（`_quote_sources_for_segment`），
+    但**按体系逐条报**而不是一个体系只报一条：占比是相加的物理量，
+    哪几个体系一起把正文填满，报告就要说出是哪几句（`per_label`）。
+
+    边界与那两条一致：本会话没给过原文就一条都不报；原文全短于
+    `QUOTE_SHARE_WINDOW` 时 `judged=False`，闭嘴（"宁可不判"）。
+    **不改写正文、不截断原文**：只报占比与占了字的段标签。
+    """
+    if seg not in QUOTE_SEGMENTS or not text.strip():
+        return []
+    from engine.orchestrator.cards import QUOTE_OVERWEIGHT_KIND
+    from engine.reading.quote_match import QUOTE_SHARE_LIMIT, quote_share
+    from engine.reading.verify import PREFIX_BY_KIND
+
+    findings: list[dict] = []
+    for kind, segments in _quote_sources_for_segment(charts).items():
+        data = quote_share(segments, text)
+        if not data["judged"] or data["share"] <= QUOTE_SHARE_LIMIT:
+            continue
+        worst = sorted(data["per_label"].items(), key=lambda item: -item[1])
+        findings.append({
+            "kind": QUOTE_OVERWEIGHT_KIND,
+            "code": "overweight",
+            "system": kind,
+            "share": data["share"],
+            "quoted_chars": data["chars"],
+            "body_chars": data["body_chars"],
+            "segments": data["labels"],
+            "reason": (f"{_SEGMENT_LABEL.get(seg, seg)}段正文 "
+                       f"{data['chars']}/{data['body_chars']} 字是"
+                       f"{PREFIX_BY_KIND.get(kind, kind)}原文的逐字照搬"
+                       f"（{data['share']:.0%}，上限 {QUOTE_SHARE_LIMIT:.0%}）："
+                       f"堆进来的是「{'、'.join(label for label, _n in worst)}」。"
+                       "引一句来核对是契约要求的，把整段原文当正文贴进来是另一回事"
+                       "——读者拿到的是要自己读原文才能读懂的解读"),
+            "detail": "、".join(f"{label} {count} 字" for label, count in worst),
+            # advisory + `answer.ADVISORY_KINDS`：**不重写**。P5-38 的血账：
+            # 引用类度量触发重写，重写会把英文原句塞进中文正文——修"英文墙"的动作
+            # 把墙加高了，这是实测过的。
+            "severity": "advisory",
+            "segment_label": _SEGMENT_LABEL.get(seg, seg),
+        })
+    return findings
+
+
 # 只在这**一段**上判「槽」：依据段就是卡片路径的「依据：」行在三段式里的对应物
 # （它讲"我凭什么这么说"）。结论段不判，两条理由：
 # 1. 卡片路径的槽也只在依据行上——两条路径必须是同一个落点，否则"契约改了有没有效"
@@ -562,6 +631,9 @@ def check_segment(seg: str, text: str, charts: dict | None = None,
     # 原文有没有真的被引出来：只在结论 / 依据两段上判（建议段不算，
     # 理由见 `QUOTE_SEGMENTS`）。advisory，不影响 `_is_fatal`。
     findings.extend(_quote_findings(seg, text, charts))
+    # 正文里逐字原文占的字数超了没有（P5-49）：同样只在结论/依据两段上判，
+    # advisory、不重写（理由见 `_overweight_findings` 上面的那段）。
+    findings.extend(_overweight_findings(seg, text, charts))
     # 「依据」这一格填了没有（P5-46）：抄一句原文，或弃权语＋理由。
     # 只在依据段上判（理由见 `SLOT_SEGMENT`），advisory、不重写。
     findings.extend(_slot_findings(seg, text, charts))
