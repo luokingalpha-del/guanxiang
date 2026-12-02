@@ -26,10 +26,20 @@
 
 from __future__ import annotations
 
-import math
 import re
-import unicodedata
 from dataclasses import dataclass, field
+
+# 比对逻辑的中立落点（P5-38）：归一化、最长连续对齐、阈值、聚合口径全在
+# `engine/reading/quote_match.py`。三段式路径（星座 / 塔罗走 `stream_answer`）跑同一条
+# 判据，而 `answer.py` 里只有卡片这一处 `check_card(...)`——两处各留一份实现，
+# 阈值与"短段算不算引过"迟早各改一处（P5-37 已为"两份裁剪逻辑"返工一次：
+# 6a1166a → 490c9e1）。
+#
+# `QUOTE_MIN_CHARS` / `QUOTE_RATIO` / `_longest_common_run` 在本模块**没被用到**，
+# 但仍然从这里再出口：它们原本长在本文件、被 `tests/test_quote_verbatim.py` 直接
+# import（那份测试一条都不许改）。搬走实现、留下取用路径，比让测试改 import 安全。
+from engine.reading.quote_match import (QUOTE_MIN_CHARS, QUOTE_RATIO, YAO_LABEL_RE,
+                                        _longest_common_run, quote_audit)
 
 # 三个段落标记。与提示词 `prompts/theme_cards.md` 一一对应。
 MARK_INSIGHT = "洞察"
@@ -532,98 +542,14 @@ def _judgment_problems(card: Card, charts: dict) -> list[dict]:
 #     而否卦样本里「否之匪人，不利君子贞，大往小来。」与「上九，倾否，先否后喜。」
 #     两个字符串一次都没出现，只出现了「爻辞」这个词。
 # 缺的不是材料，是"说到做到"的检查。这一节就是那个检查。
+#
+# 比对那一半（归一化 / 阈值 / 一个体系只报一条的聚合）不在本文件：
+# `engine/reading/quote_match.py`。三段式路径也要跑同一条判据，实现只能有一份。
+# 本文件只留卡片路径特有的一半：这张卡的正文是哪几个字段（`_card_text`）、
+# 这张卡挂了哪个体系的锚点（`_anchored_kinds`）、给了原文的体系是哪几个
+# （`_quote_sources` / `_tarot_quotes`）。
 
 QUOTE_KIND = "quote:not_verbatim"
-
-# 判"逐字引了"的比例：一段原文里**连续**对得上六成以上，才算引过。
-#
-# 为什么不要求 100%：契约是"要引就整句照抄"（`prompts/theme_cards.md:191-193`、
-# `prompts/gua_cards.md:58`），不是"每一段原文都必须出现"。卦辞可长达 20 字以上，
-# 模型常常只引其中一句再翻成生活语言（`gua_cards.md:59` 的例子就只引一句爻辞）。
-# 按 100% 判，一句合法的引用会被判成"没引"——那是判格式，不是判引用。
-#
-# 为什么不更低：这条判据要防的正是"只重合几个字也算引了"的自欺。0.6 意味着
-# 13 字的否卦卦辞要连续对上 8 个字（「不利君子贞大往小来」够，「不利」两个字不够）。
-# 两批真样本的对齐度是 **0**，离 0.6 有极大余量——阈值在两边都不吃紧，取
-# "半个以上、且连成一段"就够了。
-QUOTE_RATIO = 0.6
-# 短于这个字数的原文不参与"没引"的判定。`engine/gua/data/yijing.json` 的真实分布
-# （去掉标点后）：卦辞 64 条，最短 2 字（大壮「利贞」、大有「元亨」）、中位数 8.5；
-# 爻辞 386 条，最短 4 字。2–5 字的原文（16 条卦辞、25 条爻辞）任何一段中文都可能
-# 顺带出现，按比例判等于把"凑巧"算成"引用"。取 6 之后，48/64 条卦辞与 361/386 条
-# 爻辞落在判定范围内；再往上就会把「坤」这种 7 字卦辞（「元亨。利牝马之贞。」）
-# 整卦放过——判据在真数据上一半不生效，比漏报还糟。短段仍可凭"整段原样出现"
-# 证明引过（见 `_quote_hit`），只是不能反过来当"没引"的证据。宁可不判，也不逐条误报。
-QUOTE_MIN_CHARS = 6
-# reason 里原文展示几个字：够核对是哪一段，又不把整段古文糊到界面上。
-QUOTE_HEAD_CHARS = 12
-
-# 爻辞前缀（`六五：黄裳，元吉。` 的 `六五：`）。它标的是"第几爻"，不是原文本身：
-# 写手写「黄裳，元吉」而不写「六五」，仍然是逐字引用。比对前两边都剥掉。
-YAO_LABEL_RE = re.compile(
-    r"^\s*(初[六九]|[六九][二三四五]|上[六九]|用[六九])\s*[：:，,、]?\s*")
-
-
-def _compact(text: str) -> str:
-    """比对用的归一化：只留文字与数字，去掉空白与全部标点（含全角）。
-
-    为什么去掉标点而不只是空白：**断句是排版，不是内容**。同一句卦辞，
-    维基文库作「元亨。利牝马之贞。」，模型可能写「元亨，利牝马之贞」；
-    把标点算进比对，判的是谁记得逗号，不是谁抄了原话。去掉之后仍然要求
-    **逐字相连**：中间插一句自己的翻译，「否之匪人」与「不利君子贞」之间
-    就隔着字，`_longest_common_run` 立刻看得见。
-
-    不做的事（写清楚，免得下次有人顺手放宽）：不转繁简、不剔异体字、不忽略
-    助词。那三样一旦上桌，"改写了原文"和"抄了原文"就再也分不开。
-    """
-    return "".join(ch for ch in str(text or "") if unicodedata.category(ch)[0] not in "PZC")
-
-
-def _longest_common_run(left: str, right: str) -> int:
-    """两段归一化文本里**连续**公共部分的最长长度。
-
-    自己用 `str.find` 扫，不用 `difflib.SequenceMatcher`：后者的 `autojunk` 会把
-    长文本里出现频次超过 1% 的字符当杂讯丢掉，而「之」「不」「君」「子」正是古文里
-    最常见的字——丢掉一个，一段真引文就被切成两半，判成"没引用"。关掉 `autojunk`
-    才对，可那样它和下面这十行就是同一件事，没必要为少写十行把口径交给别人的
-    启发式（另外 `tests/test_requirements.py:33-42` 的标准库白名单里也没有 difflib）。
-
-    一次调用是"一段原文 vs 一整张卡"：原文最长 29 字（`yijing.json` 实测），
-    卡面一二百字，这个规模下扫短边足够快。
-    """
-    if not left or not right:
-        return 0
-    if len(left) > len(right):
-        left, right = right, left        # 扫短的那一边，代价按短边算
-    if left in right:
-        return len(left)
-    span, best = len(left), 0
-    for start in range(span):
-        if span - start <= best:         # 剩下这截再长也超不过 best，停
-            break
-        pos = right.find(left[start])
-        while pos != -1:
-            run = 1
-            while (start + run < span and pos + run < len(right)
-                   and left[start + run] == right[pos + run]):
-                run += 1
-            if run > best:
-                best = run
-                if best == span:
-                    return best
-            pos = right.find(left[start], pos + 1)
-    return best
-
-
-def _quote_hit(source: str, card_text: str) -> tuple[bool, int]:
-    """这段原文有没有以逐字形式出现在卡里。返回 (算不算引过, 最长连续对齐字数)。"""
-    want, got = _compact(source), _compact(card_text)
-    if not want or not got:
-        return False, 0
-    run = _longest_common_run(want, got)
-    if len(want) < QUOTE_MIN_CHARS:
-        return run == len(want), run
-    return run >= math.ceil(len(want) * QUOTE_RATIO), run
 
 
 def _yao_quotes(item) -> tuple[str, str] | None:
@@ -659,48 +585,136 @@ def _gua_quotes(chart: dict) -> list[tuple[str, str]]:
     return segments
 
 
-def _knowledge_quotes(chart: dict) -> list[tuple[str, str]]:
-    """八字 / 紫微：`knowledge` 里每条的 `evidence.text`（原典原文）。
+def _canonical_ids(kind: str) -> dict[str, bool]:
+    """该体系里哪些判据 id 申报了**原典落点**（`Source.is_canonical`）。
 
-    只查**真发给写手的那几条**：`llm_writer.build_payload` 走
-    `judgment_cards.cards_from`，每个体系最多 `MAX_PER_SYSTEM` 条。查第 7 条
-    等于要求模型引用它没见过的原文——那是最典型的误报。
+    为什么必须有这道闸门（P5-38，用户定案）：`evidence.text` 不全是原文。
+    知识库里有整整一类条目是我们**自己的通行说法**——星座 36 条
+    （`rules_zodiac`，`attributed_common()` 收的）全部 `is_canonical=False`、
+    没有段落落点；八字 / 紫微里也有同类（如 `bz.sanhe.huo`、《子平》通行读法，
+    孤辰/紅鸞/空亡那几套推演条目）。
+
+    对这些条目要求"逐字引用"，语义是错的：那不是引原典，是**复读我们写的话**。
+    判据一旦这么做，度量的东西就从"材料有没有交给读者"变成了"模型会不会背我们的稿"。
+
+    口径不另立一套，跟 `engine/knowledge/provenance.py`（"原典有落点"那一档）与
+    `engine/knowledge/direction.py`（"应判 = 引了原典落点"）同源：
+    `Source.is_canonical` 为真 = 这条有坐标、能凭坐标重取原文。
+    """
+    from engine.knowledge import rules_for
+
+    index: dict[str, bool] = {}
+    for rule in rules_for(kind):
+        sources = getattr(rule.citation, "sources", ()) or ()
+        index[rule.id] = bool(sources) and bool(getattr(sources[0], "is_canonical", False))
+    return index
+
+
+def _knowledge_quotes(chart: dict, kind: str) -> list[tuple[str, str]]:
+    """八字 / 紫微：`knowledge` 里每条的 `evidence.text`——**且只有真有底本的那些**。
+
+    两道闸门：
+
+    1. 只查**真发给写手的那几条**：`llm_writer.build_payload` 走
+       `judgment_cards.cards_from`，每个体系最多 `MAX_PER_SYSTEM` 条。查第 7 条
+       等于要求模型引用它没见过的原文——那是最典型的误报。（所以先按发送口径截断，
+       再按下面的原典口径过滤，顺序不能反：反了就会去查一条没发出去的。）
+    2. 只查**申报了原典落点**的条目（`_canonical_ids`）。星座 36 条全部不满足，
+       于是星座整条不参与——它没有底本，`evidence.text` 是我们自己的概括。
     """
     from engine.reading.judgment_cards import MAX_PER_SYSTEM, card_of
 
+    canonical = _canonical_ids(kind)
     segments: list[tuple[str, str]] = []
+    sent = 0
     for item in chart.get("knowledge") or []:
         if not isinstance(item, dict):
             continue
         card = card_of(item)
         if card is None:
             continue
-        segments.append((f"判据 {card['id']}", card["quote"]))
-        if len(segments) >= MAX_PER_SYSTEM:
+        sent += 1                        # 与 `cards_from` 的计数同源
+        if sent > MAX_PER_SYSTEM:
             break
+        if canonical.get(card["id"]) is not True:
+            continue                     # 发出去过，但没有底本 → 不参与"逐字引"判定
+        segments.append((f"判据 {card['id']}", card["quote"]))
+    return segments
+
+
+def _writer_fields(kind: str) -> tuple[str, ...]:
+    """写手**实际收到**该体系哪几个键（`llm_writer.FIELDS` 就是那份白名单）。
+
+    "材料给了"和"材料送到了"是两件事，这条判据只认后者：没送到的原文，
+    要求模型逐字复现等于要求它猜——那是逐条误报，不是严格。
+    读同一份白名单（而不是在别处另记一个"塔罗有没有原文"的布尔）是为了让它
+    和白名单一起变：哪天 `TAROT_KEYS` 补上 `texts`，这里自动开始生效。
+    """
+    from engine.orchestrator.llm_writer import FIELDS
+
+    return tuple(FIELDS.get(kind) or ())
+
+
+def _tarot_quotes(chart: dict) -> list[tuple[str, str]]:
+    """塔罗：`charts["tarot"]["texts"]` 里每张牌的韦特 1911 逐字引文。
+
+    **只给三段式路径用**（`segment_check`）：卡片路径不经过塔罗，`_quote_sources`
+    因此不含它（见那里的注释）。
+
+    两道闸门，缺一条都变成逐条误报：
+
+    1. `texts.available` 为假 = 这一手没有引文账（牌名不认识 / 数据缺失），不判；
+    2. **写手确实拿到过这段原文**——这一条**问白名单，不写死**。
+       P5-37 把韦特原文送到的只是**界面**（`oneshot._card_payload` 的 chart 事件），
+       写手提示词里一句都没有；P5-39 才把 `texts` 补进 `llm_writer.TAROT_KEYS`。
+       在它补上之前，要求写手"逐字引原文"就是要求它猜：每一份塔罗样本都会报，
+       报的还是它做不到的事。
+
+       所以闸门读的是 `_writer_fields("tarot")`——**同一份白名单**。白名单里有
+       `texts` 就判，没有就不判，两个方向都由 `tests/test_quote_segment.py` 钉住。
+       白名单再变一次，判据跟着走，不需要有人记得来这里改一个布尔。
+    """
+    texts = (chart or {}).get("texts")
+    if not isinstance(texts, dict) or not texts.get("available"):
+        return []
+    if "texts" not in _writer_fields("tarot"):
+        return []
+    segments: list[tuple[str, str]] = []
+    for block in texts.get("cards") or []:
+        if not isinstance(block, dict):
+            continue
+        quote = str(block.get("quote") or "").strip()
+        if not quote:
+            continue
+        orientation = str(block.get("orientation") or "正位")
+        segments.append((f"{orientation}·{block.get('card') or '牌'}", quote))
     return segments
 
 
 def _quote_sources(charts: dict) -> dict[str, list[tuple[str, str]]]:
-    """本会话**确实给过**的原文：体系 kind → [(段标签, 原文)]。
+    """本会话**确实发出去过**的原文：体系 kind → [(段标签, 原文)]。**卡片路径用。**
 
-    塔罗不在里面，理由分两层，第二层是 P5-37 之后才成立的：
+    塔罗不在里面，两条理由：
 
     1. 它**不走卡片路径**：`oneshot` 里只有 `chart` 与 `gua` 走 `stream_cards`，
        塔罗走 `stream_answer`（三段式）。本模块的 `check_card` 对它根本不会被调用。
-    2. 它的原文现在**是有的**（P5-37 给 `build_tarot_draw` 加了 `texts`，韦特 1911 逐字引文
-       随抽牌卡下发到界面）。所以"塔罗盘面没有原文"这句话在 P5-37 之后**已经不成立**，
-       当初写在这里的理由也随之作废——留着是因为第 1 条仍然成立，这条判据仍碰不到塔罗。
+    2. 它的原文由 `_tarot_quotes()` 单独取，**并且自带一道"写手到底有没有拿到"的
+       闸门**（读 `llm_writer.FIELDS["tarot"]`：P5-39 起有 `texts`）。把它塞进这张表，
+       只会让卡片路径去查一份它永远看不到的英文引文——那是逐条误报。
 
-    真要覆盖塔罗，落点不在卡片模块，而在三段式的 `segment_check`：
-    那才是塔罗实际走的检查链。这行注释就是那个下一批的入口，别在这里硬塞一条
-    永远不会被调用的分支。
+    这张表里只有**有底本**的原文：卦的 `texts`、八字/紫微里 `is_canonical` 的
+    判据条目（见 `_canonical_ids`）。星座没有底本，一条都不在里面——那里的
+    `evidence.text` 是我们自己的通行说法，拿它要求模型逐字引用是复读检查，
+    不是引用检查。
+
+    **段级**判据在 `segment_check._quote_sources_for_segment()`：它把这张表与
+    `_tarot_quotes()` 合起来用，比对逻辑两支共用 `engine/reading/quote_match.py`。
     """
     out: dict[str, list[tuple[str, str]]] = {}
     for kind, chart in (charts or {}).items():
         if not isinstance(chart, dict):
             continue
-        segments = _gua_quotes(chart) if kind == "gua" else _knowledge_quotes(chart)
+        segments = _gua_quotes(chart) if kind == "gua" else _knowledge_quotes(chart, kind)
         if segments:
             out[kind] = segments
     return out
@@ -736,7 +750,8 @@ def _quote_problems(card: Card, charts: dict) -> list[dict]:
     三条边界，缺一条都会变成逐条误报：
     1. **必须确实给过原文**：卦看 `texts.available`，八字/紫微看 `knowledge` 里
        能裁成判据卡的那几条（`_quote_sources`）。塔罗不在场——它走三段式，
-       本函数不会被调用（P5-37 之后它有原文了，但路径不对，见 `_quote_sources`）。
+       本函数不会被调用；它的原文与"写手到底拿到没有"那道闸门在
+       `_tarot_quotes()`（P5-38）。
     2. **卡必须挂了那个体系的锚点**：一张只挂八字锚点的卡没有义务抄卦辞。
        与 `judgment:none`（"没挂判据就不管"）同构。
     3. **一个体系只报一条，且只在"一段都没引"时报**：引了卦辞没引爻辞不算问题
@@ -758,40 +773,24 @@ def _quote_problems(card: Card, charts: dict) -> list[dict]:
     for kind, segments in sources.items():
         if kind not in anchored:
             continue
-        rows = [(label, quote, len(_compact(quote))) for label, quote in segments]
-        judgeable = [(label, quote) for label, quote, size in rows
-                     if size >= QUOTE_MIN_CHARS]
-        if not judgeable:
+        audit = quote_audit(segments, text)
+        if not audit["judged"] or audit["quoted"]:
             continue
-        # 短段也能证明"引过"（整段原样出现），但不能当"没引"的证据——
-        # 所以循环扫全部段，只有够长的段参与 best_run 的比较。
-        quoted = False
-        best_label, best_quote, best_run = judgeable[0][0], judgeable[0][1], 0
-        for label, quote, size in rows:
-            ok, run = _quote_hit(quote, text)
-            if ok:
-                quoted = True
-                break
-            if size >= QUOTE_MIN_CHARS and run > best_run:
-                best_label, best_quote, best_run = label, quote, run
-        if quoted:
-            continue
-        head = _compact(best_quote)[:QUOTE_HEAD_CHARS]
-        given = "、".join(label for label, _quote in judgeable)
+        given = "、".join(audit["labels"])
         findings.append({
             "kind": QUOTE_KIND,
             "code": "not_verbatim",
             "system": kind,
-            "segments": [label for label, _quote in judgeable],
-            "quote_head": head,
-            "overlap": best_run,
+            "segments": audit["labels"],
+            "quote_head": audit["head"],
+            "overlap": audit["best_run"],
             "reason": (f"「{card.title}」挂的是{PREFIX_BY_KIND.get(kind, kind)}的锚点，"
                        f"本会话也确实给过原文（{given}），但正文里一段原话都没照抄："
-                       f"最接近的是「{best_label}」，开头「{head}…」，"
-                       f"只连续对得上 {best_run} 个字。"
+                       f"最接近的是「{audit['best_label']}」，开头「{audit['head']}…」，"
+                       f"只连续对得上 {audit['best_run']} 个字。"
                        "要求是「要引就整句照抄」（theme_cards.md:191 / gua_cards.md:58）——"
                        "改写之后还写成引用，读者拿去查就是查不到原文"),
-            "detail": best_quote,
+            "detail": audit["best_quote"],
             # advisory：它不是编造，是"材料送到 vs 引用回去"这中间少了一步。
             # 升成 fatal 等于让每一份没抄原话的解读都发不出去——而契约允许不引。
             "severity": "advisory",

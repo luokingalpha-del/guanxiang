@@ -335,7 +335,14 @@ ADVISORY_KINDS = {"quality:thin_reason", "quality:unstructured_reason",
                   # 不是事实错误——漏在这里会让它按硬伤处理，直接触发整份重写。
                   "form:identical_card_shape",
                   # 字段集合同形（`card_form.field_findings`）：同样是排版判断，不是事实错误。
-                  "form:identical_card_fields"}
+                  "form:identical_card_fields",
+                  # 「材料送到写手了，正文里有没有照抄原话」（P5-38）。
+                  # 它是**度量**，不是合规：契约允许改写（"要引就整句照抄"，不引也行），
+                  # 所以判它"没引"不该换来一次整段重写。实测代价很具体：塔罗样本
+                  # 2 条 → 重写把整段 100+ 词的英文 PKT 原句塞进中文结论段；星座样本
+                  # 重写两次仍然报（只对上 5 个字），白花两次预算、问题还在。
+                  # 与卡片路径同一个取舍：那边这条进 `style`（只进 metrics），不进 `quality`。
+                  "quote:not_verbatim"}
 
 
 def _is_advisory(finding: dict) -> bool:

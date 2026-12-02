@@ -218,6 +218,91 @@ def _ziwei_star_terms() -> list[str]:
     return list(MAJOR_STARS) + list(MINOR_STARS)
 
 
+# ── 引文有没有真的引出来（`quote:not_verbatim`）──────────────────────────────
+# 与卡片路径**同一条判据、同一个 kind、同一套比对**（`engine/reading/quote_match.py`）。
+#
+# 为什么三段式也必须有：四个入口里塔罗与星座走 `stream_answer`，而 `answer.py` 里
+# 只有卡片路径那一处 `check_card(...)`。P5-37 把塔罗韦特原文与星座 36 条读法送进
+# 材料之后，**没有任何机械判据能看它们有没有被用上**——验不了等于没做。
+#
+# 这条判据要回答的不是"补齐了没有"，而是：**我们把原文交出去了，写手有没有真的
+# 交给读者。** 所以它只在"确实发出去过的原文"上跑（`_quote_sources_for_segment`）。
+
+# 只在这两段上判。**建议段不计**：在建议里出现原文片段是正常的（"原文说『…』，
+# 所以你今天先做这一件"），在那里报就是误报；而结论段讲"这盘是什么"、依据段讲
+# "我凭什么这么说"，原话该不该出现，答案唯一。
+QUOTE_SEGMENTS = ("verdict", "reason")
+_SEGMENT_LABEL = {"verdict": "结论", "reason": "依据"}
+
+
+def _quote_sources_for_segment(charts: dict) -> dict[str, list[tuple[str, str]]]:
+    """本会话**确实送到写手手里**的原文：体系 kind → [(段标签, 原文)]。
+
+    四张来源表全部复用卡片路径那份，不在这里重写一遍：
+    - 卦：`texts.available` 为真时的卦辞 + 各条爻辞（爻名先剥掉，见 `cards._yao_quotes`）；
+    - 八字 / 紫微：`knowledge` 里能裁成判据卡、**且申报了原典落点**（`is_canonical`）
+      的那几条 `evidence.text`，与 `judgment_cards.cards_from` 每体系上限同源——
+      查第 7 条等于要求模型引用它没见过的原文；
+    - 星座：**不参与**。36 条的 `evidence.text` 是我们自己的通行说法
+      （`rules_zodiac` 全部 `is_canonical=False`，没有底本），要求写手逐字引它，
+      测的就不是"原文有没有交给读者"，而是"会不会复读我们的话"；
+    - 塔罗：`cards._tarot_quotes`，它自带"写手到底有没有拿到"那道闸门。
+    """
+    from engine.orchestrator.cards import _quote_sources, _tarot_quotes
+
+    sources = dict(_quote_sources(charts or {}))
+    tarot = _tarot_quotes((charts or {}).get("tarot"))
+    if tarot:
+        sources["tarot"] = tarot
+    return sources
+
+
+def _quote_findings(seg: str, text: str, charts: dict) -> list[dict]:
+    """结论/依据段里，本会话给过的原文有没有一句被逐字引到（一个体系最多报一条）。
+
+    聚合口径与卡片路径共用 `quote_match.quote_audit()`：该体系所有 ≥
+    `QUOTE_MIN_CHARS` 的原文段都没被逐字引到才报；全段都短于下限 → 判不了、不报；
+    引到一段就够（契约是"要引就整句照抄"，不是"每段都出现"）。
+    建议段与整篇形态检查（`form`）不在 `QUOTE_SEGMENTS` 里，一律不判。
+    """
+    if seg not in QUOTE_SEGMENTS or not text.strip():
+        return []
+    from engine.orchestrator.cards import QUOTE_KIND
+    from engine.reading.quote_match import quote_audit
+    from engine.reading.verify import PREFIX_BY_KIND
+
+    findings: list[dict] = []
+    for kind, segments in _quote_sources_for_segment(charts).items():
+        audit = quote_audit(segments, text)
+        if not audit["judged"] or audit["quoted"]:
+            continue
+        given = "、".join(audit["labels"])
+        findings.append({
+            "kind": QUOTE_KIND,
+            "code": "not_verbatim",
+            "system": kind,
+            "segments": audit["labels"],
+            "quote_head": audit["head"],
+            "overlap": audit["best_run"],
+            "reason": (f"{_SEGMENT_LABEL.get(seg, seg)}段里一句原话都没照抄："
+                       f"本会话给过{PREFIX_BY_KIND.get(kind, kind)}的原文（{given}），"
+                       f"最接近的是「{audit['best_label']}」，"
+                       f"开头「{audit['head']}…」，只连续对得上 {audit['best_run']} 个字。"
+                       "要求是「要引就整句照抄」——材料送到写手，"
+                       "不等于读者读到了原文"),
+            "detail": audit["best_quote"],
+            # advisory，逐层都 advisory：
+            # - 不 fatal：`answer._is_fatal` 只认事实类与空洞类，这条不在里面；
+            # - **不重写**：`answer.ADVISORY_KINDS` 里有它（P5-38 定案）。代价是实测来的：
+            #   不豁免时会触发整段重写——塔罗样本把 100+ 词的英文 PKT 原句塞进了中文
+            #   结论段，星座样本重写两次仍报（只对上 5 个字）。用改文章去满足一个风格
+            #   度量，代价由读者承担；
+            # - 与卡片路径同一个出口（`cards.STYLE_KINDS`，只进 metrics）。
+            "severity": "advisory",
+        })
+    return findings
+
+
 # 深度版依据段的结构项。**只做提示，不判死**：
 # 用户要的是"更深"，但这些是格式判断——把它判死等于"因为少写一个小标题，
 # 整篇解读消失"，与 `_quality_is_fatal` 里 fear_framing 的取舍同一个道理。
@@ -362,6 +447,10 @@ def check_segment(seg: str, text: str, charts: dict | None = None,
     for finding in scan_barnum(text):
         findings.append({"kind": f"quality:{finding.kind}", "reason": finding.reason,
                          "detail": finding.text[:80]})
+
+    # 原文有没有真的被引出来：只在结论 / 依据两段上判（建议段不算，
+    # 理由见 `QUOTE_SEGMENTS`）。advisory，不影响 `_is_fatal`。
+    findings.extend(_quote_findings(seg, text, charts))
 
     if seg == "reason" and deep and text.strip():
         findings.extend(_reason_structure_hints(text))
