@@ -67,10 +67,18 @@ function split(text: string): Piece[] {
 function kbTitle(note: KnowledgeNote | undefined, body: string): string {
   if (!note) return `知识库条目 ${body}（本页未取得条目正文）`;
   const source = [note.level, note.book].filter(Boolean).join("·");
-  const lines = [
-    note.claim,
-    source ? `依据：${source}（通行读法，未核校原文）` : "依据：未标注（通行读法，未核校原文）",
-  ];
+  const locators = note.locators ?? [];
+  const lines = [note.claim, source ? `依据：${source}` : "依据：未标注"];
+  // 有落点就写落点；没有落点才说「未核校原文」。
+  // 不能一边列出段落一边声明没核过——那是两句里必有一句假话。
+  if (locators.length === 0) {
+    lines[1] = `${lines[1]}（通行读法，未核校原文）`;
+  } else {
+    for (const locator of locators) {
+      const where = [locator.book, locator.paragraph].filter(Boolean).join(" · ");
+      lines.push(`落点：${where}${locator.checked ? "（引文已与本仓底本快照逐字核过）" : ""}`);
+    }
+  }
   if (note.counter) lines.push(`不适用：${note.counter}`);
   if (note.strength) lines.push(`强度：${note.strength}`);
   return lines.join("\n");

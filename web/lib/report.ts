@@ -74,12 +74,31 @@ export interface ReportAdviceItem {
 }
 
 /**
+ * 依据引到的一段原文落在哪（同书多段时会有多条）。
+ */
+export interface KnowledgeLocator {
+  book: string;
+  paragraph: string;
+  /**
+   * 这一段是否申报了可重取的坐标（`collation`/`revision` 任一非空）。
+   * 有坐标＝引文与本仓底本快照逐字核过（`canon.verify_entry` 在测试里天天跑）；
+   * 没有坐标就不能说「核过」，只能算「知道这本书这么说」。
+   */
+  checked: boolean;
+}
+
+/**
  * 知识库条目（正文里 `[KB.<id>]` 指向它）。
  *
  * 为什么前端要解析它：锚点渲染成小字「补」以后，读者看到的只有一个字；
  * 悬停若只显示 `zw.qisha.ming` 这种机器 id，等于解释了等于没解释。
- * 这里收窄出「读法 + 依据档 + 失效条件」，悬停时三样一起给。
- * 依据档一律标注「未核校原文」——前端不许把后端没说清的事说得更确定。
+ * 这里收窄出「读法 + 依据档 + 落点 + 失效条件」，悬停时一起给。
+ *
+ * **措辞纪律（P5-23 修）**：原来的注释写着「依据档一律标注未核校原文」，
+ * 而那是不成立的——`evidence.sources[].collation/revision` 非空就说明这段原文
+ * 确实与本仓底本快照逐字核过。一律说"没核过"和一律说"核过"是同一种毛病：
+ * 说一句与本仓数据不符的话。所以措辞由 `locators` 决定，
+ * 有落点写落点、没落点才说「只到书名」。
  */
 export interface KnowledgeNote {
   id: string;
@@ -89,6 +108,11 @@ export interface KnowledgeNote {
   level: string;
   book: string;
   strength: string;
+  /**
+   * 依据引到的段落。空数组＝只到书名（这不是缺陷，是口径：没挂落点的条目就该显得空）。
+   * P5-23 之前这里根本没有这个字段，于是报告里读者永远只能看到书名。
+   */
+  locators: KnowledgeLocator[];
 }
 
 export interface OverviewSection {
@@ -249,6 +273,36 @@ function normalizeAdvice(value: unknown): ReportAdviceItem[] {
 }
 
 /**
+ * 从 `evidence.sources[]` 里取出落点。
+ *
+ * 三条口径，都跟后端对齐（`api/routes/knowledge.py:151`、`engine/knowledge/provenance.py`）：
+ * ① 「段落就是正文本身」的口诀档不算落点——那是韵文本身，不是书页定位；
+ * ② 同一 (book, paragraph) 只留一条，同书两段合引就是两条；
+ * ③ 缺字段就跳过，不补造：宁可少显示一条落点，也不要编一个段落名出来。
+ */
+function locatorsOf(evidence: Record<string, unknown>): KnowledgeLocator[] {
+  const raw = Array.isArray(evidence.sources) ? evidence.sources : [];
+  const text = str(evidence.text);
+  const seen = new Set<string>();
+  const out: KnowledgeLocator[] = [];
+  for (const source of raw) {
+    if (!isRecord(source)) continue;
+    const paragraph = str(source.paragraph);
+    if (!paragraph || paragraph === text) continue;
+    const book = str(source.book);
+    const key = `${book}\u0000${paragraph}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({
+      book,
+      paragraph,
+      checked: Boolean(str(source.collation) || str(source.revision)),
+    });
+  }
+  return out;
+}
+
+/**
  * 从 `appendix.charts` 里抽出知识库索引：id → 条目。
  *
  * 盘面原始数据本来就跟着报告一起下发（appendix），所以这一步不需要后端改接口；
@@ -273,6 +327,7 @@ export function knowledgeIndex(charts: Record<string, unknown> | undefined): Rec
         level: str(evidence.level),
         book: str(evidence.book),
         strength: str(item.strength),
+        locators: locatorsOf(evidence),
       };
     }
   }
