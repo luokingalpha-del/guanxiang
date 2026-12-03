@@ -160,6 +160,17 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
     #
     # fatal 不进这条 warn：它的出口是上面那次 `degraded`（同一条事实不报两次——
     # 降级时已经有一条 `SEG_REASON` 的黄条，再叠一条"没有解析出卡"没有新信息）。
+    #
+    # ── 出口只走到这里，界面层还差一格（P5-56 盘查，Fact）─────────────────
+    # `seg=form` 的 segment 事件是**整篇级判据唯一的出口**（连同 `_card_form_findings`
+    # 与 `marker_deviations`），它在 SSE 帧里、离线脚本里都看得见；但 `web/` 里
+    # 没有任何渲染位：`ReadingView.tsx:202-207` 的归并是 `prev.map(...)`（只更新
+    # **已存在**的段，而 `form` 段从来没有 `delta`），于是事件被直接丢掉；`renderSegment`
+    # 也只被 verdict/reason/advice 三处调用（:559/:572/:573），`SEG_LABEL` 里
+    # `form: "形态"`（:30）是个没有落点的标签。所以到读者眼前是 0。
+    # 本轮不动 `web/`（不在授权范围）：接口这一侧没有可修的——判据、事件、顺序都对，
+    # 缺的是前端一行 `renderSegment(segmentOf("form"))` 与一个摆放位（产品决定）。
+    # 记在这里，是为了让下一次"整篇级判据没有出口"的复盘不要再从引擎侧重查一遍。
     advisory_doc = [f for f in doc_findings if f.get("severity") != "fatal"]
     form_findings = advisory_doc + _card_form_findings(doc, charts, text)
     if form_findings:
@@ -456,6 +467,10 @@ def stream_answer(writer, ctx: dict, *, charts: dict | None = None,
     # 已经在 `_close_segment` 收掉了）。理由见 `segment_check.internal_language_doc_findings`：
     # 同一句「本仓未收底本」在结论段和依据段各报一次，读者分不出是一处还是三处。
     # 这里扫的是**终稿** `joined`（重写后的正文），所以重写把它改掉了就不会报。
+    #
+    # 与卡片路径同一条边界（P5-56）：这条 `seg=form` 事件在 `web/` 里没有渲染位，
+    # `ReadingView` 会把它丢掉（`prev.map` 只更新已存在的段）。事件层可见、界面层 0，
+    # 完整证据与前端要补的那一格写在 `stream_cards` 结尾那段注释里，不在这里重抄。
     form_findings = (internal_language_doc_findings(joined)
                      + _marker_deviations(writer)
                      + check_segment(ev.SEG_FORM, joined, charts, deep=False,

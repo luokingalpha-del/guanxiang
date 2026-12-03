@@ -212,6 +212,18 @@ class Card:
 # 判据本身一条没删——只是出口分开了。
 TRUST_KIND_PREFIXES = ("anchor", "quote")
 TRUST_KINDS = frozenset({"card:no_anchor", "insight:jargon",
+                         # P5-56：**编造的判据 id**。这条此前落在 `style`（读者完全看不到），
+                         # 而它自己的 reason 写着"这是编造出处，读者按它会查不到东西"——
+                         # 那正是「待核」这两个字的定义。同类判据的口径已经定过：
+                         # `quote:truncated` 进 `quality`，理由一字不差（"这半句按原样
+                         # 在原文里查不到"）；`anchor:namespace_absent` 进 `quality`
+                         # （"引了本会话没排的体系"）。所以按**读者能不能按它核到东西**
+                         # 分桶，这条与它们同级，不是风格意见。
+                         # 边界：只升这一条。`judgment:none`（模型还没学会写 `判据：` 行）
+                         # 仍是 style——一上来就 3/3 张卡挂「待核」是 P5-32 清掉的噪声。
+                         # 频率证据：p553 六份真样本里 `judgment:unknown_id` 0 条，
+                         # `judgment:none` 2 条（c1/c2）——升的是低频那条。
+                         "judgment:unknown_id",
                          # P5-54：读者真会看见内部字段名/条目 id/实现说明。
                          # 它的后果与「看不懂/核不到」同类，所以进 quality（点亮「· 待核」），
                          # 而不是 style（只进 metrics）。`quality:` 前缀不在
@@ -636,7 +648,14 @@ def _jargon_problems(card: Card, charts: dict) -> list[dict]:
             # 边界写得很直白——只有 FORBIDDEN 才算事实错误、要重写；GLOSSARY 只记一条质量
             # 提示，"把风格问题混进事实校验会让重写循环永远退不出来"（lexicon.py:11-13）。
             # 报告路径同样只在 `fact_check` 里把 `untranslated` 收进 `jargon`、
-            # 不影响 `ok`（verify.py:1408-1433）。卡片这边对应 `quality`，不进 `blocked`。
+            # 不影响 `ok`（verify.py:1408-1433）。
+            # 出口是 `style`（只进 metrics、不点亮「· 待核」），**不是** `quality`：
+            # P5-56 盘查时这句注释曾写成"对应 quality"，而 `cards.is_trust_finding`
+            # 对 `card:jargon` 判的是 False——注释与实现相反。按实现收口：
+            # `card:jargon` 一次命中 1–3 张卡（6 份真样本里 4 份命中），
+            # 升进 `quality` 就是把 P5-32 清掉的「70% 的卡挂着点」再种回来。
+            # 同族对照：`insight:jargon` 是 `TRUST_KINDS`——它挂在洞察句上（整份只有
+            # 一句，读者第一眼就看它），逐卡正文的黑话是"可以写得更好"，不是"核不到"。
             "severity": "advisory",
             "card": card.title,
         })
@@ -653,6 +672,12 @@ def _judgment_problems(card: Card, charts: dict) -> list[dict]:
 
     两条都是 advisory：`judgment:none` 在模型还没学会写 `判据：` 之前必然满屏，
     升成 fatal 等于让所有解读都发不出去。先量，再决定要不要收紧。
+
+    **两条的出口桶不同（P5-56）**：severity 是"要不要作废/重写"，桶是"读者要不要看见"，
+    两件事。`judgment:unknown_id` 进 `quality`（`cards.TRUST_KINDS`）——它说的是
+    "你引的这条原典不在本会话里，读者按它查不到东西"，与 `quote:truncated`、
+    `anchor:namespace_absent` 同级；`judgment:none` 仍是 `style`——它说的是
+    "这张卡少写一行凭证"，读者核得到的锚点一个没少，而它会一次命中 3/3 张卡。
     """
     from engine.reading.judgment_cards import index_of
 
