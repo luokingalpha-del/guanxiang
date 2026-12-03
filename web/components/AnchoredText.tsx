@@ -17,11 +17,20 @@
  * - `[KB.…]`、`[citation:KB.…]`、`[citation:zd.shizi.work]`：知识库引用，走 kbTitle。
  *   写手侧只教过 `[citation:<knowledge[].id>]`，也就是说正文里最常见的长形态
  *   根本不是 `KB.` 开头——旧正则漏的正是这一档。
- * - `[citation:胡说八道]`：壳里既不是锚点，也不是点分的知识库 id。**整条不显示**。
- *   理由：这层壳承诺了一个出处，而壳里的东西没有可核对的形状；把它当正文留下来，
- *   读者读到的就是"一个没有出处的出处"（`胡说八道` 不是书，也不是条目），
- *   退成纯文本的 id 又正是本轮要消灭的"小写 id 堆在正文里"。宁可少一个装饰，
- *   也不给一个假出处——后端 `iter_citations()` 同样不把它算作引用，两边口径一致。
+ * - `[citation:胡说八道]`：壳里既不是锚点，也不是点分的知识库 id。
+ *   若壳内**像书名/篇名**（`looksLikeTitle`），把壳剥掉、**内容留下**当正文
+ *   （`[citation:滴天髓]` → 显示「滴天髓」）；
+ *   否则整条不显示——这层壳承诺了一个出处，而壳里的东西没有可核对的形状，
+ *   留下来读者读到的就是"一个没有出处的出处"（`胡说八道` 不是书，也不是条目），
+ *   退成纯文本的 id 又正是本轮要消灭的"小写 id 堆在正文里"。
+ *   为什么两档要分开：书名是有意义的文本，"宁可少一个装饰也不给假出处"不能
+ *   连真内容一起丢；而后端 `iter_citations()` 对两者都不算引用，口径仍一致。
+ *
+ * **删掉引用之后的标点**（P5-65）：整条被删时，它两侧的标点会撞在一起
+ * （`外财，[citation:胡说八道]，但不宜` → 「外财，，但不宜」）。删完要收拢：
+ * 两侧都是标点就只留一个（同类留一个；有一侧是句末标点 `。！？` 就留句末；
+ * 否则留前一个），句首被删则去掉紧随的行首标点。收拢只发生在**被删引用两侧**，
+ * 不做全局改写——正常正文的标点一个都不动。
  *
  * `KB`（知识库）那一档特殊：悬停不能只给 `zw.qisha.ming` 这种机器 id，
  * 要给出读法、依据档和失效条件——所以它接受一份 id → 条目的索引。
@@ -63,8 +72,53 @@ type Piece =
 const TOKEN_RE = new RegExp(
   String.raw`\*\*(?<bold>[^*\n]{1,40})\*\*|` + CITATION_TOKEN_SOURCE, "g");
 
+/** 中文标点（收拢用）。只认这几个——它们是"删掉引用后可能撞车"的那些。 */
+const PUNCT = new Set(["，", "。", "、", "；", "：", "！", "？", ",", ".", ";", ":", "!", "?"]);
+/** 句末标点：两侧撞车时优先保留它（"外财，" + "。但" 留句号）。 */
+const SENTENCE_END = new Set(["。", "！", "？", ".", "!", "?"]);
+
+/**
+ * 壳里那段字像不像书名/篇名。
+ *
+ * 判据：**在本仓底本书名表里**、或是 `卷五·論偏官` 这种卷次式篇名。
+ * 为什么不用"几个汉字"这种形状判据：`[citation:胡说八道]` 也是 4 个汉字，
+ * 形状判据会把它当书名留下来——那等于让一句胡话冒充出处，比删掉更糟。
+ * 名单来源：`engine/knowledge/data/canon/*.json` 的 `book` 字段
+ * （`三命通會` / `淵海子平` / `滴天髓` / `紫微斗數全書` / `周易` / `梅花易數` 等，
+ * 简繁两种写法都收），前端无法 import 后端，故在此手工同步——**加一本底本要两处一起加**。
+ * 代价：名单外的书名（例如新收的底本）会被整条删掉，宁可少显示一个书名，
+ * 也不让机器 id 或胡话漏进正文；真遇到就补名单并加一条反证测试。
+ */
+const BOOK_TITLES = new Set([
+  "三命通會", "三命通会", "淵海子平", "渊海子平", "滴天髓", "紫微斗數全書", "紫微斗数全书",
+  "紫微斗數", "紫微斗数", "周易", "梅花易數", "梅花易数", "窮通寶鑑", "穷通宝鉴",
+  "子平真詮", "子平真诠", "神峰通考", "星平會海", "星平会海",
+]);
+
+function looksLikeTitle(value: string): boolean {
+  const text = value.trim();
+  if (!text) return false;
+  if (BOOK_TITLES.has(text)) return true;
+  // 卷次式篇名：`卷五·論偏官`、`卷一·問…`——它指向底本里的一篇，不是一条机器 id。
+  return /^卷[一二三四五六七八九十百]+[·．.、]?\S{1,12}$/.test(text);
+}
+
+/** 被删引用两侧的标点该怎么收：返回调整后的（左, 右）。 */
+function collapsePunctuation(left: string, right: string): [string, string] {
+  const tail = left.slice(-1);
+  const head = right.slice(0, 1);
+  if (!tail || !head) return [left, right];
+  if (!PUNCT.has(tail) || !PUNCT.has(head)) return [left, right];
+  if (tail === head) return [left, right.slice(1)];            // 「，，」→「，」
+  if (SENTENCE_END.has(tail)) return [left, right.slice(1)];   // 「，。」→「。」
+  if (SENTENCE_END.has(head)) return [left.slice(0, -1), right]; // 「，。」→ 保留右侧句号
+  return [left, right.slice(1)];                                // 「，、」→ 留前一个
+}
+
 function split(text: string): Piece[] {
   const pieces: Piece[] = [];
+  /** 被整条删掉的引用所在的"片边界"下标（下一个 text 片会落在这里）。 */
+  const dropped: number[] = [];
   let last = 0;
   for (const match of text.matchAll(TOKEN_RE)) {
     const start = match.index ?? 0;
@@ -76,13 +130,41 @@ function split(text: string): Piece[] {
       pieces.push({ kind: "anchor", system: "KB", body: groups.kbId });
     } else if (groups.bold !== undefined) {
       pieces.push({ kind: "bold", value: groups.bold });
+    } else if (groups.drop !== undefined) {
+      const inner = groups.drop ?? "";
+      // 像书名：剥壳留内容；否则整条删，并记下边界等会儿收拢标点。
+      if (looksLikeTitle(inner)) pieces.push({ kind: "text", value: inner });
+      else dropped.push(pieces.length);
     }
-    // 剩下的只有 `drop`（`[citation:胡说八道]`）：不产出任何片段，
-    // 也就是连方括号带 `citation:` 一起消失。见文件头第三条。
     last = start + match[0].length;
   }
   if (last < text.length) pieces.push({ kind: "text", value: text.slice(last) });
-  return pieces;
+
+  // 从右往左收拢：改动只落在被删引用两侧那一个字符上，别处一个字不动。
+  for (const gap of [...dropped].sort((a, b) => b - a)) {
+    const prev = pieces[gap - 1];
+    const next = pieces[gap];
+    if (!next || next.kind !== "text") continue;
+    if (!prev) {
+      // 引用在句首：去掉紧随的行首标点（「，开头」→「开头」）。
+      next.value = next.value.replace(/^[，。、；：,.;:!?]/, "");
+      continue;
+    }
+    if (prev.kind !== "text") continue;
+    const [left, right] = collapsePunctuation(prev.value, next.value);
+    prev.value = left;
+    next.value = right;
+  }
+
+  // 合并相邻文本片：既让"什么都没变"能被识别成原样返回，也少几个 span。
+  const merged: Piece[] = [];
+  for (const piece of pieces) {
+    if (piece.kind === "text" && piece.value === "") continue;
+    const previous = merged[merged.length - 1];
+    if (piece.kind === "text" && previous?.kind === "text") previous.value += piece.value;
+    else merged.push(piece);
+  }
+  return merged;
 }
 
 /** 知识库锚点的悬停文案：读法 + 依据档 + 失效条件，三样一起给。 */
