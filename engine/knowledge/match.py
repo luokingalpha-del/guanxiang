@@ -14,6 +14,7 @@
 - ("三合五行", 五行)          三合成局的五行
 - ("三会五行", 五行)          三会成方的五行
 - ("日主旺衰", 身强|身弱|中和)  日主强弱判定（读盘上的 `day_master_strength.verdict`）
+- ("格局", 格名)               月令定格（读盘上的 `pattern.selected`）
 - ("太阳星座", 星座名)          星座入口那张事实表里的 `sign` 正是这颗
 
 `日主旺衰` 是 P5-13 加的，加它的理由与代价都写在这里：
@@ -25,6 +26,19 @@
 `counter` 必须写明"这一层是以本工具的身强身弱为入口，原书的分层更细"。
 **测试**：`tests/test_knowledge.py::TestBaziStrengthPredicate` 穷举三个取值，
 并证明第四种写法会抛 `PredicateError`（不许静默返回 False）。
+
+`格局` 是 P5-58 加的（八字知识层补「格」这一层，见 `rules_bazi.py` 的 P5-58 一节）。
+**理由**：八字 32 条里事业类 0 条，命中的全是偶发神煞——真样本里写手自己写了
+「没有一条对应收入入口」。而「格」是子平最核心的一层，`engine/bazi/strength.py`
+早就算出了 `pattern.candidates/selected`，只是没有谓词去读它。
+**判据**：只认 `pattern.selected`（月令本气定格，月令为禄/刃时是建禄/羊刃格），
+**不**把中气/余气的候选也算成格——那会把一张盘说成同时有几个格，而本工具没有做
+「中气透干方成格」的判定，拿候选冒充定格就是硬判。
+**代价**：`pattern` 层自己写着 `disputed: True`（子平正格简化版，特殊格局未判），
+所以这个谓词证明的是「本工具的定格是哪一格」，不是「这张盘在命理上只能是这一格」。
+写规则时 `counter` 必须写明这一层，并且不得把格名直接等同于职业。
+**测试**：`tests/test_knowledge.py::TestBaziPatternPredicate` 穷举命中／不命中，
+并证明写错格名、缺 `pattern.selected`、拿非八字盘求值都会抛 `PredicateError`。
 
 `太阳星座` 是 P5-37 加的（星座入口的知识层，`engine/knowledge/rules_zodiac.py`）。
 **理由**：星座入口的"盘"只有一张 11 字段的事实表，用户只给了太阳星座——没有出生时刻，
@@ -100,6 +114,22 @@ def _relations(chart: dict, kind: str) -> list[dict]:
     return mapping[kind] or []
 
 
+def _pattern_names() -> set[str]:
+    """`strength.pattern_candidates()` 能产出的全部格名——从代码里取，不另抄一份真源。
+
+    「建禄格」「羊刃格」两个名字是在 `engine/bazi/strength.py:182-193` 里直接写下的
+    字面量（那里没有导出常量），所以这里只能按同一处补上；其余 10 个格名从
+    `PATTERN_BY_SHISHEN.values()` 取。若哪天 strength.py 改了名字，这里会立刻对不上，
+    而不是让规则静默不命中。
+
+    延迟导入：`engine.bazi.strength` 在八字引擎那一侧，顶层 import 会把引擎依赖
+    带进知识库包的导入期（`engine.bazi.engine` 反向导入 `engine.knowledge`）。
+    """
+    from engine.bazi.strength import PATTERN_BY_SHISHEN
+
+    return {"建禄格", "羊刃格"} | set(PATTERN_BY_SHISHEN.values())
+
+
 def holds(chart: dict, system: str, pred: tuple) -> bool:
     name = pred[0]
     if name == "宫有星":
@@ -142,6 +172,26 @@ def holds(chart: dict, system: str, pred: tuple) -> bool:
                 "盘上没有 day_master_strength.verdict：日主旺衰谓词读不到，"
                 "不是「盘不符合」，是没算（别把缺数据当成不命中）")
         return verdict == verdict_wanted
+    if name == "格局":
+        _, wanted = pred
+        if system != "bazi":
+            raise PredicateError("格局谓词只用于八字")
+        known = _pattern_names()
+        if wanted not in known:
+            # 写错格名却静默不命中，会让整批 6 条格规则集体失效而没人报错。
+            raise PredicateError(f"格局只有 {sorted(known)} 这些取值，收到 {wanted!r}")
+        pattern = chart.get("pattern") or {}
+        selected = pattern.get("selected")
+        if not selected:
+            raise PredicateError(
+                "盘上没有 pattern.selected：格局谓词读不到，不是「盘不符合」，"
+                "是没算（别把缺数据当成不命中）")
+        if selected not in known:
+            raise PredicateError(
+                f"pattern.selected={selected!r} 不在已知格名 {sorted(known)} 里："
+                "引擎的定格写法变了，谓词必须跟着改，不能静默不命中")
+        # 只认定格。候选（中气/余气）不据此判——见模块 docstring 的「判据」一段。
+        return selected == wanted
     if name == "太阳星座":
         _, wanted = pred
         if system != "zodiac":

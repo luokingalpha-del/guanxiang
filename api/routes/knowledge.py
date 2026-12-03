@@ -131,6 +131,10 @@ def _when_label(pred) -> str:
     if name == "日主旺衰":
         # 说清楚是**本工具判定**的旺衰，不是原书那套"旺中有衰"的分层（见 match.py 的说明）。
         return f"日主判为{pred[1]}（本工具判定）"
+    if name == "格局":
+        # 与 `match.py` 同一条纪律：只报**定格**（`pattern.selected`），
+        # 不把中气/余气的候选写成格——那是两件不同的事。
+        return f"月令定格为{pred[1]}"
     raise PredicateError(
         f"谓词 {name!r} 没有中文摘要：请在 api/routes/knowledge._when_label 补一条，"
         "否则这一页会安静地少写一个命中条件")

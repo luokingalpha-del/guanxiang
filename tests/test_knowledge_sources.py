@@ -88,14 +88,16 @@ class TestEveryRuleIsLegal:
         """全部条目合法：没有出处缺失，没有伪装成核过的。
 
         条数与 docs/22 的 49 绑定，A4（刑冲合会 ＋ 神煞）之后是 49 + 9 = 58，
-        P5-13《滴天髓》三条之后是 49 + 9 + 3 = 61。
+        P5-13《滴天髓》三条之后是 49 + 9 + 3 = 61，P5-35 紫微官禄宫 15 条之后是 76，
+        P5-58 八字格局六条之后是 82。
         加条目要同时改 docs/22 与本行，否则这里会红——这是有意的：
         状态机上线时先钉住存量，后来每加一批都得在这里报一次数。
         """
         rules = _rules()
-        assert len(rules) == 49 + 9 + 3 + 15, (
+        assert len(rules) == 49 + 9 + 3 + 15 + 6, (
             "条目数与 docs/22 记录不一致，先确认是加条目还是丢条目；"
-            "P5-35 加了 15 条紫微官禄宫条目（十四主星 14 ＋ 空宫 1）")
+            "P5-35 加了 15 条紫微官禄宫条目（十四主星 14 ＋ 空宫 1），"
+            "P5-58 加了 6 条八字格局条目（正官/七杀/正印/正财/偏财/伤官 各 1）")
         problems = {rule.id: rule.citation.validate() for rule in rules}
         bad = {rid: why for rid, why in problems.items() if why}
         assert not bad, f"这些条目的依据不合法：{bad}"

@@ -150,6 +150,13 @@ class TestPredicates:
                 elif name == "日主旺衰":
                     assert len(pred) == 2, rule.id
                     assert pred[1] in STRENGTH_VERDICTS, f"{rule.id} 旺衰取值写错：{pred[1]}"
+                elif name == "格局":
+                    # 取值域从引擎取，不在测试里另抄一份（抄一份就是两份真源）。
+                    from engine.bazi.strength import PATTERN_BY_SHISHEN
+
+                    assert len(pred) == 2, rule.id
+                    known = set(PATTERN_BY_SHISHEN.values()) | {"建禄格", "羊刃格"}
+                    assert pred[1] in known, f"{rule.id} 格名写错：{pred[1]}"
                 else:
                     raise AssertionError(f"{rule.id} 用了未知谓词：{name}")
 
@@ -241,6 +248,52 @@ class TestZodiacSignPredicate:
     def test_it_refuses_non_zodiac_systems(self):
         with pytest.raises(PredicateError):
             holds({"sign": "白羊"}, "bazi", ("太阳星座", "白羊"))
+
+
+class TestBaziPatternPredicate:
+    """`格局` 谓词（P5-58）：只认 `pattern.selected`（月令定格），坏输入必须炸。
+
+    为什么单独穷举：这批 6 条是八字侧**第一批** topic=事业 的条目。谓词若静默失效，
+    事业方向又回到"只有紫微有材料"的状态，而报告不会报错——正是 `match.py` 开头
+    写的那个坑（三合系神煞、术语表都栽在这上面）。
+    """
+
+    @staticmethod
+    def _chart(selected: str, candidates=()) -> dict:
+        return {"pattern": {"selected": selected,
+                            "candidates": [{"pattern": name} for name in candidates]}}
+
+    def test_hits_itself_and_misses_others(self):
+        chart = self._chart("七杀格", ("七杀格",))
+        assert holds(chart, "bazi", ("格局", "七杀格")) is True
+        assert holds(chart, "bazi", ("格局", "正官格")) is False
+
+    def test_candidates_do_not_count_as_the_selected_pattern(self):
+        """中气/余气的候选不是定格：写在 candidates 里也不能命中。
+
+        这是本谓词的判据边界，所以单独钉住：把候选算成格，一张盘就能同时是
+        伤官格＋正官格＋正财格，而本工具没有做「中气透干方成格」的判定。
+        """
+        chart = self._chart("伤官格", ("伤官格", "正官格", "正财格"))
+        assert holds(chart, "bazi", ("格局", "伤官格")) is True
+        assert holds(chart, "bazi", ("格局", "正官格")) is False
+        assert holds(chart, "bazi", ("格局", "正财格")) is False
+
+    def test_a_pattern_name_the_engine_cannot_produce_raises(self):
+        with pytest.raises(PredicateError):
+            holds(self._chart("七杀格"), "bazi", ("格局", "从杀格"))
+
+    def test_missing_selected_is_an_error_not_a_miss(self):
+        with pytest.raises(PredicateError):
+            holds({"pattern": {"candidates": []}}, "bazi", ("格局", "七杀格"))
+
+    def test_unknown_selected_raises(self):
+        with pytest.raises(PredicateError):
+            holds(self._chart("从财格"), "bazi", ("格局", "七杀格"))
+
+    def test_it_refuses_non_bazi_systems(self):
+        with pytest.raises(PredicateError):
+            holds(self._chart("七杀格"), "ziwei", ("格局", "七杀格"))
 
 
 class TestStarFacts:
