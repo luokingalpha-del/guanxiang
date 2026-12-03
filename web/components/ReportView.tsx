@@ -3,9 +3,11 @@
 import { useEffect, useState } from "react";
 import AnchoredText from "@/components/AnchoredText";
 import ChartBody from "@/components/ChartBody";
+import SelfCheckFold from "@/components/SelfCheckFold";
 import { PRIVACY_NOTE } from "@/lib/reading";
 import { EVIDENCE_TIER_NOTE, JUDGMENT_QUOTE_NOTE } from "@/lib/evidence";
 import type { JudgmentRow } from "@/lib/charttypes";
+import { selfCheckOf } from "@/lib/selfcheck";
 import { VERDICT_LABEL, fetchFeedback, postFeedback, type FeedbackMark,
          type Verdict } from "@/lib/api";
 import { clientId } from "@/lib/client";
@@ -113,6 +115,10 @@ export function ReportBody({ report }: { report: ReportPayload }) {
   // 在 `lib/report.ts` 里按 id 合并成一块。**没有就整块不渲染**——
   // 例如只有占星盘的会话命中 0 条，画一个空抽屉会让人以为页面坏了。
   const judgments = report.judgments;
+  // 整篇自检：与解读页 SSE `seg=form` 那条事件是同一个对象（后端原样透传落库事件）。
+  // 解析/文案全部走 `lib/selfcheck` + `SelfCheckFold`，这里不另写一份；
+  // 老会话没有这段（`self_check` 为 null）或 detail 为空时，组件自己 return null。
+  const selfCheck = selfCheckOf(report.self_check ?? {});
   const disclaimer = report.disclaimer.replace(/^>\s*/, "").trim();
   // 本次用到哪几格技法：报告会被截图转发，它得自己交代"这些结论背后是什么"。
   // 只列 implemented / computable——不做的格子归能力地图页，不在这里铺免责。
@@ -192,15 +198,13 @@ export function ReportBody({ report }: { report: ReportPayload }) {
         )}
       </div>
 
-      {/* 本篇自检（解读页页脚那一块）在这里**没有**，而且不是漏写：
-          `GET /api/session/{id}/report` 的载荷里没有 form 判据——
-          `api/report.py::build_report_sections` 只发 meta / birth / sections /
-          appendix / capabilities / disclaimer，`api/` 全层 grep 不到 `findings`；
-          `seg=form` 是生成解读时随 SSE 一次发完的，会话里没有留存。
-          所以报告页取不到这份数据，需要后端透传（把它写进报告载荷）才能渲染；
-          本轮不改 `api/`，这里如实留空，不画一个永远空的抽屉。 */}
-      {(hasCharts || disclaimer) && (
+      {/* 本篇自检（解读页页脚那一块）：报告页以前**没有**，因为载荷里没有 form 判据，
+          只留了一条注释。P5-60 起 `seg=form` 随会话落库、报告载荷原样透传，
+          两页读同一份，所以这里直接复用 `SelfCheckFold`——不写第二套块、不换文案。
+          位置在页脚、默认折叠：它答的是"这一篇整体有没有问题"，不是正文。 */}
+      {(hasCharts || disclaimer || selfCheck) && (
         <footer className="mt-20 border-t rule pt-2">
+          <SelfCheckFold check={selfCheck} />
           {hasCharts && (
             <Fold summary="附录 · 盘面原始数据（审计用）">
               <p className="mb-2 max-w-2xl text-[11px] leading-[2] text-ink/40">

@@ -19,6 +19,7 @@ import json
 import re
 
 from api.viewmodel import view_for
+from engine.orchestrator import events as ev
 
 CATEGORY = {"career": "事业", "love": "感情", "money": "财运", "health": "健康",
             "study": "学业", "social": "人际", "overall": "整体"}
@@ -385,6 +386,32 @@ def _strip_advice_lines(text: str) -> str:
 
 # ---------------------------------------------------------------- 组装
 
+def self_check_of(messages: list[dict]) -> dict | None:
+    """整篇级自检（`seg=form`）的唯一一份：从**会话里存下的那条事件**原样取回。
+
+    为什么从 `messages` 取，而不是另开一个会话字段：
+    `seg=form` 的 `detail` 就是整篇级 findings（`card:repeated_frame`、
+    `form:identical_card_fields`、`plan:*`、`shape:*`、`insight:jargon`、
+    `quality:internal_language` 那一批）。它本来是一条 SSE 事件，
+    落库时随 assistant 消息存进 `events`（`api/routes/reading.py::_persist`）。
+    报告从这里取，与解读页读的是**同一条事件、同一个对象**——不裁第二份，
+    也就没有"两页各说一套"的机会（P5-37 的口径）。
+
+    老会话没有这条事件（P5-59 之前落库的）：返回 None，报告页整块不渲染。
+    不补造、不拿 `degraded` 冒充 findings——"这次有段落没过自检"说的是另一件事。
+    """
+    found: dict | None = None
+    for message in messages or []:
+        for event in message.get("events") or []:
+            if not isinstance(event, dict):
+                continue
+            data = event.get("data")
+            if (event.get("type") == ev.SEGMENT and isinstance(data, dict)
+                    and data.get("seg") == ev.SEG_FORM):
+                found = data          # 同一会话只生成一次；真有多条时取最后一条
+    return found
+
+
 def build_report_sections(*, session_id: str, slots: dict, charts: dict,
                           summaries: dict[str, str], messages: list[dict],
                           suggestions: list[dict] | None = None,
@@ -443,6 +470,10 @@ def build_report_sections(*, session_id: str, slots: dict, charts: dict,
              "from": line["from"], "note": GOLDEN_NOTE if line["text"] else ""},
         ],
         "appendix": {"charts": charts or {}, "views": _views_of(charts)},
+        # 整篇级自检（P5-60）：与 SSE `segment(seg=form)` 事件的 `data` **逐字段相同**
+        # （`status` / `why` / `detail`，外加判别位 `seg`）。报告页复用解读页的
+        # `SelfCheckFold` 渲染同一份原话；没有就是 None，前端不画空抽屉。
+        "self_check": self_check_of(messages),
         # 本次用到哪几格能力（docs/56 §2）：报告是会被截图转发的产物，
         # 它得自己说清"这些结论背后是哪些技法、哪些只是旁证"。
         "capabilities": _capability_rows(charts),

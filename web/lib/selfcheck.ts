@@ -62,6 +62,19 @@ export function selfCheckNotes(detail: unknown): string[] {
 }
 
 /**
+ * `seg=form` 事件的原始数据（后端 `Event.segment` 的 `data`）。
+ *
+ * 报告页的 `self_check` 与 SSE 那条事件是**同一个形状**（`api/report.py`
+ * 原样透传落库事件），所以两页共用 `selfCheckOf` 这一个入口——
+ * 各自再写一份解析，迟早会一处认 `reason`、一处只认 `why`。
+ */
+export interface SelfCheckEvent {
+  status?: unknown;
+  why?: unknown;
+  detail?: unknown;
+}
+
+/**
  * 一条 `seg=form` 事件收下来的东西。
  *
  * `why` 只在 `detail` 为空时兜底用：后端 `why` 是 `summarize()`——
@@ -72,11 +85,7 @@ export interface SelfCheck {
   notes: string[];
 }
 
-export function selfCheckOf(data: {
-  status?: unknown;
-  why?: unknown;
-  detail?: unknown;
-}): SelfCheck | null {
+export function selfCheckOf(data: SelfCheckEvent): SelfCheck | null {
   const notes = selfCheckNotes(data.detail);
   if (!notes.length && typeof data.why === "string" && data.why.trim()) {
     notes.push(data.why.trim());

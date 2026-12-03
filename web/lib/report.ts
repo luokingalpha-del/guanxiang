@@ -12,6 +12,7 @@
 
 import { reportJsonUrl } from "@/lib/api";
 import type { JudgmentRow } from "@/lib/charttypes";
+import type { SelfCheckEvent } from "@/lib/selfcheck";
 
 /* ── 类型（照抄后端字段名） ─────────────────────────────────── */
 
@@ -169,6 +170,12 @@ export interface ReportPayload {
    *  形状由后端 `judgment_cards.resolve` 给（与解读页同一份），这里只按 id 合并各盘的几份；
    *  空数组＝本会话没有判据，报告页整块不渲染。 */
   judgments: JudgmentRow[];
+  /**
+   * 整篇级自检（`seg=form`）：与解读页 SSE 那条事件**同一个对象**（后端原样透传，
+   * `status` / `why` / `detail` 逐字段相同，另带判别位 `seg`）。
+   * 缺省（P5-59 之前落库的老会话）＝没有这段，整块不渲染——不补造空自检。
+   */
+  self_check: SelfCheckEvent | null;
   /** 本次用到的技法格子（docs/56）：implemented 可作主证，computable 只能作旁证。
    *  老会话没有这段，缺省按空数组处理——不补造。 */
   capabilities?: ReportCapability[];
@@ -414,6 +421,9 @@ export function asReport(value: unknown): ReportPayload | null {
       .filter((section): section is ReportSection => section !== null),
     appendix: { charts, views },
     judgments: sessionJudgments(views),
+    // 原样透传：报告页交给 `selfCheckOf`，与解读页吃的是同一个对象形状。
+    // 只认对象；`null`/缺省/坏值一律当"本会话没有这段"（老会话不报错、不画空抽屉）。
+    self_check: isRecord(value.self_check) ? (value.self_check as SelfCheckEvent) : null,
     disclaimer: str(value.disclaimer),
     markdown: str(value.markdown),
     messages: typeof value.messages === "number" ? value.messages : 0,

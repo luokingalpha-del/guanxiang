@@ -39,6 +39,14 @@ SSE_HEADERS = {
 SLOT_FIELDS = ("birth_date", "hour", "minute", "time_precision", "gender",
                "birthplace", "calendar_type")
 
+# 落库时要保留的事件类型。
+# `segment(seg=form)` 单独列进来（P5-60）：整篇级判据**没有正文 delta**，
+# 它一辈子只出现这一次；以前按 CHART/SUGGEST/REPLY 过滤，它随流发完即弃，
+# 于是会话里从来没有过这份结论，报告页也就取不到（`api/report.py` 只读得到 messages）。
+STORED_EVENT_TYPES = (ev.CHART, ev.SUGGEST, ev.REPLY)
+# 判据重放要从 knowledge 条里反查原文（`judgment_cards.card_of` 只读这三个键）。
+EVIDENCE_FIELDS = ("text", "book", "paragraph")
+
 
 @router.post("/reading")
 def create_reading(req: ReadingIn) -> StreamingResponse:
@@ -162,10 +170,62 @@ def _persist(store, session, req: ReadingIn, question: str, spread: str,
                            focus=req.focus, question=question)),
             events=[{"type": "choice", "data": {"mode": req.mode, "focus": req.focus}}])
         store.append_message(session.id, "assistant", text,
-                             events=[e.to_dict() for e in collected
-                                     if e.type in (ev.CHART, ev.SUGGEST, ev.REPLY)])
+                             events=[_stored_event(e, charts) for e in collected
+                                     if e.type in STORED_EVENT_TYPES or _is_form_event(e)])
     except Exception:                 # noqa: BLE001
         log.exception("persist failed for session %s", session.id)
+
+
+def _is_form_event(event: ev.Event) -> bool:
+    """整篇级自检（`seg=form`）那条 segment 事件。"""
+    return event.type == ev.SEGMENT and (event.data or {}).get("seg") == ev.SEG_FORM
+
+
+def _stored_event(event: ev.Event, charts: dict) -> dict:
+    """一条要落库的事件：形状仍是 `{type, data}`，与 SSE 帧逐字段同源。
+
+    只加字段、不改既有字段语义：`chart` 事件额外带一份判据重放所需的
+    知识条 `evidence`（见 `_chart_event_data`），其余事件原样落库。
+    """
+    data = event.data
+    if event.type == ev.CHART and isinstance(data, dict):
+        data = _chart_event_data(data, (charts or {}).get(data.get("kind")))
+    return {"type": event.type, "data": data}
+
+
+def _chart_event_data(data: dict, chart: dict | None) -> dict:
+    """`chart` 事件落库时补齐知识条的 `evidence`（判据重放的唯一缺口）。
+
+    为什么需要：事件里的 `knowledge` 是**展示形状**（`schema.card_view` 的 7 个字段），
+    没有 `evidence.text`；而离线重放要 `judgment_cards.card_of` 从 id 反查原文。
+    少了它，每条判据都会被重算成 `judgment:unknown_id`（P5-56 实测 c1/c2 各 3 条），
+    复核就只能重新起服务采样——那正是本批要消掉的成本。
+
+    为什么只存 `text/book/paragraph` 三个键：`card_of` 只读这三个；完整 evidence
+    还带 `sources[].url/revision/quote`，本轮两份真样本实测是这一份的 5.0–5.7 倍，
+    而**会话的 charts 列本来就存着完整盘面**（含原样 evidence），落库事件再存一份
+    只是把同一个事实写两遍。
+
+    `sihua` 不在这里补：事件里已经有一份展示形状的列表（禄/权/科/忌各一行），
+    重放侧按 `{item["kind"]: item["star"]}` 解码即可**无损**还原引擎的 dict
+    （`tests/test_p560_*` 逐键对账）。多存一份 dict 等于同一个事实两份真相。
+
+    返回新对象，不原地改事件：这条事件已经发给了浏览器，落库不该回头改它的内容。
+    """
+    payload = data.get("payload")
+    knowledge = payload.get("knowledge") if isinstance(payload, dict) else None
+    if not isinstance(knowledge, list) or not knowledge or not isinstance(chart, dict):
+        return data
+    by_id = {item.get("id"): item for item in chart.get("knowledge") or []
+             if isinstance(item, dict) and item.get("id")}
+    out = json.loads(json.dumps(data, ensure_ascii=False))
+    for item in out["payload"]["knowledge"]:
+        source = by_id.get(item.get("id")) or {}
+        evidence = source.get("evidence")
+        if isinstance(evidence, dict):
+            item["evidence"] = {key: evidence[key] for key in EVIDENCE_FIELDS
+                                if key in evidence}
+    return out
 
 
 def _month_day(raw) -> tuple[int, int]:
