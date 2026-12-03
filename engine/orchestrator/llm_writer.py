@@ -331,11 +331,11 @@ class LLMWriter:
             "请只重写建议段，严格用「序号. [时间窗] 动作（自检：可验证结果）」的格式，"
             "每条都要能被用户自己验证。不要输出标记，不要解释。"
         )
+        meta: dict = {}
+        self.last_meta = meta
         messages = build_messages(ctx, extra=instruction, metrics=meta)
         messages.append(Message("assistant", text))
         messages.append(Message("user", instruction))
-        meta: dict = {}
-        self.last_meta = meta
         parts = [chunk for chunk in self.provider.stream(
             messages, temperature=0.2,
             max_tokens=max(self.last_mode.max_tokens, 2600), meta=meta)]
