@@ -169,8 +169,13 @@ def _compact(chart: dict, kind: str) -> dict:
     return {k: chart[k] for k in wanted if k in chart}
 
 
-def build_payload(ctx: dict) -> dict:
-    """给模型的最小必要数据。多一个字节都是浪费，少一个字段它就只能瞎猜。"""
+def build_payload(ctx: dict, *, metrics: dict | None = None) -> dict:
+    """给模型的最小必要数据。多一个字节都是浪费，少一个字段它就只能瞎猜。
+
+    `metrics` 是出参（写手把它并进 `last_meta`）：记判据卡发了多少条、
+    哪个体系被 `MAX_PER_SYSTEM` 截掉了几条。**不静默截断**——这条数以前只活在
+    引擎里，写手与复盘脚本都看不见（P5-53）。
+    """
     charts = ctx.get("charts") or {}
     primary = ctx.get("kind")
     out = {
@@ -187,19 +192,27 @@ def build_payload(ctx: dict) -> dict:
     # 原典判据卡（P5-34）。引擎早就算好了，只是此前从没发给写手——
     # 写手只拿到 pins/l强度/格局这类结论碎片，于是"写事"只能靠一般社会经验。
     # 不截断引文（引文一字不改），只限条数；没有判据的会话不加这个键。
+    #
+    # P5-53：**主体系在前**。`charts` 的键序是调用方拼出来的（`oneshot.CHART_KINDS`），
+    # 不是"这次以谁为主"的契约；八字入口恰好凑巧在前，换入口/换拼法就会翻。
+    # 这里把 `ctx["kind"]` 显式交给 `cards_from`，顺序从此有据可查。
     from engine.reading.judgment_cards import cards_from
 
-    judgments = cards_from(charts)
+    stats: dict = {}
+    judgments = cards_from(charts, primary=primary, stats=stats)
     if judgments:
         out["judgment_cards"] = judgments
+    if metrics is not None:
+        metrics["judgment_cards"] = stats
     return out
 
 
 def build_messages(ctx: dict, *, extra: str = "",
-                   system: str | None = None) -> list[Message]:
+                   system: str | None = None,
+                   metrics: dict | None = None) -> list[Message]:
     user = ["以下是已经算好的盘面数据（JSON），只能用这里出现过的值：",
             "```json",
-            json.dumps(build_payload(ctx), ensure_ascii=False),
+            json.dumps(build_payload(ctx, metrics=metrics), ensure_ascii=False),
             "```",
             f"用户问：{ctx.get('user_text', '')}"]
     if ctx.get("secondary"):
@@ -242,7 +255,7 @@ class LLMWriter:
         self.last_meta = meta
         self.marker_deviations = []
         parser = SegmentParser()
-        for chunk in self.provider.stream(build_messages(ctx),
+        for chunk in self.provider.stream(build_messages(ctx, metrics=meta),
                                           temperature=mode.temperature,
                                           max_tokens=mode.max_tokens,
                                           meta=meta):
@@ -271,6 +284,7 @@ class LLMWriter:
         messages = build_messages(
             ctx, system=_cards_prompt(kinds, avoid=ctx.get("avoid"),
                                       deeper=ctx.get("deeper")),
+            metrics=meta,
             extra=(("按「卦象卡」契约输出：<<<洞察>>> → <<<主题>>> 2–3 张卡 → <<<边界>>>。"
                     "只用梅花的术语（本卦/互卦/变卦/动爻/体用），不要用六亲、六神、世应、纳甲。")
                    if "gua" in kinds else
@@ -295,7 +309,7 @@ class LLMWriter:
         meta: dict = {}
         self.last_meta = meta
         kinds = tuple((ctx.get("charts") or {}).keys())
-        messages = build_messages(ctx, system=_followup_prompt(kinds))
+        messages = build_messages(ctx, system=_followup_prompt(kinds), metrics=meta)
         parts = [chunk for chunk in self.provider.stream(
             messages, temperature=mode.temperature,
             max_tokens=min(mode.max_tokens, 1600), meta=meta)]
@@ -317,7 +331,7 @@ class LLMWriter:
             "请只重写建议段，严格用「序号. [时间窗] 动作（自检：可验证结果）」的格式，"
             "每条都要能被用户自己验证。不要输出标记，不要解释。"
         )
-        messages = build_messages(ctx, extra=instruction)
+        messages = build_messages(ctx, extra=instruction, metrics=meta)
         messages.append(Message("assistant", text))
         messages.append(Message("user", instruction))
         meta: dict = {}

@@ -24,6 +24,18 @@ yongshen/dayun/liunian`，`prompts/` 目录里「原典」出现 0 次。
   所以宁可少发几条，也不把原典揉成半句。条数由 `limit` 控制，不由裁剪控制。
 - **不做**：不让写手自己去检索原典（全库 RAG）。"这一条判断该挂哪本原典"是引擎按判据生成的，
   交给模型检索等于把这个最专业的判断交给运气。
+
+## 材料顺序（P5-53）
+
+发给写手的顺序必须由**这次的入口**决定，不能由调用方恰好怎么拼 `charts` 决定。
+`oneshot.CHART_KINDS` 现在是 `("bazi", "ziwei", "astro")`，所以八字首轮"看起来"八字在前；
+那是插入顺序的偶然结果，不是契约——换一个调用方（报告、合参、将来的紫微入口）拼法一变就会翻。
+所以 `cards_from(primary=...)` 显式把主体系排到前面，顺序断言由 `tests/test_p553_*` 钉住。
+
+**不丢次要体系**：跨体系互证是有价值的（P5-42 的合参路径就靠它），这里只改顺序，
+不因为"不是主体系"删条目。真正会少条目的是每体系 `MAX_PER_SYSTEM` 那道上限，
+它以前静默截断；现在把 `stats["dropped"]` 交出去（`llm_writer` 记进写手的 `last_meta`），
+截了多少条、截的是哪个体系，可查。
 """
 from __future__ import annotations
 
@@ -86,27 +98,54 @@ def card_of(item: dict) -> dict | None:
     }
 
 
-def cards_from(charts: dict | None, *, limit: int = MAX_PER_SYSTEM) -> list[dict]:
-    """本会话所有体系的判据卡，按体系顺序、每个体系最多 `limit` 条。
+def _ordered_systems(charts: dict | None, primary: str | None) -> list[tuple[str, dict]]:
+    """主体系在前，其余保持调用方给的相对顺序。
 
-    顺序即引擎给知识的顺序（已按判据重要度排过），这里不再按"好看"重排——
-    重排会让"为什么先给我这条"变成一个新的不可解释的规则。
+    `primary` 是 `llm_writer` 从 `ctx["kind"]` 取的那个"这次以谁为主"。
+    它不在 `charts` 里时（星座/单盘/调用方没给）退回插入顺序——不猜、不补。
+    """
+    charts = charts or {}
+    order = ([primary] if primary in charts else []) + [k for k in charts if k != primary]
+    return [(kind, charts[kind]) for kind in order if isinstance(charts[kind], dict)]
+
+
+def cards_from(charts: dict | None, *, limit: int = MAX_PER_SYSTEM,
+               primary: str | None = None,
+               stats: dict | None = None) -> list[dict]:
+    """本会话所有体系的判据卡，**主体系在前**、每体系最多 `limit` 条。
+
+    顺序即引擎给知识的顺序（已按判据重要度排过），这里不按"好看"重排——
+    重排会让"为什么先给我这条"变成一个新的不可解释的规则。唯一的例外是体系之间：
+    当前盘的主体系先入列（八字入口 → 八字条目在前），次要体系随后，但不删。
+
+    `stats` 是出参（与 `oneshot.reading(charts_out=...)` 同一个模式）：填
+    `{"primary", "by_system", "dropped", "total"}`。`dropped` 只记真被
+    `limit` 截掉的条数——以前这处截断是静默的，写手看见 6 条、引擎有 9 条，
+    事后没人能说出少了哪三条。
     """
     out: list[dict] = []
-    for chart in (charts or {}).values():
-        if not isinstance(chart, dict):
-            continue
+    by_system: dict[str, int] = {}
+    dropped: dict[str, int] = {}
+    for kind, chart in _ordered_systems(charts, primary):
         taken = 0
+        over = 0
         for item in chart.get("knowledge") or []:
             if not isinstance(item, dict):
                 continue
             card = card_of(item)
             if card is None:
                 continue
-            out.append(card)
-            taken += 1
-            if taken >= limit:
-                break
+            if taken < limit:
+                out.append(card)
+                taken += 1
+            else:
+                over += 1
+        by_system[kind] = taken
+        if over:
+            dropped[kind] = over
+    if stats is not None:
+        stats.update({"primary": primary, "by_system": by_system,
+                      "dropped": dropped, "total": len(out)})
     return out
 
 
