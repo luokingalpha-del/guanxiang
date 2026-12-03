@@ -7,6 +7,7 @@ import SubjectCardView from "@/components/SubjectCard";
 import GuaSubjectCard from "@/components/GuaSubjectCard";
 import GuaCastCard from "@/components/GuaCastCard";
 import RawFolds from "@/components/RawFolds";
+import SelfCheckFold from "@/components/SelfCheckFold";
 import TimeWindow from "@/components/TimeWindow";
 import ThemeCards, { type Depth } from "@/components/ThemeCards";
 import ReadingOverview from "@/components/ReadingOverview";
@@ -20,14 +21,15 @@ import { FOCUS_LABEL, READING_URL, subtitle, type GuaSubject, type ReadingCard,
          type ReadingChart, type ReadingInput, type SubjectCard as SubjectCardData,
          type Suggestion } from "@/lib/reading";
 import { knowledgeIndex } from "@/lib/report";
+import { selfCheckOf, type SelfCheck } from "@/lib/selfcheck";
 import { streamChat, type ErrorPayload } from "@/lib/sse";
 
+// 三段正文的栏目标签。整篇级判据（`seg=form`）**不在这里**：
+// 它没有正文可贴，落点是页脚的「本篇自检」折叠块（`SelfCheckFold`）。
 const SEG_LABEL: Record<string, string> = {
   verdict: "结论",
   reason: "依据",
   advice: "建议",
-  // 整篇级提示（P5-25）：不是某一段的结论，而是「整篇能不能扫读」的黄条
-  form: "形态",
 };
 const KIND_LABEL: Record<string, string> = {
   bazi: "八字", ziwei: "紫微斗数", astro: "西方本命盘", tarot: "塔罗", zodiac: "太阳星座",
@@ -119,6 +121,9 @@ export default function ReadingView({
   // 简洁 / 标准 / 专业：只改展开程度，不改内容
   const [depth, setDepth] = useState<Depth>("standard");
   const [segments, setSegments] = useState<Segment[]>([]);
+  // 整篇自检（`seg=form`）：**没有正文 delta**，是一条独立的检查结果，
+  // 所以不进 `segments`（那里按 seg 累加 text，form 永远是空串），单独存。
+  const [selfCheck, setSelfCheck] = useState<SelfCheck | null>(null);
   const [items, setItems] = useState<Suggestion[]>([]);
   const [notes, setNotes] = useState<string[]>([]);
   const [crisis, setCrisis] = useState<string | null>(null);
@@ -200,6 +205,14 @@ export default function ReadingView({
           });
           break;
         case "segment":
+          // `seg=form` 先接走：它从来没有 `delta` 事件，走下面那次 `prev.map`
+          // （只更新**已存在**的段）会被静默丢掉——P5-56 盘查出来的就是这个：
+          // 整篇级判据全在 SSE 里，界面上是 0。form 自己一条事件一条结论，
+          // 收进独立状态，由页脚的 `SelfCheckFold` 画。
+          if (data.seg === "form") {
+            setSelfCheck(selfCheckOf(data));
+            break;
+          }
           setSegments((prev) => prev.map((item) =>
             item.seg === data.seg
               ? { ...item, status: data.status, why: data.why ?? item.why }
@@ -269,6 +282,7 @@ export default function ReadingView({
   const resetReading = () => {
     setErrors([]);
     setSegments([]);
+    setSelfCheck(null);
     setItems([]);
     setNotes([]);
     setDegraded(false);
@@ -642,6 +656,10 @@ export default function ReadingView({
       {degraded && (
         <p className="mt-8 text-[11.5px] text-ink/35">本次有段落未通过自检，正文按原样保留。</p>
       )}
+
+      {/* 整篇自检（`seg=form`）：与上面那条降级提示同区——都是"这一篇要留意"。
+          没有条目时组件自己 return null，不留空抽屉。 */}
+      <SelfCheckFold check={selfCheck} />
 
       {/* 报告入口显性化（4.4）：原先是右上角一行小字，多数人看不见 */}
       {sessionId && finished && !errors.length && !crisis && (

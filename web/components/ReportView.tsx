@@ -192,6 +192,13 @@ export function ReportBody({ report }: { report: ReportPayload }) {
         )}
       </div>
 
+      {/* 本篇自检（解读页页脚那一块）在这里**没有**，而且不是漏写：
+          `GET /api/session/{id}/report` 的载荷里没有 form 判据——
+          `api/report.py::build_report_sections` 只发 meta / birth / sections /
+          appendix / capabilities / disclaimer，`api/` 全层 grep 不到 `findings`；
+          `seg=form` 是生成解读时随 SSE 一次发完的，会话里没有留存。
+          所以报告页取不到这份数据，需要后端透传（把它写进报告载荷）才能渲染；
+          本轮不改 `api/`，这里如实留空，不画一个永远空的抽屉。 */}
       {(hasCharts || disclaimer) && (
         <footer className="mt-20 border-t rule pt-2">
           {hasCharts && (
