@@ -136,7 +136,7 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
     #
     # 只取整篇那一半（`per_card=False`）：逐卡结论已经由 `_card_event` 分别进了
     # `quality` / `style` / `blocked`，再报一遍会让「· 待核」翻倍。
-    doc_findings = _doc_level_findings(doc, charts, ctx.get("focus_label") or "")
+    doc_findings = _doc_level_findings(doc, charts, ctx.get("focus_label") or "", facts)
     # 严重性不在这里另判一套，就按 finding 自己声明的：fatal → 整篇不可读，
     # 与 `cards:none` 同一条约定（`degraded`：不假装这是卡文档，原文照发）。
     # 今天唯一的整篇级 fatal 就是 `cards:none`，所以这条等价于原来的 `not doc.cards`；
@@ -288,7 +288,8 @@ def _card_body(doc) -> str:
     return "\n".join(lines)
 
 
-def _doc_level_findings(doc, charts: dict, focus_label: str) -> list[dict]:
+def _doc_level_findings(doc, charts: dict, focus_label: str,
+                        facts: dict | None = None) -> list[dict]:
     """整篇级自检：`cards.check_cards` 里**不属于任何单张卡**的那一半。
 
     取数只做一件事：`per_card=False`（不重复报逐卡结论，那部分自有出口）。
@@ -330,9 +331,17 @@ def _doc_level_findings(doc, charts: dict, focus_label: str) -> list[dict]:
     若台账要它进 `degraded`，`check_cards` 里改一个字段即可，这里不需要动
     （分流读的是 finding 自己的 severity）。
     """
-    from engine.orchestrator.cards import check_cards
+    from engine.orchestrator.cards import check_cards, quote_coverage_finding
 
-    return check_cards(doc, charts, focus_label=focus_label, per_card=False)
+    findings = check_cards(doc, charts, focus_label=focus_label, per_card=False)
+    # 引文质量的四个计数（P5-66）：此前只活在 `done.plan` 里，view 没字段、前端没位置
+    # （`docs/69` §2 的断点）。它们量的正是这几批投入最大的方向，读者却一个字看不到。
+    # 收成**整份一条**进自检块——与 `quality:internal_language` 同一个形态，
+    # 不逐卡刷屏；四个数全为 0 时不出（0 是常态，给常态也发一条就等于常亮一盏灯）。
+    coverage = quote_coverage_finding(facts or {})
+    if coverage:
+        findings.append(coverage)
+    return findings
 
 
 def _marker_deviations(writer) -> list[dict]:

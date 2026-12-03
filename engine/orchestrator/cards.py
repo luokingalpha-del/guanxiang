@@ -1606,3 +1606,53 @@ def metrics(doc: CardsDoc, text: str, charts: dict | None = None, *,
         "quote_padding": sum(1 for finding in findings
                              if finding.get("kind") == QUOTE_PADDING_KIND),
     }
+
+
+QUOTE_COVERAGE_KIND = "quote:coverage"
+
+
+def quote_coverage_finding(facts: dict) -> dict | None:
+    """把「引文质量」的四个计数收成**整份一条**，供自检块显示（P5-66）。
+
+    为什么要有它：`quote_misses` / `quote_truncations` / `quote_overweight` /
+    `quote_padding` 这四个数一直只活在 `done.plan` 里——view 没有字段、前端没有类型、
+    组件没有位置（`docs/69` §2 的断点）。它们量的正是这几批投入最大的方向，
+    结果只有开发看得见；读者看不到「这一篇引了几句原话、有没有掐半句」。
+
+    为什么整份一条、而不是逐卡：与 `quality:internal_language` 同一个理由（P5-55）。
+    逐卡报就是每张卡一条黄条，一份解读五六张卡立刻变成刷屏；而读者需要知道的
+    只是"这一篇在引用上有没有问题"。所以收成一条，detail 里把几个数分开写清。
+
+    为什么只在这四个数**非零**时才出：0 不是问题，是常态（实测 14 份样本里多数是 0）。
+    给常态也发一条，就是每天亮一盏"一切正常"的灯——读者会很快学会忽略它。
+
+    措辞里不出现 `quote_misses` 这类内部字段名（P5-54 立的规矩）：读者看到的是
+    「几张卡没引到原文」，不是字段名。
+    """
+    facts = facts or {}
+    cards = int(facts.get("cards") or 0)
+    misses = int(facts.get("quote_misses") or 0)
+    truncations = int(facts.get("quote_truncations") or 0)
+    overweight = int(facts.get("quote_overweight") or 0)
+    padding = int(facts.get("quote_padding") or 0)
+    parts = []
+    if misses:
+        where = f"{cards} 张卡里有 " if cards else ""
+        parts.append(f"{where}{misses} 张既没引到原文、也没写弃权语")
+    if truncations:
+        parts.append(f"{truncations} 处引用只抄了半句（后面被掐掉了）")
+    if overweight:
+        parts.append(f"{overweight} 张卡的正文里贴了过多原文，读起来像摘抄")
+    if padding:
+        parts.append(f"{padding} 处引的是只有吉凶的短句，或与他人重复的同一句，撑不起结论")
+    if not parts:
+        return None
+    detail = "；".join(parts) + "。这一条只记录，不改写正文。"
+    return {
+        "kind": QUOTE_COVERAGE_KIND,
+        "severity": "advisory",
+        # `reason` 与 `detail` 同文：整篇级出口（`ev.segment` / `summarize`）读 `reason`，
+        # 自检块读 `detail`。少一个键就是 `KeyError`——实测就是这么炸的（25 条红）。
+        "reason": detail,
+        "detail": detail,
+    }
