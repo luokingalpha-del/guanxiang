@@ -213,3 +213,18 @@ class TestOffFocusIsWired:
         text = "夫妻宫：明处得利，暗处要防。"
         writer = LLMWriter(FakeProvider([text]))
         assert writer.insight(_ctx("bazi"), []) == text
+
+    def test_doc_level_finding_reaches_the_form_segment(self):
+        """读者可见出口（P1-3 收尾）：卡片标题越界 → `SEG_FORM` 黄条里能看到。"""
+        from engine.orchestrator.answer import _focus_form_finding
+        from engine.orchestrator.cards import CardsDoc, Card
+
+        doc = CardsDoc()
+        doc.cards = [Card(title="夫妻宫太阳化禄：明处得利", observe="x")]
+        hit = _focus_form_finding(doc, "career")
+        assert hit and hit["kind"] == "focus:off_terms" and hit["seg"] == "form"
+        assert "夫妻宫" in hit["terms"]
+
+        ok = CardsDoc()
+        ok.cards = [Card(title="官禄宫空宫：路是被推出来的", observe="x")]
+        assert _focus_form_finding(ok, "career") is None

@@ -394,6 +394,31 @@ def _base_term(text: str) -> str:
     return re.sub(r"化[禄權权科忌]", "", text or "").strip()
 
 
+def repeated_card_terms(verdict: str, titles: list[str]) -> list[str]:
+    """洞察句里提到了哪些卡的术语（空列表 = 没有重复）。
+
+    与 `_align_titles_with_insight` 同一套判据（去化禄等修饰、按术语词集合比），
+    但方向相反：那边改卡片标题，这边只负责"发现重复"，供第二遍洞察重写用。
+    """
+    if not verdict:
+        return []
+    verdict_tokens = {term for term in TERM_RE.findall(_canon_house(verdict))}
+    base_verdict = _base_term(re.split(r"[：:]", _canon_house(verdict), maxsplit=1)[0])
+    hits: list[str] = []
+    for title in titles or []:
+        head = re.split(r"[：:]", _canon_house(title or ""), maxsplit=1)[0].strip()
+        if not head:
+            continue
+        head_tokens = {term for term in TERM_RE.findall(head)}
+        overlap = head_tokens & verdict_tokens
+        base_head = _base_term(head)
+        same = len(overlap) >= 2 or (
+            base_head and (base_head in base_verdict or base_verdict in base_head))
+        if same and head not in hits:
+            hits.append(head)
+    return hits
+
+
 def _align_titles_with_insight(doc: CardsDoc) -> None:
     """标题术语与洞察重复时，改用副行（金句）当标题（P5-114，用户选后处理）。
 
@@ -1876,11 +1901,27 @@ SOFT_FRAMES: tuple[str, ...] = (
 # （P5-99）。宁可少收：收进常用词会让判据天天误报，那它就变成了背景噪音。
 TERM_RE = re.compile(
     r"太阳|月亮|水星|金星|火星|木星|土星|天王星|海王星|冥王星|北交点|南交点"
+    r"|紫微|天机|武曲|天同|廉贞|天府|太阴|贪狼|巨门|天相|天梁|七杀|破军"
+    r"|文昌|文曲|左辅|右弼|禄存|擎羊|陀罗|铃星"
     r"|第[一二三四五六七八九十]{1,2}宫|上升|天顶"
     r"|日主|正官|七杀|正印|偏印|正财|偏财|食神|伤官|比肩|劫财"
     r"|命宫|财帛宫|夫妻宫|官禄宫|疾厄宫|迁移宫|福德宫|田宅宫|子女宫|父母宫|兄弟宫|仆役宫"
     r"|本卦|变卦|互卦|动爻|体卦|用卦"
 )
+
+# 宫位两种叫法：星盘说"第七宫"，紫微说"夫妻宫"。比较重复时先归一，
+# 否则「第七宫太阳」与「夫妻宫太阳化禄」会被判成两颗不同的星。
+_HOUSE_ALIAS = {
+    "第一宫": "命宫", "第二宫": "财帛宫", "第三宫": "兄弟宫", "第四宫": "田宅宫",
+    "第五宫": "子女宫", "第六宫": "疾厄宫", "第七宫": "夫妻宫", "第八宫": "疾厄宫",
+    "第九宫": "迁移宫", "第十宫": "官禄宫", "第十一宫": "福德宫", "第十二宫": "父母宫",
+}
+
+
+def _canon_house(text: str) -> str:
+    for number, palace in _HOUSE_ALIAS.items():
+        text = text.replace(number, palace)
+    return text
 
 
 def _mostly_foreign(text: str) -> bool:

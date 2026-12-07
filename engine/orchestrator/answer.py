@@ -100,8 +100,28 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
     # 让模型写一句不与任何卡重复的洞察；写手没有这个方法（回放/桩）就跳过。
     if not doc.insight and hasattr(writer, "insight"):
         titles = [card.title for card in doc.cards]
+        from engine.orchestrator.cards import repeated_card_terms
+
         try:
             verdict = "".join(writer.insight(ctx, titles)).strip()
+            # 一次重写（P1-1）：模型常把某张卡的术语写进洞察句里。命中就带着
+            # "换掉这些词"再要一遍；第二版仍重复就保留第一版（不空手而归）。
+            if verdict:
+                hits = repeated_card_terms(verdict, titles)
+                if hits:
+                    # 别名也要一起避开：「夫妻宫」与「第七宫」是同一个位置，
+                    # 只让模型换掉前者，它会写后者，重复照旧。
+                    from engine.orchestrator.cards import _HOUSE_ALIAS
+
+                    alias = {palace: number for number, palace in _HOUSE_ALIAS.items()}
+                    avoid = list(hits)
+                    for hit in hits:
+                        for palace, number in alias.items():
+                            if palace in hit and number not in avoid:
+                                avoid.append(number)
+                    retry = "".join(writer.insight(ctx, titles, avoid=avoid)).strip()
+                    if retry and not repeated_card_terms(retry, titles):
+                        verdict = retry
         except EngineUnavailableError as exc:
             yield ev.error(**describe(exc))
             return "", True, {}, {}
@@ -166,6 +186,12 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
     # 只取整篇那一半（`per_card=False`）：逐卡结论已经由 `_card_event` 分别进了
     # `quality` / `style` / `blocked`，再报一遍会让「· 待核」翻倍。
     doc_findings = _doc_level_findings(doc, charts, ctx.get("focus_label") or "", facts)
+    # 方向越界（P1-3 收尾）：前面的 hint 只到写手指标；这里接上读者可见的出口，
+    # 与其它整篇级判据同一条黄条（`SEG_FORM`）。命中的术语来自卡片标题。
+    focus_key = ctx.get("focus") or (ctx.get("intent") or {}).get("domain")
+    focus_finding = _focus_form_finding(doc, focus_key)
+    if focus_finding:
+        doc_findings.append(focus_finding)
     # 严重性不在这里另判一套，就按 finding 自己声明的：fatal → 整篇不可读，
     # 与 `cards:none` 同一条约定（`degraded`：不假装这是卡文档，原文照发）。
     # 今天唯一的整篇级 fatal 就是 `cards:none`，所以这条等价于原来的 `not doc.cards`；
@@ -372,6 +398,23 @@ def _card_body(doc) -> str:
         lines.append("")
         lines += [f"边界：{item}" for item in boundary]
     return "\n".join(lines)
+
+
+def _focus_form_finding(doc, focus_key: str | None) -> dict | None:
+    """方向越界 → 整篇级 advisory（P1-3 收尾）。
+
+    只查卡片标题：标题是"这张卡属于哪个方向"最明确的声明；正文里的术语由
+    `cards.check_card` 的 `style:off_focus_term` 管。两处都只标黄条、不改写。
+    """
+    if not focus_key:
+        return None
+    from engine.reading.focus import off_focus_finding
+
+    titles = "；".join(card.title for card in doc.cards if card.title)
+    finding = off_focus_finding(titles, focus_key)
+    if finding:
+        finding["seg"] = "form"
+    return finding
 
 
 def _doc_level_findings(doc, charts: dict, focus_label: str,
@@ -603,6 +646,8 @@ ADVISORY_KINDS = {"quality:thin_reason", "quality:unstructured_reason",
                   "quality:no_plate_line",
                   # 用了"你"（P5-108）：整卡说明书写法，这条是文风判据，不该花重写预算。
                   "style:subject_you",
+                  # 方向越界（P1-3 收尾）：标题里出现别的方向的术语，只标黄条。
+                  "focus:off_terms",
                   # 形态（P5-25）：节数/分点/加粗/emoji/对照写法，全是「怎么排」。
                   # 判成硬伤会让报告为排版重写，实测越修越薄。
                   "form:too_few_sections", "form:section_without_bullets",

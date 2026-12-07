@@ -343,7 +343,7 @@ class LLMWriter:
         # 流出去了才算数：解析器在 `feed/flush` 里才见到标记。
         self.marker_deviations = list(parser.deviations)
 
-    def insight(self, ctx: dict, titles: list[str]) -> Iterator[str]:
+    def insight(self, ctx: dict, titles: list[str], avoid: list[str] | None = None) -> Iterator[str]:
         """第二遍：卡片写完之后，单独生成那一句「洞察」（P5-117，用户选两次生成）。
 
         为什么不放在第一遍：实测模型写卡片时会忘掉洞察用过哪个术语，
@@ -364,6 +364,13 @@ class LLMWriter:
             "硬约束：",
             *rules,
         ]
+        if avoid:
+            lines += [
+                "",
+                f"上一版出现了这些与卡片重复的术语，必须换掉：{'、'.join(avoid)}",
+                "这一版**不要再用任何宫位词**（第N宫/夫妻宫/官禄宫/命宫…），"
+                "换一个不含宫位的角度（例如格局、十神、五行、生克）。",
+            ]
         if listed:
             lines += ["", "已经写好的卡片：", listed]
         system = "\n".join(lines) + "\n"
