@@ -262,7 +262,9 @@ class TestCardProductionPath:
                 break
         assert degraded is False
         assert doc.get("cards"), "只提示，不改内容"
-        assert not [event for event in out if event.type == ev.CORRECTED]
+        # 允许的 `corrected` 只有一种：删掉内部 id（P1-7 的 scrub）；重写不允许。
+        for event in (e for e in out if e.type == ev.CORRECTED):
+            assert "citation:" not in event.data.get("text", "")
 
 
 # ── 3. 三段式路径：同样只一条 ───────────────────────────────────────────────
@@ -298,7 +300,9 @@ class TestThreePartProductionPath:
 
     def test_no_rewrite_is_spent_on_it(self):
         events = _run_segments(self.SEGS)
-        assert not [event for event in events if event.type == ev.CORRECTED]
+        # 允许的 `corrected` 只有一种：删掉内部 id（P1-7 的 scrub）；重写不允许。
+        for event in (e for e in events if e.type == ev.CORRECTED):
+            assert "citation:" not in event.data.get("text", "")
 
 
 # ── 4. 机器语法不是内部语言：`判据：` 行与 `[citation:…]` 同一档 ────────────

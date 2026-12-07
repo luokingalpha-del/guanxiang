@@ -749,6 +749,25 @@ def _is_fatal(findings: list[dict]) -> bool:
     return False
 
 
+def _trim_to_sentence(text: str) -> tuple[str, bool]:
+    """把被 token 上限截断的段落收在最后一个完整句子上（P1-5）。
+
+    实测：建议段偶尔在 max_tokens 处断掉，读者看到的是「依据：星币九逆位，体面在耗神」
+    这种半句尾巴。判决改不了已经花掉的预算，但可以不让它露出来。
+    """
+    if not text:
+        return text, False
+    # 尾部的「依据：…」半句是典型的截断形态：先切到它前面，再找最后一个句号。
+    cut_at = text.rfind("依据：")
+    if cut_at > 0:
+        text = text[:cut_at].rstrip()
+    for mark in "。！？…":
+        index = text.rfind(mark)
+        if index >= 0:
+            return text[:index + 1], index + 1 != len(text)
+    return text, False
+
+
 def _close_segment(writer, seg: str, buffers: dict, ctx: dict, charts: dict,
                    tier, flag: _Flag) -> Iterator[ev.Event]:
     text = buffers.get(seg, "")
@@ -760,6 +779,16 @@ def _close_segment(writer, seg: str, buffers: dict, ctx: dict, charts: dict,
     # 报一条（见 `stream_answer`）；逐段各报一遍等于同一件事数三遍。
     # 判据本体没动——`check_segment` 单测仍逐段照报，只是产线换出口。
     findings = [f for f in findings if f.get("kind") != INTERNAL_LANGUAGE_KIND]
+    # 被 token 上限截断的建议段：收在最后一个完整句子上，并留一条 advisory。
+    if seg == ev.SEG_ADVICE:
+        trimmed, cut = _trim_to_sentence(text)
+        # 不看 finish_reason：真模型经常不报它，而"结尾没有句号"本身就是读者能看见的破绽。
+        if cut:
+            text = trimmed
+            buffers[seg] = text
+            findings.append({"kind": "quality:truncated",
+                             "reason": "建议段结尾不完整，已收在最后一个完整句子上",
+                             "severity": "advisory"})
     # 英文原文不进正文（P1-7，用户拍板）：判据先按**原文**量（这样 quote:overweight 仍会报），
     # 再把发给读者的文本洗一遍，并用 `corrected` 让界面与落库同步。
     from engine.orchestrator.cards import scrub_foreign_runs

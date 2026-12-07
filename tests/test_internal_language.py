@@ -184,7 +184,11 @@ class TestThreePartPath:
         events = list(stream_answer(writer, {"charts": {}}, charts={},
                                     tier=types.SimpleNamespace(rewrites=2)))
         assert writer.rewrites == 0
-        assert not [e for e in events if e.type == ev.CORRECTED]
+        # 允许的 `corrected` 只有一种：删掉内部 id（P1-7 的 scrub）。
+        # 重写接口一次都没被调用，这才是"不花钱"的真正含义。
+        for event in (e for e in events if e.type == ev.CORRECTED):
+            assert "citation:" not in event.data.get("text", "")
+            assert "内部" in event.data.get("why", "") or "英文" in event.data.get("why", "")
         detail = [finding for e in events
                   if isinstance(e.data, dict)
                   and e.data.get("seg") in ev.SEGMENTS + (ev.SEG_FORM,)

@@ -25,7 +25,7 @@ DB = Path("app.db")
 OUT = Path("docs/79-样本评分表.csv")
 MODES = ("chart", "astro", "tarot", "gua", "zodiac")
 QUOTA = {"chart": 15, "astro": 8, "tarot": 10, "gua": 8, "zodiac": 9}
-TEXT_LIMIT = 1200
+TEXT_LIMIT = 0          # 0 = 不截断：评分要读完整结尾，截断会让"结尾不完整"变成假象
 MIN_CHARS, MAX_CHARS = 150, 8000
 
 
@@ -140,17 +140,36 @@ def collect(limit: int, since: str) -> list[dict]:
     return out[:limit]
 
 
+def load_previous_scores(path: Path) -> dict[str, tuple[str, str, str]]:
+    """按会话 id 保留已经打过的分：重导出只换正文，不该把人工分冲掉。"""
+    if not path.exists():
+        return {}
+    scores: dict[str, tuple[str, str, str]] = {}
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        for row in csv.DictReader(handle):
+            session = (row.get("会话id") or "").strip()
+            values = tuple((row.get(key) or "").strip() for key in
+                           ("具体性(1-5)", "可核对性(1-5)", "专业性(1-5)"))
+            if session and any(values):
+                scores[session] = values  # type: ignore[assignment]
+    return scores
+
+
 def write_csv(samples: list[dict]) -> None:
     OUT.parent.mkdir(parents=True, exist_ok=True)
+    scores = load_previous_scores(OUT)
     with OUT.open("w", encoding="utf-8-sig", newline="") as handle:
         writer = csv.writer(handle)
         writer.writerow(["编号", "会话id", "模块", "方向", "生成时间",
-                         "正文（截断，评分对照原文请按会话id回查）",
+                         "正文（全文）",
                          "具体性(1-5)", "可核对性(1-5)", "专业性(1-5)", "备注"])
         for index, sample in enumerate(samples, 1):
-            body = " ".join((sample["text"] or "").split())[:TEXT_LIMIT]
+            body = " ".join((sample["text"] or "").split())
+            if TEXT_LIMIT:
+                body = body[:TEXT_LIMIT]
+            kept = scores.get(sample["session"], ("", "", ""))
             writer.writerow([index, sample["session"], sample["mode"], sample["domain"],
-                             sample["created"], body, "", "", "", ""])
+                             sample["created"], body, *kept, ""])
 
 
 def main() -> int:

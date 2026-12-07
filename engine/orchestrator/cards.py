@@ -1868,12 +1868,34 @@ FOREIGN_RUN_RE = re.compile(
     r"|(?P<bare>(?:[A-Za-z][A-Za-z',;:\-]+\s+){10,}[A-Za-z][A-Za-z',;:\-]*)"
 )
 
+# 内部 id 漏进正文（实测：星座卡片里出现 `citation:zd.jinniu.bond`）。
+# 这类串不是给读者看的，直接删掉；不删的话读者会看到一串"像代码的东西"。
+INTERNAL_ID_RE = re.compile(r"citation:[A-Za-z0-9_.\-]+|\b(?:zd|bz|zw|kb|KB)\.[a-z0-9_.\-]+")
+
+
+def strip_internal_ids(text: str) -> str:
+    """删掉正文里的内部 id（`citation:zd.jinniu.bond` 这类），只用于**落库/报告**。
+
+    为什么不在逐段落笔时删：`internal_language` 判据要靠这些 id 才能报出来；
+    先删后判等于把判据弄哑。读者不看直播事件里的半秒，落库这一层删干净就够。
+    """
+    if not text:
+        return text
+    cleaned = INTERNAL_ID_RE.sub("", text)
+    cleaned = re.sub(r"[（(]\s*[）)]", "", cleaned)
+    cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
+    return cleaned.strip()
+
 
 def scrub_foreign_runs(text: str) -> tuple[str, int]:
     """把正文里成段的英文换成「原文见原典依据」。返回（新文本, 替换条数）。
 
     与 `scrub_foreign_quotes` 的分工：那个只处理 `原文「…」` 这种带标记的引用，
     这个处理"模型自己把英文抄进正文"——塔罗实测 383 字符一句，判据只记不改。
+
+    注意：这里**不删内部 id**（`citation:zd.*`）。id 是判据要报的东西，
+    在逐段落笔时删掉会让"内部语言"这条判据永远量不到；清理放在落库/报告那一层
+    （`strip_internal_ids`）。
     """
     if not text:
         return text, 0

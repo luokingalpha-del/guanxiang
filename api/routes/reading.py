@@ -202,7 +202,12 @@ def _final_text(events: list[ev.Event]) -> str:
             segments[seg] = str(chunk)
         else:
             segments[seg] = segments.get(seg, "") + str(chunk)
-    return "\n".join(segments[seg] for seg in ev.SEGMENTS if segments.get(seg))
+    # 落库前删掉内部 id（`citation:zd.*`）：逐段判据要靠它们报"内部语言"，
+    # 所以不在落笔时删；读者看的报告页与导出的正文才需要干净（P1-7 附）。
+    from engine.orchestrator.cards import strip_internal_ids
+
+    return "\n".join(strip_internal_ids(segments[seg])
+                     for seg in ev.SEGMENTS if segments.get(seg))
 
 
 def _persist(store, session, req: ReadingIn, question: str, spread: str,
