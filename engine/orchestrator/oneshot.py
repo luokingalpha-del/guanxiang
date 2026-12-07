@@ -72,6 +72,8 @@ class ReadingRequest:
     # 生辰测算传 ("bazi","ziwei")：读者要的是中式两套，星盘不该混进来；
     # 星座补了生辰后传 ("astro",)：升级成星盘，太阳星座那一段自然消失。
     systems: tuple[str, ...] | None = None
+    # 同一个 client 最近几次解读的 {方向: 标题列表}，只用于跨方向重复检测。
+    recent_titles: dict = field(default_factory=dict)
 
 
 def _focus_text(req: ReadingRequest) -> str:
@@ -135,6 +137,9 @@ def _description(req: ReadingRequest, charts: dict, today: _dt.date) -> dict:
         "tier": req.tier,
         "avoid": list(req.avoid),
         "deeper": list(req.deeper),
+        # 跨方向重复检测用（方案 R 收尾）：同一个 client 最近几次解读的标题。
+        # 由路由层填，引擎只读；缺省空 dict = 不检测（离线/回放不受影响）。
+        "recent_titles": dict(getattr(req, "recent_titles", {}) or {}),
         # 首轮解读要四层推演（依据 400–700 字）。星座/塔罗不标：
         # 太阳星座只有 1 个位置、塔罗只有牌面，凑不出四层，硬写就是编。
         "deep": req.mode == "chart",

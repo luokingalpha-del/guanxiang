@@ -125,6 +125,14 @@ def create_reading(req: ReadingIn) -> StreamingResponse:
     # 读的是**同一个 client 的历史**（浏览器本地匿名 id），没历史就两个空元组；
     # 空的时候提示词里不出现任何反馈块，等价于"没有个性化"。
     history = store.client_history(req.client) if req.client else []
+    # 跨方向重复检测（方案 R 收尾）：把同一个 client 最近几次的卡标题按方向收好，
+    # 交给引擎比对。只取最近 6 次，太多会把"上个月看过"也算进来。
+    recent_titles: dict[str, list[str]] = {}
+    for item in history[:6]:
+        doc = (item.get("plan") or {}).get("cards_doc") or {}
+        titles = [card.get("title") for card in (doc.get("cards") or []) if card.get("title")]
+        if titles:
+            recent_titles.setdefault(item.get("focus") or "overall", []).extend(titles)
     request = ReadingRequest(mode=req.mode, slots=req.slots,
                              zodiac_sign=req.zodiac_sign, focus=req.focus,
                              question=question, spread=spread,
@@ -132,7 +140,8 @@ def create_reading(req: ReadingIn) -> StreamingResponse:
                              tier=req.tier,
                              systems=tuple(req.systems) if req.systems else None,
                              avoid=tuple(avoid_themes(history)),
-                             deeper=tuple(deeper_themes(history)))
+                             deeper=tuple(deeper_themes(history)),
+                             recent_titles=recent_titles)
 
     def stream():
         collected: list[ev.Event] = []

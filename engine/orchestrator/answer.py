@@ -193,6 +193,11 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
     focus_finding = _focus_form_finding(doc, focus_key)
     if focus_finding:
         doc_findings.append(focus_finding)
+    # 跨方向重复（方案 R 收尾）：同一个 client 最近的解读里出现过同一句断语。
+    recent = ctx.get("recent_titles") or {}
+    if recent:
+        doc_findings.extend(
+            _cross_repeat_findings([card.title for card in doc.cards], recent, focus_key))
     # 严重性不在这里另判一套，就按 finding 自己声明的：fatal → 整篇不可读，
     # 与 `cards:none` 同一条约定（`degraded`：不假装这是卡文档，原文照发）。
     # 今天唯一的整篇级 fatal 就是 `cards:none`，所以这条等价于原来的 `not doc.cards`；
@@ -400,6 +405,33 @@ def _card_body(doc) -> str:
         lines.append("")
         lines += [f"边界：{item}" for item in boundary]
     return "\n".join(lines)
+
+
+def _cross_repeat_findings(current: list[str], recent: dict[str, list[str]],
+                           focus: str | None) -> list[dict]:
+    """跨方向重复（方案 R 收尾）：同一句断语在别的方向已经出现过。
+
+    `recent` 是同一个 client 最近几次解读的 {方向: 标题列表}。只报 advisory——
+    它说明"这次和上次看到的是同一句话"，读者感受得到，但改写会伤内容。
+    """
+    if not focus or not current or not recent:
+        return []
+    from engine.reading.directions import cross_repeat
+
+    merged = dict(recent)
+    merged[focus] = list(merged.get(focus, [])) + list(current)
+    findings: list[dict] = []
+    for head, tail, focuses in cross_repeat(merged):
+        others = [item for item in focuses if item != focus]
+        if not others:
+            continue
+        findings.append({
+            "kind": "focus:cross_repeat",
+            "severity": "advisory",
+            "reason": f"「{head}：{tail}」在 {'/'.join(sorted(set(others)))} 方向已经出现过："
+                      "同一个方向换了个问法，答案却是一句",
+        })
+    return findings
 
 
 def _focus_form_finding(doc, focus_key: str | None) -> dict | None:
@@ -652,6 +684,8 @@ ADVISORY_KINDS = {"quality:thin_reason", "quality:unstructured_reason",
                   "focus:off_terms",
                   # 结尾不完整（P1-8）：已经替读者收在完整句子上，不需要再重写一遍。
                   "quality:truncated",
+                  # 跨方向重复（方案 R 收尾）：只标黄条，它说明读者会觉得"又是这句"。
+                  "focus:cross_repeat",
                   # 形态（P5-25）：节数/分点/加粗/emoji/对照写法，全是「怎么排」。
                   # 判成硬伤会让报告为排版重写，实测越修越薄。
                   "form:too_few_sections", "form:section_without_bullets",
