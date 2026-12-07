@@ -26,7 +26,7 @@ P4 之后不再是"全部 cited"：八字的 3 条已升 `verified`（两个独�
 
 from __future__ import annotations
 
-from engine.knowledge import rules_bazi, rules_ziwei, rules_zodiac
+from engine.knowledge import rules_astro, rules_bazi, rules_ziwei, rules_zodiac
 from engine.knowledge.match import PredicateError, holds, match as _match
 from engine.knowledge.schema import (Citation, LEVEL_COMMON, LEVELS, LEVEL_DERIVED,
                                      LEVEL_MNEMONIC, OUTBOUND_STATUSES, Rule,
@@ -46,6 +46,11 @@ def rules_for(kind: str) -> tuple[Rule, ...]:
         return rules_ziwei.RULES
     if kind in ("bazi", "八字"):
         return rules_bazi.RULES
+    if kind in ("astro", "星盘"):
+        # 星盘入口（P5-81）。谓词见 `match.py` 的 astro 分支，条目见 `rules_astro`。
+        # 与星座那批的差别：星盘**有**出生时刻，行星落宫/落座/相位都在盘上，
+        # 所以这批有条件可求值，不是"标注式收录"。
+        return rules_astro.RULES
     if kind in ("zodiac", "星座"):
         # 星座入口（P5-37）。谓词只有一个（("太阳星座", 星座名)），条目见 `rules_zodiac`。
         # 这批全部是标注式收录（泛称出处、无段落定位），所以 `located_count("zodiac")` 恒为 0
@@ -65,15 +70,20 @@ def stats() -> dict:
     `by_status` 与 `by_level` 并列：同理，
     「有多少条是 cited」这种数字必须从表里数出来，不许在文档里手写。
 
+    **星盘（`rules_astro`）在表里**：它已经接上 `/api/knowledge`（`SYSTEM_ORDER`
+    增加了 `astro`），所以 `counts.by_system` 两边仍然同源。
+
     **星座（`rules_zodiac`）不在这里**：本函数的返回值与 `/api/knowledge` 的
     `counts.by_system` 是同一组数（`tests/test_knowledge_api.py` 直接比对两者），
-    而那一页的体系清单是 `api/routes/knowledge.py:47` 的 `SYSTEM_ORDER = ("ziwei", "bazi")`。
+    而那一页的体系清单是 `api/routes/knowledge.py:47` 的
+    `SYSTEM_ORDER = ("ziwei", "bazi", "astro")`。
     把星座塞进这里会让两者当场不等；要让星座上那一页，得连体系筛选、页面与前端一起改，
     那是另一批的事。星座的条数由 `len(rules_for("zodiac"))` 现算，
     `tests/test_knowledge_zodiac.py` 用加法式钉住。
     """
     out = {}
-    for kind, rules in (("ziwei", rules_ziwei.RULES), ("bazi", rules_bazi.RULES)):
+    for kind, rules in (("ziwei", rules_ziwei.RULES), ("bazi", rules_bazi.RULES),
+                        ("astro", rules_astro.RULES)):
         by_level: dict[str, int] = {}
         by_status: dict[str, int] = {}
         for rule in rules:

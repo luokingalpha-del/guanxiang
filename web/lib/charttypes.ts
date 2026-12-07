@@ -331,7 +331,25 @@ export interface YongshenMethods {
 export interface JudgmentRow {
   id: string;
   claim?: string;
+  /**
+   * **原书逐字原文**。不许截断、不许改写、不许拿我们的读法顶替它。
+   * 它与 `reading` 是两件事，界面必须分开画：引文块里放 `quote`，
+   * `reading` 只作一行小字标注"这是我们的读法"。两者不许混在一处。
+   */
   quote: string;
+  /**
+   * 我们的读法／主表述（对这条原文的概括）。
+   * **不是原文**，也不许被当成原文：它只作 `quote` 旁边的一行辅助说明。
+   * 缺省或与 `quote` 相同时不显示（那时再摆一遍等于重复）。
+   */
+  reading?: string;
+  /**
+   * 这条引文是中文底本还是外文底本（`zh` / `en`）。
+   *
+   * 为什么要标出来：§10 第 1 错就是"英文原文进中文正文"。星盘底本是英文，
+   * 版面按中文读法展示、原文留在数据里供核对——前端不靠"看起来有没有汉字"猜。
+   */
+  lang?: string;
   source: string;
   verdict: string;
   grade?: string;
@@ -342,6 +360,13 @@ export interface BaziView {
   missing_hour: boolean;
   strength: string;
   pattern: string;
+  /**
+   * 定格存疑项（P5-73）：月令被合/冲、或出现从/化/专旺特征时的"可能"级提示。
+   *
+   * 后端只在**非空**时下发这个键（空列表会让界面画出一个空的"存疑"块，
+   * 看起来像没判完）。措辞是引擎原文——界面不许把它概括成结论。
+   */
+  pattern_caveats?: string[];
   yongshen: Record<string, unknown>;
   dayun: { ganzhi: string; start_age: number | null; range: number[] }[];
   dayun_direction: string;

@@ -49,7 +49,8 @@ def _knowledge_ledger() -> str:
     from engine import knowledge      # 延迟导入：账本不该在模块顶层拽起整条知识链
 
     return "；".join((knowledge.provenance_line("ziwei"),
-                      knowledge.provenance_line("bazi")))
+                      knowledge.provenance_line("bazi"),
+                      knowledge.provenance_line("astro")))
 
 # 空话禁入：这些理由等于没写（"暂不支持"是最常见的自我欺骗）
 VAGUE_REASONS = ("暂不支持", "后续支持", "TODO", "以后再说", "待定", "看情况")
@@ -277,6 +278,23 @@ ASTRO = (
                reason="古典占星技法需要完整的尊贵表与界/面体系，且与「不预测」的产品定位冲突更强"),
     Capability("astro.sidereal", "astro", "恒星黄道 · 印度占星", OUT_OF_SCOPE,
                reason="需要 ayanamsa 选择（Lahiri/Raman/KP 各不同），选哪个都没有更强理由"),
+    # P5-78 曾把这一格写成 out_of_scope；P5-81 建了 12 条并挂上 Tetrabiblos 键，
+    # 于是改成 computable——规则确定、有原典坐标，但"星落宫/两星成相"的合读
+    # 没有原书逐条判读可对核，所以只作旁证，不作主证。
+    Capability("astro.knowledge", "astro", "星盘的原典层（逐条出处）", COMPUTABLE,
+               reason="已有 12 条，均已挂 Tetrabiblos 键；星落宫的合读是本工具的读法——"
+                      "原文只讲到行星性质（I.IV–I.VI）、宫位归主（I.XX）与主题章节"
+                      "（财富 IV.II、地位 IV.III、职业 IV.IV、婚姻 IV.V、旅行 IV.VIII），"
+                      "没有 Lilly 那种「某星落某宫主何」的逐条判读。"
+                      "所以这 12 条在 direction.json 里全判「弱支持」，档位停在"
+                      "「原典部分支持」，只能作旁证。",
+               note="升级路径：拿到 Lilly《Christian Astrology》的可核全文（人工据影印页转录，"
+                    "或一份已校对转录本），才能把「某星落某宫」的判读升到原典直引。"
+                    "Lilly 目前在维基文库只转录了约 81/889 页、另只有 OCR；拿 OCR 当原典"
+                    "等于让机器识别的错字冒充古籍原文，不做。",
+               spec="engine/knowledge/rules_astro.py、engine/knowledge/data/canon/tetrabiblos.json"
+                    "（32 键）、docs/65 P5-78 / P5-80、docs/67",
+               tests=("tests/test_knowledge.py", "tests/test_knowledge_direction.py")),
 )
 
 

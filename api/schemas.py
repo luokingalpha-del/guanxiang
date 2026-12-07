@@ -185,6 +185,11 @@ class ReadingIn(BaseModel):
         default=None,
         description="tarot 问题卡的 id。给了就以卡片文案为问题，并按其深度决定牌阵")
     tier: Literal["quick", "standard", "deep"] = "standard"
+    systems: list[Literal["bazi", "ziwei", "astro"]] | None = Field(
+        default=None,
+        description=("这次要看哪几套盘。不给 = 按入口默认（chart 三盘、zodiac 只太阳星座）。"
+                     "生辰测算传 ['bazi','ziwei']（星盘不该混进来）；"
+                     "星座补了生辰后传 ['astro'] 升级成本命盘。"))
     client: str | None = Field(
         default=None, pattern=CLIENT_PATTERN,
         description="浏览器本地状态 id（匿名，用于串起同一个人的历史与反馈）")

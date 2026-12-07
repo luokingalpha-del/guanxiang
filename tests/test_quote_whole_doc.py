@@ -44,7 +44,7 @@ ABSTAIN_NO_REASON = f"{ANCHOR}，本盘无合适可引原文。"
 ANCHOR_ONLY = f"{ANCHOR}"
 # 结论段：带数字（过 `_has_substance`）但**不带锚点**——这里只测引文判据，
 # 锚点核对是另一条判据（`gua_charts` 里没有 `anchors.本卦`，带上会多一条无关黄条）。
-VERDICT = "2 周内你会反复想同一件事，先别急着下结论。"
+VERDICT = "2 周内会反复想同一件事，先别急着下结论。"
 
 
 @pytest.fixture(scope="module")

@@ -172,8 +172,15 @@ class TestTierNeverRaised:
                 assert block["alignment"] == "aligned", block["card"]
 
     def test_the_named_weak_cards_are_not_promoted(self):
-        """`reference.py` 模块说明点名的那 7 张 aligned+weak，一张都不许升档。"""
-        for card in ("战车", "命运之轮", "倒吊人", "太阳", "星币七", "星币九", "星币国王"):
+        """`reference.py` 模块说明点名的 12 张 aligned+weak，一张都不许升档。
+
+        P5-72 按 `docs/72` 的尺子重判后，这份名单从 6 张扩到 12 张（世界/命运之轮/审判/
+        权杖三/圣杯八/宝剑十降回 weak，皇帝从 partial 降下来）。命运之轮两次改判都记在
+        `reference.py` 的说明里：P5-71 升 partial、P5-72 降回 weak——**降级也要有依据**，
+        所以这条反过来钉住：不能悄悄升到 strong 或直引。
+        """
+        for card in ("世界", "倒吊人", "命运之轮", "圣杯八", "太阳", "宝剑十", "审判",
+                     "战车", "星币七", "星币九", "权杖三", "皇帝"):
             assert reference.card_text(card)["provenance"] == reference.LABEL_SELF, card
             assert "另一回事" in reference.card_text(card)["provenance_why"], card
 

@@ -115,6 +115,27 @@ export interface KnowledgeNote {
    * P5-23 之前这里根本没有这个字段，于是报告里读者永远只能看到书名。
    */
   locators: KnowledgeLocator[];
+  /**
+   * 该条目**主源**的逐字原文（`evidence.sources[0].quote`）；没有就空串，
+   * **不是**我们的读法。P5-70 之前这一格被收窄层丢掉，悬停里于是只有我们的解释，
+   * 读者无从分辨哪句是书上的话、哪句是我们说的。
+   *
+   * 收窄时"没有"落成 `undefined`（不是 `""`）：调用方靠它区分
+   * 「有原文」与「这一条没有可引原文」，空串会让两者都假。
+   */
+  quote?: string;
+  /**
+   * 这份载荷里到底带没带「原文」这一格。
+   *
+   * `true` = 来源链在手上（报告页走 `appendix.charts`，带完整 `evidence`）；
+   * `false` = 载荷没带证据（解读页的卡片负载是 `card_view()` 的 7 字段展示形状，
+   * 为了 6 KB 预算故意不带 `evidence`）。
+   *
+   * 为什么非要有这一格：两种情况在界面上长得很像，含义却相反——报告页说
+   * 「这一条没有可引原文」是**查过的结论**；解读页那么说就是**假话**（书上明明有）。
+   * 少一格字段的代价，就是把"没查"说成"没有"。
+   */
+  quoteKnown?: boolean;
 }
 
 export interface OverviewSection {
@@ -315,6 +336,26 @@ function locatorsOf(evidence: Record<string, unknown>): KnowledgeLocator[] {
 }
 
 /**
+ * 从 `evidence.sources[]` 里取出**主源**的逐字原文（P5-70）。
+ *
+ * 口径：只认 `sources[0].quote` 这一格。三种"没有"一律返回 `undefined`——
+ * `sources` 不存在、`sources` 是空数组、主源 `quote` 是空串（含纯空白）。
+ *
+ * 为什么不拿 `claim` / `evidence.text` 兜底：那两格是**我们的读法**，
+ * 顶到"原文："后面就等于替一本古书认领一句它没说过的话。
+ * 为什么不用 `str()` 之外的处理：原文一字不改，既不截断也不拼接；
+ * 只用 `trim()` 判空（与后端 `reading/judgment_cards.py:119` 的空值判据同义），
+ * 返回值仍是原字符串，不返回 trim 后的版本。
+ */
+function primaryQuote(evidence: Record<string, unknown>): string | undefined {
+  const sources = Array.isArray(evidence.sources) ? evidence.sources : [];
+  const first = sources.length > 0 ? sources[0] : undefined;
+  if (!isRecord(first)) return undefined;
+  const quote = str(first.quote);
+  return quote.trim() ? quote : undefined;
+}
+
+/**
  * 从 `appendix.charts` 里抽出知识库索引：id → 条目。
  *
  * 盘面原始数据本来就跟着报告一起下发（appendix），所以这一步不需要后端改接口；
@@ -340,6 +381,8 @@ export function knowledgeIndex(charts: Record<string, unknown> | undefined): Rec
         book: str(evidence.book),
         strength: str(item.strength),
         locators: locatorsOf(evidence),
+        quote: primaryQuote(evidence),
+        quoteKnown: isRecord(item.evidence),
       };
     }
   }
@@ -374,6 +417,9 @@ export function sessionJudgments(views: Record<string, unknown> | undefined): Ju
         claim: str(row.claim) || undefined,
         // 原文一字不改：这里只做「有没有」的判断，不做任何裁剪/截断/换行处理。
         quote: str(row.quote),
+        // 我们的读法：与 `quote` 是两件事，原样搬过来，不做拼接、不拿它兜底 quote。
+        reading: str(row.reading) || undefined,
+        lang: str(row.lang) || undefined,
         source: str(row.source),
         verdict: str(row.verdict),
         grade: str(row.grade) || undefined,

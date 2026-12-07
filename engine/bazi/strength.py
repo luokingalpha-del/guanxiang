@@ -6,8 +6,14 @@
 
 from __future__ import annotations
 
+from engine.bazi.relations import GAN_HE
 from engine.common.calendar import (
+    BRANCH_CHONG,
+    BRANCH_HE,
+    BRANCH_WUXING,
     WUXING,
+    WUXING_KE,
+    WUXING_SHENG,
     relation_to_day_master,
     wuxing_of_gan,
     wuxing_of_zhi,
@@ -156,11 +162,113 @@ LU_BRANCH = {
 # 羊刃（阳干）：甲卯、丙午、戊午、庚酉、壬子
 YANG_REN_BRANCH = {"甲": "卯", "丙": "午", "戊": "午", "庚": "酉", "壬": "子"}
 
+STEM_LABEL = {"year": "年", "month": "月", "time": "时"}
+# 中气透干升首选时的权重：高于本气 1.0，低于禄/刃 2.0。
+# 用一个能排序的数字而不是"插到列表最前"，是因为 `candidates` 的排序键只有 weight；
+# 另加一个 `promoted` 字段会让"谁是首选"出现第二处真源。
+TRANSPARENT_MID_WEIGHT = 1.5
+
+# 特殊格的"特征"门槛：只用于 caveats 提示，**不**参与 selected。
+# 门槛是选定的保守档，不是命理定论；caveat 文本里把实际数值写出来，读者能自己重算。
+CONG_HELP_SHARE = 0.20        # 无根且帮身 ≤20% → 可能是从格
+ZHUANWANG_HELP_SHARE = 0.80   # 帮身 ≥80% 且不见官杀、月令同气 → 可能是专旺
+ZHUANWANG_NAME = {"木": "曲直", "火": "炎上", "土": "稼穑", "金": "从革", "水": "润下"}
+
+
+def _transparent_where(positions: dict, gan: str) -> str | None:
+    """`gan` 透在哪一柱天干（年/月/时）；日干是日主本身，不算"透"。"""
+    for key in ("year", "month", "time"):
+        if (positions.get(key) or {}).get("gan") == gan:
+            return STEM_LABEL[key]
+    return None
+
+
+def _month_relation_caveats(positions: dict) -> list[str]:
+    """月支被年/日/时支六合或六冲时，把"月令被合/冲"写进 caveats。
+
+    **只报，不改 selected**：合冲之后月令还算不算数、要不要改从别支成格，
+    是流派主张；能算的只有"这两支构成六合/六冲"这个结构事实。
+    合冲只认两支直配的六合/六冲：三合/三会/半合/拱合/暗合是另一层，
+    且半合、暗合的取法本身就有分歧（见 `engine/bazi/relations.py`），不在这里判。
+    """
+    month_zhi = (positions.get("month") or {}).get("zhi")
+    if not month_zhi:
+        return []
+    out: list[str] = []
+    for key in ("year", "day", "time"):
+        zhi = (positions.get(key) or {}).get("zhi")
+        if not zhi:
+            continue
+        label = {"year": "年", "day": "日", "time": "时"}[key]
+        if BRANCH_HE.get(month_zhi) == zhi:
+            out.append(
+                f"月支{month_zhi}与{label}支{zhi}六合：月令被合，定格仍以月支本气/透干为准，"
+                "合后是否化气或改从别支成格存疑（流派主张，本工具不裁决）")
+        if BRANCH_CHONG.get(month_zhi) == zhi:
+            out.append(
+                f"月支{month_zhi}被{label}支{zhi}冲：月令被冲，定格仍以月支本气/透干为准，"
+                "冲后月令是否受损、是否改从别支成格存疑（流派主张，本工具不裁决）")
+    return out
+
+
+def _special_pattern_caveats(positions: dict, day_gan: str) -> list[str]:
+    """从格/化格/专旺：只识别"可能的特征"，不判定，也不改 selected。
+
+    **为什么不判**：这三格的成立门槛（有无根、印比轻重、合化是否真化、月令是否支持）
+    各家给出的线与例外都不一样，而且都要"看气不只看数"。本工具若给结论，
+    就是替一个流派裁决。所以这里只报结构特征，句式一律是"可能……本工具不判"。
+
+    帮身占比按 `wuxing_balance` 的加权口径算，但**扣掉日干本身**——日主不是自己的帮身。
+    """
+    day_wx = wuxing_of_gan(day_gan)
+    balance = wuxing_balance(list(positions.values()), day_wx)
+    weighted = dict(balance["weighted"])
+    weighted[day_wx] = round(weighted.get(day_wx, 0.0) - 1.0, 3)   # 扣掉日干
+    total = sum(weighted.values()) or 1.0
+    sheng_me = next(k for k, v in WUXING_SHENG.items() if v == day_wx)
+    ke_me = next(k for k, v in WUXING_KE.items() if v == day_wx)
+    help_share = (weighted.get(day_wx, 0.0) + weighted.get(sheng_me, 0.0)) / total
+    same_hidden = sum(1 for pos in positions.values()
+                      for hg in (pos.get("hide_gan") or [])
+                      if wuxing_of_gan(hg) == day_wx)
+
+    out: list[str] = []
+    if same_hidden == 0 and help_share <= CONG_HELP_SHARE:
+        out.append(
+            f"日主{day_gan}无根（四支藏干不见{day_wx}）且帮身仅{help_share * 100:.0f}%，"
+            "可能是从格（从财/从杀/从儿/从势），本工具不判从格是否成立")
+    month = positions.get("month") or {}
+    he_el = GAN_HE.get(frozenset((day_gan, month.get("gan") or "")))
+    if he_el and BRANCH_WUXING.get(month.get("zhi") or "") == he_el:
+        out.append(
+            f"日干{day_gan}与月干{month.get('gan')}相合（化{he_el}），"
+            f"月支{month.get('zhi')}属{he_el}与化神同气：若合化成立可能论化格；"
+            "本工具不判合化是否成立，也不据此改定格")
+    if (BRANCH_WUXING.get(month.get("zhi") or "") in (day_wx, sheng_me)
+            and help_share >= ZHUANWANG_HELP_SHARE and not weighted.get(ke_me)):
+        out.append(
+            f"月令{month.get('zhi')}与日主{day_gan}同气或相生，帮身占{help_share * 100:.0f}%"
+            f"且全局不见官杀，可能论专旺（{ZHUANWANG_NAME[day_wx]}格），本工具不判")
+    return out
+
 
 def pattern_candidates(positions: dict, day_gan: str) -> dict:
-    """格局候选：以月支本气/中气的十神为主，明确标注非唯一解。
+    """格局候选：以月支本气十神定格，中气透干可升首选；合冲与特殊格只写 caveats。
 
-    比肩/劫财不直接等同建禄/羊刃：只有当月支确实是日主的禄地或刃地时才如此标注。
+    规则（v2，比 v1 多一层，判定口径没换）：
+
+    1. **本气定格**：月支本气十神即格；月支是日主禄/刃时，建禄格/羊刃格权重 2.0 优先
+       （比肩/劫财不直接等同于禄/刃，见 `test_pattern_does_not_mislabel_lu_as_bijian`）。
+    2. **中气透干升首选**：本气藏干未透（年/月/时干里没有它）而中气藏干透了，
+       该中气格的权重由 0.5 提到 1.5（高于本气 1.0、低于禄/刃 2.0），成为首选。
+       **例外**：本气之五行克中气之五行时（如巳月丙克庚、丑月己克癸）不升——
+       藏干相克，中气受伤；这时在候选项的 `basis` 里写明"虽透但被本气所克"。
+       这一条是选定的保守读法：中气透干就一定能越本气取格，本身有流派分歧。
+    3. **月令合冲**：只写 `caveats`，不改 `selected`（合冲之后怎么算，是流派主张）。
+    4. **特殊格**（从/化/专旺）：只写 `caveats` 的"可能特征"，不判、不选。
+
+    `selected` 仍是字符串或 None，`disputed` 仍是 True；新增的顶层键只有 `caveats`。
+    禄/刃例外与中气例外都留在 `candidates` 的 `basis` 里，报告层能看见为什么。
     """
     month = positions["month"]
     shishen = month.get("shishen_zhi") or []
@@ -179,6 +287,24 @@ def pattern_candidates(positions: dict, day_gan: str) -> dict:
             "weight": HIDDEN_WEIGHTS[min(i, len(HIDDEN_WEIGHTS) - 1)],
         })
 
+    # 中气透干：本气未透 + 中气透 + 中气不被本气克 → 权重提到 1.5
+    if len(hidden) >= 2 and len(shishen) >= 2:
+        main_gan, mid_gan = hidden[0], hidden[1]
+        mid_where = _transparent_where(positions, mid_gan)
+        if _transparent_where(positions, main_gan) is None and mid_where is not None:
+            mid_name = PATTERN_BY_SHISHEN.get(shishen[1])
+            mid_cand = next((c for c in candidates
+                             if c["pattern"] == mid_name and c["weight"] == 0.5), None)
+            if mid_cand is not None:
+                if WUXING_KE.get(wuxing_of_gan(main_gan)) == wuxing_of_gan(mid_gan):
+                    mid_cand["basis"] += (
+                        f"；虽透于{mid_where}干，但被本气{main_gan}所克，中气受伤，不升首选")
+                else:
+                    mid_cand["weight"] = TRANSPARENT_MID_WEIGHT
+                    mid_cand["basis"] = (
+                        f"月支{month_zhi}中气{mid_gan}透于{mid_where}干（{shishen[1]}），"
+                        f"本气{main_gan}未透")
+
     if month_zhi == LU_BRANCH.get(day_gan):
         candidates.insert(0, {
             "pattern": "建禄格",
@@ -193,12 +319,17 @@ def pattern_candidates(positions: dict, day_gan: str) -> dict:
         })
 
     candidates.sort(key=lambda c: -c["weight"])
+    caveats = _month_relation_caveats(positions) + _special_pattern_caveats(positions, day_gan)
     return {
         "candidates": candidates,
         "selected": candidates[0]["pattern"] if candidates else None,
-        "method": "以月令本气十神定格，月令为禄/刃时优先建禄格/羊刃格（子平正格简化版）",
+        "method": ("月令定格 v2：先取月支本气十神，月令为禄/刃时优先建禄格/羊刃格；"
+                   "本气未透而中气透于年/月/时干时，中气格升为首选（权重 1.5）；"
+                   "中气被本气所克者不升（藏干相克）。月令合冲与可能的从/化/专旺只写 "
+                   "caveats，不改 selected（子平正格简化版）"),
         "disputed": True,
         "note": "特殊格局（从格、化格、专旺等）未判定；流派分歧时报告必须并列展示。",
+        "caveats": caveats,
     }
 
 

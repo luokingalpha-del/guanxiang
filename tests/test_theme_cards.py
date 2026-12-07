@@ -20,40 +20,40 @@ from engine.orchestrator.evidence import explain
 from engine.orchestrator.cards import (CardsDoc, check_cards, metrics, parse_cards)
 
 GOOD = """<<<洞察>>>
-你总在别人开口前就把事办完了，然后疑惑为什么没人看见你的累。
+伤官贴身：话到嘴边先替对方想一遍。
 
 <<<主题>>>
 ## 表达方式
-金句：话到嘴边先替对方想一遍。
-观察：你说话前会先替对方想好怎么接，结果常把真正的意思磨掉一半。
+金句：伤官贴身：话到嘴边先改一遍。
+观察：说话前先替对方想好怎么接，被追问时往往先改口。
 场景：
-- 开会时你提了方案，被追问两句就改口说"也行，按你们的来"
-- 争到一半你突然去讲道理，把情绪咽回去，事后自己憋着
-张力：这让你显得好相处、不惹事，也让你成为团队里最少踩雷的那个；但代价是别人容易把你的退让当成没意见。
-尝试：下次被追问时，先重复一遍自己的原话再补充理由，别急着改口。
-反思：你上一次说"都行"，真正想说的是什么？
+- 开会提了方案，被追问两句就改口，改成按原来的来
+- 争到一半转去讲道理，把情绪咽回去，事后自己憋着
+张力：好处是显得好相处、不惹事，是团队里最少踩雷的那个；代价是别人容易把退让当成没意见。
+尝试：被追问时，先把原话重复一遍再补理由；改不回来，就先记下当场想说的那句。
+反思：上一次说"都行"，真正想说的是什么？
 依据：[八字.日主.强弱=身弱]
 
 ## 关系中的安全感
-金句：你先照顾别人，才轮到自己。
-观察：你在关系里习惯先照顾对方的节奏，自己的需求排在后面才敢提。
+金句：夫妻宫天梁：先照顾对方的节奏。
+观察：关系里先照顾对方的节奏，自己的需求排在后面。
 场景：
-- 对方情绪不好时，你立刻收起自己的事去哄
-- 你会在心里推演"如果我说了会不会吵架"，推演到最后一句话也没说
-张力：你给得出很稳的陪伴，这让你成为对方遇事第一个想到的人；但自己那份没被接住的情绪会攒着。
-尝试：下次想忍的时候，先说一句"我现在有点不舒服，等我缓一下再说"。
-反思：你希望对方怎么接住你，有没有真的告诉过对方？
+- 对方情绪不好时，立刻收起自己的事去哄
+- 话题一涉及分歧就先收住，等对方先开口
+张力：好处是给得出很稳的陪伴，是对方遇事第一个想到的人；代价是自己那份没被接住的情绪会攒着。
+尝试：想忍的时候，先说一句"现在有点不舒服，缓一下再说"；说不出口，就先写在备忘录里。
+反思：希望对方怎么接住自己，有没有真的告诉过对方？
 依据：[紫微.命宫.五行局=土五局]
 
 ## 工作节奏
-金句：先冲出去，再回头找方向。
-观察：你做事靠一股劲往前冲，冲完才发现方向要调。
+金句：伤官格：先冲出去，再回头找方向。
+观察：做事先冲出去，再回头找方向。
 场景：
-- 接到任务你先动手做，做到一半才去问需求，然后大改
-- 你不太愿意在群里同步进度，觉得说了像邀功
-张力：你上手快、能扛事，这让你成为救火时第一个被点名的人；但不同步，功劳容易被算到会汇报的人头上。
-尝试：下次开工前，先在群里发一句"我先按 A 方向做，两小时后同步"。
-反思：你是怕说了麻烦别人，还是怕说了被否定？
+- 接到任务先动手做，做到一半才去问需求，然后大改
+- 不太愿意在群里同步进度，觉得说了像邀功
+张力：好处是上手快、能扛事，是救火时第一个被点名的人；代价是不同步，功劳容易被算到会汇报的人头上。
+尝试：开工前先在群里发一句"先按 A 方向做，两小时后同步"；发不出，就先写进自己的备忘。
+反思：怕说了麻烦别人，还是怕说了被否定？
 依据：[八字.格局=伤官格]
 <<<边界>>>
 - 出生时间精度到分钟，宫位可用；误差超过 30 分钟则宫头附近的结论要重看。
@@ -64,13 +64,13 @@ GOOD = """<<<洞察>>>
 class TestParse:
     def test_parses_three_sections(self):
         doc = parse_cards(GOOD)
-        assert doc.insight.startswith("你总在别人开口前")
+        assert doc.insight.startswith("伤官贴身")
         assert [card.title for card in doc.cards] == ["表达方式", "关系中的安全感", "工作节奏"]
         assert len(doc.boundary) == 2
 
     def test_fields_are_mapped(self):
         card = parse_cards(GOOD).cards[0]
-        assert card.observe.startswith("你说话前会先替对方想好怎么接")
+        assert card.observe.startswith("说话前先替对方想好怎么接")
         assert len(card.scenes) == 2
         assert card.tension and card.attempt
         assert card.reflect and card.anchors == ["[八字.日主.强弱=身弱]"]
@@ -89,6 +89,17 @@ class TestParse:
         assert [f["kind"] for f in findings] == ["cards:none"]
         assert findings[0]["severity"] == "fatal"
 
+    def test_title_repeating_the_insight_term_uses_the_subline(self):
+        """洞察与卡片标题用同一个术语时，标题改用副行（P5-114 用户选后处理）。"""
+        text = ("<<<洞察>>>\n夫妻宫太阳化禄：愿意公开才走得动。\n\n<<<主题>>>\n"
+                "## 夫妻宫太阳化禄：明处得利\n金句：太阳化禄在夫妻：摆到台面上才顺\n"
+                "观察：关系公开时推进顺。\n场景：\n- 介绍给朋友时顺利\n- 藏着时反复琢磨\n"
+                "张力：好处是省去猜；代价是对方低调时先失望。\n尝试：先介绍给一个朋友。\n"
+                "反思：希望被谁知道？\n依据：[八字.日主=乙]\n<<<边界>>>\n- 一条\n")
+        card = parse_cards(text).cards[0]
+        assert card.title.startswith("太阳化禄在夫妻")
+        assert card.takeaway == ""
+
 
 class TestCheck:
     def test_good_doc_passes(self):
@@ -97,12 +108,12 @@ class TestCheck:
     @pytest.mark.parametrize("field_label", ["观察", "场景", "张力", "尝试"])
     def test_missing_field_is_flagged(self, field_label):
         text = GOOD.replace(f"{field_label}：", f"（缺失）：", 1) if field_label != "场景" \
-            else GOOD.replace("场景：\n- 开会时", "旁白：\n- 开会时", 1)
+            else GOOD.replace("场景：\n- 开会提了方案", "旁白：\n- 开会提了方案", 1)
         kinds = {f["kind"] for f in check_cards(parse_cards(text), {})}
         assert "card:missing_field" in kinds
 
     def test_single_scene_is_thin(self):
-        text = GOOD.replace("- 争到一半你突然去讲道理，把情绪咽回去，事后自己憋着", "", 1)
+        text = GOOD.replace("- 争到一半转去讲道理，把情绪咽回去，事后自己憋着", "", 1)
         kinds = {f["kind"] for f in check_cards(parse_cards(text), {})}
         assert "card:thin_scene" in kinds
 
@@ -113,13 +124,13 @@ class TestCheck:
         assert [f["kind"] for f in fatal] == ["card:no_anchor"]
 
     def test_card_without_reflection_is_flagged(self):
-        text = GOOD.replace('反思：你上一次说"都行"，真正想说的是什么？', "备注：", 1)
+        text = GOOD.replace('反思：上一次说"都行"，真正想说的是什么？', "备注：", 1)
         kinds = {f["kind"] for f in check_cards(parse_cards(text), {})}
         assert "card:no_reflection" in kinds
 
     @pytest.mark.parametrize("word", ["注定", "灾难", "危机", "一定会", "破财"])
     def test_harsh_words_are_caught(self, word):
-        text = GOOD.replace("张力：这让你显得好相处", f"张力：这{word}让你显得好相处", 1)
+        text = GOOD.replace("张力：好处是显得好相处", f"张力：{word}显得好相处", 1)
         kinds = {f["kind"] for f in check_cards(parse_cards(text), {})}
         assert "tone:harsh" in kinds
 
@@ -127,25 +138,26 @@ class TestCheck:
                                          "其实你很温柔"])
     def test_generic_phrases_are_caught(self, pattern):
         """换谁都能套的句子是最容易"看起来准、实际没用"的东西。"""
-        text = GOOD.replace("观察：你说话前会先替对方想好怎么接，结果常把真正的意思磨掉一半。",
+        text = GOOD.replace("观察：说话前先替对方想好怎么接，被追问时往往先改口。",
                             f"观察：{pattern}。", 1)
         kinds = {f["kind"] for f in check_cards(parse_cards(text), {})}
         assert "tone:generic" in kinds
 
     def test_absolute_wording_is_caught(self):
-        text = GOOD.replace("张力：这让你显得好相处", "张力：你必然让别人觉得好相处", 1)
+        text = GOOD.replace("张力：好处是显得好相处", "张力：必然让别人觉得好相处", 1)
         kinds = {f["kind"] for f in check_cards(parse_cards(text), {})}
         assert "tone:absolute" in kinds
 
     def test_jargon_in_insight_is_caught(self):
-        text = GOOD.replace("你总在别人开口前就把事办完了，然后疑惑为什么没人看见你的累。",
+        text = GOOD.replace("伤官贴身：话到嘴边先替对方想一遍。",
                             "你的月亮在第七宫，所以你很在意关系。", 1)
         kinds = {f["kind"] for f in check_cards(parse_cards(text), {})}
         assert "insight:jargon" in kinds
 
     def test_too_many_cards_is_flagged(self):
-        extra = "\n\n".join(["## 主题\n金句：k\n观察：x\n场景：\n- a\n- b\n张力：y\n尝试：z\n"
-                             "反思：q？\n依据：[八字.格局=伤官格]"] * 3)
+        # 三张卡要彼此不同：同一张写两遍会被去重（P5-113），去重后张数不够就不该报 card_count。
+        extra = "\n\n".join([f"## 主题{i}\n金句：k\n观察：x{i}\n场景：\n- a\n- b\n张力：y\n尝试：z\n"
+                             "反思：q？\n依据：[八字.格局=伤官格]" for i in range(3)])
         text = GOOD.replace("<<<边界>>>", extra + "\n<<<边界>>>", 1)
         kinds = {f["kind"] for f in check_cards(parse_cards(text), {})}
         assert "shape:card_count" in kinds

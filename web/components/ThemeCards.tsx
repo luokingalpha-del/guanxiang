@@ -19,13 +19,11 @@ import { EVIDENCE_TIER_NOTE, JUDGMENT_QUOTE_NOTE } from "@/lib/evidence";
  * 档位只影响**展开程度**，不影响内容——不会因为选了"简洁"就少算一次。
  */
 
+// `judgments` 的形状只有 `lib/charttypes.ts::JudgmentRow` 一处真源（`ReadingCard` 已引用它）。
+// 这里只补卡片路径独有的 `evidence`（后端翻好的溯源行）。
 export type ReadingCard = import("@/lib/reading").ReadingCard & {
   /** 后端翻好的溯源行（含容许度/入相出相）；没有时退回只显示锚点原文 */
   evidence?: { system: string; field: string; value: string; detail?: string }[];
-  // 原典判据（P5-34）：卡片挂的判据 id 由后端解析成原文 + 出处后随卡片事件下发。
-  // 没有它时整块不渲染——「原典依据（0）」点开是空的，读者会以为页面坏了。
-  judgments?: { id: string; claim?: string; quote: string; source: string;
-                verdict: string; grade?: string }[];
 };
 
 export type Depth = "brief" | "standard" | "expert";
@@ -57,6 +55,7 @@ export default function ThemeCards({
   onDepthChange,
   title = "这张盘最突出的",
   boundaryTitle = "这盘哪里不可靠",
+  summaries,
 }: {
   insight: string;
   cards: ReadingCard[];
@@ -67,8 +66,39 @@ export default function ThemeCards({
   /** 栏目名。默认是"盘"的说法；起卦（梅花）传"卦"，不把卦叫成盘。 */
   title?: string;
   boundaryTitle?: string;
+  /**
+   * 按体系分段时的说明行：`{bazi: "庚午 辛巳 乙酉 癸未 · 身弱 · 伤官格"}`。
+   * 有它就按 `card.script` 分栏（生辰测算 = 八字 + 紫微，P5-102）；
+   * 没有就照旧一列排（塔罗/卦/星盘）。
+   */
+  summaries?: Record<string, string>;
 }) {
   if (!cards.length && !insight) return null;
+
+  // 前端兜底去重（P5-115）：流式过程中模型偶尔把整组卡写两遍，
+  // 后端按签名去重也可能因字段顺序微差漏掉。读者不该看到两张一样的卡，
+  // 所以渲染前按「标题 + 解释」再滤一次——只影响显示，不改数据。
+  const uniqueCards: ReadingCard[] = [];
+  const seenKeys = new Set<string>();
+  for (const card of cards) {
+    const key = `${(card.title ?? "").trim()}|${(card.observe ?? "").trim()}`;
+    if (seenKeys.has(key)) continue;
+    seenKeys.add(key);
+    uniqueCards.push(card);
+  }
+  cards = uniqueCards;
+
+  // 分栏：按体系顺序稳定排列，只有真的有两种以上体系时才分。
+  const SCRIPT_ORDER = ["八字", "紫微", "星盘", "塔罗", "卦"];
+  const scripts = Array.from(new Set(cards.map((card) => card.script).filter(Boolean))) as string[];
+  const grouped = scripts.length > 1;
+  const ordered = grouped
+    ? [...cards].sort((a, b) =>
+        SCRIPT_ORDER.indexOf(a.script ?? "") - SCRIPT_ORDER.indexOf(b.script ?? ""))
+    : cards;
+  const summaryOf = (script: string) =>
+    summaries?.[script === "八字" ? "bazi" : script === "紫微" ? "ziwei"
+      : script === "星盘" ? "astro" : ""] ?? "";
 
   return (
     <section className="rise mt-12">
@@ -97,9 +127,32 @@ export default function ThemeCards({
       )}
 
       <ol className="mt-8 space-y-8">
-        {cards.map((card) => (
-          <CardBlock key={card.index} card={card} sessionId={sessionId} depth={depth} />
-        ))}
+        {ordered.map((card, index) => {
+          const previous = index > 0 ? ordered[index - 1].script : null;
+          const script = card.script ?? "";
+          const head = grouped && script !== "" && script !== previous;
+          // 分区内重新编号：同一分区里连续计数，换分区归 1。
+          const order = grouped
+            ? ordered.slice(0, index + 1).filter((item) => item.script === script).length
+            : undefined;
+          return (
+            <li key={card.index}>
+              {head && (
+                <div className="mb-5 border-t rule pt-5">
+                  <p className="flex flex-wrap items-baseline gap-x-3">
+                    <span className="text-[11px] tracking-[0.24em] text-[#8f241c]/80">{script}</span>
+                    {summaryOf(script) && (
+                      <span className="text-[11.5px] leading-[1.7] tracking-[0.02em] text-ink/35">
+                        {summaryOf(script)}
+                      </span>
+                    )}
+                  </p>
+                </div>
+              )}
+              <CardBlock card={card} sessionId={sessionId} depth={depth} order={order} />
+            </li>
+          );
+        })}
       </ol>
 
       {boundary.length > 0 && (
@@ -119,8 +172,11 @@ export default function ThemeCards({
   );
 }
 
-function CardBlock({ card, sessionId, depth }: {
+function CardBlock({ card, sessionId, depth, order }: {
   card: ReadingCard; sessionId: string | null; depth: Depth;
+  /** 分区内的序号（1 起）。分栏时每段从 01 重排，不用全局 index——
+   *  否则八字从 02 起、紫微又从 01 起，读者看到的是断掉的编号。 */
+  order?: number;
 }) {
   const [openEvidence, setOpenEvidence] = useState(false);
   const [verdict, setVerdict] = useState<string>("");
@@ -135,15 +191,21 @@ function CardBlock({ card, sessionId, depth }: {
   // 不写「暂无」「待补充」之类的填充词：宁可不显示，也不编一条出来。
   const takeaway = (card.takeaway ?? "").trim();
   const observe = (card.observe ?? "").trim();
+  /** 盘面行：一句推理（术语 + 白话 + 所以）。后端没写就整行不渲染。 */
+  const basisLine = (card.basis_line ?? "").trim();
   const tension = (card.tension ?? "").trim();
   const attempt = (card.attempt ?? "").trim();
   const scenes = cleanList(card.scenes);
   const reflect = cleanList(card.reflect);
   const anchors = cleanList(card.anchors);
+  // 标题与金句现在都是「术语：断语」：同一个术语重复两遍只会让卡头变吵。
+  // 术语相同就不重复渲染金句；术语不同（金句补充了另一面）才留作副题。
+  const termOf = (text: string) => (text ?? "").split(/[：:]/)[0].trim();
+  const showTakeaway = Boolean(takeaway) && termOf(takeaway) !== termOf(card.title);
 
   return (
     <li className="grid grid-cols-[auto_1fr] gap-x-5 border-b rule pb-9">
-      <span className="num pt-1">{String(card.index + 1).padStart(2, "0")}</span>
+      <span className="num pt-1">{String(order ?? card.index + 1).padStart(2, "0")}</span>
       <div>
         <h3 className="font-serif text-[1.05rem] tracking-[0.06em] text-ink/85">
           {card.title}
@@ -158,11 +220,9 @@ function CardBlock({ card, sessionId, depth }: {
             放卡头而不是卡尾——它是"骨头"，不是总结。
             没有金句就整段不渲染：卡名（h3）下面直接接观察，不留空行、
             不补一句占位。卡头因此仍是满的，读者不会看到"开头是空的"。 */}
-        {takeaway && (
-          <p className="mt-2.5 font-serif text-[1.12rem] leading-[1.75] tracking-[0.04em] text-ink/75">
-            <span aria-hidden className="mr-2 text-[#8f241c]/70">「</span>
+        {showTakeaway && (
+          <p className="mt-2 text-[13.5px] leading-[1.8] tracking-[0.04em] text-ink/50">
             {takeaway}
-            <span aria-hidden className="ml-0.5 text-[#8f241c]/70">」</span>
           </p>
         )}
 
@@ -171,6 +231,16 @@ function CardBlock({ card, sessionId, depth }: {
         {observe && (
           <p className="mt-3 text-[15px] leading-[1.95] text-ink/85">
             <AnchoredText text={observe} />
+          </p>
+        )}
+
+        {/* 盘面：一句推理（术语 + 白话 + 所以）。
+            正文刻意说人话，代价是读者看不出"这是命理"；这一行补的就是那口气，
+            所以放在观察之后、场景之前——先给"凭什么"，再给"什么时候"。 */}
+        {basisLine && (
+          <p className="mt-2.5 border-l border-[#8a6a2a]/30 pl-3 text-[12px]
+                        leading-[1.85] text-ink/50">
+            <AnchoredText text={basisLine} />
           </p>
         )}
 
@@ -194,16 +264,14 @@ function CardBlock({ card, sessionId, depth }: {
                 一旦把标签挪到条件外面、只留内容在条件里，页面就会出现
                 一个写着「张力」后面什么都没有的行。 */}
             {tension && (
-              <p className="mt-3 text-[13.5px] leading-[1.95] text-ink/65">
-                <span className="mr-2 text-[11.5px] tracking-[0.1em] text-[#8a6a2a]/80">张力</span>
+              <p className="mt-4 text-[13.5px] leading-[1.95] text-ink/60">
                 <AnchoredText text={tension} />
               </p>
             )}
 
             {attempt && (
-              <p className="mt-3 border-l-2 border-[#8f241c]/35 pl-4 text-[13.5px]
+              <p className="mt-4 border-l-2 border-[#8f241c]/40 pl-4 text-[13.5px]
                             leading-[1.95] text-ink/80">
-                <span className="mr-2 text-[11.5px] tracking-[0.1em] text-[#8f241c]/70">可尝试</span>
                 <AnchoredText text={attempt} />
               </p>
             )}
@@ -211,8 +279,7 @@ function CardBlock({ card, sessionId, depth }: {
             {/* 反思可以是 1 条，也可以整段没有。1 条就是一句追问，不需要序号；
                 多条仍并排在同一行（"想一想"紧跟第一问，是刻意的紧凑设计）。 */}
             {reflect.length > 0 && (
-              <p className="mt-3 text-[13px] leading-[1.9] text-ink/55">
-                <span className="mr-2 text-[11.5px] tracking-[0.1em] text-ink/35">想一想</span>
+              <p className="mt-4 text-[13px] leading-[1.9] italic text-ink/45">
                 {reflect.join("　")}
               </p>
             )}
@@ -227,7 +294,7 @@ function CardBlock({ card, sessionId, depth }: {
             <button type="button" onClick={() => setOpenEvidence((prev) => !prev)}
                     className="border-b border-dashed border-ink/25 pb-px text-ink/45
                                transition-colors hover:text-ink/70">
-              {openEvidence ? "收起盘面依据" : `盘面依据（${anchors.length}）`}
+              {openEvidence ? "收起" : `依据 ${anchors.length}`}
             </button>
           )}
           {/* 原典依据：这是「凭什么这么判」的入口。盘面依据回答"值对不对"，
@@ -236,7 +303,7 @@ function CardBlock({ card, sessionId, depth }: {
             <button type="button" onClick={() => setOpenJudgments((prev) => !prev)}
                     className="border-b border-dashed border-ink/25 pb-px text-ink/45
                                transition-colors hover:text-ink/70">
-              {openJudgments ? "收起原典依据" : "原典依据（" + judgments.length + "）"}
+              {openJudgments ? "收起" : "原典 " + judgments.length}
             </button>
           )}
           <Feedback sessionId={sessionId} index={card.index} verdict={verdict}
@@ -245,16 +312,38 @@ function CardBlock({ card, sessionId, depth }: {
 
         {openJudgments && judgments.length > 0 && (
           <ul className="mt-3 space-y-2 rounded-sm bg-[#f7f3e8]/70 px-4 py-3">
-            {judgments.map((row, index) => (
-              <li key={index} className="text-[12px] leading-[1.9] text-ink/65">
-                <blockquote className="border-l-2 border-[#8f241c]/25 pl-2.5
-                                       text-ink/70">{row.quote}</blockquote>
-                <div className="mt-1 flex flex-wrap items-baseline gap-x-2 text-[11.5px] text-ink/40">
-                  <span>{row.source}</span>
-                  {row.verdict && <span className="text-[#8f241c]/70">同向性：{row.verdict}</span>}
-                </div>
-              </li>
-            ))}
+            {judgments.map((row, index) => {
+              // 「读法」是我们的概括，**不是原文**：只有在它确实有别于逐字原文时才摆出来。
+              // 空串 / 纯空白 / 与 `quote` 相同（含只差首尾空白）都不显示——
+              // 把原文再念一遍会给读者一个错觉：那也是书上的一行。
+              const reading = (row.reading ?? "").trim();
+              // 外文底本（星盘）：版面按中文读法展示，英文原文留在数据里供核对。
+              // 依据是后端给的 `lang`，不靠"看起来有没有汉字"猜——§10 第 1 错就是
+              // "英文原文进中文正文"，这里是从展示层把它挡住。
+              const foreign = row.lang === "en" && reading.length > 0;
+              const showReading = !foreign && reading.length > 0 && reading !== row.quote.trim();
+              return (
+                <li key={index} className="text-[12px] leading-[1.9] text-ink/65">
+                  <blockquote className="border-l-2 border-[#8f241c]/25 pl-2.5
+                                         text-ink/70">{foreign ? reading : row.quote}</blockquote>
+                  {foreign && (
+                    <p className="mt-1 text-[11px] leading-[1.8] text-ink/35">
+                      原文为英文，本版面按中文读法展示；原文可在数据中核对。
+                    </p>
+                  )}
+                  {showReading && (
+                    <p className="mt-1.5 break-words text-[11.5px] leading-[1.8] text-ink/50">
+                      <span className="mr-1.5 text-[11px] tracking-[0.1em] text-[#8a6a2a]/80">读法</span>
+                      {reading}
+                    </p>
+                  )}
+                  <div className="mt-1 flex flex-wrap items-baseline gap-x-2 text-[11.5px] text-ink/40">
+                    <span>{row.source}</span>
+                    {row.verdict && <span className="text-[#8f241c]/70">同向性：{row.verdict}</span>}
+                  </div>
+                </li>
+              );
+            })}
             <li className="pt-1 text-[11.5px] leading-[1.8] text-ink/40">
               {JUDGMENT_QUOTE_NOTE}
             </li>

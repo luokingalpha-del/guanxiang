@@ -1,0 +1,268 @@
+{
+  "book": "Ptolemy's Tetrabiblos",
+  "slug": "tetrabiblos",
+  "edition": "Project Gutenberg #70850（Ashmand 1822 英译，PGDP 校对；未与 1822 印本对校）",
+  "collation": "電子本",
+  "lineage": "托勒密系（Ashmand 英译）",
+  "source_url": "https://www.gutenberg.org/ebooks/70850",
+  "retrieved_at": "2026-12-03T00:00:00Z",
+  "fetched_at": "2026-12-03T11:38:17Z",
+  "entries": {
+    "Book I·Ch. IV": {
+      "juan": "Book I",
+      "url": "https://www.gutenberg.org/ebooks/70850",
+      "revision": 70850,
+      "topic": "行星性质",
+      "quote": "The Sun[29] is found to produce heat and moderate dryness.",
+      "sha256": "b8f08b66455515da1793de5a31c8f839e0b94ae43810fb35dd5ab3c99bc3396c"
+    },
+    "Book I·Ch. V": {
+      "juan": "Book I",
+      "url": "https://www.gutenberg.org/ebooks/70850",
+      "revision": 70850,
+      "topic": "吉凶星",
+      "quote": "Of the four temperaments or qualities above mentioned, two are nutritive and prolific, viz. heat and moisture; by these all matter coalesces and is nourished: the other two are noxious and destructive, viz. dryness and cold; by these all matter is decayed and dissipated.",
+      "sha256": "e5ddb398b9778cc5c1e17fe3309661f4beb0ba98e5d948cde96ebe88b4baf4c1"
+    },
+    "Book I·Ch. VI": {
+      "juan": "Book I",
+      "url": "https://www.gutenberg.org/ebooks/70850",
+      "revision": 70850,
+      "topic": "阴阳",
+      "quote": "There are two primary sexes, male and female; and the female sex partakes chiefly of moisture. The Moon and Venus are therefore said to be feminine, since their qualities are principally moist.",
+      "sha256": "7c86b644331057d810436716313b5cc91868965589fc7352657dfe101fdc1b05"
+    },
+    "Book I·Ch. VII": {
+      "juan": "Book I",
+      "url": "https://www.gutenberg.org/ebooks/70850",
+      "revision": 70850,
+      "topic": "昼夜",
+      "quote": "The day and the night are the visible divisions of time. The day, in its heat and its aptitude for action, is masculine:—the night, in its moisture and its appropriation to rest, feminine.",
+      "sha256": "3cf8b4690ac930d2ead887c9732102bafd5723266bbe4dc6d123c1511f0697f2"
+    },
+    "Book I·Ch. XIV": {
+      "juan": "Book I",
+      "url": "https://www.gutenberg.org/ebooks/70850",
+      "revision": 70850,
+      "topic": "星座分类",
+      "quote": "Among the twelve signs, some are termed tropical, others equinoctial, others fixed, and others bicorporeal.",
+      "sha256": "afc687948c64fdc2b0da2b5c127d6ed409a2000fbd2d0113fc0a2b51da6f6fd6"
+    },
+    "Book I·Ch. XX": {
+      "juan": "Book I",
+      "url": "https://www.gutenberg.org/ebooks/70850",
+      "revision": 70850,
+      "topic": "十二宫归主",
+      "quote": "Those stars which are denominated planetary orbs have particular familiarity with certain places in the zodiac, by means of parts designated as their houses, and also by their triplicities, exaltations, terms, and so forth.",
+      "sha256": "3f6386cb63826b55903b6338c0c0c92a5bfacb908498552291b5d6738c54963d"
+    },
+    "Book I·Ch. XXI": {
+      "juan": "Book I",
+      "url": "https://www.gutenberg.org/ebooks/70850",
+      "revision": 70850,
+      "topic": "三分性",
+      "quote": "The triplicity preserves accordance with an equilateral triangle, and the whole zodiacal orbit is defined by three circles, viz. that of the equinox, and those of the two tropics; the twelve signs are, therefore, distributed among four equilateral triangles.",
+      "sha256": "d9a13c9e58272a8a02f9218ef2e426deeaed1b132ef2f533e2fe8754abe70c9f"
+    },
+    "Book I·Ch. XXII": {
+      "juan": "Book I",
+      "url": "https://www.gutenberg.org/ebooks/70850",
+      "revision": 70850,
+      "topic": "擢升",
+      "quote": "The Moon, again, after conjunction with the Sun in Aries, the seat of his exaltation, makes her first appearance, and begins to augment her light in Taurus, the first sign of her own triplicity, which is consequently ascribed to be her exaltation; while Scorpio, the opposite sign, is her fall.",
+      "sha256": "920e66a0b389bd54f96ec4cc0727175993536bf3c3b425a37c1a31d575340380"
+    },
+    "Book I·Ch. XXIII": {
+      "juan": "Book I",
+      "url": "https://www.gutenberg.org/ebooks/70850",
+      "revision": 70850,
+      "topic": "界（Terms）",
+      "quote": "There are two methods of disposing the terms of the planets, in reference to the dominion of the triplicities; one is Ægyptian, the other Chaldaic.",
+      "sha256": "5306c6aaa4e9f849c6fddafb7517bc72289dd0c0f3c669199b86aade49fad1c5"
+    },
+    "Book I·Ch. XXV": {
+      "juan": "Book I",
+      "url": "https://www.gutenberg.org/ebooks/70850",
+      "revision": 70850,
+      "topic": "行星庙旺",
+      "quote": "The signs have been subdivided by some persons into parts still more minute, which have been named places and degrees of dominion. Thus the twelfth part of a sign, or two degrees and a half, has been called a place, and the dominion of it given to the signs next succeeding.",
+      "sha256": "191d2750f021d058ca80e6287cb1523d9fcfd7564904db0ed14609a1760712b3"
+    },
+    "Book II·Ch. II": {
+      "juan": "Book II",
+      "url": "https://www.gutenberg.org/ebooks/70850",
+      "revision": 70850,
+      "topic": "气候差异",
+      "quote": "The peculiarities of all nations are distinguished according to entire parallels and entire angles, and by their situation with regard to the Sun and the Ecliptic.",
+      "sha256": "6d6524a6d6ee892611b83d1b4bc5895b88383f94b36bfc0e9d46b0ad681a2836"
+    },
+    "Book II·Ch. III": {
+      "juan": "Book II",
+      "url": "https://www.gutenberg.org/ebooks/70850",
+      "revision": 70850,
+      "topic": "地区与三分性",
+      "quote": "The first, composed of Aries, Leo, and Sagittarius, is the north-west triplicity; and Jupiter has chief dominion over it on behalf of its northern proportion; but Mars also rules with him in reference to the west.",
+      "sha256": "cdbce89177ac0f954d81ec7a35f6e36d9957b3408f2ec8f4767d4679702dbcaa"
+    },
+    "Book II·Ch. V": {
+      "juan": "Book II",
+      "url": "https://www.gutenberg.org/ebooks/70850",
+      "revision": 70850,
+      "topic": "食相",
+      "quote": "After having gone through the necessary preliminary topics, it is now proper to speak of the manner in which predictions are to be formed and considered; beginning with those which relate to general events, affecting either certain cities, or districts, or entire countries.",
+      "sha256": "a8b830255e1a16d6bacad0eac9b069737026bb9452add5e639e6f223dace4f15"
+    },
+    "Book II·Ch. X": {
+      "juan": "Book II",
+      "url": "https://www.gutenberg.org/ebooks/70850",
+      "revision": 70850,
+      "topic": "食相颜色",
+      "quote": "In investigating general events, it is necessary further to observe the colours or hues displayed during an eclipse, either in the luminaries, or around them; in the shape of rods or rays, or in other similar forms.",
+      "sha256": "11b2c36c4985d981e32ac5658edda3ff22fb18af62c66c41f3522da296f12b7f"
+    },
+    "Book II·Ch. XI": {
+      "juan": "Book II",
+      "url": "https://www.gutenberg.org/ebooks/70850",
+      "revision": 70850,
+      "topic": "年初新月",
+      "quote": "In every annual revolution made by the Sun, the first new Moon of the year is to be considered as the point of the commencement of his circuit; this is evident not only from its denomination, but from its virtue also.[98]",
+      "sha256": "8f9c0714a07a226a389d3ab959fae5596f33d67e09d5a47d582f144b62406dbb"
+    },
+    "Book II·Ch. XII": {
+      "juan": "Book II",
+      "url": "https://www.gutenberg.org/ebooks/70850",
+      "revision": 70850,
+      "topic": "星座与大气",
+      "quote": "Gemini, in its general tendency, is temperate; but its leading parts produce mischief by moisture; its middle parts are entirely temperate; its latter parts mixed and turbulent. The northern parts promote earthquakes and wind; and the southern are dry and heating.",
+      "sha256": "284e3dab1562bc8a4d67ea3dc959dec52be61a9377c0d56039eb3a21706e285a"
+    },
+    "Book III·Ch. II": {
+      "juan": "Book III",
+      "url": "https://www.gutenberg.org/ebooks/70850",
+      "revision": 70850,
+      "topic": "出生",
+      "quote": "The actual moment, in which human generation commences, is, in fact, by nature, the moment of the conception itself; but, in efficacy with regard to subsequent events, it is the parturition or birth.",
+      "sha256": "8fd8f739ff7e1e79e31aa007e258ca78fd47528478942d21b59d382a4c86c964"
+    },
+    "Book III·Ch. III": {
+      "juan": "Book III",
+      "url": "https://www.gutenberg.org/ebooks/70850",
+      "revision": 70850,
+      "topic": "上升度数",
+      "quote": "To obviate the difficulty arising from the inaccuracy of these instruments, it seems highly necessary to present some method by which the actually ascending degree of the zodiac may be easily ascertained, in a natural and consistent manner.",
+      "sha256": "ac64323d4828d7ba143bbc27131cca00a0f515851928d67085d541ae1ddaa33f"
+    },
+    "Book III·Ch. V": {
+      "juan": "Book III",
+      "url": "https://www.gutenberg.org/ebooks/70850",
+      "revision": 70850,
+      "topic": "父母",
+      "quote": "Under each head of inquiry, the proposed investigation must be entered upon in the manner mentioned in the preceding chapter: and, to proceed in due order, the circumstances relating to the parents require to be first disposed of.",
+      "sha256": "98cc24aca7edc9f5964f7aa8450a88c5e90c938338bf3b4a55488c92f0d444c6"
+    },
+    "Book III·Ch. VI": {
+      "juan": "Book III",
+      "url": "https://www.gutenberg.org/ebooks/70850",
+      "revision": 70850,
+      "topic": "兄弟姐妹",
+      "quote": "Stars, constituted masculinely, represent brothers; those femininely, sisters. The more oriental stars likewise represent the elder born; and those which are more occidental, the younger.",
+      "sha256": "889a319d6e77aa04677859f74d606cf9ffbbf76629585352aee8a0fc5be65431"
+    },
+    "Book III·Ch. XVI": {
+      "juan": "Book III",
+      "url": "https://www.gutenberg.org/ebooks/70850",
+      "revision": 70850,
+      "topic": "形貌",
+      "quote": "The matters affecting and regulating the duration of life have now been disposed of; and it becomes proper to enter into further particulars, commencing, in due order, with the figure and conformation of the body; because Nature forms and moulds the body before she inspires it with a soul.",
+      "sha256": "570851e9b5bf1a5d67a08af2b38bdc3814ded1cfbd2cd6a619e3be3160838240"
+    },
+    "Book III·Ch. XVII": {
+      "juan": "Book III",
+      "url": "https://www.gutenberg.org/ebooks/70850",
+      "revision": 70850,
+      "topic": "疾病与伤",
+      "quote": "For the investigation of these circumstances, the two angles on the horizon, both the ascendant and the western, must in all cases be remarked; but more especially the western angle and its preceding house,[195] which is inconjunct with the ascendant.",
+      "sha256": "93c52a8932f5eb79f5b1187b21618a5a00acfb5101d79283908418695103935b"
+    },
+    "Book III·Ch. XVIII": {
+      "juan": "Book III",
+      "url": "https://www.gutenberg.org/ebooks/70850",
+      "revision": 70850,
+      "topic": "心性",
+      "quote": "The consideration of circumstances applicable to the body is practised under the foregoing rules.",
+      "sha256": "539042e81de66b0d7dbd93c236a2880647c97a2ea8ccae7592cf1fb12b5c1039"
+    },
+    "Book III·Ch. XIX": {
+      "juan": "Book III",
+      "url": "https://www.gutenberg.org/ebooks/70850",
+      "revision": 70850,
+      "topic": "心疾",
+      "quote": "In connection with the foregoing discussion on the properties of the mind, the circumstances relating to eminent mental disorders, such as madness, epilepsy,[210] and others of the like formidable nature, duly claim attention.",
+      "sha256": "9101630cc29f7e72199cdb9b64c53e8a406587429faa2f60562b3f50dae1712c"
+    },
+    "Book IV·Ch. II": {
+      "juan": "Book IV",
+      "url": "https://www.gutenberg.org/ebooks/70850",
+      "revision": 70850,
+      "topic": "财富",
+      "quote": "The general period of its duration is, however, to be calculated by means of the declination of the stars, which operate the loss, in respect of the angles and succedent houses.[216]",
+      "sha256": "b1a698abffb9e374e24718eb80cadb98e7ae494e9abdbc9b8b5ecae94315b58e"
+    },
+    "Book IV·Ch. III": {
+      "juan": "Book IV",
+      "url": "https://www.gutenberg.org/ebooks/70850",
+      "revision": 70850,
+      "topic": "地位",
+      "quote": "The disposition of the luminaries and the respective familiarities, exercised by the stars attending them, are to be considered as indicative of the degree of rank or dignity.[217]",
+      "sha256": "0543ccebd61a4c4280c4f5437e44ba500e2287818a4d86bb19b8affea6a6df2d"
+    },
+    "Book IV·Ch. IV": {
+      "juan": "Book IV",
+      "url": "https://www.gutenberg.org/ebooks/70850",
+      "revision": 70850,
+      "topic": "职业",
+      "quote": "The dominion of the employment, or profession, is claimed in two quarters; viz. by the Sun, and by the sign on the mid-heaven.",
+      "sha256": "79d5f6b5cc792fa2b217b69ec42afc8c3a2f0db158534d2694b1a84f5a892db9"
+    },
+    "Book IV·Ch. V": {
+      "juan": "Book IV",
+      "url": "https://www.gutenberg.org/ebooks/70850",
+      "revision": 70850,
+      "topic": "婚姻",
+      "quote": "The consideration of circumstances relating to marriage, or the cohabitation of husband and wife, as sanctioned by law, succeeds to the foregoing details, and must be pursued in the following method.",
+      "sha256": "58709dd7767222c9e101a43a128c0cfcf2ce34f58e51ffad69a5fa9560dc1883"
+    },
+    "Book IV·Ch. VI": {
+      "juan": "Book IV",
+      "url": "https://www.gutenberg.org/ebooks/70850",
+      "revision": 70850,
+      "topic": "子女",
+      "quote": "The next point to be investigated is that concerning children: and, to accomplish this, observation must be made of the planets posited in, or configurated with the place on the zenith,[247] or its succedent house, which latter is called the place of the good dæmon.",
+      "sha256": "6027321651e4a974cfeaa4cd9986a6de69360ff00398199983c24b34bef2f76d"
+    },
+    "Book IV·Ch. VII": {
+      "juan": "Book IV",
+      "url": "https://www.gutenberg.org/ebooks/70850",
+      "revision": 70850,
+      "topic": "友敌",
+      "quote": "Indications of great and lasting friendships, or enmities, may be perceived by observation of the ruling places, exhibited in the respective nativities of both the persons, between whom the friendship or enmity may subsist.",
+      "sha256": "b327479cd9c79a69271e535855f06c2e188adda3b2dc832330d604ea19f2df8c"
+    },
+    "Book IV·Ch. VIII": {
+      "juan": "Book IV",
+      "url": "https://www.gutenberg.org/ebooks/70850",
+      "revision": 70850,
+      "topic": "旅行",
+      "quote": "The circumstances indicative of travel are to be considered by means of the situation held by both the luminaries, in respect to the angles, and especially, by means of that held by the Moon.",
+      "sha256": "362a484ea63361d4b2a9ef58fd1e6284bcd7c48802651161c6b8d67c8c447834"
+    },
+    "Book IV·Ch. IX": {
+      "juan": "Book IV",
+      "url": "https://www.gutenberg.org/ebooks/70850",
+      "revision": 70850,
+      "topic": "死亡方式",
+      "quote": "It now remains to treat of the kind and species of death. It is, however, first to be determined, by the rules already delivered regarding the duration of life,[262] whether death will ensue from an oriental or occidental position of the predominating influence.",
+      "sha256": "c4f30efa1bcbb905abd47c2c02705466abd3daf6c57b502e8563a45e190c48fa"
+    }
+  }
+}

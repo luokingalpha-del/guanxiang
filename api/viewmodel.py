@@ -298,6 +298,10 @@ def astro_view(chart: dict) -> dict:
                      "applying": bool(a.get("applying")),
                      "separation": a.get("separation")}
                     for a in chart.get("aspects") or []],
+        # 命中的传统读法：不是盘面事实，界面必须显式分开（同紫微/八字）。
+        # P5-81 之前这一行不存在，星盘的知识层就只能停在引擎里——
+        # 数据在、视图不搬，界面永远看不见。
+        "knowledge": knowledge_view(chart),
     }
 
 
@@ -407,6 +411,10 @@ def bazi_view(chart: dict) -> dict:
         # 这类"取错键名"不会报错，只能靠测试钉住，见 tests/test_m3_views.py。
         "strength": (chart.get("day_master_strength") or {}).get("verdict", ""),
         "pattern": (chart.get("pattern") or {}).get("selected", ""),
+        # 定格存疑项（P5-73 起引擎给：月令被合/冲、可能的从/化/专旺）。
+        # 为什么挂在这一层而不是另开一节：读者看到「格局：正官格」时，下一句就该是
+        # "这条定格有什么存疑"——拆到别处，两句话中间隔着整张盘，等于没说。
+        # 空列表**不加这个键**：界面上一个空的"存疑"比没有更糟（看起来像没判完）。
         "yongshen": chart.get("yongshen") or {},
         "dayun": [{"ganzhi": d.get("ganzhi", ""),
                    "start_age": d.get("start_age"),
@@ -419,6 +427,10 @@ def bazi_view(chart: dict) -> dict:
         # 传统读法：不是盘面事实，界面必须显式标出这一区别。
         "knowledge": knowledge_view(chart),
     }
+    caveats = [str(item).strip() for item in
+               ((chart.get("pattern") or {}).get("caveats") or []) if str(item).strip()]
+    if caveats:
+        view["pattern_caveats"] = caveats
     # 取用三法并列（P5-41）：展示形状只在 `summary.yongshen_methods` 定义一次，
     # 这里**不另裁一份**——解读页的盘面（`/api/chart`）与报告页的附录
     # （`/session/{id}/report` 的 `appendix.views`）都走本函数，所以两边同一个形状。

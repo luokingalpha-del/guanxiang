@@ -364,8 +364,10 @@ class TestExit:
                                      {}, _charts(), _Tier(), flag))
         assert writer.calls == [], "advisory 判据花掉了重写预算"
         assert flag.value is False, "advisory 不许让整份解读降级"
-        assert events[0].data["status"] == "warn"
-        assert QUOTE_OVERWEIGHT_KIND in [item["kind"] for item in events[0].data["detail"]]
+        # 英文 scrub 会先发一条 `corrected`（P1-7），所以段事件不一定是第 0 条。
+        segment = next(e for e in events if e.type == "segment")
+        assert segment.data["status"] == "warn"
+        assert QUOTE_OVERWEIGHT_KIND in [item["kind"] for item in segment.data["detail"]]
 
     def test_the_original_text_is_never_modified(self):
         """铁律：引文一字不改。判据只加 finding，不碰输入。"""

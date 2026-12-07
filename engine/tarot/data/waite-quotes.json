@@ -1890,13 +1890,15 @@
    "quote": "Assured success, recompense, voyage, route, emigration, flight, change of place.",
    "quote_sha256": "4afc34eb0991e7ee1a190484b17082f00d1b190ce22e78f1f6995a0921eae974",
    "alignment": "aligned",
-   "english_support": "partial",
+   "english_support": "weak",
    "zh_keywords": [
     "完成",
     "闭环",
     "到达"
    ],
-   "zh_reading_for_quote": "「到达」勉强对到 Assured success 与 change of place；「完成」「闭环」是花环画面 + 教义层的读法，原句没说完成。"
+   "zh_reading_for_quote": "「到达」勉强对到 Assured success 与 change of place；「完成」「闭环」是花环画面 + 教义层的读法，原句没说完成。",
+   "support_span": "",
+   "support_kind": "同域"
   },
   "倒吊人": {
    "card": "倒吊人",
@@ -1917,7 +1919,10 @@
     "换视角",
     "甘愿等待"
    ],
-   "zh_reading_for_quote": "原句给的是智慧、谨慎、辨别、试炼、牺牲、直觉、预言；「暂停」「换视角」在这些词里一个都指不到——它们来自倒吊的画面，唯一勉强相接的是 sacrifice（「甘愿等待」）。"
+   "zh_reading_for_quote": "原句给的是智慧、谨慎、辨别、试炼、牺牲、直觉、预言；「暂停」「换视角」在这些词里一个都指不到——它们来自倒吊的画面，唯一勉强相接的是 sacrifice（「甘愿等待」）。",
+   "doubt": "若把 sacrifice 的「自愿」扩成「甘愿等待」，可升 partial；本盘不升，因为等待与牺牲是两个动作。",
+   "support_span": "",
+   "support_kind": "同域"
   },
   "力量": {
    "card": "力量",
@@ -1938,7 +1943,9 @@
     "驯服冲动",
     "耐性"
    ],
-   "zh_reading_for_quote": "支持「温柔的坚定」里的那份坚定（courage）；「驯服冲动」原句没有（狮子在画上），「耐性」也没有——原句给的是 power / energy 这种强度词，方向恰好相反。"
+   "zh_reading_for_quote": "支持「温柔的坚定」里的那份坚定（courage）；「驯服冲动」原句没有（狮子在画上），「耐性」也没有——原句给的是 power / energy 这种强度词，方向恰好相反。",
+   "support_span": "courage",
+   "support_kind": "同谓词"
   },
   "命运之轮": {
    "card": "命运之轮",
@@ -1959,8 +1966,12 @@
     "周期",
     "时机到来"
    ],
-   "zh_reading_for_quote": "只截到后半句：success / elevation / luck 能抵「时机到来」，而最该引的那个词 Destiny 连着 for- 被页界切走了（见 note），「周期」在词表里指不到。",
-   "note": "10. Wheel of Fortune 的判决句跨页：297 页尾是 Destiny, for-，298 页首是 tune, success, …。引文只能取 298 页内连续的那一段，所以本条的 page 指向 298，而不是条目开始的 297。"
+   "anchor": "success, elevation, luck",
+   "zh_reading_for_quote": "原句 success / elevation / luck / felicity 支持「时机到来」这一层：好运、上升、喜悦就是我们要说的「时机」；「转折」「周期」原句没有，来自轮盘画面与现代读法。引文是跨页后半句（Destiny, fortune 在 297 页尾，见 note），所以只到部分支持。",
+   "doubt": "若认为 luck/felicity 只是「运气好」、不等于「时机到来」，这张应降回 weak；引文缺 Destiny/fortune 是跨页造成的，不是支持不足的证据。",
+   "note": "10. Wheel of Fortune 的判决句跨页：297 页尾是 Destiny, for-，298 页首是 tune, success, …。引文只能取 298 页内连续的那一段，所以本条的 page 指向 298，而不是条目开始的 297。",
+   "support_span": "",
+   "support_kind": "同域"
   },
   "圣杯Ace": {
    "card": "圣杯Ace",
@@ -1982,7 +1993,9 @@
     "心被打开"
    ],
    "zh_reading_for_quote": "支持「情感萌发」的只有 joy / felicity 这一层；「新的关系」是画面（云中伸出的手递杯）的读法，原句讲的是真心的居所。",
-   "note": "原句里 abundance 带一个软连字符（U+00AD，页面写作 abun&shy;dance），照录不改；改成普通的 abundance 就会 in 不到——这是本项目「逐字」的边界样本。"
+   "note": "原句里 abundance 带一个软连字符（U+00AD，页面写作 abun&shy;dance），照录不改；改成普通的 abundance 就会 in 不到——这是本项目「逐字」的边界样本。",
+   "support_span": "House of the true heart",
+   "support_kind": "同谓词"
   },
   "圣杯七": {
    "card": "圣杯七",
@@ -1997,13 +2010,15 @@
    "quote": "Fairy favours, images of reflection, sentiment, imagination, things seen in the glass of contemplation; some attainment in these degrees, but nothing permanent or substantial is suggested.",
    "quote_sha256": "bdd352d2375e77d3b10a463cc3c3a9df39efb085be90f29ac8384eecee220926",
    "alignment": "aligned",
-   "english_support": "strong",
+   "english_support": "partial",
    "zh_keywords": [
     "选择太多",
     "幻想",
     "眼高手低"
    ],
-   "zh_reading_for_quote": "「幻想」「眼高手低」：imagination / things seen in the glass / nothing permanent or substantial；「选择太多」是画面（七只杯）的读法。"
+   "zh_reading_for_quote": "「幻想」「眼高手低」：imagination / things seen in the glass / nothing permanent or substantial；「选择太多」是画面（七只杯）的读法。",
+   "support_span": "imagination",
+   "support_kind": "同谓词"
   },
   "圣杯三": {
    "card": "圣杯三",
@@ -2026,7 +2041,9 @@
    ],
    "zh_reading_for_quote": "引文说万事丰足、圆满、欢乐，结局圆满、胜利、慰藉；『庆祝』直接对得上；『友谊』『圈子支持』来自三位少女举杯的画面，判语只说圆满与慰藉。",
    "anchor": "plenty, perfection and merriment",
-   "doubt": "若把『solace(慰藉)』算作圈子支持，可升 strong；但 solace 是个人得安慰，不含群体。"
+   "doubt": "若把『solace(慰藉)』算作圈子支持，可升 strong；但 solace 是个人得安慰，不含群体。",
+   "support_span": "",
+   "support_kind": "自撰"
   },
   "圣杯九": {
    "card": "圣杯九",
@@ -2041,13 +2058,15 @@
    "quote": "Concord, contentment, physical ''bien-être;'' also victory, success, advantage; satisfaction for the Querent or person for whom the consultation is made.",
    "quote_sha256": "466532a2e8e2d74c552d0c15577101fbd3c17fc8aacae1410f163afec9ba8d68",
    "alignment": "aligned",
-   "english_support": "strong",
+   "english_support": "partial",
    "zh_keywords": [
     "满足",
     "愿望达成",
     "自我犒赏"
    ],
-   "zh_reading_for_quote": "「满足」「愿望达成」：contentment / satisfaction；「自我犒赏」是画面（抱臂而坐的人）的读法。"
+   "zh_reading_for_quote": "「满足」「愿望达成」：contentment / satisfaction；「自我犒赏」是画面（抱臂而坐的人）的读法。",
+   "support_span": "Concord, contentment",
+   "support_kind": "同谓词"
   },
   "圣杯二": {
    "card": "圣杯二",
@@ -2068,7 +2087,9 @@
     "结盟",
     "对等"
    ],
-   "zh_reading_for_quote": "「互相看见」「结盟」「对等」：union / concord / affinity / friendship / the interrelation of the sexes。"
+   "zh_reading_for_quote": "「互相看见」「结盟」「对等」：union / concord / affinity / friendship / the interrelation of the sexes。",
+   "support_span": "Love, passion, friendship, affinity, union, concord, sympathy",
+   "support_kind": "直接结论"
   },
   "圣杯五": {
    "card": "圣杯五",
@@ -2083,13 +2104,14 @@
    "quote": "It is a card of loss, but something remains over; three have been taken, but two are left; it is a card of inheritance, patrimony, transmission, but not corresponding to expectations; with some interpreters it is a card of marriage, but not without bitterness or frustration.",
    "quote_sha256": "65734b0c8140196349d2b342cd446d5eb5da071ba1b657a721c0d37524e49afb",
    "alignment": "aligned",
-   "english_support": "strong",
+   "english_support": "partial",
    "zh_keywords": [
     "失落",
-    "遗憾",
-    "只盯失去"
+    "遗憾"
    ],
-   "zh_reading_for_quote": "「失落」「遗憾」「只盯失去」：loss + 三只被取走、还剩两只 + not corresponding to expectations。"
+   "zh_reading_for_quote": "「失落」对得上 It is a card of loss；「遗憾」在 not corresponding to expectations 与 bitterness or frustration 那一句——两者跨分号，一段连续片段只能覆盖一半。「只盯失去」原句没有（原句反而说 something remains over），不再读。",
+   "support_span": "It is a card of loss",
+   "support_kind": "同谓词"
   },
   "圣杯侍从": {
    "card": "圣杯侍从",
@@ -2112,7 +2134,9 @@
    ],
    "zh_reading_for_quote": "引文说的是“热心服务的青年、勤勉、消息、省思、事务”，我们写的是“心动的信号/敏感/直觉提示”；三条都没被直接说出，只有“消息”沾到“信号”的半个。",
    "anchor": "one impelled to render service and with whom the Querent will be connected",
-   "doubt": "若把“news, message”的消息面算成“直觉提示”，这张会升到 partial；我认为外来的业务消息不等于内心的直觉。"
+   "doubt": "若把“news, message”的消息面算成“直觉提示”，这张会升到 partial；我认为外来的业务消息不等于内心的直觉。",
+   "support_span": "",
+   "support_kind": "自撰"
   },
   "圣杯八": {
    "card": "圣杯八",
@@ -2127,13 +2151,15 @@
    "quote": "In practice, it is usually found that the card shews the decline of a matter, or that a matter which has been thought to be important is really of slight consequence—either for good or evil.",
    "quote_sha256": "9c891a48dc38b86bd8c18ec93f45580571a108b1907349ee97368045a2d300b3",
    "alignment": "aligned",
-   "english_support": "partial",
+   "english_support": "weak",
    "zh_keywords": [
     "离开",
     "主动放手",
     "寻找意义"
    ],
-   "zh_reading_for_quote": "原句的落点是「事情的衰退」或「被看重的事其实无关紧要」，与「离开」「主动放手」并不同向；能抵到的只是终于走开的那层意味，「寻找意义」在原句里指不到。"
+   "zh_reading_for_quote": "原句的落点是「事情的衰退」或「被看重的事其实无关紧要」，与「离开」「主动放手」并不同向；能抵到的只是终于走开的那层意味，「寻找意义」在原句里指不到。",
+   "support_span": "",
+   "support_kind": "同域"
   },
   "圣杯六": {
    "card": "圣杯六",
@@ -2148,13 +2174,15 @@
    "quote": "A card of the past and of memories, looking back, as—for example—on childhood; happiness, enjoyment, but coming rather from the past; things that have vanished.",
    "quote_sha256": "e27657fec5aa5cacc4777c084ccc725ede95dd5e2e074c85a687dcd116ac650a",
    "alignment": "aligned",
-   "english_support": "strong",
+   "english_support": "partial",
    "zh_keywords": [
     "怀念",
     "旧人旧事",
     "单纯的善意"
    ],
-   "zh_reading_for_quote": "「怀念」「旧人旧事」：the past / memories / looking back / childhood；「单纯的善意」原句没有。"
+   "zh_reading_for_quote": "「怀念」「旧人旧事」：the past / memories / looking back / childhood；「单纯的善意」原句没有。",
+   "support_span": "A card of the past and of memories, looking back",
+   "support_kind": "同谓词"
   },
   "圣杯十": {
    "card": "圣杯十",
@@ -2175,7 +2203,9 @@
     "家庭和睦",
     "长久"
    ],
-   "zh_reading_for_quote": "「圆满」对得上 the perfection of that state；「家庭和睦」「长久」是画面（一家四口）的读法，原句只说到人心的安顿与人的爱与友谊。"
+   "zh_reading_for_quote": "「圆满」对得上 the perfection of that state；「家庭和睦」「长久」是画面（一家四口）的读法，原句只说到人心的安顿与人的爱与友谊。",
+   "support_span": "the perfection of that state",
+   "support_kind": "同谓词"
   },
   "圣杯四": {
    "card": "圣杯四",
@@ -2190,13 +2220,15 @@
    "quote": "Weariness, disgust, aversion, imaginary vexations, as if the wine of this world had caused satiety only; another wine, as if a fairy gift, is now offered the wastrel, but he sees no consolation therein. This is also a card of blended pleasure.",
    "quote_sha256": "b3512c98f0a4682fa898881f2b85101dac1f123903b481ac3cedb991012d7fea",
    "alignment": "aligned",
-   "english_support": "strong",
+   "english_support": "partial",
    "zh_keywords": [
     "厌倦",
     "视而不见",
     "停在原地"
    ],
-   "zh_reading_for_quote": "「厌倦」「视而不见」：Weariness / disgust / aversion，以及他看不见杯中安慰（sees no consolation therein）。"
+   "zh_reading_for_quote": "「厌倦」「视而不见」：Weariness / disgust / aversion，以及他看不见杯中安慰（sees no consolation therein）。",
+   "support_span": "Weariness, disgust, aversion",
+   "support_kind": "同谓词"
   },
   "圣杯国王": {
    "card": "圣杯国王",
@@ -2217,7 +2249,9 @@
     "可依靠",
     "有分寸"
    ],
-   "zh_reading_for_quote": "支持「可依靠」：responsible / disposed to oblige；「情绪稳定」「有分寸」不在原句，原句把他的职业（business、law、divinity）写在前面。"
+   "zh_reading_for_quote": "支持「可依靠」：responsible / disposed to oblige；「情绪稳定」「有分寸」不在原句，原句把他的职业（business、law、divinity）写在前面。",
+   "support_span": "responsible, disposed to oblige the Querent",
+   "support_kind": "同谓词"
   },
   "圣杯皇后": {
    "card": "圣杯皇后",
@@ -2238,7 +2272,9 @@
     "温柔有边界",
     "被信赖"
    ],
-   "zh_reading_for_quote": "支持「共情」：loving intelligence / the gift of vision；「温柔有边界」里的边界原句完全没有——原文的完美形象是好配偶、好母亲。"
+   "zh_reading_for_quote": "支持「共情」：loving intelligence / the gift of vision；「温柔有边界」里的边界原句完全没有——原文的完美形象是好配偶、好母亲。",
+   "support_span": "loving intelligence",
+   "support_kind": "同谓词"
   },
   "圣杯骑士": {
    "card": "圣杯骑士",
@@ -2253,13 +2289,15 @@
    "quote": "Arrival, approach—sometimes that of a messenger; advances, proposition, demeanour, invitation, incitement.",
    "quote_sha256": "76f0b5ce914d1cb0d3ebf80c025515116f1ec8b2e861fb508ac5c948ec902945",
    "alignment": "aligned",
-   "english_support": "strong",
+   "english_support": "partial",
    "zh_keywords": [
     "表达心意",
     "浪漫邀约",
     "追随内心"
    ],
-   "zh_reading_for_quote": "「表达心意」「浪漫邀约」：advances / proposition / invitation / incitement。"
+   "zh_reading_for_quote": "「表达心意」「浪漫邀约」：advances / proposition / invitation / incitement。",
+   "support_span": "advances, proposition, demeanour, invitation, incitement",
+   "support_kind": "同谓词"
   },
   "太阳": {
    "card": "太阳",
@@ -2280,7 +2318,10 @@
     "成功",
     "坦诚"
    ],
-   "zh_reading_for_quote": "「成功」勉强（fortunate / happiness 是境遇词，不是成就词）；「清晰」「坦诚」在原句里指不到——那是太阳画面的读法。"
+   "zh_reading_for_quote": "「成功」勉强（fortunate / happiness 是境遇词，不是成就词）；「清晰」「坦诚」在原句里指不到——那是太阳画面的读法。",
+   "doubt": "若把 fortunate / happiness 当成「成功」，可升 partial；本盘不升，因为原句是境遇与满足，不是成就。",
+   "support_span": "",
+   "support_kind": "同域"
   },
   "女皇": {
    "card": "女皇",
@@ -2301,7 +2342,9 @@
     "孕育",
     "被照顾"
    ],
-   "zh_reading_for_quote": "支持「丰盛」「孕育」：Fruitfulness 就是这两个字；「被照顾」不在原文，同一段还给了 difficulty / doubt / ignorance 这一层。"
+   "zh_reading_for_quote": "支持「丰盛」「孕育」：Fruitfulness 就是这两个字；「被照顾」不在原文，同一段还给了 difficulty / doubt / ignorance 这一层。",
+   "support_span": "Fruitfulness",
+   "support_kind": "同谓词"
   },
   "女祭司": {
    "card": "女祭司",
@@ -2322,7 +2365,9 @@
     "静观",
     "未说出口"
    ],
-   "zh_reading_for_quote": "支持「静观」「未说出口」：secrets / mystery / silence / tenacity；「直觉」不在词表里，原句给的是 wisdom、science —— 那是知识，不是直觉。"
+   "zh_reading_for_quote": "支持「静观」「未说出口」：secrets / mystery / silence / tenacity；「直觉」不在词表里，原句给的是 wisdom、science —— 那是知识，不是直觉。",
+   "support_span": "Secrets, mystery",
+   "support_kind": "同谓词"
   },
   "宝剑Ace": {
    "card": "宝剑Ace",
@@ -2344,7 +2389,9 @@
     "决断"
    ],
    "zh_reading_for_quote": "原文以力量、征服、过度为主，还特意说在爱里与在恨里一样；「看清真相」「一句话点破」不在其中，只有王冠的高层含义留了一点理智的余地。",
-   "note": "原文说的是另一回事：PKT 以力量与征服为主，本盘取「看清真相」（见 reference.DIVERGENT）。"
+   "note": "原文说的是另一回事：PKT 以力量与征服为主，本盘取「看清真相」（见 reference.DIVERGENT）。",
+   "support_span": "",
+   "support_kind": "反证"
   },
   "宝剑七": {
    "card": "宝剑七",
@@ -2367,7 +2414,9 @@
    ],
    "zh_reading_for_quote": "引文列的是“打算、尝试、愿望、自信，也有争吵、可能失败的计划、烦扰”，我们写的是“隐瞒/绕道/独自行动”；三条原文都没说，偷剑潜行只在被排除的画面句里。",
    "anchor": "also quarrelling, a plan that may fail, annoyance",
-   "doubt": "若认为“a plan that may fail”暗含“见不得光的计划”，可判 partial；我的判断是不许用不计入的画面句补这一层。"
+   "doubt": "若认为“a plan that may fail”暗含“见不得光的计划”，可判 partial；我的判断是不许用不计入的画面句补这一层。",
+   "support_span": "",
+   "support_kind": "自撰"
   },
   "宝剑三": {
    "card": "宝剑三",
@@ -2388,7 +2437,9 @@
     "分离",
     "伤人的话"
    ],
-   "zh_reading_for_quote": "「分离」对得上 division / rupture / removal；「刺痛」「伤人的话」在原句里没有（心被三剑穿过是画面），原句反而说这些意思太直白、不必一一列。"
+   "zh_reading_for_quote": "「分离」对得上 division / rupture / removal；「刺痛」「伤人的话」在原句里没有（心被三剑穿过是画面），原句反而说这些意思太直白、不必一一列。",
+   "support_span": "division, rupture",
+   "support_kind": "同谓词"
   },
   "宝剑九": {
    "card": "宝剑九",
@@ -2410,7 +2461,9 @@
     "内耗"
    ],
    "zh_reading_for_quote": "原句是 death / failure / despair 这一串，和我们那句「失眠」「过度担忧」不是一回事：后者来自画面（夜里坐起、九剑横墙），原句一个与睡不着相关的词都没有。",
-   "note": "原文说的是另一回事：PKT 讲**事情坏了**（死亡/失败/小产/延误/欺骗/失望/绝望），本盘读**当事人睡不着、内耗**。主语与方向都变了，不是支持弱。2026-12-01 用户拍板从 aligned 升 divergent（见 engine/tarot/reference.py 的 DIVERGENT）。"
+   "note": "原文说的是另一回事：PKT 讲**事情坏了**（死亡/失败/小产/延误/欺骗/失望/绝望），本盘读**当事人睡不着、内耗**。主语与方向都变了，不是支持弱。2026-12-01 用户拍板从 aligned 升 divergent（见 engine/tarot/reference.py 的 DIVERGENT）。",
+   "support_span": "",
+   "support_kind": "反证"
   },
   "宝剑二": {
    "card": "宝剑二",
@@ -2433,7 +2486,9 @@
    ],
    "zh_reading_for_quote": "引文列的是“均势、一致、勇气、友谊、持械下的和睦”，我们写的是“僵持/回避选择/蒙眼权衡”；只有“均势中的对峙”对得上“僵持”，另两条来自画面与现代读法。",
    "anchor": "Conformity and the equipoise which it suggests",
-   "doubt": "把“equipoise”只当“平衡”而不当“对峙中的均势”，这张会掉到 weak；若再把“持械下的和睦”引申成“蒙眼权衡”，又会虚高到 strong。"
+   "doubt": "把“equipoise”只当“平衡”而不当“对峙中的均势”，这张会掉到 weak；若再把“持械下的和睦”引申成“蒙眼权衡”，又会虚高到 strong。",
+   "support_span": "",
+   "support_kind": "自撰"
   },
   "宝剑五": {
    "card": "宝剑五",
@@ -2456,7 +2511,9 @@
    ],
    "zh_reading_for_quote": "引文列的是“堕落、毁坏、撤销、恶名、耻辱、损失”，我们写的是“争执/赢了也输/僵局”；只有“输”这一半碰得上，原文既没提“争”也没提“赢”。",
    "anchor": "Degradation, destruction, revocation, infamy, dishonour, loss",
-   "doubt": "若把“loss”直接读成“赢了也输”，可判 partial；分歧在于原文完全没有“胜”这一半。"
+   "doubt": "若把“loss”直接读成“赢了也输”，可判 partial；分歧在于原文完全没有“胜”这一半。",
+   "support_span": "",
+   "support_kind": "自撰"
   },
   "宝剑侍从": {
    "card": "宝剑侍从",
@@ -2477,7 +2534,9 @@
     "提问",
     "收集信息"
    ],
-   "zh_reading_for_quote": "「观察」「收集信息」：vigilance / spying / examination / overseeing；「提问」原句没有，是这一档的现代读法。"
+   "zh_reading_for_quote": "「观察」「收集信息」：vigilance / spying / examination / overseeing；「提问」原句没有，是这一档的现代读法。",
+   "support_span": "vigilance, spying, examination",
+   "support_kind": "直接结论"
   },
   "宝剑八": {
    "card": "宝剑八",
@@ -2498,7 +2557,9 @@
     "动不了",
     "想太多"
    ],
-   "zh_reading_for_quote": "「动不了」对得上 power in trammels（有力量却被缚住）；「自我设限」「想太多」原句没有——原文把她读成被外力困住的强者，不是自己绑自己。"
+   "zh_reading_for_quote": "「动不了」对得上 power in trammels（有力量却被缚住）；「自我设限」「想太多」原句没有——原文把她读成被外力困住的强者，不是自己绑自己。",
+   "support_span": "power in trammels",
+   "support_kind": "同谓词"
   },
   "宝剑六": {
    "card": "宝剑六",
@@ -2521,7 +2582,9 @@
    ],
    "zh_reading_for_quote": "引文列的是“水路旅程、路线、途径、使者、权宜”，我们写的是“过渡/离开是非/前往平静”；“旅程/途径”即“过渡”这一层，另两条原文没有。",
    "anchor": "Journey by water, route, way",
-   "doubt": "若把“Journey by water”的远行同时算作“离开是非、前往平静”，这张会升到 strong；但原文一个字也没讲是非或平静。"
+   "doubt": "若把“Journey by water”的远行同时算作“离开是非、前往平静”，这张会升到 strong；但原文一个字也没讲是非或平静。",
+   "support_span": "",
+   "support_kind": "自撰"
   },
   "宝剑十": {
    "card": "宝剑十",
@@ -2536,13 +2599,15 @@
    "quote": "Whatsoever is intimated by the design; also pain, affliction, tears, sadness, desolation. It is not especially a card of violent death.",
    "quote_sha256": "d3e627d150f5de5fcf9146543eb8b49005df10a00939a7345178314bf163edfd",
    "alignment": "aligned",
-   "english_support": "strong",
+   "english_support": "weak",
    "zh_keywords": [
     "到底了",
     "结束",
     "无法再坏"
    ],
-   "zh_reading_for_quote": "「到底了」正是 whatsoever is intimated by the design（十剑插背）；pain / desolation 对「结束」。原句还专门否掉暴力死亡，这一点我们的读法没有踩。"
+   "zh_reading_for_quote": "「到底了」正是 whatsoever is intimated by the design（十剑插背）；pain / desolation 对「结束」。原句还专门否掉暴力死亡，这一点我们的读法没有踩。",
+   "support_span": "",
+   "support_kind": "同域"
   },
   "宝剑四": {
    "card": "宝剑四",
@@ -2563,7 +2628,9 @@
     "暂停",
     "恢复"
    ],
-   "zh_reading_for_quote": "「休整」「暂停」：retreat / solitude / hermit's repose；「恢复」原句没给——它给的是 tomb and coffin，方向比恢复更冷。"
+   "zh_reading_for_quote": "「休整」「暂停」：retreat / solitude / hermit's repose；「恢复」原句没给——它给的是 tomb and coffin，方向比恢复更冷。",
+   "support_span": "retreat, solitude, hermit's repose",
+   "support_kind": "直接结论"
   },
   "宝剑国王": {
    "card": "宝剑国王",
@@ -2584,7 +2651,9 @@
     "判断力",
     "权威"
    ],
-   "zh_reading_for_quote": "「规则」「判断力」「权威」：judgment / power / command / authority / law 一路排下来。"
+   "zh_reading_for_quote": "「规则」「判断力」「权威」：judgment / power / command / authority / law 一路排下来。",
+   "support_span": "power, command, authority, militant intelligence, law",
+   "support_kind": "直接结论"
   },
   "宝剑皇后": {
    "card": "宝剑皇后",
@@ -2606,7 +2675,9 @@
     "一针见血"
    ],
    "zh_reading_for_quote": "整条都在讲人身处境（寡居、女性的悲伤与窘迫、不育、哀悼），与「理性」「边界清晰」「一针见血」没有一处相接。引它是为了把反向写明白。",
-   "note": "原文说的是另一回事：PKT 是维多利亚式的人身指向，本盘取现代「理性/边界」（见 reference.DIVERGENT）。"
+   "note": "原文说的是另一回事：PKT 是维多利亚式的人身指向，本盘取现代「理性/边界」（见 reference.DIVERGENT）。",
+   "support_span": "",
+   "support_kind": "反证"
   },
   "宝剑骑士": {
    "card": "宝剑骑士",
@@ -2629,7 +2700,9 @@
    ],
    "zh_reading_for_quote": "引文列的是“技巧、勇敢、防卫、身手、敌意、暴怒、战争、对抗、毁灭”，我们写的是“直言/快速沟通/争辩”；只有“对抗”这层对得上“争辩”，“直言”与“快”原文没有。",
    "anchor": "enmity, wrath, war, destruction, opposition",
-   "doubt": "把“address”当“致辞/言辞”就会以为支持“直言”（原文是“身手”）；反过来若要求“争辩”必须是口头之争，这张就该降回 weak。"
+   "doubt": "把“address”当“致辞/言辞”就会以为支持“直言”（原文是“身手”）；反过来若要求“争辩”必须是口头之争，这张就该降回 weak。",
+   "support_span": "",
+   "support_kind": "自撰"
   },
   "审判": {
    "card": "审判",
@@ -2644,13 +2717,15 @@
    "quote": "Change of position, renewal, outcome. Another account specifies total loss though lawsuit.",
    "quote_sha256": "4b80d1867b397fc3458a3841c38344b519b8930e114b458da2bdb367bf379af1",
    "alignment": "aligned",
-   "english_support": "partial",
+   "english_support": "weak",
    "zh_keywords": [
     "召唤",
     "复盘",
     "做决定"
    ],
-   "zh_reading_for_quote": "支持「复盘」的只有 renewal（更新）；「召唤」「做决定」在词表里指不到，原句另一半说的是一场官司的输赢。"
+   "zh_reading_for_quote": "支持「复盘」的只有 renewal（更新）；「召唤」「做决定」在词表里指不到，原句另一半说的是一场官司的输赢。",
+   "support_span": "",
+   "support_kind": "同域"
   },
   "恋人": {
    "card": "恋人",
@@ -2673,7 +2748,9 @@
    ],
    "zh_reading_for_quote": "引文列『吸引、爱、美、克服考验』，我们写选择/结合/价值观一致；只有『结合』能对上(love、attraction)，『选择』这一版原文没有，『trials overcome』也不等于价值观一致。",
    "anchor": "Attraction, love",
-   "doubt": "『attraction』是被吸引而非结合；若要求字面对应，这条应从 partial 降到 weak。"
+   "doubt": "『attraction』是被吸引而非结合；若要求字面对应，这条应从 partial 降到 weak。",
+   "support_span": "",
+   "support_kind": "自撰"
   },
   "恶魔": {
    "card": "恶魔",
@@ -2696,7 +2773,9 @@
    ],
    "zh_reading_for_quote": "引文列『蹂躏、暴力、强力、宿命』，并说这命定『并非为此』；我们写执念/束缚/交换代价，只有『被命定』勉强指到『束缚』，执念与代价来自画面和契约读法。",
    "anchor": "fatality; that which is predestined",
-   "doubt": "引文在『but is not for this』处被截断，原句收尾是『reason evil』；若『predestined』不算束缚，应降 weak。"
+   "doubt": "引文在『but is not for this』处被截断，原句收尾是『reason evil』；若『predestined』不算束缚，应降 weak。",
+   "support_span": "",
+   "support_kind": "自撰"
   },
   "愚者": {
    "card": "愚者",
@@ -2719,7 +2798,9 @@
    ],
    "zh_reading_for_quote": "引文是『疯狂、躁狂、挥霍、醉狂』一串贬义词，我们写的是起点/冒险/不被定义，三个词在原文一个都指不到；『Folly』贴近的反而是我们的逆位『莽撞』。",
    "anchor": "Folly, mania",
-   "doubt": "若把『extravagance(挥霍)』读成『敢冒风险』，就会升到 partial，而原文是贬义的挥霍。"
+   "doubt": "若把『extravagance(挥霍)』读成『敢冒风险』，就会升到 partial，而原文是贬义的挥霍。",
+   "support_span": "",
+   "support_kind": "自撰"
   },
   "战车": {
    "card": "战车",
@@ -2740,7 +2821,10 @@
     "掌控方向",
     "出发"
    ],
-   "zh_reading_for_quote": "只有 triumph 勉强抵到「意志推进」；原句的主体是战争、僭越、复仇、麻烦，「掌控方向」「出发」在词表里指不到（那是画面与 Part II 的事）。"
+   "zh_reading_for_quote": "只有 triumph 勉强抵到「意志推进」；原句的主体是战争、僭越、复仇、麻烦，「掌控方向」「出发」在词表里指不到（那是画面与 Part II 的事）。",
+   "doubt": "若把 triumph 直接读成「意志的胜利」，可升 partial；本盘不升，因为 triumph 是结果，「意志」二字原句没有。",
+   "support_span": "",
+   "support_kind": "同域"
   },
   "教皇": {
    "card": "教皇",
@@ -2762,7 +2846,9 @@
     "求教"
    ],
    "zh_reading_for_quote": "这条引文不支持我们的读法，它是**反证**：原文首义是婚姻、结盟、束缚、奴役；只有 the man to whom the Querent has recourse（可以投靠的人）勉强抵到「求教」。",
-   "note": "原文说的是另一回事：本盘取现代「规则/传统/求教」，与 PKT 首义不同向（见 reference.DIVERGENT）。"
+   "note": "原文说的是另一回事：本盘取现代「规则/传统/求教」，与 PKT 首义不同向（见 reference.DIVERGENT）。",
+   "support_span": "",
+   "support_kind": "反证"
   },
   "星币Ace": {
    "card": "星币Ace",
@@ -2785,7 +2871,9 @@
    ],
    "zh_reading_for_quote": "引文列的是“全然满足、至福、狂喜，也有快讯与黄金”，我们写的是“实际机会/一笔资源/落地”；“gold”对得上“一笔资源”，另两条原文没有。",
    "anchor": "also speedy intelligence; gold",
-   "doubt": "把“speedy intelligence”的 intelligence 当“智力/实惠”就会升到 strong；它其实是“快讯”，全句只有 gold 一条对上。"
+   "doubt": "把“speedy intelligence”的 intelligence 当“智力/实惠”就会升到 strong；它其实是“快讯”，全句只有 gold 一条对上。",
+   "support_span": "",
+   "support_kind": "自撰"
   },
   "星币七": {
    "card": "星币七",
@@ -2806,7 +2894,10 @@
     "等收成",
     "评估"
    ],
-   "zh_reading_for_quote": "Waite 自己说这张牌极其矛盾，给的是 money / business / barter，另有两套互斥读法；「长期投入」「等收成」「评估」全是画面（农人倚锄看藤）的读法，原句一处不沾。"
+   "zh_reading_for_quote": "Waite 自己说这张牌极其矛盾，给的是 money / business / barter，另有两套互斥读法；「长期投入」「等收成」「评估」全是画面（农人倚锄看藤）的读法，原句一处不沾。",
+   "doubt": "若把 money / business 当成「长期投入」的领域，可升 partial；本盘不升，因为投入、收成、评估三个动作原句一个都没有。",
+   "support_span": "",
+   "support_kind": "同域"
   },
   "星币三": {
    "card": "星币三",
@@ -2821,13 +2912,15 @@
    "quote": "Métier, trade, skilled labour; usually, how-ever, regarded as a card of nobility, aristocracy, renown, glory.",
    "quote_sha256": "eb88ee9a2c757354ad5815391ebe0971488a0afad214d8027197bd48c72e9dc5",
    "alignment": "aligned",
-   "english_support": "strong",
+   "english_support": "partial",
    "zh_keywords": [
     "协作",
     "打磨手艺",
     "专业被看见"
    ],
-   "zh_reading_for_quote": "「打磨手艺」：skilled labour / métier；「专业被看见」：renown / glory；「协作」是画面（三人共事）的读法，原句没有。"
+   "zh_reading_for_quote": "「打磨手艺」：skilled labour / métier；「专业被看见」：renown / glory；「协作」是画面（三人共事）的读法，原句没有。",
+   "support_span": "skilled labour",
+   "support_kind": "同谓词"
   },
   "星币九": {
    "card": "星币九",
@@ -2848,7 +2941,10 @@
     "独立",
     "有品质的生活"
    ],
-   "zh_reading_for_quote": "原句是 prudence / safety / success / certitude / discernment（谨慎、安全、笃定）；「自足」「独立」「有品质的生活」全是从画面（独自站在葡萄园里的女子）读出来的，词表里没有。"
+   "zh_reading_for_quote": "原句是 prudence / safety / success / certitude / discernment（谨慎、安全、笃定）；「自足」「独立」「有品质的生活」全是从画面（独自站在葡萄园里的女子）读出来的，词表里没有。",
+   "doubt": "若把 success / accomplishment 当成「有品质的生活」，可升 partial；本盘不升，因为成就是结果，生活品质在画面里。",
+   "support_span": "",
+   "support_kind": "同域"
   },
   "星币二": {
    "card": "星币二",
@@ -2871,7 +2967,9 @@
    ],
    "zh_reading_for_quote": "引文说这张牌是“欢庆、游乐及其关联”，另有一读是“书面消息、障碍、激动、麻烦、纠葛”，我们写的是“平衡/兼顾/灵活调度”；平衡只在画面里。",
    "anchor": "a card of gaiety, recreation and its connexions",
-   "doubt": "原文第二读“obstacles, trouble, embroilment”恰好对上我们的逆位（混乱/失衡），若按逆位判这张算 partial；按正位判则指不到。"
+   "doubt": "原文第二读“obstacles, trouble, embroilment”恰好对上我们的逆位（混乱/失衡），若按逆位判这张算 partial；按正位判则指不到。",
+   "support_span": "",
+   "support_kind": "自撰"
   },
   "星币五": {
    "card": "星币五",
@@ -2892,7 +2990,9 @@
     "被排除在外",
     "硬撑"
    ],
-   "zh_reading_for_quote": "「匮乏」对得上 material trouble / destitution；「被排除在外」只有 in the form illustrated（照画上那个样子）暗示，「硬撑」不在原句。"
+   "zh_reading_for_quote": "「匮乏」对得上 material trouble / destitution；「被排除在外」只有 in the form illustrated（照画上那个样子）暗示，「硬撑」不在原句。",
+   "support_span": "destitution",
+   "support_kind": "同谓词"
   },
   "星币侍从": {
    "card": "星币侍从",
@@ -2907,13 +3007,15 @@
    "quote": "Application, study, scholarship, reflection; another reading says news, messages and the bringer thereof; also rule, management.",
    "quote_sha256": "9c0fc85c46d637159822e9652db94f7dfddc787fb85e7339091f6f1356b7afa5",
    "alignment": "aligned",
-   "english_support": "strong",
+   "english_support": "partial",
    "zh_keywords": [
     "学习",
     "务实起步",
     "小钱"
    ],
-   "zh_reading_for_quote": "「学习」：application / study / scholarship / reflection；「务实起步」「小钱」原句没有（原句的第二套读法是消息与管理）。"
+   "zh_reading_for_quote": "「学习」：application / study / scholarship / reflection；「务实起步」「小钱」原句没有（原句的第二套读法是消息与管理）。",
+   "support_span": "Application, study, scholarship, reflection",
+   "support_kind": "同谓词"
   },
   "星币八": {
    "card": "星币八",
@@ -2928,13 +3030,15 @@
    "quote": "Work, employment, commission, craftsmanship, skill in craft and business, perhaps in the preparatory stage.",
    "quote_sha256": "a86fbb97892495bf9f28e62c0e5ddbca408a93651c55d4bc8274b747e5666a4a",
    "alignment": "aligned",
-   "english_support": "strong",
+   "english_support": "partial",
    "zh_keywords": [
     "精进",
     "重复练习",
     "扎实"
    ],
-   "zh_reading_for_quote": "「精进」「扎实」：work / craftsmanship / skill in craft，以及还在准备阶段。"
+   "zh_reading_for_quote": "「精进」「扎实」：work / craftsmanship / skill in craft，以及还在准备阶段。",
+   "support_span": "craftsmanship",
+   "support_kind": "同谓词"
   },
   "星币六": {
    "card": "星币六",
@@ -2955,7 +3059,9 @@
     "公平分配",
     "资助"
    ],
-   "zh_reading_for_quote": "「给予与接受」「资助」对得上 presents / gifts / gratification；「公平分配」是画面（天平）的读法，原句没有公平这个词。"
+   "zh_reading_for_quote": "「给予与接受」「资助」对得上 presents / gifts / gratification；「公平分配」是画面（天平）的读法，原句没有公平这个词。",
+   "support_span": "Presents, gifts, gratification",
+   "support_kind": "同谓词"
   },
   "星币十": {
    "card": "星币十",
@@ -2970,13 +3076,15 @@
    "quote": "Gain, riches; family matters, archives, extraction, the abode of a family.",
    "quote_sha256": "dcf14488baa5697da87d76ac00bc1d8ef51d98ed9961753a88fd513d1f66a55a",
    "alignment": "aligned",
-   "english_support": "strong",
+   "english_support": "partial",
    "zh_keywords": [
     "稳固",
     "长期资产",
     "传承"
    ],
-   "zh_reading_for_quote": "「稳固」「传承」：gain / riches + family matters / archives / extraction / the abode of a family。"
+   "zh_reading_for_quote": "「稳固」「传承」：gain / riches + family matters / archives / extraction / the abode of a family。",
+   "support_span": "family matters, archives, extraction, the abode of a family",
+   "support_kind": "同谓词"
   },
   "星币四": {
    "card": "星币四",
@@ -2998,7 +3106,9 @@
     "保守"
    ],
    "zh_reading_for_quote": "「守住资源」「保守」：the surety of possessions / cleaving to that which one has；「安全感」是这一档的心理化说法，原句说的是财产上的确定。",
-   "note": "这一页的逆位标记印成了 Reversed 后面跟分号（不是冒号，原文写作两个撇号包住 Reversed;），所以止标记必须收在 legacy, inheritance.，否则会把逆位词表切进正位引文。"
+   "note": "这一页的逆位标记印成了 Reversed 后面跟分号（不是冒号，原文写作两个撇号包住 Reversed;），所以止标记必须收在 legacy, inheritance.，否则会把逆位词表切进正位引文。",
+   "support_span": "The surety of possessions, cleaving to that which one has",
+   "support_kind": "直接结论"
   },
   "星币国王": {
    "card": "星币国王",
@@ -3013,13 +3123,16 @@
    "quote": "Valour, realizing intelligence, business and normal intellectual aptitude, sometimes mathematical gifts and attainments of this kind; success in these paths.",
    "quote_sha256": "c629784fa797052d4da7bdddae22d5df1dd722975320301c18de13e02ce0399d",
    "alignment": "aligned",
-   "english_support": "weak",
+   "english_support": "partial",
    "zh_keywords": [
     "掌控资源",
     "结果导向",
     "稳健"
    ],
-   "zh_reading_for_quote": "原句是 valour / realizing intelligence / business aptitude / 数学才能，还说在这几条路上会有成；「掌控资源」「结果导向」「稳健」一个都指不到。"
+   "zh_reading_for_quote": "原句是 valour / realizing intelligence / business aptitude / 数学才能，还说在这几条路上会有成；「掌控资源」「结果导向」「稳健」一个都指不到。",
+   "doubt": "若把 business…success in these paths 当成「结果导向」，可升 partial；本盘不升，因为那是成就陈述，不是做事倾向。",
+   "support_span": "realizing intelligence",
+   "support_kind": "同谓词"
   },
   "星币皇后": {
    "card": "星币皇后",
@@ -3042,7 +3155,9 @@
    ],
    "zh_reading_for_quote": "引文列的是“富足、慷慨、尊贵、安全、自由”，我们写的是“照顾/务实经营/滋养”；五个词讲财富与安稳，“慷慨”是给予而非照顾，经营的动作用原文指不到。",
    "anchor": "Opulence, generosity, magnificence, security, liberty",
-   "doubt": "若把“generosity”读成“滋养式的给予”、把“Opulence/security”读成经营成果，这张会升到 partial；这是本批我判得最没底的一张。"
+   "doubt": "若把“generosity”读成“滋养式的给予”、把“Opulence/security”读成经营成果，这张会升到 partial；这是本批我判得最没底的一张。",
+   "support_span": "",
+   "support_kind": "自撰"
   },
   "星币骑士": {
    "card": "星币骑士",
@@ -3063,7 +3178,9 @@
     "按部就班",
     "可靠"
    ],
-   "zh_reading_for_quote": "支持「可靠」：responsibility / rectitude；「稳定推进」「按部就班」只有 normal and external plane（平庸且外在的层面）勉强沾到，而那句话其实带贬义。"
+   "zh_reading_for_quote": "支持「可靠」：responsibility / rectitude；「稳定推进」「按部就班」只有 normal and external plane（平庸且外在的层面）勉强沾到，而那句话其实带贬义。",
+   "support_span": "responsibility, rectitude",
+   "support_kind": "同谓词"
   },
   "星星": {
    "card": "星星",
@@ -3085,7 +3202,9 @@
     "长期愿景"
    ],
    "zh_reading_for_quote": "原文自身两说：先说损失、被窃、被弃，希望的读法只是 another reading；我们取后者，等于替 Waite 挑了他自己排在后面的那一说。",
-   "note": "原文说的是另一回事：PKT 两说并存，本盘取「希望与光明前景」那一说（见 reference.DIVERGENT）。"
+   "note": "原文说的是另一回事：PKT 两说并存，本盘取「希望与光明前景」那一说（见 reference.DIVERGENT）。",
+   "support_span": "",
+   "support_kind": "反证"
   },
   "月亮": {
    "card": "月亮",
@@ -3100,13 +3219,15 @@
    "quote": "Hidden enemies, danger, calumny, darkness, terror, deception, occult forces, error.",
    "quote_sha256": "4f85b7542328fa0af3d97ae8dd4bb4de619d1c0a2b8d540f54b790db67a0e8bf",
    "alignment": "aligned",
-   "english_support": "strong",
+   "english_support": "partial",
    "zh_keywords": [
     "不明",
     "情绪迷雾",
     "恐惧投射"
    ],
-   "zh_reading_for_quote": "「不明」「情绪迷雾」「恐惧投射」都能指到：darkness / terror / deception / error。"
+   "zh_reading_for_quote": "「不明」「情绪迷雾」「恐惧投射」都能指到：darkness / terror / deception / error。",
+   "support_span": "terror",
+   "support_kind": "同谓词"
   },
   "权杖Ace": {
    "card": "权杖Ace",
@@ -3127,7 +3248,9 @@
     "行动契机",
     "灵感"
    ],
-   "zh_reading_for_quote": "「火种」「行动契机」就是 principle / beginning / source / creation 这几个词。"
+   "zh_reading_for_quote": "「火种」「行动契机」就是 principle / beginning / source / creation 这几个词。",
+   "support_span": "Creation, invention, enterprise",
+   "support_kind": "直接结论"
   },
   "权杖七": {
    "card": "权杖七",
@@ -3148,7 +3271,9 @@
     "承压",
     "立场"
    ],
-   "zh_reading_for_quote": "「守住阵地」「承压」「立场」：six are attacking one, who has the vantage position。"
+   "zh_reading_for_quote": "「守住阵地」「承压」「立场」：six are attacking one, who has the vantage position。",
+   "support_span": "six are attacking one, who has, however, the vantage position",
+   "support_kind": "直接结论"
   },
   "权杖三": {
    "card": "权杖三",
@@ -3163,13 +3288,15 @@
    "quote": "He symbolizes established strength, enterprise, effort, trade, commerce, discovery",
    "quote_sha256": "3a0b475bb4c29e2a45002f41b6bf43eedc46d62ddec3b8bb22afab409675fcee",
    "alignment": "aligned",
-   "english_support": "partial",
+   "english_support": "weak",
    "zh_keywords": [
     "起步扩张",
     "等待回报",
     "初成"
    ],
-   "zh_reading_for_quote": "「起步扩张」对得上 enterprise / discovery / his ships；「等待回报」是画面（船还在海上）的读法，原句只说船载着他的货。"
+   "zh_reading_for_quote": "「起步扩张」对得上 enterprise / discovery / his ships；「等待回报」是画面（船还在海上）的读法，原句只说船载着他的货。",
+   "support_span": "",
+   "support_kind": "同域"
   },
   "权杖九": {
    "card": "权杖九",
@@ -3184,13 +3311,15 @@
    "quote": "The card signifies strength in opposition. If attacked, the person will meet an onslaught boldly",
    "quote_sha256": "489459fed366da83a19fdbdce2e709f3992c2f9ae393d3e0801d1d9987da427b",
    "alignment": "aligned",
-   "english_support": "strong",
+   "english_support": "partial",
    "zh_keywords": [
     "疲惫但未倒",
     "最后防线",
     "韧性"
    ],
-   "zh_reading_for_quote": "「最后防线」「韧性」：strength in opposition + meet an onslaught boldly；「疲惫」是画面（缠头的兵）的读法。"
+   "zh_reading_for_quote": "「最后防线」「韧性」：strength in opposition + meet an onslaught boldly；「疲惫」是画面（缠头的兵）的读法。",
+   "support_span": "strength in opposition",
+   "support_kind": "同谓词"
   },
   "权杖二": {
    "card": "权杖二",
@@ -3213,7 +3342,9 @@
    ],
    "zh_reading_for_quote": "引文说这张牌有两种互斥读法，一端丰盛一端痛苦；『两条路』对得上这个二元结构；『规划』『远见』原文没有，来自领主俯瞰领地的画面与今读。",
    "anchor": "Between the alternative readings there is no marriage possible",
-   "doubt": "原文的 alternative readings 指牌的两种解读，不是问卜者的两条路；按指称严格算应降 weak。"
+   "doubt": "原文的 alternative readings 指牌的两种解读，不是问卜者的两条路；按指称严格算应降 weak。",
+   "support_span": "",
+   "support_kind": "自撰"
   },
   "权杖五": {
    "card": "权杖五",
@@ -3234,7 +3365,9 @@
     "各执一词",
     "磨合"
    ],
-   "zh_reading_for_quote": "「竞争」对得上 competition / struggle；「各执一词」「磨合」在原句里没有，原句把这张牌读成模仿出来的战争，还顺带说是 gold、gain、opulence。"
+   "zh_reading_for_quote": "「竞争」对得上 competition / struggle；「各执一词」「磨合」在原句里没有，原句把这张牌读成模仿出来的战争，还顺带说是 gold、gain、opulence。",
+   "support_span": "the strenuous competition and struggle",
+   "support_kind": "同谓词"
   },
   "权杖侍从": {
    "card": "权杖侍从",
@@ -3257,7 +3390,9 @@
    ],
    "zh_reading_for_quote": "引文把这张牌落到『信使、邮差、家族消息』；我们写好奇/新消息/试探，『新消息』对得上，好奇与试探原文无对应，另有『危险的情敌』一层我们没用。",
    "anchor": "an envoy, a postman",
-   "doubt": "『新消息』靠的是 envoy/postman 这类身份名词，不是判断句；若严格要求判断句，这层会掉。"
+   "doubt": "『新消息』靠的是 envoy/postman 这类身份名词，不是判断句；若严格要求判断句，这层会掉。",
+   "support_span": "",
+   "support_kind": "自撰"
   },
   "权杖八": {
    "card": "权杖八",
@@ -3278,7 +3413,9 @@
     "消息",
     "势头"
    ],
-   "zh_reading_for_quote": "「快速推进」「消息」「势头」：swiftness / great haste / express messenger / on the move。"
+   "zh_reading_for_quote": "「快速推进」「消息」「势头」：swiftness / great haste / express messenger / on the move。",
+   "support_span": "swiftness, as that of an express messenger",
+   "support_kind": "直接结论"
   },
   "权杖六": {
    "card": "权杖六",
@@ -3293,13 +3430,15 @@
    "quote": "The card has been so designed that it can cover several significations; on the surface, it is a victor triumphing, but it is also great news, such as might be carried in state by the King's courier; it is expectation crowned with its own desire, the crown of hope, and so forth.",
    "quote_sha256": "7ac53875c84051579cfebec8d95a6d8400bff50eeae41fba8f57e89fe8611023",
    "alignment": "aligned",
-   "english_support": "strong",
+   "english_support": "partial",
    "zh_keywords": [
     "被认可",
     "阶段性胜利",
     "士气"
    ],
-   "zh_reading_for_quote": "「被认可」「阶段性胜利」「士气」：victor triumphing / expectation crowned / the crown of hope。"
+   "zh_reading_for_quote": "「阶段性胜利」对得上 on the surface, it is a victor triumphing；「被认可」要到 great news… 那一句；「士气」原句没有，属现代读法，所以只到部分支持。",
+   "support_span": "it is a victor triumphing",
+   "support_kind": "同谓词"
   },
   "权杖十": {
    "card": "权杖十",
@@ -3314,13 +3453,15 @@
    "quote": "The chief meaning is oppression simply, but it is also fortune, gain, any kind of success, and then it is the oppression of these things.",
    "quote_sha256": "991c6e10717dabcd250f12f78e34a6298e22ff8b57f7b0cb479d52512baecf8c",
    "alignment": "aligned",
-   "english_support": "strong",
+   "english_support": "partial",
    "zh_keywords": [
     "超负荷",
     "责任过重",
     "收尾"
    ],
-   "zh_reading_for_quote": "「超负荷」「责任过重」：the chief meaning is oppression；「收尾」原句没有——这张牌的出口不在 Waite 的词表里。"
+   "zh_reading_for_quote": "「超负荷」「责任过重」：the chief meaning is oppression；「收尾」原句没有——这张牌的出口不在 Waite 的词表里。",
+   "support_span": "the oppression of these things",
+   "support_kind": "同谓词"
   },
   "权杖四": {
    "card": "权杖四",
@@ -3341,7 +3482,9 @@
     "庆祝",
     "安定"
    ],
-   "zh_reading_for_quote": "「阶段完成」「庆祝」「安定」全在：harvest-home / repose / concord / the perfected work。"
+   "zh_reading_for_quote": "「阶段完成」「庆祝」「安定」全在：harvest-home / repose / concord / the perfected work。",
+   "support_span": "a species of domestic harvest-home, repose, concord, harmony, prosperity, peace, and the perfected work of these",
+   "support_kind": "直接结论"
   },
   "权杖国王": {
    "card": "权杖国王",
@@ -3364,7 +3507,9 @@
    ],
    "zh_reading_for_quote": "引文说这张牌『总是指诚实』，还可能是意外遗产的消息；我们写领导力/远见/决断，三个词一个都没出现，国王身份只在牌名不在判语。",
    "anchor": "The card always signifies honesty",
-   "doubt": "若把『honest and conscientious』读成稳重权威，可升 partial；原文没有领导力这层。"
+   "doubt": "若把『honest and conscientious』读成稳重权威，可升 partial；原文没有领导力这层。",
+   "support_span": "",
+   "support_kind": "自撰"
   },
   "权杖皇后": {
    "card": "权杖皇后",
@@ -3387,7 +3532,9 @@
    ],
    "zh_reading_for_quote": "引文是一位亲切、贞洁、正直的女性，另有爱钱、生意小成；我们写自信/感染力/主导，三个词原文都没说，『生意成功』对应务实而非主导。",
    "anchor": "friendly, chaste, loving, honourable",
-   "doubt": "若把『friendly / well disposed towards him』当作感染力，可升 partial；原文说的是她对别人友好。"
+   "doubt": "若把『friendly / well disposed towards him』当作感染力，可升 partial；原文说的是她对别人友好。",
+   "support_span": "",
+   "support_kind": "自撰"
   },
   "权杖骑士": {
    "card": "权杖骑士",
@@ -3410,7 +3557,9 @@
    ],
    "zh_reading_for_quote": "引文是『离开、不在场、逃离、移居』，我们写冲刺/冒险/直奔目标；方向相反(原文是走开，我们是冲向)，只有『移居』勉强算冒险。",
    "anchor": "Departure, absence, flight, emigration",
-   "doubt": "若把『flight』读成『疾飞、飞驰』而不是『逃离』，就会升到 partial。"
+   "doubt": "若把『flight』读成『疾飞、飞驰』而不是『逃离』，就会升到 partial。",
+   "support_span": "",
+   "support_kind": "自撰"
   },
   "正义": {
    "card": "正义",
@@ -3431,7 +3580,9 @@
     "因果",
     "权衡"
    ],
-   "zh_reading_for_quote": "支持「公平」：Equity / rightness / probity；「因果」是这一档的现代引申，原句只说到「法律上该赢的一方赢」，没有轮回意义上的因果。"
+   "zh_reading_for_quote": "支持「公平」：Equity / rightness / probity；「因果」是这一档的现代引申，原句只说到「法律上该赢的一方赢」，没有轮回意义上的因果。",
+   "support_span": "Equity",
+   "support_kind": "同谓词"
   },
   "死神": {
    "card": "死神",
@@ -3452,7 +3603,9 @@
     "断舍离",
     "翻篇"
    ],
-   "zh_reading_for_quote": "支持「结束」：End / mortality / destruction；「更替」「断舍离」是引申，原句后半还停在很具体的人身损失上（恩主去世、婚事失败）。"
+   "zh_reading_for_quote": "支持「结束」：End / mortality / destruction；「更替」「断舍离」是引申，原句后半还停在很具体的人身损失上（恩主去世、婚事失败）。",
+   "support_span": "End",
+   "support_kind": "同谓词"
   },
   "皇帝": {
    "card": "皇帝",
@@ -3467,13 +3620,15 @@
    "quote": "Stability, power, protection, realization; a great person; aid, reason, conviction; also authority and will.",
    "quote_sha256": "c1d6da3656d5148caa76dd07b049a8abaa83c0cd3771df58768384e3dbb54187",
    "alignment": "aligned",
-   "english_support": "partial",
+   "english_support": "weak",
    "zh_keywords": [
     "秩序",
     "边界",
     "责任"
    ],
-   "zh_reading_for_quote": "支持「秩序」「边界」：authority / will，以及 protection（meanings.py 明说 protection→边界 算同义改写）；「责任」原句没有。"
+   "zh_reading_for_quote": "支持「秩序」「边界」：authority / will，以及 protection（meanings.py 明说 protection→边界 算同义改写）；「责任」原句没有。",
+   "support_span": "",
+   "support_kind": "同域"
   },
   "节制": {
    "card": "节制",
@@ -3494,7 +3649,9 @@
     "节奏",
     "中道"
    ],
-   "zh_reading_for_quote": "「调和」「中道」都在这几个词里：moderation（中道）、accommodation（调和）、management（调度）。"
+   "zh_reading_for_quote": "「调和」「中道」都在这几个词里：moderation（中道）、accommodation（调和）、management（调度）。",
+   "support_span": "moderation",
+   "support_kind": "直接结论"
   },
   "隐士": {
    "card": "隐士",
@@ -3517,7 +3674,9 @@
    ],
    "zh_reading_for_quote": "引文前半是『谨慎、审度』，后半直接翻成『背叛、掩饰、无赖、腐败』；我们写独处/内省/找答案，谨慎不等于内省，独处与找答案在原文没有对应。",
    "anchor": "Prudence, circumspection",
-   "doubt": "若把『circumspection』读成『向内审视自己』，可升 partial；原词落点在对外提防。"
+   "doubt": "若把『circumspection』读成『向内审视自己』，可升 partial；原词落点在对外提防。",
+   "support_span": "",
+   "support_kind": "自撰"
   },
   "高塔": {
    "card": "高塔",
@@ -3532,13 +3691,15 @@
    "quote": "Misery, distress, indigence, adversity, calamity, disgrace, deception, ruin. It is a card in particular of unforeseen catastrophe.",
    "quote_sha256": "6bc6ae4ead42c65d3449981d7326c3ed0fdd89ccba44507a124801345cb21ee8",
    "alignment": "aligned",
-   "english_support": "strong",
+   "english_support": "partial",
    "zh_keywords": [
     "崩塌",
     "突变",
     "拆掉重建"
    ],
-   "zh_reading_for_quote": "「崩塌」「突变」对得上 ruin 与 unforeseen catastrophe；「拆掉重建」原句没有——Waite 只写到灾难，没写重建。"
+   "zh_reading_for_quote": "「崩塌」对得上 ruin、「突变」对得上 unforeseen catastrophe；「拆掉重建」原句没有——Waite 只写到灾难，重建是现代读法，所以这张牌只到部分支持。",
+   "support_span": "ruin",
+   "support_kind": "同谓词"
   },
   "魔术师": {
    "card": "魔术师",
@@ -3559,7 +3720,9 @@
     "主动创造",
     "开局"
    ],
-   "zh_reading_for_quote": "支持「主动创造」：skill / address / self-confidence / will 都是「做出来」的能力词；「资源齐备」来自画面（四器摆在桌上），原句一个字没提资源。"
+   "zh_reading_for_quote": "支持「主动创造」：skill / address / self-confidence / will 都是「做出来」的能力词；「资源齐备」来自画面（四器摆在桌上），原句一个字没提资源。",
+   "support_span": "will",
+   "support_kind": "同谓词"
   }
  }
 }

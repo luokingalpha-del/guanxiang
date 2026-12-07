@@ -315,7 +315,12 @@ def yongshen_methods(chart: dict) -> dict | None:
 # 原典判据一行的字段集。真源是 `engine/reading/judgment_cards.py::resolve`
 # （解读页的「原典依据（N）」用的就是它），这里不另裁一份——报告页与解读页
 # 对同一条判据必须是同一个形状、同一份数据。
-JUDGMENT_FIELDS = ("id", "claim", "quote", "source", "verdict", "grade")
+#
+# `quote` 是原书逐字原文，`reading` 是我们的读法（`evidence.text`），两者同形状并排：
+# 少一个，报告页就只能把我们的读法当原文画（那正是这一批在修的病）。
+# `verbatim` 不进这一行——`resolve` 只输出 `verbatim` 为真的行，这个字段在这里恒为真，
+# 摆出来只会让人以为"false 的那些去哪了"（答案是：写手材料里有，读者侧没有）。
+JUDGMENT_FIELDS = ("id", "claim", "quote", "reading", "lang", "source", "verdict", "grade")
 
 
 def judgment_rows(charts: dict | None) -> list[dict]:
@@ -327,6 +332,8 @@ def judgment_rows(charts: dict | None) -> list[dict]:
 
     形状直接用 `judgment_cards.resolve`：解读页的卡片也走这个函数，
     所以"两页同一条判据逐字段相等"是构造上成立的，再由测试逐字段比一遍钉住。
+    也因此这里只含**有原文**的条目（`verbatim` 为真）：`resolve` 过滤掉了
+    只有通行说法的那一档（星座 36 条是它唯一的材料，但那不是"原典"）。
     """
     from engine.reading.judgment_cards import index_of, resolve
 

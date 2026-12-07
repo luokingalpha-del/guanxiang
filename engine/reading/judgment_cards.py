@@ -25,6 +25,35 @@ yongshen/dayun/liunian`，`prompts/` 目录里「原典」出现 0 次。
 - **不做**：不让写手自己去检索原典（全库 RAG）。"这一条判断该挂哪本原典"是引擎按判据生成的，
   交给模型检索等于把这个最专业的判断交给运气。
 
+## `quote` 是原文，`reading` 是我们的读法（这一节是修过的错，Fact）
+
+旧实现的 `card_of` 把 `evidence["text"]`（**我们写的主表述**）塞进卡片的 `quote`，
+界面「原典依据（N）」与提示词都把它当"原典原文"用。真实的逐字原文在
+`evidence["sources"][i]["quote"]`（形如 `三命通會` / `紫微斗數全書` 的原文）。
+实测：八字 38 条 + 紫微 44 条里 `citation.text`
+能在底本快照里逐字找到的只有 **6 条**——也就是说旧 `quote` 里绝大多数是我们自己的话。
+
+所以卡片现在有两个文本字段，读者侧与写手侧各用各的：
+
+| 字段 | 是什么 | 来源 | 没有时 |
+|---|---|---|---|
+| `quote` | **原书逐字原文** | `sources[i]["quote"]`（按来源顺序取第一条非空） | 空串 |
+| `reading` | **我们的读法/主表述**，不是原文 | `evidence["text"]` | 空串 |
+| `verbatim` | `quote` 非空 ⇔ 这条能逐字核对 | 派生 | — |
+
+**两档形状，不是一刀切**（用户定案）：
+
+- 写手侧（`cards_from`）**两档都发**。星座 36 条全部没有底本（`attributed_common`，
+  `quote` 恒空），而那是星座解读**唯一**的材料；把它们砍掉，星座就只剩标题。
+  通行说法这一档必须存在，只是不许被当成原文（提示词里的引文纪律按 `quote` 走）。
+- 读者侧（`resolve`）**只出 `verbatim` 为真的行**。读者点开「原典判据」是要拿原话去
+  对书的；把我们的读法摆在那儿，他会照着一段我们编的话去核对结论——那是这一层最贵的错。
+  没有原文的条目不是不存在，它只是不进这个"原典"栏。
+
+预期影响（实测，设计意图不是 bug）：八字 1 条、紫微 5 条、星座 36 条没有
+`source.quote`——写手侧仍在（`verbatim=False`），读者侧不列；八字 37、紫微 39 条的
+`quote` 从"我们的读法"换成逐字原文。
+
 ## 材料顺序（P5-53）
 
 发给写手的顺序必须由**这次的入口**决定，不能由调用方恰好怎么拼 `charts` 决定。
@@ -39,11 +68,15 @@ yongshen/dayun/liunian`，`prompts/` 目录里「原典」出现 0 次。
 """
 from __future__ import annotations
 
-MAX_PER_SYSTEM = 6
+MAX_PER_SYSTEM = 10
 
 # 判据卡只带写手要用的字段。`strength`/`topic` 留在引擎里：写手看到"旁证"会开始讨论证据等级，
 # 那不是读者要的东西；证据等级由 `judgment_cards.py` 之外的界面层表达。
-CARD_FIELDS = ("id", "claim", "quote", "source", "verdict", "grade", "counter", "when")
+#
+# `reading` 与 `quote` 必须同时在场（见模块 docstring）：只留一个，写手就分不清
+# "这句能照抄"与"这句是我们的概括"；界面也只能把两者画成一行。
+CARD_FIELDS = ("id", "claim", "quote", "reading", "verbatim", "source",
+               "verdict", "grade", "counter", "when")
 
 # 适用条件里的位置编码 → 人话。只翻这几个：其余是中文或专名，翻了反而错。
 WHEN_TOKENS = {"year": "年柱", "month": "月柱", "day": "日柱", "hour": "时柱",
@@ -75,21 +108,67 @@ def _source_text(evidence: dict) -> str:
     return book or paragraph
 
 
+def _first_quote(evidence: dict) -> str:
+    """来源链里**第一条非空**的 `quote`（按 `sources` 顺序）；一条都没有就空串。
+
+    为什么是"第一条非空"而不是死取 `sources[0]`：一条判断可以挂多个来源
+    （`sources.cite_many`），主源未必带引文——`attributed_common` / 未校勘的通行本
+    就允许 `quote` 空。此时次源的原文仍然**是**原文、仍然逐字可核；
+    按顺序取第一条有字的就是"主源优先"，不是"只认主源"。
+    """
+    for source in evidence.get("sources") or []:
+        if not isinstance(source, dict):
+            continue
+        quote = (source.get("quote") or "").strip()
+        if quote:
+            return quote
+    return ""
+
+
+def _lang_of(quote: str) -> str:
+    """这条引文是中文底本还是外文底本：`zh` / `en`。
+
+    为什么要在数据里标出来，而不是让前端按"看起来有没有汉字"猜：
+    §10 第 1 错就是"英文原文进中文正文"。星盘（Tetrabiblos）的原文是英文——
+    读者要的是中文读法，原文放在数据里供核对就够了，不必在版面上摆一段 200 字的英文。
+    判据只看"汉字占比"：低于 10% 就算外文（中英混排的引文极少，且我们的底本边界清楚）。
+    """
+    text = (quote or "").strip()
+    if not text:
+        return "zh"
+    han = sum(1 for char in text if "\u4e00" <= char <= "\u9fff")
+    return "zh" if han / max(1, len(text)) >= 0.1 else "en"
+
+
 def card_of(item: dict) -> dict | None:
-    """一条 knowledge → 一张判据卡。没有原文引用的不放行：没有引文就不是"可核"。"""
+    """一条 knowledge → 一张判据卡。
+
+    `quote` 只认真原文（`sources[i]["quote"]`），`reading` 是我们的读法
+    （`evidence["text"]`），`verbatim` 标出这条能不能逐字核对——三者不许混用，
+    见模块 docstring。
+
+    放行条件：`id` 与 `claim` 都在，且 `quote` / `reading` **至少一个非空**。
+    只有读法、没有原文的条目照样出卡（通行说法也是材料，写手侧要它），
+    但 `verbatim=False`，读者侧由 `resolve` 过滤。两样都空的才不放行——
+    那种条目连"我们在说什么"都给不出，发出去只是一行书名。
+    """
     evidence = item.get("evidence") or {}
     if not isinstance(evidence, dict):
         return None
-    quote = (evidence.get("text") or "").strip()
+    quote = _first_quote(evidence)
+    reading = (evidence.get("text") or "").strip()
     claim = (item.get("claim") or "").strip()
     ident = (item.get("id") or "").strip()
-    if not (ident and claim and quote):
+    if not (ident and claim and (quote or reading)):
         return None
     origin = item.get("origin") or {}
     return {
         "id": ident,
         "claim": claim,
         "quote": quote,
+        "reading": reading,
+        "lang": _lang_of(quote),
+        "verbatim": bool(quote),
         "source": _source_text(evidence),
         "verdict": (origin.get("verdict") or "").strip(),
         "grade": (origin.get("grade") or "").strip(),
@@ -111,8 +190,12 @@ def _ordered_systems(charts: dict | None, primary: str | None) -> list[tuple[str
 
 def cards_from(charts: dict | None, *, limit: int = MAX_PER_SYSTEM,
                primary: str | None = None,
-               stats: dict | None = None) -> list[dict]:
+               stats: dict | None = None,
+               focus: str | None = None) -> list[dict]:
     """本会话所有体系的判据卡，**主体系在前**、每体系最多 `limit` 条。
+
+    **两档都发**：有原文的（`verbatim=True`）与只有通行说法的（`verbatim=False`）
+    都在这里。读者侧那栏由 `resolve` 过滤，与这里不是同一份——见模块 docstring。
 
     顺序即引擎给知识的顺序（已按判据重要度排过），这里不按"好看"重排——
     重排会让"为什么先给我这条"变成一个新的不可解释的规则。唯一的例外是体系之间：
@@ -122,35 +205,76 @@ def cards_from(charts: dict | None, *, limit: int = MAX_PER_SYSTEM,
     `{"primary", "by_system", "dropped", "total"}`。`dropped` 只记真被
     `limit` 截掉的条数——以前这处截断是静默的，写手看见 6 条、引擎有 9 条，
     事后没人能说出少了哪三条。
+
+    `focus`（P5-111）：本方向只看 `focus.FOCUS_TOPICS` 里的主题。
+    以前这里不看方向——六个方向发的是同一批材料，只换了标签，
+    于是六份解读读起来是同一个角度（用户实测）。`focus=None` 保留旧行为。
     """
+    from engine.reading import focus as focus_mod
+
+    allowed = focus_mod.topics_for(focus)
     out: list[dict] = []
     by_system: dict[str, int] = {}
     dropped: dict[str, int] = {}
+    filtered = 0
     for kind, chart in _ordered_systems(charts, primary):
-        taken = 0
-        over = 0
+        # 主题轮转（P5-107）：先每个主题取 1 条，再按原顺序补满。
+        # 为什么：按表序取前 N 条时，八字前 10 条全是"性格"类（七杀/伤官/桃花/天德/合），
+        # 写手每次拿到的方向集合几乎一样，读起来"永远在讲规则与压力"。
+        # 轮转后健康/学业/财务这些排在表尾的主题也有名额。
+        cards_by_topic: dict[str, list[dict]] = {}
+        order: list[str] = []
         for item in chart.get("knowledge") or []:
             if not isinstance(item, dict):
+                continue
+            topic = str(item.get("topic") or "")
+            if allowed is not None and topic not in allowed:
+                filtered += 1
                 continue
             card = card_of(item)
             if card is None:
                 continue
-            if taken < limit:
-                out.append(card)
-                taken += 1
-            else:
-                over += 1
-        by_system[kind] = taken
-        if over:
+            if topic not in cards_by_topic:
+                cards_by_topic[topic] = []
+                order.append(topic)
+            cards_by_topic[topic].append({**card, "system": kind,
+                                          "primary": kind == primary, "topic": topic})
+        # 性格只是底色：跑偏方向时最多留 1 条，避免六份都变成"你是个讲规矩的人"。
+        picked: list[dict] = []
+        for topic in order:
+            group = cards_by_topic[topic]
+            picked.append(group[0])
+            if topic == "性格":
+                del group[1:]
+        if len(picked) < limit:
+            for topic in order:
+                for card in cards_by_topic[topic][1:]:
+                    if len(picked) >= limit:
+                        break
+                    picked.append(card)
+                if len(picked) >= limit:
+                    break
+        taken = picked[:limit]
+        out.extend(taken)
+        by_system[kind] = len(taken)
+        over = sum(len(group) for group in cards_by_topic.values()) - len(taken)
+        if over > 0:
             dropped[kind] = over
     if stats is not None:
         stats.update({"primary": primary, "by_system": by_system,
-                      "dropped": dropped, "total": len(out)})
+                      "dropped": dropped, "total": len(out),
+                      "focus": focus, "filtered_by_focus": filtered})
     return out
 
 
 def index_of(charts: dict | None) -> dict[str, dict]:
-    """id → 判据卡（**不设上限**）。校验与界面解析用，写手那只给前几条。"""
+    """id → 判据卡（**不设上限、不过滤**）。校验与解析用，写手那只给前几条。
+
+    这里不丢没有原文的条目：`cards.check_card` 的 `judgment:unknown_id`
+    要判的是"这个 id 本会话到底有没有"，通行说法也是本会话给过的材料——
+    把它当"不存在"，写手照 `judgment_cards` 里那份写反而会被判编造出处。
+    读者侧要的是另一件事，过滤在 `resolve`。
+    """
     index: dict[str, dict] = {}
     for chart in (charts or {}).values():
         if not isinstance(chart, dict):
@@ -165,15 +289,32 @@ def index_of(charts: dict | None) -> dict[str, dict]:
 
 
 def resolve(ids: list[str] | tuple[str, ...], charts: dict | None) -> list[dict]:
-    """卡片声明的判据 id → 可展示的判据卡（含原文与出处）。查不到的 id 原样标出来。"""
+    """判据 id → **读者能逐字核对**的判据行（「原典依据（N）」/ 报告页「原典判据」）。
+
+    **只输出 `verbatim` 为真的行**。读者点开这一栏是要拿原话去对书的；我们的读法
+    （`reading`）摆在这里会被当成原文读——旧实现正是这样把八字 38 + 紫微 44 条里的
+    6 条冒充成了全部。没有原文的条目**不是不存在**：它仍在 `cards_from` 那一侧
+    给写手当材料（星座 36 条的全部材料就是这一档），只是不进这个"原典"栏。
+
+    所以写手侧与读者侧走两条路，口径不同是**有意的**：`cards_from` 两档都发、
+    `resolve` 只发原话。`summary.judgment_rows` 用本函数的输出，于是报告页与
+    解读页的「原典判据」都只摆能核的那几条。
+
+    查不到的 id 仍原样标出来（`verdict: "unknown"`）：那是"编造出处"的形状，
+    与"有材料但没原文"是两件事，不能混成一个空格。
+    """
     index = index_of(charts)
     out: list[dict] = []
     for ident in ids or []:
         card = index.get(ident)
         if card is None:
-            out.append({"id": ident, "quote": "", "source": "", "verdict": "unknown"})
-        else:
-            out.append({"id": card["id"], "claim": card["claim"], "quote": card["quote"],
-                        "source": card["source"], "verdict": card["verdict"],
-                        "grade": card["grade"]})
+            out.append({"id": ident, "quote": "", "reading": "", "source": "",
+                        "verdict": "unknown"})
+            continue
+        if not card.get("verbatim"):
+            continue
+        out.append({"id": card["id"], "claim": card["claim"], "quote": card["quote"],
+                    "reading": card["reading"], "lang": card["lang"],
+                    "source": card["source"],
+                    "verdict": card["verdict"], "grade": card["grade"]})
     return out

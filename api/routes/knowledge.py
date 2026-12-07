@@ -21,8 +21,9 @@ verified 的条目，断言缺口数字与状态分布同时变化）。
 
 ## 计数为什么重算一遍而不是直接调 `stats()`
 
-`knowledge.stats()` 只认死表（`rules_ziwei.RULES` / `rules_bazi.RULES`），
-无法对构造样例求值，而缺口与计数在构造样例上的行为恰好是这一页唯一能测的部分。
+`knowledge.stats()` 只认死表（`rules_ziwei.RULES` / `rules_bazi.RULES` /
+`rules_astro.RULES`），无法对构造样例求值，而缺口与计数在构造样例上的行为恰好是这一页
+唯一能测的部分。
 所以按同形重算一次，并由测试钉住 `payload["counts"]["by_system"] == knowledge.stats()`：
 两边一旦分叉立刻红，不需要靠"记得同步"。
 """
@@ -44,7 +45,7 @@ router = APIRouter(tags=["knowledge"])
 
 # 体系顺序：与能力地图同一套标签、同一套次序（先紫微后八字），
 # 免得同一个体系在两页上叫两个名字。
-SYSTEM_ORDER = ("ziwei", "bazi")
+SYSTEM_ORDER = ("ziwei", "bazi", "astro")
 
 # ── 依据三档的口径（docs/22 定的三档，不许新增或改写含义） ──────────────────
 LEVEL_CRITERIA = {
@@ -135,6 +136,24 @@ def _when_label(pred) -> str:
         # 与 `match.py` 同一条纪律：只报**定格**（`pattern.selected`），
         # 不把中气/余气的候选写成格——那是两件不同的事。
         return f"月令定格为{pred[1]}"
+    if name in ("五行偏旺", "五行偏弱"):
+        # 阈值（30/10）是**本工具**选的切点，原书没有这条线；页面必须自己说出来，
+        # 否则读者会以为"三成"是《滴天髓》的门槛（见 rules_bazi.py 健康批的写作口径）。
+        sign = "≥" if name == "五行偏旺" else "≤"
+        return f"{pred[1]}在五行权重里{sign}{pred[2]}%（本工具阈值）"
+    if name == "忌神":
+        # 忌神名单出自简易扶抑法（`yongshen.disputed=True`），不是原书判的"所忌之神"。
+        return f"{pred[1]}为忌神（本工具取用）"
+    if name == "行星在宫":
+        # 星盘（P5-81）：宫制写在 ruleset 里，页面只说"按本盘宫制"。
+        return f"{pred[1]}落第{pred[2]}宫"
+    if name == "行星在座":
+        return f"{pred[1]}落{pred[2]}座"
+    if name == "宫主星":
+        # 盘里的 ruler 是**传统七曜**（match.py 的宫主星谓词只认这一列）。
+        return f"第{pred[1]}宫宫主星为{pred[2]}"
+    if name == "相位":
+        return f"{pred[1]}与{pred[2]}成{pred[3]}"
     raise PredicateError(
         f"谓词 {name!r} 没有中文摘要：请在 api/routes/knowledge._when_label 补一条，"
         "否则这一页会安静地少写一个命中条件")
@@ -433,9 +452,9 @@ def _transparency(items: list[dict]) -> dict:
 
 @router.get("/knowledge")
 def get_knowledge() -> dict:
-    """49 条逐条 + 来源清单 + 缺口。
+    """条目逐条 + 来源清单 + 缺口（条数现算，不写死）。
 
-    一次给全（不分页、不按需）：49 条是全量，页面要能本地筛选；
-    分页会把"总共才 49 条"这件事藏起来，而这恰恰是最该被看见的事实之一。
+    一次给全（不分页、不按需）：页面要能本地筛选；
+    分页会把"总共只有这些条"这件事藏起来，而这恰恰是最该被看见的事实之一。
     """
     return build_payload({kind: knowledge.rules_for(kind) for kind in SYSTEM_ORDER})

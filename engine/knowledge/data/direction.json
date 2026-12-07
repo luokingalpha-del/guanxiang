@@ -194,6 +194,58 @@
     "why": "原文只讲将星取三合中位、华盖取三合底处得库的取名之由与取法，没有一句讲孤高、亲艺文、独处效率；claim 的三点全部落空（text 里的「亲艺文」也不在这一段里）。"
    }
   ],
+  "bz.jiankang.bushou": [
+   {
+    "anchor": "木逄沖而或虛脫，則不受水",
+    "book": "滴天髓",
+    "doubt": "「一处过、一处虚」也可以读成「过的那一路在压虚的那一路」（金克木那种关系），本条取的是「生我者过而我虚」的读法；两种读法落点不同，若按克读，这一条要换成别的配对。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理（八字健康批交付时逐条判，规程见 docs/67）",
+    "paragraph": "疾病論·木不受水者血病",
+    "quote_sha256": "ccc68cbe21da99d7bed433cf844563cda3f27674bf5dfbc612e72590b96ab514",
+    "verdict": "弱支持",
+    "why": "原文说「木逄沖而或虛脫，則不受水」，支持「受者虚脱则给者再足也进不去」这个**形状**。缺三环：①原文的成因是「逄沖而虛脫」，本工具只按权重判「水弱」，判不出被冲；②原文的落点是「血病」，本条不取那个断语；③「金生水」是五行生克的方向，本工具不按生克流向计算权重，「给得足」只是从两个占比推出来的。"
+   }
+  ],
+  "bz.jiankang.jinwang": [
+   {
+    "anchor": "土旺者，則脾有餘之病",
+    "book": "滴天髓",
+    "doubt": "若把「有餘」读成「过剩所以要泄」，方向会反：原文的「有餘之病」是断语（土旺则脾病），本盘只取「哪一面用得多」这层提示，不取那个断语。另：30% 这条线是本工具选的，换成 35% 就少一半条目，读法本身不变。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理（八字健康批交付时逐条判，规程见 docs/67）",
+    "paragraph": "疾病論·又看虛實",
+    "quote_sha256": "b82abc50ec0cdcda20279645c32729c59c93b5f533097262593a4566586bf5f1",
+    "verdict": "弱支持",
+    "why": "原文说「土旺者，則脾有餘之病」——旺的那一路是「有餘」，支持「这一行是盘上用得多、先被消耗的那一面」这一半。缺两环：①「金配肺」不在这一段，它在同篇注文的「忌火而入金則肺病」里，是取象配对，不是论断；②本工具给的只是权重占比（percent），判不出原文的「旺」，也判不出生克流向。所以这条只到「倾向」。"
+   }
+  ],
+  "bz.jiankang.jishen.jin": [
+   {
+    "anchor": "忌神入五臟而病凶",
+    "book": "滴天髓",
+    "doubt": "忌神名单出自简易扶抑法（disputed），换流派会变；若金被制或被化，按原文本条就不该成立，而本盘看不出来——这是四条里最可能错的一条。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理（八字健康批交付时逐条判，规程见 docs/67）",
+    "paragraph": "疾病論·忌神入五臟而病凶",
+    "quote_sha256": "f81e441ae7695756a23bbc3abd297812affbf17a411894ae4fd4d362215758ce",
+    "verdict": "弱支持",
+    "why": "原文直说「忌神入五臟而病凶」，并给出「忌金而入木則肝病」的配对，支持「忌神所指的那一处最先有反应」这一半。缺两环：①原文的条件是「不制不化，不沖不散，隱伏深固」，本工具判不出制化冲散，只判「金在不在 unfavorable 里」；②「入木」是本工具不判的，配对来自注文取象。"
+   }
+  ],
+  "bz.jiankang.shuiruo": [
+   {
+    "anchor": "土衰者，則貏不足之病",
+    "book": "滴天髓",
+    "doubt": "「薄」不等于「弱」：一行权重低可能只是没透干，未必在命理上吃亏。10% 是本工具选的线，缺水（0%）与 9% 被当成同一档，这一步是简化。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理（八字健康批交付时逐条判，规程见 docs/67）",
+    "paragraph": "疾病論·又看虛實",
+    "quote_sha256": "b82abc50ec0cdcda20279645c32729c59c93b5f533097262593a4566586bf5f1",
+    "verdict": "弱支持",
+    "why": "原文说「土衰者，則貏不足之病」——衰的那一路是「不足」，支持「这是盘上最薄、撑不久的一路」这一半。缺两环：①「水配肾」在同篇注文「忌土而入水則腎病」里，是取象配对；②本工具的「水弱」是权重占比低，不是原文的「衰」（旺衰另有一套判定，且判的是日主）。"
+   }
+  ],
   "bz.jinyu": [
    {
     "anchor": "此煞乃禄命之旄旗，三才之节钺",
@@ -594,6 +646,32 @@
     "why": "原文说火星独守即横发横破，主体是财、谓词是暴发暴败，与「钱来得急去得也急」同指、同为警告；我们的「顺手加码／一次性清仓」只是把横发横破说细，未改判断方向。"
    }
   ],
+  "zw.jumen.caibo": [
+   {
+    "anchor": "气高之人横破",
+    "book": "紫微斗數全書",
+    "doubt": "若把「气高之人横破」读成因口气起争执而破财，可辩为弱支持；但原文的气高是心气高，不是口舌，这个替换正是 §4-4 点名的动作。",
+    "judged_at": "2026-12-03",
+    "judged_by": "ziwei-palace-canon（P5-70 换落点后重判）",
+    "paragraph": "卷二·五财帛·巨门",
+    "quote_sha256": "a1dbbc0b2dce7906cc061084af2d596cbe59b3b1d9826795435845d3988992ff",
+    "verdict": "无对应",
+    "why": "原文这一节只说巨门在财帛「白手生财成家，宜闹中取，气高之人横破」，讲生财方式与破财条件；claim 的核心是财务摩擦来自话、争的是说好了的。缺的是「口舌/争竞」这一环：本段连争字都没有，按 §2 判无对应（卷一「在財帛有爭競之意」不在本引文内）。"
+   }
+  ],
+  "zw.jumen.fuqi": [
+   {
+    "anchor": "宜年长定克欠和",
+    "book": "紫微斗數全書",
+    "doubt": "「欠和」可以当作「隔」的结果，但结果不等于机制；卷一「在夫妻主於隔角」才是直说，本引文里没有。",
+    "judged_at": "2026-12-03",
+    "judged_by": "ziwei-palace-canon（P5-70 换落点后重判）",
+    "paragraph": "卷二·三妻妾·巨门",
+    "quote_sha256": "53d07acd475d5fcc53f080ad25c213f284c55de25b0c36d7e0c56679ab1eb625",
+    "verdict": "弱支持",
+    "why": "原文说巨门在夫妻「宜年长定克欠和」「加羊陀火铃空劫定克二妻或主生离」，讲刑克与不和；claim 说的是话到不了对方那里、各说各话的「隔」。缺的是「沟通隔层」这一环：本段只有欠和这个结果，没有一句讲隔角或说话。"
+   }
+  ],
   "zw.jumen.guanlu": [
    {
     "verdict": "弱支持",
@@ -631,6 +709,32 @@
     "quote_sha256": "3bbcd529366bd8d250bc437d3764bcd0e410831a1c056f8287c37e26eaee3ada",
     "verdict": "弱支持",
     "why": "原文说二星守身命俱不宜见、定主破财，可对上「财难聚」；缺两环：该段主体是守身命与二限而非财帛宫；且「钱换成体验／课程／人情、账面说不清」是花钱形态，原文只说失财，没说钱怎么出去。"
+   }
+  ],
+  "zw.lianzhen.caibo": [
+   {
+    "anchor": "陷宫先难后易",
+    "book": "紫微斗數全書",
+    "doubt": "「闹中生财」可读成在人情往来里取财，与「按规矩执行」只沾边；若把「官府中破财」当规矩的反证，会更靠反向，但那是事件不是性格。",
+    "judged_at": "2026-12-03",
+    "judged_by": "ziwei-palace-canon（P5-70 换落点后重判）",
+    "paragraph": "卷二·五财帛·廉贞",
+    "quote_sha256": "6f1bade17606e4d98b7bd9d7105ed1178cc19efa172d51410aa063327b993544",
+    "verdict": "弱支持",
+    "why": "原文说廉贞在财帛「闹中生财」「陷宫先难后易」「见羊火极生横进之财」，讲财的来路与难易；claim 说的是钱与权限、规矩绑在一起。缺的是「权限/规矩」这一环——本段没有一句讲审批、额度或守规矩。"
+   }
+  ],
+  "zw.lianzhen.fuqi": [
+   {
+    "anchor": "三度作新郎",
+    "book": "紫微斗數全書",
+    "doubt": "「府谐老性刚者无克」里的性刚可与反应大对上，但那是天府同宫的条件句，不是廉贞的通则。",
+    "judged_at": "2026-12-03",
+    "judged_by": "ziwei-palace-canon（P5-70 换落点后重判）",
+    "paragraph": "卷二·三妻妾·廉贞",
+    "quote_sha256": "831baa3189e05122c04f5ffbe39f0dde81265adeb9bd2bec7d76e9778829e252",
+    "verdict": "弱支持",
+    "why": "原文说廉贞在夫妻「三度作新郎」「加羊陀火铃主生离」，讲婚姻次数与刑克；claim 说的是先立边界、被越过时反应大。缺的是「边界/原则」这一环——本段只讲多婚与生离，没有一句讲界线。"
    }
   ],
   "zw.lianzhen.guanlu": [
@@ -672,6 +776,32 @@
     "why": "原文说独守命而无吉化乃看财奴耳，确指守财难花；缺两环：一这是有前提的贬断（独守且无吉化才如此），二「怕动本金而错过机会」原文未讲。"
    }
   ],
+  "zw.pojun.caibo": [
+   {
+    "anchor": "陷宫破不祖聚",
+    "book": "紫微斗數全書",
+    "doubt": "若把「先去后生」当作 claim 的原文落点，可升弱支持为支持；但那是紫微同宫的一种组合，不是破军单守的通则。",
+    "judged_at": "2026-12-03",
+    "judged_by": "ziwei-palace-canon（P5-70 换落点后重判）",
+    "paragraph": "卷二·五财帛·破军",
+    "quote_sha256": "611e69c5cab3d16b1ecf4203a5d1a31df968f059836c8363aef3b5c193f67836",
+    "verdict": "弱支持",
+    "why": "原文说破军在财帛「多有金银宝贝蓄积……陷宫破不祖聚」「紫微同先去后生」，讲财的聚散；claim 说的是先投后收、先破后立的取向。缺的是「主动先破」这一环——「先去后生」只在紫微同宫时出现，且是结果不是偏好。"
+   }
+  ],
+  "zw.pojun.fuqi": [
+   {
+    "anchor": "男女俱克别聚主生离",
+    "book": "紫微斗數全書",
+    "doubt": "「别聚」字面是不要聚、分离，与推倒重设方向接近；但原文断结果，claim 讲选择，属 §4-3 的类别错位，不能升支持。",
+    "judged_at": "2026-12-03",
+    "judged_by": "ziwei-palace-canon（P5-70 换落点后重判）",
+    "paragraph": "卷二·三妻妾·破军",
+    "quote_sha256": "cb82e4e99ec9b5c94636789ad6409cbee821058ca98baa5b07c0dd0650e02c0c",
+    "verdict": "弱支持",
+    "why": "原文说破军在夫妻「男女俱克别聚主生离」「武曲同克三」「廉贞亦克且欠和」，讲刑克与分离；claim 说的是重来胜过修补、更早决定推倒重设。缺的是「主动重设」这一环——原文给的是关系破裂的结果，没有一句说当事人偏好重来。"
+   }
+  ],
   "zw.pojun.guanlu": [
    {
     "verdict": "弱支持",
@@ -711,6 +841,32 @@
     "why": "原文入庙性刚果决、机谋好勇可对上「冲劲」；缺的一环是「自伤」：原文的伤是性粗行暴、孤单、视亲为疏、翻恩为怨，伤的是亲缘与被孤立，不是自伤，且吉断只限入庙。"
    }
   ],
+  "zw.qisha.caibo": [
+   {
+    "anchor": "七殺斗中上將",
+    "book": "紫微斗數全書",
+    "doubt": "「重仓」是从将星之性推出来的行为倾向，原文没说七杀在财帛会怎么用钱；若认为将才不等于下注方式，应降无对应。",
+    "judged_at": "2026-12-03",
+    "judged_by": "本工具（财帛宫/夫妻宫主星批次）",
+    "paragraph": "卷一·問七殺星所主若何？",
+    "quote_sha256": "5850eef405054d7e893fbf08e823a8b744d7fe980db6b71a81079e394bf3147d",
+    "verdict": "弱支持",
+    "why": "原文说七杀是斗中上将、遇紫微则化权降福。claim 说钱靠敢下手、重仓。缺：没有一句提财帛宫，且原文整段吉凶语气极重，我们只取「上将」的果决一层。"
+   }
+  ],
+  "zw.qisha.fuqi": [
+   {
+    "anchor": "七杀早克",
+    "book": "紫微斗數全書",
+    "doubt": "「早克」可读成关系开始得快、结束得也快，与「快」沾边；但原文说的是克害时间，不是说话方式。",
+    "judged_at": "2026-12-03",
+    "judged_by": "ziwei-palace-canon（P5-70 换落点后重判）",
+    "paragraph": "卷二·三妻妾·七杀",
+    "quote_sha256": "65c1934421eb92818abdff9c4c7b512aa75919d11b90965e9e10e9b00070719f",
+    "verdict": "弱支持",
+    "why": "原文说七杀在夫妻「早克」「加羊陀火铃空劫克三妻」「迟娶免刑」，讲刑克与婚期；claim 说的是直来直去、宁可当场把话说破。缺的是「直/快」这一环——本段没有一句讲性格或沟通。"
+   }
+  ],
   "zw.qisha.guanlu": [
    {
     "verdict": "弱支持",
@@ -735,6 +891,32 @@
     "quote_sha256": "5850eef405054d7e893fbf08e823a8b744d7fe980db6b71a81079e394bf3147d",
     "verdict": "反向",
     "why": "落在旧引文之外的人事断语是「守身命作事進退，喜怒不常」——做事犹豫反复、情绪不稳，与我们「行动先于方案、临场决断占便宜」正相反；同段又判「乃數中之惡曜，實非善星也」。要拿「果断」当长处，就与原文方向对立。"
+   }
+  ],
+  "zw.taiyang.caibo": [
+   {
+    "anchor": "陷宫劳碌不遂",
+    "book": "紫微斗數全書",
+    "doubt": "若把「入庙＝太阳得位＝曝光足」当作原文的因果，这条会升支持；但原文把丰足归给庙陷，归因是我们补的。",
+    "judged_at": "2026-12-03",
+    "judged_by": "ziwei-palace-canon（P5-70 换落点后重判）",
+    "paragraph": "卷二·五财帛·太阳",
+    "quote_sha256": "98e206423beb268b01919f3dd2917058fc1a972aeb2f771faf11b92428b5b067",
+    "verdict": "弱支持",
+    "why": "原文直接讲太阳在财帛的庙陷成败（「入庙丰足，陷宫劳碌不遂」），方向与 claim「收入与曝光绑定」不冲突；缺的是「被看见/公开」这一环——原文只给庙陷结果，没有一句说财随声名而来。"
+   }
+  ],
+  "zw.taiyang.fuqi": [
+   {
+    "anchor": "庙旺迟娶吉，早娶克",
+    "book": "紫微斗數全書",
+    "doubt": "「因妻得贵」可读成婚姻带来社会能见度，与「明处」沾边；但原文的贵是地位，不是公开，仍缺一环。",
+    "judged_at": "2026-12-03",
+    "judged_by": "ziwei-palace-canon（P5-70 换落点后重判）",
+    "paragraph": "卷二·三妻妾·太阳",
+    "quote_sha256": "97a3121a09eb731e46d8e669519493f102619b8e64beb284a5db546e7edb59b5",
+    "verdict": "弱支持",
+    "why": "原文说太阳在夫妻「庙旺迟娶吉，早娶克，因妻得贵」，直接讲夫妻宫的婚期与得失；claim 说的是关系要摆在明处、愿意公开。缺的是「公开/被看见」这一环——本段没有一句讲公开或社交可见度。"
    }
   ],
   "zw.taiyang.guanlu": [
@@ -763,6 +945,32 @@
     "why": "原文：太阳为日之精、造化之表仪，在数主人有贵气、能为文为武，诸吉集则降祯祥，处黑星则劳心费力——是「明则贵、遇暗则劳」的星曜条件论。claim 讲靠被看见获得推进力、长期无人回应就泄气。缺的是：原文的明暗指星曜吉凶配置，不是外界回应；「要人看见」这层心理条件原文无。"
    }
   ],
+  "zw.taiyin.caibo": [
+   {
+    "anchor": "入庙富足仓箱",
+    "book": "紫微斗數全書",
+    "doubt": "若把「仓箱」直接读成「长期持有」，可升支持；但那是我们从字面补的资产形态，原文只给结果。",
+    "judged_at": "2026-12-03",
+    "judged_by": "ziwei-palace-canon（P5-70 换落点后重判）",
+    "paragraph": "卷二·五财帛·太阴",
+    "quote_sha256": "8b91f64ad393c13727405c7d6b09162a5d8769385fc6c7325a18aec483ee6e72",
+    "verdict": "弱支持",
+    "why": "原文说太阴在财帛「入庙富足仓箱」「陷宫成败不聚」，与 claim「钱走积累的路」同向；缺的是「慢」与「压在资产里」这一环——本段只讲富足/成败，没有一句讲时间或资产形态。"
+   }
+  ],
+  "zw.taiyin.fuqi": [
+   {
+    "anchor": "男女皆贵美夫妇",
+    "book": "紫微斗數全書",
+    "doubt": "「贵美夫妇」只是评价，不是相处方式；把它读成细水长流是加了时间维度。",
+    "judged_at": "2026-12-03",
+    "judged_by": "ziwei-palace-canon（P5-70 换落点后重判）",
+    "paragraph": "卷二·三妻妾·太阴",
+    "quote_sha256": "6e85f0a9b72000ec1c02f10c8b49946b1b0bbe488bfc95ac03927a5005f2cbb9",
+    "verdict": "弱支持",
+    "why": "原文说太阴在夫妻「入庙男女皆贵美夫妇」「加昌曲极美」「加羊陀火铃空劫耗忌……主生离」，讲婚姻美恶；claim 说的是细水长流、记得住细节、把亏欠记在心里。缺的是「细节/心账」这一环——本段没有一句讲记忆或内敛记账。"
+   }
+  ],
   "zw.taiyin.guanlu": [
    {
     "verdict": "弱支持",
@@ -787,6 +995,32 @@
     "quote_sha256": "36cbe3c31cd6000aafbb36c2a5e26af1f575ab7ef382866156f1b2332247925e",
     "verdict": "弱支持",
     "why": "原文只有一句性情断：「其為人也聰明俊秀，其稟性也端雅純祥」；我们说「感受细、记性好、想清楚才说、易被误读成疏离」。聪明端雅是这些的**上位**描述，缺三环：未见「记性好」、未见「表达前先内审」、未见「被误读为疏离」这一人际结果。"
+   }
+  ],
+  "zw.tanlang.caibo": [
+   {
+    "anchor": "庙旺横发，陷地贫穷",
+    "book": "紫微斗數全書",
+    "doubt": "「横发横破」可读成多线投机的代价，与 claim 的「战线一多说不清哪条在赚」相近；但那仍是财的结果，不是兴趣驱动。",
+    "judged_at": "2026-12-03",
+    "judged_by": "ziwei-palace-canon（P5-70 换落点后重判）",
+    "paragraph": "卷二·五财帛·贪狼",
+    "quote_sha256": "45b65f861a385760b2fe28902f9680c39b88aaba2dae1616e7ecd686b1e3fca1",
+    "verdict": "弱支持",
+    "why": "原文说贪狼在财帛「庙旺横发，陷地贫穷」，讲财的起落；claim 说的是钱跟着兴趣走、多线投入。缺的是「兴趣/多线」这一环——本段没有一句讲钱花在兴趣上。"
+   }
+  ],
+  "zw.tanlang.fuqi": [
+   {
+    "anchor": "男女不得美",
+    "book": "紫微斗數全書",
+    "doubt": "「三次作新郎」可读成不断更换伴侣，与一安定就闷行为相近；但原文给的是次数，不是动机，属类别错位。",
+    "judged_at": "2026-12-03",
+    "judged_by": "ziwei-palace-canon（P5-70 换落点后重判）",
+    "paragraph": "卷二·三妻妾·贪狼",
+    "quote_sha256": "6a846c6d270832a5769676750bff7a5fa86f30d5b0f8d210a1bfc41a5223eaa4",
+    "verdict": "弱支持",
+    "why": "原文说贪狼在夫妻「男女不得美，三次作新郎」「入庙宜迟娶」，讲婚姻次数与美恶；claim 说的是要新鲜、一安定就闷。缺的是「新鲜感/厌倦」这一环——本段只讲多婚与迟娶，没有一句讲为什么。"
    }
   ],
   "zw.tanlang.guanlu": [
@@ -815,6 +1049,32 @@
     "why": "原文「又好高吟浮蕩，作巧成拙」可承担我们「难点在收尾」这一半（浮荡、弄巧成拙，同向且同为贬）；但「兴趣广、对新鲜刺激敏感」这一半点原文没有，原文对应的性情断是「受善惡定奸詐瞞人」。缺「多才/好学」这一环。"
    }
   ],
+  "zw.tianfu.caibo": [
+   {
+    "anchor": "天府富足",
+    "book": "紫微斗數全書",
+    "doubt": "claim 的「机会来时先算退路、常慢一步」本段没有；若要求代价句同源，应降弱支持。",
+    "judged_at": "2026-12-03",
+    "judged_by": "ziwei-palace-canon（P5-70 换落点后重判）",
+    "paragraph": "卷二·五财帛·天府",
+    "quote_sha256": "d87d84c5c896fe956d939c9f897c0463421e1d128cc5c0ceb05e48266850b45d",
+    "verdict": "支持",
+    "why": "原文说天府在财帛「富足」「紫微同巨积」，与 claim「钱的形状是库、先有存量再谈增长」同向、同指财帛；「见羊陀火铃空劫有成败」也给足了条件。"
+   }
+  ],
+  "zw.tianfu.fuqi": [
+   {
+    "anchor": "晚娶得谐老",
+    "book": "紫微斗數全書",
+    "doubt": "claim 的「账目/有底」是财务比喻，本段没有；若要求这一半也同源，应降弱支持。",
+    "judged_at": "2026-12-03",
+    "judged_by": "ziwei-palace-canon（P5-70 换落点后重判）",
+    "paragraph": "卷二·三妻妾·天府",
+    "quote_sha256": "67443600abc6d7f767ccef203b85aa69fb82d316defb64f49a1739a68d4bf596",
+    "verdict": "支持",
+    "why": "原文说天府在夫妻「相生宠爱夫主贵」「晚娶得谐老」，直接讲夫妻宫的和合与长久；claim「关系里重稳、先把日常撑住」与「谐老」同向同指。"
+   }
+  ],
   "zw.tianfu.guanlu": [
    {
     "verdict": "弱支持",
@@ -839,6 +1099,32 @@
     "quote_sha256": "6edcc4072ebd1407c04357d1d74d96615b81481d941f2176d90097c1ab5aa983",
     "verdict": "弱支持",
     "why": "扩引文后歌曰「天府為祿庫，入命終是富，萬頃置田莊，家資無論數」给了「富／田庄／家资」的原典字面，「重储备」这半有了落点；但它给的是财禄结果，不是这人的储备偏好，「对没底的事本能回避」全段无一句。缺「结果→性情／避险」这一环，按 §4 门槛属类别错位。"
+   }
+  ],
+  "zw.tianji.caibo": [
+   {
+    "anchor": "机关巧计生外财",
+    "book": "紫微斗數全書",
+    "doubt": "claim 的「备选方案多、错过窗口」这一层本段没有；若要求代价句也须同源，应降弱支持，而不是反过来把原文抬成多套预算。",
+    "judged_at": "2026-12-03",
+    "judged_by": "ziwei-palace-canon（P5-70 换落点后重判）",
+    "paragraph": "卷二·五财帛·天机",
+    "quote_sha256": "75e8668febc054924a7dfa85c057f64458f6e42a60a6703069a3c7f2808b3556",
+    "verdict": "支持",
+    "why": "原文说天机在财帛「劳心费力生财」「机关巧计生外财」，主体与谓词都是靠心思算计生财，与 claim「钱靠算不靠扛」同向且同指财帛。"
+   }
+  ],
+  "zw.tianji.fuqi": [
+   {
+    "anchor": "加羊陀火铃主生离",
+    "book": "紫微斗數全書",
+    "doubt": "原文「宜年少刚强之」句式有夺字（「之」下疑脱「妻」），引文按快照照录；若据他本补字，引文要重核。",
+    "judged_at": "2026-12-03",
+    "judged_by": "ziwei-palace-canon（P5-70 换落点后重判）",
+    "paragraph": "卷二·三妻妾·天机",
+    "quote_sha256": "6e09a133d5993a23fe974730e9ca9df9d7ab3b2e27b0519dbc38b920a2c93af0",
+    "verdict": "弱支持",
+    "why": "原文说天机在夫妻「宜年少刚强之妻」「加羊陀火铃主生离」「晚娶吉」，讲配偶类型与婚期；claim 说的是靠推演对方怎么想维持关系。缺的是「揣度/预演」这一环——本段没有一句讲心思或沟通方式。"
    }
   ],
   "zw.tianji.guanlu": [
@@ -880,6 +1166,32 @@
     "why": "原文说遇大难必得贵人成就扶助，与「麻烦时被拉一把」同向；缺的是「明面」这一环——原文未把魁钺分作明贵／暗贵，贵人扶助不分显隐，介绍提名担保更是我们加的。"
    }
   ],
+  "zw.tianliang.caibo": [
+   {
+    "anchor": "陷宫辛勤求财度日",
+    "book": "紫微斗數全書",
+    "doubt": "「先难后易仅足度日」可读成保守理财的结果，但原文归因于煞曜，不是性格上的保底。",
+    "judged_at": "2026-12-03",
+    "judged_by": "ziwei-palace-canon（P5-70 换落点后重判）",
+    "paragraph": "卷二·五财帛·天梁",
+    "quote_sha256": "ac81f425f511f04831149d23007e384415bf278be7a33a4bdba72c21716c803a",
+    "verdict": "弱支持",
+    "why": "原文说天梁在财帛「富足入庙上等富贵，陷宫辛勤求财度日」，讲财的厚薄；claim 说的是先留应急、先给家里安排的保底取向。缺的是「留后手/保底」这一环——本段没有一句讲储蓄或家用安排。"
+   }
+  ],
+  "zw.tianliang.fuqi": [
+   {
+    "anchor": "加羊陀火铃空劫朵不和顺",
+    "book": "紫微斗數全書",
+    "doubt": "「妻宜大」既可读成年龄大也可读成体量大，原文本就含混；据此推「照看」会把含混当证据。",
+    "judged_at": "2026-12-03",
+    "judged_by": "ziwei-palace-canon（P5-70 换落点后重判）",
+    "paragraph": "卷二·三妻妾·天梁",
+    "quote_sha256": "c14feec4bea60dbdebec56cc97488ef266405defd6772d6c91de5879adc8a086",
+    "verdict": "弱支持",
+    "why": "原文说天梁在夫妻「妻宜大美容」「天同同和气」「加羊陀火铃空劫朵不和顺」，讲配偶条件与和顺；claim 说的是站到照看、给判断的位置。缺的是「照看/给判断」这一环——本段没有一句讲照顾或主张。"
+   }
+  ],
   "zw.tianliang.guanlu": [
    {
     "verdict": "弱支持",
@@ -906,6 +1218,32 @@
     "why": "原文「化氣為蔭」（庇荫）与「乃父母之主」可承担「照看别人、给判断的位置」，「循直無私」近于按是非定断；但「被反对时升级成讲道理比赛」这一负面反应原文没有，且「化暴戾為祥和」「厚重溫謙」方向相反。缺「升级成争论」这一环。"
    }
   ],
+  "zw.tiantong.caibo": [
+   {
+    "anchor": "白手生财晚发",
+    "book": "紫微斗數全書",
+    "doubt": "这是本批最靠解读的一条：原文只讲生财节奏，claim 讲消费偏好；若判定组认为连财务取向都没覆盖，应降无对应。",
+    "judged_at": "2026-12-03",
+    "judged_by": "ziwei-palace-canon（P5-70 换落点后重判）",
+    "paragraph": "卷二·五财帛·天同",
+    "quote_sha256": "d1e65880487d191fdb3b73e68bdb0303237bf0f2cc51eab1619db6da33d137f3",
+    "verdict": "弱支持",
+    "why": "原文说天同在财帛「白手生财晚发」，讲财的来处与节奏；claim 说的是为体验付钱、为攒钱半途而废。缺的是「花钱取向与留存」这一环：本段没有一句讲天同怎么花钱。"
+   }
+  ],
+  "zw.tiantong.fuqi": [
+   {
+    "anchor": "加四杀欠和生离",
+    "book": "紫微斗數全書",
+    "doubt": "「谐老」「极美夫妇」说明和合，但和合不等于先求舒服；把结果读成动机，是这条最容易被质疑的地方。",
+    "judged_at": "2026-12-03",
+    "judged_by": "ziwei-palace-canon（P5-70 换落点后重判）",
+    "paragraph": "卷二·三妻妾·天同",
+    "quote_sha256": "8c26ab4dba1dfc9f0900d3cbadae2366a67823df37c5ab115f0a9c5e0d01e544",
+    "verdict": "弱支持",
+    "why": "原文说天同在夫妻「迟娶谐老」「加四杀欠和生离」「天梁同极美夫妇」，讲婚期与和合；claim 说的是先要舒服、气氛不对宁可不谈。缺的是「避冲突/求舒服」这一环——本段只讲和合与刑克，没有一句讲遇事退让。"
+   }
+  ],
   "zw.tiantong.guanlu": [
    {
     "verdict": "弱支持",
@@ -930,6 +1268,32 @@
     "quote_sha256": "338060071f31c65d585b255c7e637ac5bb322b3c33a2cee6440c30e39b4661b8",
     "verdict": "弱支持",
     "why": "原文说天同「為福德宮之主宰」、为「人廉潔…有機樞無亢激」（性情平和、不刚激）；我们说守命「感受先行、状态好才做得动」。同向只在「重感受、不刚性」这一层，缺的一环是「硬撑效率塌得比常人快」这一后果——原文无一字言及效率与状态依赖。"
+   }
+  ],
+  "zw.tianxiang.caibo": [
+   {
+    "anchor": "成败无积聚",
+    "book": "紫微斗數全書",
+    "doubt": "「百工生财」「商贾生财」是职业路径，不是流程性格；若把它当作守流程的原文，就把行业断语读成了性格。",
+    "judged_at": "2026-12-03",
+    "judged_by": "ziwei-palace-canon（P5-70 换落点后重判）",
+    "paragraph": "卷二·五财帛·天相",
+    "quote_sha256": "01ae4b50cc5c7e742b8f967b0ba94fe427cecfa260df7fc076cc07797eaa04df",
+    "verdict": "弱支持",
+    "why": "原文说天相在财帛「富足」，并给出「加羊陀火铃空劫耗忌，成败无积聚」的条件；claim 说的是守流程、替人担账。缺的是「流程/担账」这一环——本段只讲财的成败与行业出路，没有一句讲合同、报销或替人担。"
+   }
+  ],
+  "zw.tianxiang.fuqi": [
+   {
+    "anchor": "加羊陀火铃空劫刑克",
+    "book": "紫微斗數全書",
+    "doubt": "「贤淑」是配偶的德性，不是本人在关系里承接；把配偶特质读成自己的行为，是主体错位。",
+    "judged_at": "2026-12-03",
+    "judged_by": "ziwei-palace-canon（P5-70 换落点后重判）",
+    "paragraph": "卷二·三妻妾·天相",
+    "quote_sha256": "d2051134f0920b4eabb40ccc2fc62261da5218d61ae9e14aacd24a61f0532f80",
+    "verdict": "弱支持",
+    "why": "原文说天相在夫妻「貌美贤淑夫宜年长，亲上成亲」「加羊陀火铃空劫刑克」，讲配偶样貌与刑克条件；claim 说的是做承接的一方、先给台阶。缺的是「承接/给台阶」这一环——本段没有一句讲照顾或让步。"
    }
   ],
   "zw.tianxiang.guanlu": [
@@ -1023,6 +1387,32 @@
     "why": "原文说文昌主科甲、博文广记、一举成名，支持「学习走文本」这一半；缺的一环是「写下来比说出口更能显出水平」这个写／说比较，原文只讲科举成名与博学，未比二者，也未提条理。"
    }
   ],
+  "zw.wuqu.caibo": [
+   {
+    "anchor": "化吉有巨万家资",
+    "book": "紫微斗數全書",
+    "doubt": "claim 的「账目清楚、立规矩」是方法层，本段只给结果（丰足/巨万家资）；若要求方法层也须原文，应降弱支持。",
+    "judged_at": "2026-12-03",
+    "judged_by": "ziwei-palace-canon（P5-70 换落点后重判）",
+    "paragraph": "卷二·五财帛·武曲",
+    "quote_sha256": "b8ec0a820ff0083b60f21e5aa37f78d3127a0cf0ef05c63be68e744238ef78be",
+    "verdict": "支持",
+    "why": "原文说武曲在财帛「丰足化吉有巨万家资」「无吉加闹中进财」，讲的正是财帛的积累与规模；claim 的核心「钱是可以量、可以攒」与这句同向、同指财帛。"
+   }
+  ],
+  "zw.wuqu.fuqi": [
+   {
+    "anchor": "加羊陀火铃空劫更克",
+    "book": "紫微斗數全書",
+    "doubt": "「背克」的「背」字费解（疑为「皆」或「多」之讹），引文照快照录；若据他本改字，判定要重做。",
+    "judged_at": "2026-12-03",
+    "judged_by": "ziwei-palace-canon（P5-70 换落点后重判）",
+    "paragraph": "卷二·三妻妾·武曲",
+    "quote_sha256": "6e3fca13b9e8c8c52ea1bdac29c80868d8cc7d5cfd9d0d63d17260c921733a8a",
+    "verdict": "弱支持",
+    "why": "原文说武曲在夫妻「背克宜迟娶」「加吉星因妻得财」「加羊陀火铃空劫更克」，讲婚期与刑克；claim 说的是用做事表达在意、少说好听的话。缺的是「表达方式」这一环——本段没有一句讲沟通或表达。"
+   }
+  ],
   "zw.wuqu.guanlu": [
    {
     "verdict": "弱支持",
@@ -1047,6 +1437,32 @@
     "quote_sha256": "d6a95d070cbb21730c14a29aa8c85a8e768ba2fe0d2f09d02535f9ad398f9248",
     "verdict": "弱支持",
     "why": "原文只给两个特质：武曲为财帛宫主，主于人「性刚果决，有喜有怒，可福可灾」。claim 讲以结果衡量事情、务实胜过铺陈，不擅长处理「没结果但必须维系」的关系。缺的是：原文没有「以结果衡量」；「维系不了无结果的关系」是从刚果反面推的，且原文自己说「有喜有怒、可福可灾」，吉凶不定。"
+   }
+  ],
+  "zw.ziwei.caibo": [
+   {
+    "anchor": "紫微丰足仓箱",
+    "book": "紫微斗數全書",
+    "doubt": "若把卷一「帝座」之尊一并读进本段，可辩称丰足背后是主导；但本段无一字提权柄，按 §4-4 不能把现代词替换后仍称支持。",
+    "judged_at": "2026-12-03",
+    "judged_by": "ziwei-palace-canon（P5-70 换落点后重判）",
+    "paragraph": "卷二·五财帛·紫微",
+    "quote_sha256": "2e8a6cb3b4a27c02e08c92a5f01ed35cbd6f3ca5629555ac2b338ac7a7a69ef9",
+    "verdict": "弱支持",
+    "why": "原文说紫微在财帛「丰足仓箱」，并给「加羊陀火铃空劫不旺」的成败条件；claim 说的是钱的事要自己说了算、争主导权。缺的是「主导/定调」这一环：本段只讲财帛丰足与破军、天相同宫的差别，没有一句讲支配权。"
+   }
+  ],
+  "zw.ziwei.fuqi": [
+   {
+    "anchor": "晚聘谐老性刚",
+    "book": "紫微斗數全書",
+    "doubt": "把「性刚」读成「要定调」是一次词义替换（§4-4）；替换可以做，但不能回头说原文支持「定调」。",
+    "judged_at": "2026-12-03",
+    "judged_by": "ziwei-palace-canon（P5-70 换落点后重判）",
+    "paragraph": "卷二·三妻妾·紫微",
+    "quote_sha256": "e0ca529254285ec62aaf088a037eb5fc2d7be6d7405807bbe4454284d8c512ac",
+    "verdict": "弱支持",
+    "why": "原文说紫微在夫妻「晚聘谐老性刚」，直接落在夫妻宫，且性刚与 claim「关系里有一个定调的人」方向相近；缺的是「定调/僵持」这一环——原文讲婚期与性情刚，没有一句讲谁定调、两人争位子。"
    }
   ],
   "zw.ziwei.guanlu": [
@@ -1086,6 +1502,657 @@
     "quote_sha256": "17949aa5581071450654715215558f399b6078d13fd6dc9cf64e6217f14654d0",
     "verdict": "弱支持",
     "why": "原文只说辅弼是辅佐紫微的上相、喜居日月侧，居闲位则无爵无名；我们的 claim 是明暗两路都有人帮。缺的一环：原文未分「明助／暗助」，也没有「暗助往往事后才知道」这层。"
+   }
+  ],
+  "astro.sun.house10": [
+   {
+    "anchor": "by the Sun, and by the sign on the mid-heaven",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "若把「太阳主管职业」读成「太阳落十宫的人爱表现」，可能高估了原文；原文只给主管关系。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-rules（P5-81）",
+    "paragraph": "Book IV·Ch. IV",
+    "quote_sha256": "79d5f6b5cc792fa2b217b69ec42afc8c3a2f0db158534d2694b1a84f5a892db9",
+    "verdict": "弱支持",
+    "why": "原文说职业由太阳与天顶星座共同主管，主体对上了；claim 讲的是「争取被看见、没回应就怀疑自己」。缺的是「落第十宫→需要被认可」这一层心理描述。"
+   },
+   {
+    "anchor": "indicative of the degree of rank or dignity",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "这条最容易被推翻的地方是把「地位由日月定」当成「十宫太阳的人要地位」。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-rules（P5-81）",
+    "paragraph": "Book IV·Ch. III",
+    "quote_sha256": "0543ccebd61a4c4280c4f5437e44ba500e2287818a4d86bb19b8affea6a6df2d",
+    "verdict": "弱支持",
+    "why": "原文说日月状态与伴随星决定地位等级；claim 讲太阳落十宫的人在意公共评价。缺的是「十宫」与「被认可的心理需求」，原文只给地位判据的结构。"
+   }
+  ],
+  "astro.mercury.house3": [
+   {
+    "anchor": "particular familiarity with certain places in the zodiac",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "若严格按「原文必须出现该论断」，这条只是方法层，可能只算无对应。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-rules（P5-81）",
+    "paragraph": "Book I·Ch. XX",
+    "quote_sha256": "3f6386cb63826b55903b6338c0c0c92a5bfacb908498552291b5d6738c54963d",
+    "verdict": "弱支持",
+    "why": "原文只声明行星与黄道某些位置（宫）有归属关系，是「星落宫」这套读法的上位结构；claim 讲水星落三宫靠交谈学习。缺的是「水星＝表达、第三宫＝日常交流」这两层。"
+   },
+   {
+    "anchor": "constituted masculinely, represent brothers",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "原文连水星都没提，这条的落点最像「主题沾边」。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-rules（P5-81）",
+    "paragraph": "Book III·Ch. VI",
+    "quote_sha256": "889a319d6e77aa04677859f74d606cf9ffbbf76629585352aee8a0fc5be65431",
+    "verdict": "弱支持",
+    "why": "原文只把星象分成兄弟/姊妹、年长/年幼的称谓映射；claim 讲同辈交流与学习方式。缺的是「水星落三宫」与「靠聊来想清楚」这一环。"
+   }
+  ],
+  "astro.moon.house4": [
+   {
+    "anchor": "two are nutritive and prolific, viz. heat and moisture",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "星性离「家」很远，若判定从严，这条可能只算无对应。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-rules（P5-81）",
+    "paragraph": "Book I·Ch. V",
+    "quote_sha256": "e5ddb398b9778cc5c1e17fe3309661f4beb0ba98e5d948cde96ebe88b4baf4c1",
+    "verdict": "弱支持",
+    "why": "原文只说湿热属滋养、干冷属破坏（月亮取湿性）；claim 讲月亮落四宫把安全感放在家里。缺的是「第四宫＝家」与「安全感」这一层。"
+   },
+   {
+    "anchor": "the circumstances relating to the parents require to be first disposed of",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "原文是一句过渡，连判据都没有，anchor 只能证明「这一章讲父母」。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-rules（P5-81）",
+    "paragraph": "Book III·Ch. V",
+    "quote_sha256": "98cc24aca7edc9f5964f7aa8450a88c5e90c938338bf3b4a55488c92f0d444c6",
+    "verdict": "弱支持",
+    "why": "原文只交代父母一事要最先处理（主题立项），没有讲月亮；claim 讲家的情绪底盘。缺的是「月亮」这一主体与「落四宫」的合读。"
+   }
+  ],
+  "astro.venus.house2": [
+   {
+    "anchor": "which operate the loss, in respect of the angles and succedent houses",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "原文以「its duration」开头，指代上文财富，本身悬空；拿它承担消费偏好很勉强。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-rules（P5-81）",
+    "paragraph": "Book IV·Ch. II",
+    "quote_sha256": "b1a698abffb9e374e24718eb80cadb98e7ae494e9abdbc9b8b5ecae94315b58e",
+    "verdict": "弱支持",
+    "why": "原文讲财富损失的持续时间要按星体下降与角宫/续宫推算；claim 讲金星落二宫的消费与收入偏好。缺的是「金星」与「第二宫」的合读，原文只在讲财富的推算方法。"
+   },
+   {
+    "anchor": "two are nutritive and prolific, viz. heat and moisture",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "湿热是星性，与「怎么花钱」隔了两层。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-rules（P5-81）",
+    "paragraph": "Book I·Ch. V",
+    "quote_sha256": "e5ddb398b9778cc5c1e17fe3309661f4beb0ba98e5d948cde96ebe88b4baf4c1",
+    "verdict": "弱支持",
+    "why": "原文只把湿热列为滋养（金星取湿性）；claim 讲金星落二宫愿为审美付钱、收入从人情来。缺的是「第二宫＝钱」与「审美/人情」这一环。"
+   }
+  ],
+  "astro.venus.house7": [
+   {
+    "anchor": "The consideration of circumstances relating to marriage",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "这段引文本身不构成判据，只是章节开场；若按「必须有一句在讲这件事」判，它可能只是主题级。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-rules（P5-81）",
+    "paragraph": "Book IV·Ch. V",
+    "quote_sha256": "58709dd7767222c9e101a43a128c0cfcf2ce34f58e51ffad69a5fa9560dc1883",
+    "verdict": "弱支持",
+    "why": "原文只把婚姻列为本命下一个要问的主题（一句过渡），没有给出判据；claim 讲金星落七宫用让步换和气。缺的是「金星」「第七宫」与「让步」这一整环。"
+   },
+   {
+    "anchor": "two are nutritive and prolific, viz. heat and moisture",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "同上：星性不等于关系策略。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-rules（P5-81）",
+    "paragraph": "Book I·Ch. V",
+    "quote_sha256": "e5ddb398b9778cc5c1e17fe3309661f4beb0ba98e5d948cde96ebe88b4baf4c1",
+    "verdict": "弱支持",
+    "why": "原文只把湿热列为滋养（金星取湿性）；claim 讲七宫关系里的相处偏好。缺的是「第七宫」与「用让步换和气」这一环。"
+   }
+  ],
+  "astro.mars.house1": [
+   {
+    "anchor": "the other two are noxious and destructive, viz. dryness and cold",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "原文给的是性质分类，不是行为描述；把「破坏性」翻成「先动手」跨度不小。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-rules（P5-81）",
+    "paragraph": "Book I·Ch. V",
+    "quote_sha256": "e5ddb398b9778cc5c1e17fe3309661f4beb0ba98e5d948cde96ebe88b4baf4c1",
+    "verdict": "弱支持",
+    "why": "原文只讲干冷属破坏性（火星的星性），claim 讲火星落一宫先动手。缺的是「第一宫＝自我与身体」与「行动比解释快」这一环。"
+   },
+   {
+    "anchor": "with the figure and conformation of the body",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "落点只证明「这一章讲身体」，不证明火星与行动的关系。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-rules（P5-81）",
+    "paragraph": "Book III·Ch. XVI",
+    "quote_sha256": "570851e9b5bf1a5d67a08af2b38bdc3814ded1cfbd2cd6a619e3be3160838240",
+    "verdict": "弱支持",
+    "why": "原文只说形貌要从上升等角宫看（主题立项），没有讲火星；claim 讲火星落一宫的行动风格。缺的是「火星」这一主体与「落一宫」的合读。"
+   }
+  ],
+  "astro.mars.house7": [
+   {
+    "anchor": "The consideration of circumstances relating to marriage",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "原文没提火星，也没提冲突；这条几乎只剩主题沾边。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-rules（P5-81）",
+    "paragraph": "Book IV·Ch. V",
+    "quote_sha256": "58709dd7767222c9e101a43a128c0cfcf2ce34f58e51ffad69a5fa9560dc1883",
+    "verdict": "弱支持",
+    "why": "原文只把婚姻列为本命主题（一句过渡），claim 讲火星落七宫把冲突当推进方式。缺的是「火星」「第七宫」与「挑明」这一环。"
+   },
+   {
+    "anchor": "the other two are noxious and destructive, viz. dryness and cold",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "星性到关系冲突之间没有原文桥梁。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-rules（P5-81）",
+    "paragraph": "Book I·Ch. V",
+    "quote_sha256": "e5ddb398b9778cc5c1e17fe3309661f4beb0ba98e5d948cde96ebe88b4baf4c1",
+    "verdict": "弱支持",
+    "why": "原文只讲干冷属破坏性，claim 讲七宫冲突里的语气代价。缺的是「第七宫」与「关系冲突」这一环。"
+   }
+  ],
+  "astro.jupiter.house9": [
+   {
+    "anchor": "The circumstances indicative of travel are to be considered",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "原文的主角是日月，不是木星；这条的主体对不上。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-rules（P5-81）",
+    "paragraph": "Book IV·Ch. VIII",
+    "quote_sha256": "362a484ea63361d4b2a9ef58fd1e6284bcd7c48802651161c6b8d67c8c447834",
+    "verdict": "弱支持",
+    "why": "原文说旅行要看日月（尤其月亮）的位置；claim 讲木星落九宫靠远行与进修学习。缺的是「木星」「第九宫」与「学习」这一层——原文讲的是旅行的判据，不是学习方式。"
+   },
+   {
+    "anchor": "two are nutritive and prolific, viz. heat and moisture",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "湿热是性质，不是「机会」；这层转写是本工具加的。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-rules（P5-81）",
+    "paragraph": "Book I·Ch. V",
+    "quote_sha256": "e5ddb398b9778cc5c1e17fe3309661f4beb0ba98e5d948cde96ebe88b4baf4c1",
+    "verdict": "弱支持",
+    "why": "原文只讲湿热属滋养（木星的星性），claim 讲九宫的扩张与机会。缺的是「第九宫」与「机会从远处来」这一环。"
+   }
+  ],
+  "astro.saturn.house4": [
+   {
+    "anchor": "the other two are noxious and destructive, viz. dryness and cold",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "把「干冷」读成「对家要求高」是性格转写，原文没有这一层。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-rules（P5-81）",
+    "paragraph": "Book I·Ch. V",
+    "quote_sha256": "e5ddb398b9778cc5c1e17fe3309661f4beb0ba98e5d948cde96ebe88b4baf4c1",
+    "verdict": "弱支持",
+    "why": "原文只讲干冷属破坏性（土星的星性），claim 讲土星落四宫对家要求高、早早自己扛。缺的是「第四宫＝家」与「高标准」这一环。"
+   },
+   {
+    "anchor": "the circumstances relating to the parents require to be first disposed of",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "同样只有主题立项，没有土星。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-rules（P5-81）",
+    "paragraph": "Book III·Ch. V",
+    "quote_sha256": "98cc24aca7edc9f5964f7aa8450a88c5e90c938338bf3b4a55488c92f0d444c6",
+    "verdict": "弱支持",
+    "why": "原文只交代父母一事要最先处理，claim 讲四宫的家与根基。缺的是「土星」这一主体与「落四宫」的合读。"
+   }
+  ],
+  "astro.saturn.house7": [
+   {
+    "anchor": "The consideration of circumstances relating to marriage",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "章节开场不构成判据；这条的证据强度主要靠星性那一段。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-rules（P5-81）",
+    "paragraph": "Book IV·Ch. V",
+    "quote_sha256": "58709dd7767222c9e101a43a128c0cfcf2ce34f58e51ffad69a5fa9560dc1883",
+    "verdict": "弱支持",
+    "why": "原文只把婚姻列为本命主题（一句过渡），claim 讲土星落七宫先看可靠、推进慢。缺的是「土星」「第七宫」与「谨慎被读成不上心」这一环。"
+   },
+   {
+    "anchor": "the other two are noxious and destructive, viz. dryness and cold",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "「干冷」与「可靠」之间没有原文句。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-rules（P5-81）",
+    "paragraph": "Book I·Ch. V",
+    "quote_sha256": "e5ddb398b9778cc5c1e17fe3309661f4beb0ba98e5d948cde96ebe88b4baf4c1",
+    "verdict": "弱支持",
+    "why": "原文只讲干冷属破坏性，claim 讲七宫关系里的可靠优先。缺的是「第七宫」与「关系节奏」这一环。"
+   }
+  ],
+  "astro.moon.saturn.sextile": [
+   {
+    "anchor": "the night, in its moisture and its appropriation to rest",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "这条几乎全靠合读：原文既没提土星，也没提相位。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-rules（P5-81）",
+    "paragraph": "Book I·Ch. VII",
+    "quote_sha256": "3cf8b4690ac930d2ead887c9732102bafd5723266bbe4dc6d123c1511f0697f2",
+    "verdict": "弱支持",
+    "why": "原文只说夜晚属湿、宜休息（月亮取夜与湿）；claim 讲月亮与土星成六分时情绪先稳住。缺的是「土星」「六分相」与「把难受说成待办」这一整环。"
+   },
+   {
+    "anchor": "the other two are noxious and destructive, viz. dryness and cold",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "两条落点各讲一颗星的性质，没有一句讲两颗星相遇。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-rules（P5-81）",
+    "paragraph": "Book I·Ch. V",
+    "quote_sha256": "e5ddb398b9778cc5c1e17fe3309661f4beb0ba98e5d948cde96ebe88b4baf4c1",
+    "verdict": "弱支持",
+    "why": "原文只讲干冷属破坏性（土星的星性），claim 讲月土六分里的克制。缺的是「月亮」「六分相」与「稳太久」这一环。"
+   }
+  ],
+  "astro.venus.saturn.square": [
+   {
+    "anchor": "two are nutritive and prolific, viz. heat and moisture",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "原文没提土星、没提四分相；这是本批跨度最大的一条。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-rules（P5-81）",
+    "paragraph": "Book I·Ch. V",
+    "quote_sha256": "e5ddb398b9778cc5c1e17fe3309661f4beb0ba98e5d948cde96ebe88b4baf4c1",
+    "verdict": "弱支持",
+    "why": "原文只把湿热列为滋养（金星取湿性）；claim 讲金土四分时把心动压到确认之后。缺的是「土星」「四分相」与「谨慎拖成错过」这一整环。"
+   },
+   {
+    "anchor": "the night, in its moisture and its appropriation to rest",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "星性相加不等于相位读法，这一层是本工具补的。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-rules（P5-81）",
+    "paragraph": "Book I·Ch. VII",
+    "quote_sha256": "3cf8b4690ac930d2ead887c9732102bafd5723266bbe4dc6d123c1511f0697f2",
+    "verdict": "弱支持",
+    "why": "原文只说夜晚属湿、宜休息；claim 讲金土四分的关系节奏。缺的是「金星」「四分相」与「先算可靠」这一环。"
+   }
+  ],
+  "astro.sun.leo": [
+   {
+    "anchor": "is found to produce heat and moderate dryness",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "若把「入庙」只当成结构位置、不承认它带来任何心理上的顺遂，本条应降无对应。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-more-rules（P5-83）",
+    "paragraph": "Book I·Ch. IV",
+    "quote_sha256": "b8f08b66455515da1793de5a31c8f839e0b94ae43810fb35dd5ab3c99bc3396c",
+    "verdict": "弱支持",
+    "why": "原文只给太阳的星性：产生热与适度干燥。claim 讲太阳在狮子入庙的人不需要证明自己、代价是自我中心。缺两环：①狮子是太阳的庙（行星-星座对应不在本段）；②「热＝存在感、过度＝自我中心」这一人事转写。"
+   },
+   {
+    "anchor": "have particular familiarity with certain places in the zodiac",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "若认为「行星有宫位」只是术语定义、对具体星座零信息，本条应降无对应。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-more-rules（P5-83）",
+    "paragraph": "Book I·Ch. XX",
+    "quote_sha256": "3f6386cb63826b55903b6338c0c0c92a5bfacb908498552291b5d6738c54963d",
+    "verdict": "弱支持",
+    "why": "原文只讲行星在黄道上有自己所属的位置（house），是入庙制度的总纲。缺的是具体对应（太阳的家在狮子）与「入庙的人会怎样」这一层人事读法。"
+   }
+  ],
+  "astro.moon.cancer": [
+   {
+    "anchor": "The Moon and Venus are therefore said to be feminine",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "若把「湿」只当物理性质、不承认为情绪滋养的隐喻，本条应降无对应。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-more-rules（P5-83）",
+    "paragraph": "Book I·Ch. VI",
+    "quote_sha256": "7c86b644331057d810436716313b5cc91868965589fc7352657dfe101fdc1b05",
+    "verdict": "弱支持",
+    "why": "原文只给月亮与金星的星性：偏湿、属阴性。claim 讲月亮在巨蟹入庙的人靠熟悉的人与地方获得安全感。缺：①月亮在巨蟹入庙的对应；②「湿＝滋养、被照顾」到「安全感来源」的转写。"
+   },
+   {
+    "anchor": "have particular familiarity with certain places in the zodiac",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "若认为「行星有宫位」只是术语定义、对具体星座零信息，本条应降无对应。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-more-rules（P5-83）",
+    "paragraph": "Book I·Ch. XX",
+    "quote_sha256": "3f6386cb63826b55903b6338c0c0c92a5bfacb908498552291b5d6738c54963d",
+    "verdict": "弱支持",
+    "why": "原文只讲行星在黄道上有自己所属的位置（house）。缺的是月亮-巨蟹这组对应，以及「入庙的月亮更会照顾/更需要被照顾」这一层人事读法。"
+   }
+  ],
+  "astro.venus.taurus": [
+   {
+    "anchor": "The Moon and Venus are therefore said to be feminine",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "「认定了就不换」更接近固定星座的性质，不是金星属湿；若要求本段承担，本条应降无对应。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-more-rules（P5-83）",
+    "paragraph": "Book I·Ch. VI",
+    "quote_sha256": "7c86b644331057d810436716313b5cc91868965589fc7352657dfe101fdc1b05",
+    "verdict": "弱支持",
+    "why": "原文只给金星偏湿、属阴性的星性。claim 讲金星在金牛入庙的人先看质感、认定了难换。缺：①金星在金牛入庙的对应；②「湿/阴性」到「舒适、黏着」的转写——「难换」尤其无对应。"
+   },
+   {
+    "anchor": "have particular familiarity with certain places in the zodiac",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "若认为「行星有宫位」只是术语定义、对具体星座零信息，本条应降无对应。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-more-rules（P5-83）",
+    "paragraph": "Book I·Ch. XX",
+    "quote_sha256": "3f6386cb63826b55903b6338c0c0c92a5bfacb908498552291b5d6738c54963d",
+    "verdict": "弱支持",
+    "why": "原文只讲行星在黄道上有自己的位置（house）。缺的是金星-金牛对应，以及「入庙＝在这件事上按自己的标准来」这一层人事读法。"
+   }
+  ],
+  "astro.saturn.capricorn": [
+   {
+    "anchor": "the other two are noxious and destructive, viz. dryness and cold",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "原文把干冷判为 noxious/destructive，我们读成耐力；若按吉凶倒挂严判，这条可能是反向。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-more-rules（P5-83）",
+    "paragraph": "Book I·Ch. V",
+    "quote_sha256": "e5ddb398b9778cc5c1e17fe3309661f4beb0ba98e5d948cde96ebe88b4baf4c1",
+    "verdict": "弱支持",
+    "why": "原文只把干冷列为消耗、破坏的两质（土星的星性），评价是负面的。claim 讲土星在摩羯入庙的人靠时间换位置、代价是过度克制。缺：①土星在摩羯入庙的对应；②「干冷＝耐力/结构」这一中性转写。"
+   },
+   {
+    "anchor": "have particular familiarity with certain places in the zodiac",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "若认为「行星有宫位」只是术语定义、对具体星座零信息，本条应降无对应。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-more-rules（P5-83）",
+    "paragraph": "Book I·Ch. XX",
+    "quote_sha256": "3f6386cb63826b55903b6338c0c0c92a5bfacb908498552291b5d6738c54963d",
+    "verdict": "弱支持",
+    "why": "原文只讲行星在黄道上有自己的位置（house）。缺的是土星-摩羯对应，以及「入庙的土星＝愿意熬」这一层人事读法。"
+   }
+  ],
+  "astro.ruler7.venus": [
+   {
+    "anchor": "The consideration of circumstances relating to marriage",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "若认为「婚姻是主题」只够说明第七宫、不够说明宫主星，本条应降无对应。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-more-rules（P5-83）",
+    "paragraph": "Book IV·Ch. V",
+    "quote_sha256": "58709dd7767222c9e101a43a128c0cfcf2ce34f58e51ffad69a5fa9560dc1883",
+    "verdict": "弱支持",
+    "why": "原文只说婚姻是本命接下来要考察的主题、并给出方法，没有说「第七宫的主星」给关系定调，也没说金星主第七宫时先看相处温度。缺的是宫主星定调这条技术规则与金星的具体色彩。"
+   },
+   {
+    "anchor": "have particular familiarity with certain places in the zodiac",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "若认为黄道宫位与世俗十二宫是两套东西，本条应降无对应。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-more-rules（P5-83）",
+    "paragraph": "Book I·Ch. XX",
+    "quote_sha256": "3f6386cb63826b55903b6338c0c0c92a5bfacb908498552291b5d6738c54963d",
+    "verdict": "弱支持",
+    "why": "原文只讲行星在黄道上有自己的位置（house），可支持「宫头星座的守护星」这个身份；缺的是「第七宫」这个世俗宫位与「主星定调关系主题」之间的桥。"
+   }
+  ],
+  "astro.ruler10.saturn": [
+   {
+    "anchor": "The dominion of the employment, or profession, is claimed in two quarters",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "原文把职业归给太阳与天顶星座，并未提宫主星；若严格按「宫主星」判，本条应降无对应。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-more-rules（P5-83）",
+    "paragraph": "Book IV·Ch. IV",
+    "quote_sha256": "79d5f6b5cc792fa2b217b69ec42afc8c3a2f0db158534d2694b1a84f5a892db9",
+    "verdict": "弱支持",
+    "why": "原文说职业的支配权由太阳与天顶星座两处主张，支持「事业看第十宫」这一半；缺的是「宫主星（土星）定调」与「土星＝积累、耐力」这一层。"
+   },
+   {
+    "anchor": "have particular familiarity with certain places in the zodiac",
+    "book": "Ptolemy's Tetrabiblos",
+    "doubt": "若认为黄道宫位与世俗十二宫是两套东西，本条应降无对应。",
+    "judged_at": "2026-12-04",
+    "judged_by": "子代理 astro-more-rules（P5-83）",
+    "paragraph": "Book I·Ch. XX",
+    "quote_sha256": "3f6386cb63826b55903b6338c0c0c92a5bfacb908498552291b5d6738c54963d",
+    "verdict": "弱支持",
+    "why": "原文只讲行星在黄道上有自己的位置（house），可支持主星身份；缺「第十宫＝事业」与「土星主第十宫时先看撑不撑得住」两环。"
+   }
+  ],
+  "zw.ziwei.jie": {
+   "anchor": "紫微灾少",
+   "book": "紫微斗數全書",
+   "doubt": "若把「灾少」只当底子好、不引申行为，这条应降无对应；反过来，若认为「暗疾」已含「不易察觉」，可升到弱支持的上沿。",
+   "judged_at": "2026-12-04",
+   "judged_by": "ziwei-ji-e（P5-84 六疾厄建键）",
+   "paragraph": "卷二·六疾厄·紫微",
+   "quote_sha256": "423a2585a6e20e09b2073de2426d125f0a1b67cd5d339a37380108a07d079a18",
+   "verdict": "弱支持",
+   "why": "原文说紫微在疾厄「灾少」，加破军才血气不和、同羊铃才有暗疾、加空劫才有疢疾心气疾；claim 的「对身体信号不敏感、拖到明显才处理」是我们就「灾少」推的行为层。缺的是「不敏感/拖延」这一环。"
+  },
+  "zw.tianji.jie": {
+   "anchor": "襁褓多灾，陷地头面破相",
+   "book": "紫微斗數全書",
+   "doubt": "若要求 claim 的「恢复慢」也须原文，这条应降弱支持；原文只给「多灾/无力」，没给恢复时长。",
+   "judged_at": "2026-12-04",
+   "judged_by": "ziwei-ji-e（P5-84 六疾厄建键）",
+   "paragraph": "卷二·六疾厄·天机",
+   "quote_sha256": "b7b31930f4bdf4b4381114c15b2fb813e254ff3c70545b120c864378ad623365",
+   "verdict": "支持",
+   "why": "原文直说天机在疾厄「襁褓多灾」，落陷则「头面破相」，加羊火陷宫则「目疾，四肢无力」；claim 的「从小反应明显、头面四肢先没力气」与原文同一主体、同一身体部位、同一时间线。"
+  },
+  "zw.taiyang.jie": {
+   "anchor": "太阳头风，太阴同加化忌",
+   "book": "紫微斗數全書",
+   "doubt": "若把「头风/目疾」视为具体疾患、claim 只讲「反应」，则是类别错位，应降弱支持；我按「同一身体部位＋同一庙陷条件」判支持。",
+   "judged_at": "2026-12-04",
+   "judged_by": "ziwei-ji-e（P5-84 六疾厄建键）",
+   "paragraph": "卷二·六疾厄·太阳",
+   "quote_sha256": "2fc3be0707d06c3e5162e7fadd20064bf755509d3c5bfe2df5557c23c2e335a3",
+   "verdict": "支持",
+   "why": "原文直说太阳在疾厄「头风」，见羊陀则「眼目有伤」，陷宫「目疾欠光明」；claim 的「用眼受风后头面先反应、落陷更明显」与原文同指头面与目，庙陷条件也一致。"
+  },
+  "zw.wuqu.jie": {
+   "anchor": "襁褓灾迍手足头面有伤",
+   "book": "紫微斗數全書",
+   "doubt": "若认为「常有灾」已足以支撑「小伤小痛不断」而行为层可略，可升支持；我保留弱支持，因为 claim 的代价句没有原文。",
+   "judged_at": "2026-12-04",
+   "judged_by": "ziwei-ji-e（P5-84 六疾厄建键）",
+   "paragraph": "卷二·六疾厄·武曲",
+   "quote_sha256": "6f58af76bf8753fa8b9cb80c35706478d878df8a2de1971a3863932c13a8e62a",
+   "verdict": "弱支持",
+   "why": "原文说武曲在疾厄「襁褓灾迍手足头面有伤」，羊陀同才「常有灾」，陷地加四杀才见眼手足痔疾疯疮；claim 的「小伤小痛不断」同向，但「把还能动当没事、拖到影响日常」是我们的行为层。缺的是代价句这一环。"
+  },
+  "zw.tiantong.jie": {
+   "anchor": "入庙灾少，巨门同心气疾",
+   "book": "紫微斗數全書",
+   "doubt": "若认为「心气疾」已含「睡眠/心口」且不必要求行为句，可升支持；原文没有「停不停」这层。",
+   "judged_at": "2026-12-04",
+   "judged_by": "ziwei-ji-e（P5-84 六疾厄建键）",
+   "paragraph": "卷二·六疾厄·天同",
+   "quote_sha256": "9095946a485316ab1cd670b891de5105f33c61566d0a01cecb067d5a0eae2478",
+   "verdict": "弱支持",
+   "why": "原文说天同入庙「灾少」，见巨门才「心气疾」、见太阴加羊火才「血气疾」、见天梁加四杀才「心气疾」；claim 的「累急先影响睡眠和心口」把心气/血气现代化，但「等到不舒服才肯停」是行为层。缺的是这一环。"
+  },
+  "zw.lianzhen.jie": {
+   "anchor": "襁褓灾疮腰足之疾",
+   "book": "紫微斗數全書",
+   "doubt": "若把「腰足之疾」直接读成「腰腿先累」，可升支持；我保留弱，因为 claim 还讲了「久坐久站」与「当成正常」，原文未及。",
+   "judged_at": "2026-12-04",
+   "judged_by": "ziwei-ji-e（P5-84 六疾厄建键）",
+   "paragraph": "卷二·六疾厄·廉贞",
+   "quote_sha256": "ca53300e10ae6712fe8fb8eeb76b0af6a7e63844fe12ea6e5ff8e40d473fe3e7",
+   "verdict": "弱支持",
+   "why": "原文说廉贞在疾厄「襁褓灾疮腰足之疾」，入庙加吉才「和平」，遇贪狼且陷地才「眼疾灾多」，七杀破军天府同则「灾少」；claim 的「腰腿先喊累」同向，但「把酸胀当成坐久了正常」是行为层。缺的是这一环。"
+  },
+  "zw.tianfu.jie": {
+   "anchor": "天府灾少临灾有救",
+   "book": "紫微斗數全書",
+   "doubt": "若认为「临灾有救」只讲结果、不配讲「往后放」，这条应再降；我判弱支持，因为前半确有原文。",
+   "judged_at": "2026-12-04",
+   "judged_by": "ziwei-ji-e（P5-84 六疾厄建键）",
+   "paragraph": "卷二·六疾厄·天府",
+   "quote_sha256": "80db252178229439f325da2984d7310de1429fc929c03de06df1b2282b2e2fb5",
+   "verdict": "弱支持",
+   "why": "原文说天府在疾厄「灾少临灾有救」，紫微同「灾少」，加羊陀火铃空劫才「有疯疾」，廉贞同加劫杀空亡才「半途伤残」；claim 的「底子与恢复力不差、有人接手」同向，但「把小信号往后放」是行为层。缺的是这一环。"
+  },
+  "zw.taiyin.jie": {
+   "anchor": "陷地灾多主劳伤之症",
+   "book": "紫微斗數全書",
+   "doubt": "若要求「睡够/熬夜」也须原文，这条只能算推演；原文只给庙陷与劳伤，没有作息变量。",
+   "judged_at": "2026-12-04",
+   "judged_by": "ziwei-ji-e（P5-84 六疾厄建键）",
+   "paragraph": "卷二·六疾厄·太阴",
+   "quote_sha256": "f048a44da60708f810509303c4af355b8b05a34978778f618b24c6e1dc7e3cca",
+   "verdict": "弱支持",
+   "why": "原文说太阴庙旺「无灾」，陷地「灾多主劳伤之症」，见羊陀火铃才「眼目疾」，加空劫才「有疯疾」；claim 的「疲劳积在腰背和眼睛」把「劳伤/目疾」现代化，但「睡够就没事」的机制是我们的。缺的是休息—恢复这一环。"
+  },
+  "zw.jumen.jie": {
+   "anchor": "少年脓血之厄",
+   "book": "紫微斗數全書",
+   "doubt": "若认为「脓血之厄」不能中性化成「消耗大」，这条应降无对应；我判弱支持，因为时间线（少年）与部位（头面耳目）仍同指。",
+   "judged_at": "2026-12-04",
+   "judged_by": "ziwei-ji-e（P5-84 六疾厄建键）",
+   "paragraph": "卷二·六疾厄·巨门",
+   "quote_sha256": "41d3062ef764b3a7e09bc56c5c1cb1fe12a1a62d935616b6a538aae2285e7d99",
+   "verdict": "弱支持",
+   "why": "原文说巨门在疾厄「少年脓血之厄」，太阳同才「头疯疽」，天同同才「下部疯症」，加羊火才「酒免之疾」，加忌才「耳目之忧」；claim 的「少年一段消耗、成年头面耳目小状况」把重疾中性化，且「当上火自己扛」是行为层。缺的是严重度与行为两层。"
+  },
+  "zw.tianxiang.jie": {
+   "anchor": "灾少面皮黄肿血气之疾",
+   "book": "紫微斗數全書",
+   "doubt": "若把「面皮黄肿」只当具体体征、不许引申到「脸色/精力」，这条应降；我保留弱支持，因为部位与血气同指。",
+   "judged_at": "2026-12-04",
+   "judged_by": "ziwei-ji-e（P5-84 六疾厄建键）",
+   "paragraph": "卷二·六疾厄·天相",
+   "quote_sha256": "aa651b8d103287c3a78ab794604119d83d2aba1b5f6c22ca272cc435dffe09ef",
+   "verdict": "弱支持",
+   "why": "原文说天相在疾厄「灾少面皮黄肿血气之疾」，紫微同「灾少」，武曲同加四杀才「破相」，廉贞同加空劫才「手足伤」；claim 的「气血写在脸上、脸色精力先掉」同指面色与血气，但「靠看起来还行判断」是行为层。缺的是这一环。"
+  },
+  "zw.qisha.jie": {
+   "anchor": "幼年多灾，长主痔疾",
+   "book": "紫微斗數全書",
+   "doubt": "若要求「一处」必须与原文「痔疾」同一部位，这条应降弱支持；我只保留「成年后固定一处反复」的结构，不指部位。",
+   "judged_at": "2026-12-04",
+   "judged_by": "ziwei-ji-e（P5-84 六疾厄建键）",
+   "paragraph": "卷二·六疾厄·七杀",
+   "quote_sha256": "d999e2539434d9f24c33291f127787046146db82b0503c4a87bf8320d7bbc69a",
+   "verdict": "支持",
+   "why": "原文直说七杀在疾厄「幼年多灾，长主痔疾」，武曲同加四杀才「手足伤残」，廉贞同才「目疾」，加擎羊才「四肢有伤残」；claim 的「小时候磕碰多、成年后一处容易反复」与原文同一主体、同一时间线、同一「成年后固定一处」的结构。"
+  },
+  "zw.pojun.jie": {
+   "anchor": "幼年疮癞浓血羸黄",
+   "book": "紫微斗數全書",
+   "doubt": "若认为「羸黄」已含「体力透支」，可升支持；原文没有「成年后」与「节奏」这两层。",
+   "judged_at": "2026-12-04",
+   "judged_by": "ziwei-ji-e（P5-84 六疾厄建键）",
+   "paragraph": "卷二·六疾厄·破军",
+   "quote_sha256": "879d1e7044f2aeecbda8582b3ad481f01fdc8b1aab182284534677007947ad5a",
+   "verdict": "弱支持",
+   "why": "原文说破军在疾厄「幼年疮癞浓血羸黄」，武曲同才「目视疾」，紫微同「灾少」，廉贞同加羊火才「四肢有伤残」；claim 的「小时候身体反应大」同向，但「成年后体力透支、按年轻时节奏安排」是我们的推演。缺的是成年段与行为层。"
+  },
+  "zw.wenchang.jie": {
+   "anchor": "加羊陀火铃空劫灾多",
+   "book": "紫微斗數全書",
+   "doubt": "若认为「加煞灾多」只讲煞曜、不讲作息，这条应降无对应；我判弱支持，因为「环境/吉煞」的方向同指。",
+   "judged_at": "2026-12-04",
+   "judged_by": "ziwei-ji-e（P5-84 六疾厄建键）",
+   "paragraph": "卷二·六疾厄·文昌",
+   "quote_sha256": "455c046fe989809746213a96d2e33fa36f7c0540c27c0108bb862b5bcb12a2b5",
+   "verdict": "弱支持",
+   "why": "原文说文昌在疾厄「独守灾少」，加羊陀火铃空劫才「灾多」，同诸吉星才「一生无灾」；claim 的「底子看环境、连续用脑熬夜才出小状况」把「加煞灾多」现代化，但「缺人提醒」与「把忙当解释」是行为层。缺的是这一环。"
+  },
+  "zw.wenqu.jie": {
+   "anchor": "加羊陀火铃空劫，坐陷宫灾有",
+   "book": "紫微斗數全書",
+   "doubt": "若要求「小问题反复」也须原文，这条只能算推演；原文只说「灾有」，没给反复与拖延。",
+   "judged_at": "2026-12-04",
+   "judged_by": "ziwei-ji-e（P5-84 六疾厄建键）",
+   "paragraph": "卷二·六疾厄·文曲",
+   "quote_sha256": "cd39975df649eb92734a2e526790ecbab8491544340f33303eaca2e1bb4a067f",
+   "verdict": "弱支持",
+   "why": "原文说文曲在疾厄「灾少加吉星一世无灾」，加羊陀火铃空劫且坐陷宫才「灾有」；claim 的「平时不出状况、又累又乱时小问题反复」与「加煞坐陷」同向，但「等这阵子过去」是行为层。缺的是这一环。"
+  },
+  "zw.wenchang.xueye": [
+   {
+    "anchor": "文昌主科甲",
+    "book": "紫微斗數全書",
+    "doubt": "可以更严：按「原文必须出现该论断」判，这段只证明「文昌＝科举文字之才」，现代考试完全不在原文里，判「无对应」也说得通。我判弱支持，理由是「一舉成名」与「考试过关」在方向上同指（一次就中），缺的是「现代学制与评分」这一环。",
+    "judged_at": "2026-12-04",
+    "judged_by": "ziwei-xueye（学业列：科举语境转写）",
+    "paragraph": "卷一·問文昌星所主若何？",
+    "quote_sha256": "6e39bd8efb69b89d9bb2911bdc929de05c1694e1d5499f2cdedf76b99230c9ed",
+    "verdict": "弱支持",
+    "why": "原文说「文昌主科甲，守身命…博文廣記…一舉成名」，讲的是科举功名与文字才具；claim 把「科甲」换成本盘的「考试过关」、把「博文廣記…一舉成名」换成「审题/按格式/限时交卷」。缺的是：原文没有一句讲考试形式、题型、评分与时限；最接近的是「一舉成名」（一次就中），但那是功名叙事，不是可验证的成绩——从「科甲」到「应试技巧」这一步是本工具的转写。"
+   }
+  ],
+  "zw.wenqu.xueye": [
+   {
+    "anchor": "司科甲星",
+    "book": "紫微斗數全書",
+    "doubt": "另一种判法：把「便佞」按贬义读，这段支持的是「无吉星时只剩嘴皮子」，与本条 claim 的方向相反（反向）。我判弱支持，因为「科第」确实在同一段里，且「口才」是文曲的通行义项；但若只看字面，「反向」也不是讲不通。",
+    "judged_at": "2026-12-04",
+    "judged_by": "ziwei-xueye（学业列：科举语境转写）",
+    "paragraph": "卷二·一命宫·文曲",
+    "quote_sha256": "ec17f597928c800f8a4e8591479c37174a92f53fae5ffc6b438e8a05f43d1600",
+    "verdict": "弱支持",
+    "why": "原文「文曲…司科甲星…与文昌逢吉主科第，单居身命更逢恶杀凑合，无名便佞之人」把科第挂在「与文昌逢吉」上，把口舌挂在「单居＋恶杀」的贬义一侧；claim 把「科第」换成本盘的面试/答辩这类口头环节。缺的是：原文没有口头与书面之分、也没有「口才＝拿分」这一层；「便佞」本是贬词，我们把它转成中性的表达力，这一步是本盘读法。科举→学业这一层同样缺。"
+   }
+  ],
+  "zw.keming.xiong": [
+   {
+    "anchor": "加擎羊火铃巧艺之人",
+    "book": "紫微斗數全書",
+    "doubt": "最弱的是谓词与原文的对齐：原文的煞是「擎羊火铃」并列、且以「陷地」为前提，我们只取擎羊同宫，等于把一个组合条件压成单星入口。若要求「谓词必须复现原文全部条件」，这条应判无对应；我判弱支持，因为「擎羊」确实在引文里、方向也同指（技艺路线），但它离原文最远。",
+    "judged_at": "2026-12-04",
+    "judged_by": "ziwei-xueye（学业列：科举语境转写）",
+    "paragraph": "卷二·一命宫·文昌",
+    "quote_sha256": "297ef3d8b27c243c4d171aeb6180bc596a0b928050bd2597f0c553d01beeea50",
+    "verdict": "弱支持",
+    "why": "原文说文昌「陷地先难后易，加擎羊火铃巧艺之人」——科举路走不通就落到手艺。claim 把「巧艺」换成本盘的「动手/实务型表现」。缺的是：原文不讨论分数，也不承认「学业」这条线还成立；本条的谓词只覆盖「文昌与擎羊同宫」，「火铃」与「落陷」两支没覆盖（盘上有 brightness、知识层无谓词）；「科名」二字也不在这段引文里（同书赋句有「科名陷于凶神」，但那句不点名昌曲与煞，本轮未建键），所以「科名不显」这一层是从「巧艺之人」反推的。"
+   }
+  ],
+  "bz.zhengyin.xueye": [
+   {
+    "anchor": "月印纯粹，无财星，主文章中黄甲",
+    "book": "三命通會",
+    "doubt": "若严格要求「原文直接讲现代学业」，这一条应判无对应；本轮按「科举语境的今译」收在弱支持，并在 counter 里逐字写明这层转写。",
+    "judged_at": "2026-12-04",
+    "judged_by": "lead（P5-92 学业两条）",
+    "paragraph": "卷六·论印绶·月印纯粹",
+    "quote_sha256": "72fb044cd99de0bdf11bb212dc4a27f82afdc4d91bb905769ee0727e79690cf4",
+    "verdict": "弱支持",
+    "why": "原文「月印纯粹，无财星，主文章中黄甲」直接说了「印在月、不被财坏 → 文章功名」，这一半是支持的；缺三环：①原文的「文章/黄甲」是科举功名，不是今天的学业与考试，这层转写是本工具做的；②原文只讲「印绶」一类，不分正印/偏印，正偏之分是后世取法；③原文的条件是「印纯粹无财」，本工具只按「月干十神」判，判不出财星是否坏印。"
+   }
+  ],
+  "bz.pianyin.xueye": [
+   {
+    "anchor": "月印纯粹，无财星，主文章中黄甲",
+    "book": "三命通會",
+    "doubt": "若严格要求「原文直接讲现代学业」，这一条应判无对应；本轮按「科举语境的今译」收在弱支持，并在 counter 里逐字写明这层转写。",
+    "judged_at": "2026-12-04",
+    "judged_by": "lead（P5-92 学业两条）",
+    "paragraph": "卷六·论印绶·月印纯粹",
+    "quote_sha256": "72fb044cd99de0bdf11bb212dc4a27f82afdc4d91bb905769ee0727e79690cf4",
+    "verdict": "弱支持",
+    "why": "原文「月印纯粹，无财星，主文章中黄甲」直接说了「印在月、不被财坏 → 文章功名」，这一半是支持的；缺三环：①原文的「文章/黄甲」是科举功名，不是今天的学业与考试，这层转写是本工具做的；②原文只讲「印绶」一类，不分正印/偏印，正偏之分是后世取法；③原文的条件是「印纯粹无财」，本工具只按「月干十神」判，判不出财星是否坏印。"
    }
   ]
  }

@@ -220,7 +220,9 @@ class TestExit:
         events = list(_close_segment(writer, "reason", {"reason": T4_REASON},
                                      {}, charts, _Tier(), _Flag()))
         assert writer.calls == 0, "advisory 判据花掉了重写预算"
-        detail = events[0].data["detail"]
+        # 英文 scrub 会先发一条 `corrected`（P1-7），段事件不一定是第 0 条。
+        segment = next(e for e in events if e.type == "segment")
+        detail = segment.data["detail"]
         assert KIND in [finding["kind"] for finding in detail]
 
     def test_the_same_source_has_no_second_regex(self):

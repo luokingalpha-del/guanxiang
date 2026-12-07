@@ -66,7 +66,7 @@ K5b 不是 K1–K6 里的第七项，而是 D3 为"塔罗/卦的术语不进 K5 
 ## K1 的分母为什么走出处协议（`engine.knowledge.provenance`）
 
 K1 的分子/分母现在由 `provenance.counted(..., METRIC_K1)` 给出，而不是在本脚本里
-再写一遍"遍历 ziwei/bazi"：塔罗与卦的条目**在协议层就按 `counts_in_k1` 字段被过滤掉**，
+再写一遍"遍历 ziwei/bazi/astro"：塔罗与卦的条目**在协议层就按 `counts_in_k1` 字段被过滤掉**，
 本脚本没有机会把它们算进去（D3）。塔罗的坐标是校对页、卦只有 64 卦的文本层坐标，
 两者都不产生 `paragraph`，所以它们即便被误传进来也不会出现在 K1 的分子里——
 但"不会算错"不等于"不会算进去"，字段过滤管的是分母。
@@ -189,8 +189,10 @@ def canon_hit(source, index: dict[str, dict[str, dict]]) -> bool:
 # ── 指标计算 ────────────────────────────────────────────────────────────────
 
 def _all_rules() -> list[tuple[str, object]]:
+    # 星盘（P5-81）进 K2/K4/K6/quadruple 的口径与八字/紫微一致：它也有条目、
+    # 来源与主题，不进来会让"条目总数"与 K1 分母（`provenance` 现算）对不上。
     out: list[tuple[str, object]] = []
-    for kind in ("ziwei", "bazi"):
+    for kind in ("ziwei", "bazi", "astro"):
         for rule in rules_for(kind):
             out.append((kind, rule))
     return out
@@ -217,7 +219,8 @@ def compute(canon_dir: Path | None = None) -> dict:
     k1_entries = kb_provenance.counted(kb_provenance.entries(), kb_provenance.METRIC_K1)
     # 分子认 `credits_k1` 而不是 `locates_page`：同向性判定为 `落点不对题` 的条目
     # 段落指得到、但那一段并不在讲这件事，算它就是给假落点记分（`docs/67 §5`）。
-    # 分母不变（仍是 61），所以判定带来的净效果是"分子掉 4 分"，而不是"分母缩水"。
+    # 分母由 `provenance.STATS_POLICY` 决定（现算，不在本脚本写死）：判定只让分子掉分，
+    # 不让分母缩水——星盘 12 条（P5-81）进 K1 后分母随之变大，这是数据变化，不是口径放宽。
     k1_hits = [entry.entry_id for entry in k1_entries if entry.credits_k1]
     k1_offtopic = [entry.entry_id for entry in k1_entries
                    if entry.locates_page and not entry.credits_k1]
@@ -346,7 +349,7 @@ def compute(canon_dir: Path | None = None) -> dict:
             "snapshot_bytes": snapshot_bytes,
             "problems": canon_problems + term_problems,
         },
-        # 四板块的出处账面（`engine.knowledge.provenance` 现算）。K1/K5b 只覆盖"能计入"的
+        # 五板块的出处账面（`engine.knowledge.provenance` 现算）。K1/K5b 只覆盖"能计入"的
         # 那些板块；把**每个**板块的落点率与文本坐标分开列出来，才不会出现
         # "卦 64/64 有坐标"被读成"卦 64/64 有依据"这种误读。
         "provenance": kb_provenance.summary(kb_provenance.entries()),
@@ -466,7 +469,7 @@ def render(report: dict, verbose: bool = False) -> str:
     lines.append(f"- {k5b['note']}")
     lines.append("")
 
-    lines.append("### 四板块出处账面（出处协议现算：有坐标 ≠ 有读法落点）")
+    lines.append("### 五板块出处账面（出处协议现算：有坐标 ≠ 有读法落点）")
     for board, part in report["provenance"].items():
         layers = "／".join(f"{layer} {part['by_layer'][layer]}"
                           for layer in kb_provenance.LAYERS if part["by_layer"][layer])

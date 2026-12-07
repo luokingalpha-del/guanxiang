@@ -234,6 +234,10 @@ def _ziwei_star_terms() -> list[str]:
 # "我凭什么这么说"，原话该不该出现，答案唯一。
 QUOTE_SEGMENTS = ("verdict", "reason")
 _SEGMENT_LABEL = {"verdict": "结论", "reason": "依据"}
+# 「你」判据的覆盖段：结论 / 依据 / 建议。
+# 提示词的共用口径是"正文一律说明书写法"，只判结论等于把同一句话赶到另一段——
+# 实测（`docs/78a` 发现 3）星座 career 那轮就是把免责声明挪进依据段躲过的。
+SUBJECT_YOU_SEGMENTS = {"verdict": "结论", "reason": "依据", "advice": "建议"}
 
 
 def _quote_sources_for_segment(charts: dict) -> dict[str, list[tuple[str, str]]]:
@@ -1000,6 +1004,44 @@ def check_segment(seg: str, text: str, charts: dict | None = None,
     text = text or ""
     charts = charts or {}
     findings: list[dict] = []
+
+    # 「盘面句」（P5-98）：依据段要有一句能让读者看出"这是哪一派"的推理——
+    # 四套入口的写法不同（盘面/星象/牌面），但都必须出现其中之一。
+    # 缺了只提醒、不判死：卡片路径有 `盘面` 字段单独承载，这里管的是三段式与深度版。
+    if seg == "reason" and charts and text.strip():
+        if not any(marker in text for marker in ("盘面：", "星象：", "牌面：")):
+            findings.append({
+                "kind": "quality:no_plate_line",
+                "reason": "依据里没有一句盘面推理：读者看不出结论从盘面哪来"
+                          "（要写「盘面：术语（白话）→ 所以…」；星座用「星象：」、塔罗用「牌面：」）",
+                "detail": text[:60],
+            })
+
+    # 套话（P5-95）：只数短语、不改写。三条以上说明这一段是靠形容词撑起来的
+    # （用户实测：「套话太多，看不出专业性」）。它进 ADV 集合，只标黄条不触发重写——
+    # 重写接口是"整段重写"，实测会把有内容的段落压薄，方向是反的。
+    from engine.reading import boilerplate
+
+    measured = boilerplate.measure(text)
+    if measured["over_threshold"]:
+        findings.append({
+            "kind": "style:boilerplate",
+            "reason": (f"这段有 {measured['boilerplate_hits']} 处套话"
+                       "（换个人也成立、读者无法核对）："
+                       + "、".join(measured["boilerplate_phrases"][:6])),
+            "detail": "、".join(measured["boilerplate_phrases"]),
+        })
+
+    # 说明书写法（P5-108 / `docs/78` H2）：三段正文都不许对读者说话。
+    # 范围到依据与建议（`docs/78a` 建议 3）：三处口径统一之后，"只判结论"只会让
+    # 模型把同一句「你」挪到别的段，判据结果取决于排版，不取决于文风。
+    if seg in SUBJECT_YOU_SEGMENTS and text and "你" in text:
+        findings.append({
+            "kind": "style:subject_you",
+            "reason": (f"{SUBJECT_YOU_SEGMENTS[seg]}里出现了「你」：正文一律说明书式，"
+                       "主语是盘面、行为或条件，不直接对读者说话"),
+            "detail": text[:60],
+        })
 
     if seg == "verdict" and text.strip() and not _has_substance(text, charts):
         findings.append({

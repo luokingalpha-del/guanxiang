@@ -33,7 +33,7 @@
  * 不做全局改写——正常正文的标点一个都不动。
  *
  * `KB`（知识库）那一档特殊：悬停不能只给 `zw.qisha.ming` 这种机器 id，
- * 要给出读法、依据档和失效条件——所以它接受一份 id → 条目的索引。
+ * 要给出原文、落点、读法、依据档和失效条件——所以它接受一份 id → 条目的索引。
  * 索引没有时退化成只显示 id，不猜内容（猜出来的"依据"正是本轮最想避免的东西）。
  */
 
@@ -167,22 +167,48 @@ function split(text: string): Piece[] {
   return merged;
 }
 
-/** 知识库锚点的悬停文案：读法 + 依据档 + 失效条件，三样一起给。 */
+/**
+ * 知识库锚点的悬停文案，顺序固定的六段（P5-70）：
+ * **原文 → 落点（有就写，书名 · 篇/卷）→ 读法 → 依据档 → 不适用 → 强度**。
+ *
+ * 为什么原文排最前：读者核一条"补"注，第一个问题是**书上到底怎么写的**，
+ * 第二个才是"这句话落在哪一篇"，最后才轮到我们据此读成什么。把读法放最前，
+ * 读起来就成了"我们的结论＋一个装饰性的书名"，而 P5-70 之前悬停里根本没有原文——
+ * 我们的话和古书的话在版面上无从分辨。
+ *
+ * 没有原文时**分两种说法**，不许混：
+ * - `quoteKnown === false`（载荷没带证据，比如解读页的卡片负载）：写「本页没有下发」，
+ *   并指出去哪儿看（同一张卡下方的「原典依据」）——那是"没查"，不是"没有"；
+ * - 查过来源链、主源确实没有原文：写「这一条没有可引原文」。
+ * 两种都不拿 `claim` 顶上去：在"原文："后面接一句我们自己的解释，
+ * 等于替那本书认领它没说过的话。
+ * 读法一律带「读法：」标签，让读者一眼看出那是我们的话。
+ *
+ * 落点为空时整段省掉，改在依据档后注明「未核校原文」——
+ * 有落点就绝不写这句，一边列段落一边声明没核过是两句里必有一句假话。
+ */
 function kbTitle(note: KnowledgeNote | undefined, body: string): string {
   if (!note) return `知识库条目 ${body}（本页未取得条目正文）`;
   const source = [note.level, note.book].filter(Boolean).join("·");
   const locators = note.locators ?? [];
-  const lines = [note.claim, source ? `依据：${source}` : "依据：未标注"];
-  // 有落点就写落点；没有落点才说「未核校原文」。
-  // 不能一边列出段落一边声明没核过——那是两句里必有一句假话。
-  if (locators.length === 0) {
-    lines[1] = `${lines[1]}（通行读法，未核校原文）`;
+  const lines: string[] = [];
+  // ① 原文：主源逐字原文，一字不改、不截断；没有就分开说"没下发"与"确实没有"。
+  if (note.quote) lines.push(`原文：${note.quote}`);
+  else if (note.quoteKnown === false) {
+    lines.push("原文：本页没有下发（这张卡下方的「原典依据」里有）");
   } else {
-    for (const locator of locators) {
-      const where = [locator.book, locator.paragraph].filter(Boolean).join(" · ");
-      lines.push(`落点：${where}${locator.checked ? "（引文已与本仓底本快照逐字核过）" : ""}`);
-    }
+    lines.push("原文：这一条没有可引原文");
   }
+  // ② 落点：有才写（没落点下面那句会说清楚，不在这里留一行"无"）。
+  for (const locator of locators) {
+    const where = [locator.book, locator.paragraph].filter(Boolean).join(" · ");
+    lines.push(`落点：${where}${locator.checked ? "（引文已与本仓底本快照逐字核过）" : ""}`);
+  }
+  // ③ 读法：这一条是我们的话，所以带标签——没有标签，读法就成了伪原文。
+  lines.push(`读法：${note.claim}`);
+  // ④ 依据档：档位 + 书名；没落点才在这里补「未核校原文」。
+  const basis = source ? `依据：${source}` : "依据：未标注";
+  lines.push(locators.length === 0 ? `${basis}（通行读法，未核校原文）` : basis);
   if (note.counter) lines.push(`不适用：${note.counter}`);
   if (note.strength) lines.push(`强度：${note.strength}`);
   return lines.join("\n");

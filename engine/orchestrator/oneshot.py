@@ -68,6 +68,10 @@ class ReadingRequest:
     # 只影响措辞与展开，**不影响任何盘面数值**——与 docs/32 的边界一致。
     avoid: tuple[str, ...] = ()
     deeper: tuple[str, ...] = ()
+    # 这次要看哪几套盘（P5-101）：`None` = 按入口默认（chart 三盘、zodiac 只太阳星座）。
+    # 生辰测算传 ("bazi","ziwei")：读者要的是中式两套，星盘不该混进来；
+    # 星座补了生辰后传 ("astro",)：升级成星盘，太阳星座那一段自然消失。
+    systems: tuple[str, ...] | None = None
 
 
 def _focus_text(req: ReadingRequest) -> str:
@@ -110,6 +114,10 @@ def _charts_of(req: ReadingRequest, engines, today: _dt.date | None = None) -> d
 
 def _description(req: ReadingRequest, charts: dict, today: _dt.date) -> dict:
     kind = {"tarot": "tarot", "zodiac": "zodiac", "gua": "gua"}.get(req.mode, "bazi")
+    # 选了体系就用第一套当主体系：生辰测算传 ("bazi","ziwei") → 八字；
+    # 星座补生辰后传 ("astro",) → 星盘。没传才退回按入口判断。
+    if req.systems:
+        kind = req.systems[0]
     ctx = {
         "kind": kind,
         "kind_label": KIND_LABEL.get(kind, "命盘"),
@@ -167,6 +175,9 @@ def reading(req: ReadingRequest, *, writer, engines,
 
     yield ev.state(ev.S3, label=STEP_LABEL[req.mode])
     charts = _charts_of(req, engines, today)
+    if req.systems:
+        wanted = set(req.systems)
+        charts = {kind: chart for kind, chart in charts.items() if kind in wanted}
     if req.mode == "tarot":
         charts = {"tarot": engines.draw(req.question or FOCUS_LABEL.get(req.focus, ""),
                                         req.spread)}

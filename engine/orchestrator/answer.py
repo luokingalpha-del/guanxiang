@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Iterator
 
 from engine.common.errors import EngineUnavailableError, describe
@@ -52,10 +53,14 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
     limit = card_range(charts)[1]
 
     text = ""
-    sent_cards = 0
+    cursor = 0          # 已处理到 doc.cards 的第几张（可能被跳过）
+    emitted = 0         # 已真正发给前端的张数（去重后）
     sent_insight = 0
     # 已经发出去的卡长什么样：收尾时只补发**内容变过**的那些
     sent_signature: dict[int, tuple] = {}
+    # 发过的卡签名：模型偶尔把整组卡写两遍（真样本 8 张 = 4 张 × 2），
+    # 流式阶段就按签名去重，否则前端会先收到 8 个 index、收尾只覆盖前 4 个。
+    seen_signatures: set[tuple] = set()  # (标题, 解释)
     try:
         for chunk in writer.stream_cards(ctx):
             text += chunk
@@ -67,22 +72,47 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
             sealed = MARK_BOUNDARY in text
             ready = len(doc.cards) if sealed else max(len(doc.cards) - 1, 0)
             ready = min(ready, limit)           # 契约上限：多写的直接不发
-            while sent_cards < ready:
-                candidate = doc.cards[sent_cards]
+            while cursor < ready:
+                candidate = doc.cards[cursor]
                 # 只挡"还没写完"的卡：字段没到齐就发，界面上会先出现一张半张卡
                 # （实测见过「尝试：空」），然后被最终版本覆盖——闪一下比晚一点更糟。
                 # **内容提示不挡**：张力只写一面、缺金句这类 advisory 是"写完但可以更好"，
                 # 拿它们当门槛的后果是整篇卡都留到最后一次性冒出来（实测过）。
                 if _incomplete(candidate):
                     break
-                yield _card_event(candidate, sent_cards, charts, check_card)
-                sent_signature[sent_cards] = _signature(candidate)
-                sent_cards += 1
+                signature = _signature(candidate)
+                # 去重键用"标题 + 解释"：这两样是模型重复整组卡时逐字相同的部分；
+                # `_signature` 还含锚点/字段顺序，重复写两遍时可能因顺序微差而不等。
+                dedupe_key = ((candidate.title or "").strip(),
+                              (candidate.observe or "").strip())
+                if dedupe_key not in seen_signatures:
+                    yield _card_event(candidate, emitted, charts, check_card)
+                    seen_signatures.add(dedupe_key)
+                    sent_signature[emitted] = signature
+                    emitted += 1
+                cursor += 1
     except EngineUnavailableError as exc:
         yield ev.error(**describe(exc))
         return "", True, {}, {}
 
     doc = parse_cards(text)
+    # 第二遍：洞察（P5-117，用户选两次生成）。第一遍只写卡片，这里把卡片标题回喂，
+    # 让模型写一句不与任何卡重复的洞察；写手没有这个方法（回放/桩）就跳过。
+    if not doc.insight and hasattr(writer, "insight"):
+        titles = [card.title for card in doc.cards]
+        try:
+            verdict = "".join(writer.insight(ctx, titles)).strip()
+        except EngineUnavailableError as exc:
+            yield ev.error(**describe(exc))
+            return "", True, {}, {}
+        if verdict:
+            doc.insight = verdict
+            yield ev.delta(ev.SEG_VERDICT, verdict)
+            sent_insight = len(verdict)
+    # 收尾再对齐一次（P5-116）：流式过程中洞察可能还没到，parse 里的对齐会空跑；
+    # 定稿这一次洞察一定在，所以再跑一遍——幂等，跑两次不会重复改名。
+    from engine.orchestrator.cards import _align_titles_with_insight
+    _align_titles_with_insight(doc)
     # 契约是 3–5 张。模型偶尔写到 8 张（实测两轮里见过一次），
     # 那不是"更丰富"，是把一个领域拆成三份说——正是"全领域覆盖"那条反模式。
     # 只展示前 5 张，并把"多写了几张"写进边界：删的是它多写的，不是它写对的。
@@ -103,7 +133,6 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
     # 它是死代码：上面的 for 已经把每个 index 都处理过，但**不推进 sent_cards**，
     # 所以只要流式阶段一张卡都没发（例如每张卡都带 advisory），while 就会把
     # 全部卡再发一遍——事件数是卡数两倍（docs/55 §8 实测）。删掉。
-    sent_cards = len(doc.cards)
     boundary = list(doc.boundary)
     if extra_cards:
         boundary.append(f"这次模型多写了 {extra_cards} 张卡，已按契约只展示前 {limit} 张。")
@@ -230,7 +259,64 @@ def _card_event(card, index: int, charts: dict, check_card) -> ev.Event:
     # 绝大多数原因是"金句长了三个字"，那会让整个标记失去意义。
     from engine.orchestrator.cards import is_trust_finding
 
-    return ev.card({**card.to_dict(),
+    data = card.to_dict()
+    # 外文引文（P5-86）：写手有时把英文原句抄进依据行（P5-84 真样本 4 张卡里 2 张）。
+    # 提示词压不住，所以在**发出去之前**换掉：外文段换成「原文见《书名》」，
+    # 中文引文一个字符不动。同时记一条 advisory，供复盘看频次。
+    from engine.orchestrator.cards import FOREIGN_QUOTE_KIND, scrub_foreign_quotes
+
+    scrubbed = 0
+    for key in ("takeaway", "observe", "tension", "attempt", "basis"):
+        if isinstance(data.get(key), str):
+            data[key], hits = scrub_foreign_quotes(data[key])
+            scrubbed += hits
+    for key in ("scenes", "reflect"):
+        if isinstance(data.get(key), list):
+            items = []
+            for item in data[key]:
+                if isinstance(item, str):
+                    item, hits = scrub_foreign_quotes(item)
+                    scrubbed += hits
+                items.append(item)
+            data[key] = items
+    if scrubbed:
+        findings.append({"kind": FOREIGN_QUOTE_KIND, "severity": "advisory",
+                         "card": card.title,
+                         "reason": f"这张卡有 {scrubbed} 处把外文原句贴进正文，"
+                                   "已按「原文见《书名》」展示（原文见原典依据）"})
+
+    # 套话（P5-95）：用户实测投诉「套话太多」。这里只计数、进 metrics，
+    # 不改写正文——真正的修法在 prompt（basics.md「不许写套话」）。
+    from engine.reading import boilerplate
+
+    body_text = "\n".join(
+        str(data.get(key) or "") for key in ("takeaway", "observe", "tension", "attempt")
+    ) + "\n" + "\n".join(data.get("scenes") or [])
+    measured = boilerplate.measure(body_text)
+    if measured["over_threshold"]:
+        findings.append({"kind": "style:boilerplate", "severity": "advisory",
+                         "card": card.title,
+                         "reason": f"这张卡有 {measured['boilerplate_hits']} 处套话："
+                                   + "、".join(measured["boilerplate_phrases"][:6])})
+
+    # 术语白话（P5-99）：盘面行里**每个术语都要有自己的括号白话**。
+    # 用户实测原句是「金星落第二宫（钱与自我价值绑在一起）」——括号解释的是整句的意思，
+    # 不是这两个词各是什么，读者仍然不知道"金星""第二宫"指什么。
+    # 粗判：认出几个术语，就至少要几个括号；不够记一条 advisory（不改写）。
+    line = str(data.get("basis_line") or "")
+    if line:
+        from engine.orchestrator.cards import TERM_RE
+
+        terms = {match.group(0) for match in TERM_RE.finditer(line)}
+        glosses = re.findall(r"[（(][^）)]{2,40}[）)]", line)
+        if terms and len(glosses) < len(terms):
+            findings.append({"kind": "style:thin_gloss", "severity": "advisory",
+                             "card": card.title,
+                             "reason": f"盘面行里有 {len(terms)} 个术语、"
+                                       f"只有 {len(glosses)} 个括号白话："
+                                       "每个术语各要一句白话，不能只给整句一个解释"})
+
+    return ev.card({**data,
                     # 溯源层：锚点翻成人话，相位补容许度（只有完整盘面里有）
                     "evidence": explain(card.anchors, charts),
                     # 判据 id 解析成"原文 + 出处"，界面可以直接展示；
@@ -331,7 +417,8 @@ def _doc_level_findings(doc, charts: dict, focus_label: str,
     若台账要它进 `degraded`，`check_cards` 里改一个字段即可，这里不需要动
     （分流读的是 finding 自己的 severity）。
     """
-    from engine.orchestrator.cards import check_cards, quote_coverage_finding
+    from engine.orchestrator.cards import (check_cards, judgment_coverage_finding,
+                                            quote_coverage_finding)
 
     findings = check_cards(doc, charts, focus_label=focus_label, per_card=False)
     # 引文质量的四个计数（P5-66）：此前只活在 `done.plan` 里，view 没字段、前端没位置
@@ -341,6 +428,11 @@ def _doc_level_findings(doc, charts: dict, focus_label: str,
     coverage = quote_coverage_finding(facts or {})
     if coverage:
         findings.append(coverage)
+    # 「几张卡没挂原典判据」（P5-75）：同一形态。这一条原来只进 `card.style`，
+    # 而那个桶没有界面位——读者看到的是"这张卡本来就没有出处入口"，而不是"它缺出处"。
+    judgment_coverage = judgment_coverage_finding(facts or {})
+    if judgment_coverage:
+        findings.append(judgment_coverage)
     return findings
 
 
@@ -504,6 +596,13 @@ def stream_answer(writer, ctx: dict, *, charts: dict | None = None,
 ADVISORY_KINDS = {"quality:thin_reason", "quality:unstructured_reason",
                   "quality:missing_counter", "quality:prose_reason",
                   "quality:long_bullets",
+                  # 套话（P5-95）：只标黄条、不进重写。理由与上面几条相同——
+                  # 重写会把有内容的段落压薄，而套话的根子在提示词与材料，不在这一段的措辞。
+                  "style:boilerplate",
+                  # 缺盘面句（P5-98）：同理，标黄条提醒写法，不触发重写。
+                  "quality:no_plate_line",
+                  # 用了"你"（P5-108）：整卡说明书写法，这条是文风判据，不该花重写预算。
+                  "style:subject_you",
                   # 形态（P5-25）：节数/分点/加粗/emoji/对照写法，全是「怎么排」。
                   # 判成硬伤会让报告为排版重写，实测越修越薄。
                   "form:too_few_sections", "form:section_without_bullets",
@@ -616,6 +715,14 @@ def _close_segment(writer, seg: str, buffers: dict, ctx: dict, charts: dict,
     # 报一条（见 `stream_answer`）；逐段各报一遍等于同一件事数三遍。
     # 判据本体没动——`check_segment` 单测仍逐段照报，只是产线换出口。
     findings = [f for f in findings if f.get("kind") != INTERNAL_LANGUAGE_KIND]
+    # 英文原文不进正文（P1-7，用户拍板）：判据先按**原文**量（这样 quote:overweight 仍会报），
+    # 再把发给读者的文本洗一遍，并用 `corrected` 让界面与落库同步。
+    from engine.orchestrator.cards import scrub_foreign_runs
+
+    text, foreign_hits = scrub_foreign_runs(text)
+    if foreign_hits:
+        buffers[seg] = text
+        yield ev.corrected(seg, text, why="英文原文不进正文，原文见原典依据")
     budget = getattr(tier, "rewrites", 0)
     rewriter = getattr(writer, "rewrite", None)
 

@@ -9,9 +9,10 @@
 
 ## 为什么断言写成这样
 
-1. **引文一字不改**：判据的 `quote` 与盘里 `knowledge[].evidence.text` 逐字相等，
-   而且不许出现省略号（省略号只可能来自裁剪）。所以这里比的是"等于原文"，
-   不是"包含关键词"。
+1. **引文一字不改**：判据的 `quote` 与盘里 `knowledge[].evidence.sources[0].quote`
+   （**原书逐字原文**）相等，而我们的读法另占 `reading`（= `evidence.text`）。
+   以前这一条比的是 `evidence.text`——那是我们写的概括，被当成"原典原文"发了出去。
+   所以这里比的是"等于原文"，不是"包含关键词"；省略号只可能来自裁剪，也不许出现。
 2. **不替用户裁决**：断言三法**各自**的原话都在（`basis` / `scope` 逐字来自候选），
    并且断言这一块里没有"最终/综合/结论/推荐"这类字段或字眼，产品口径句逐字等于
    `summary.VERDICT_LINE`。有人把它改成"综合来看建议取水"这条就会红。
@@ -281,25 +282,37 @@ class TestBothPagesShareOneShape:
 
 class TestTheSessionJudgmentsAreOnTheReportPage:
     def test_every_card_is_listed_with_no_cap(self, diverging):
-        """报告页不设条数上限（写手那份才是每体系 ≤6）。
+        """报告页不设条数上限（写手那份才是每体系 ≤MAX_PER_SYSTEM）。
 
-        用样本自己证明这两件事不一样：报告条数 > `MAX_PER_SYSTEM`，
-        而写手拿到的正好等于 6。若哪天报告也退化成 6 条，这条会红。
+        用样本自己证明这两件事不一样：报告条数 > 写手那份的条数，
+        而写手那份不超过上限。若哪天报告也退化成上限，这条会红。
         """
         rows = _report_views({"bazi": diverging})["bazi"]["judgments"]
+        sent = jc.cards_from({"bazi": diverging})
         assert len(rows) == len(jc.index_of({"bazi": diverging}))
-        assert len(jc.cards_from({"bazi": diverging})) == jc.MAX_PER_SYSTEM
-        assert len(rows) > jc.MAX_PER_SYSTEM
+        assert 0 < len(sent) <= jc.MAX_PER_SYSTEM
+        assert len(rows) > len(sent)
 
-    def test_the_quote_is_the_engine_text_verbatim(self, diverging):
-        """`quote` 与盘里 `knowledge[].evidence.text` 一字不差，且没有被截断。"""
+    def test_the_quote_is_the_source_quote_verbatim(self, diverging):
+        """`quote` 与盘里 `knowledge[].evidence.sources[0].quote` 一字不差。
+
+        比的是**原书原文**，不是 `evidence.text`（那是我们的读法，单独放 `reading`）。
+        加钉三条：`reading` 必须逐条等于 `evidence.text`；`quote` 不许被裁
+        （省略号只可能来自裁剪）；样本里至少有一条 `reading != quote`——
+        否则"两者是两件事"在这张盘上就是空话。旧实现正是把两者混成了一个字段。
+        """
         by_id = {item["id"]: item for item in diverging["knowledge"]}
-        for row in _report_views({"bazi": diverging})["bazi"]["judgments"]:
-            source = by_id[row["id"]]
-            assert row["quote"] == source["evidence"]["text"], row["id"]
+        rows = _report_views({"bazi": diverging})["bazi"]["judgments"]
+        assert rows
+        for row in rows:
+            evidence = by_id[row["id"]]["evidence"]
+            assert row["quote"] == evidence["sources"][0]["quote"], row["id"]
+            assert row["reading"] == evidence["text"], row["id"]
             assert row["quote"].strip()
             # 省略号只可能来自裁剪；回退号也只可能来自截断
             assert "…" not in row["quote"] and "..." not in row["quote"], row["id"]
+        # 样本里至少有一条"读法 ≠ 原文"，否则上面的区分在这张盘上是空谈
+        assert any(row["reading"] != row["quote"] for row in rows)
 
     def test_the_source_verdict_and_grade_come_from_the_chart(self, diverging):
         """出处 = 书名·卷次；同向性取 `origin.verdict`；档位取 `origin.grade`。"""
@@ -331,11 +344,15 @@ class TestTheSessionJudgmentsAreOnTheReportPage:
             assert stream_row == report_row, ident
 
     def test_merging_the_views_gives_exactly_index_of(self, diverging, agreeing):
-        """报告页把各盘那几份合成一块：合并结果必须等于 `index_of(charts)`。
+        """报告页把各盘那几份合成一块：合并结果必须等于 `index_of(charts)` 里**能核**的那几条。
 
         合并规则在 `web/lib/report.ts::sessionJudgments`（按视图顺序拼接、同 id 只留
         第一份——与 `index_of` 的 `setdefault` 同义）。这里用同一规则对账：
-        报告页最终列出的条数与顺序，就是 `index_of` 的那一份。
+        报告页最终列出的条数与顺序，就是 `index_of` 里 `verbatim` 为真的那一份。
+
+        `index_of` 不过滤、`resolve` 过滤（只有通行说法的条目留在写手材料里，
+        不进读者侧的「原典判据」），所以这里显式算出 `verbatim` 那一列**并把被滤掉的
+        点名**：过滤是被看见的，不是"少了几条也没人发现"。
         """
         charts = {"bazi": diverging, "ziwei": _ziwei_chart()}
         views = _report_views(charts)
@@ -350,7 +367,12 @@ class TestTheSessionJudgmentsAreOnTheReportPage:
                 merged.append(row)
 
         index = jc.index_of(charts)
-        assert [row["id"] for row in merged] == list(index)
+        verbatim = [ident for ident, card in index.items() if card["verbatim"]]
+        hidden = [ident for ident in index if ident not in verbatim]
+        # 样本里必须真有一条没有底本的判据，否则下面这条过滤断言是空对空
+        assert hidden, "紫微样本里应有一条没有 `source.quote` 的判据"
+        assert all(not index[ident]["quote"] for ident in hidden)
+        assert [row["id"] for row in merged] == verbatim
         assert merged == jc.resolve(list(index), charts)
 
 
@@ -366,19 +388,38 @@ def _ziwei_chart() -> dict:
     })
 
 
+def _astro_chart_with_knowledge() -> dict:
+    return build_astro_chart({
+        "birth": {"year": 1990, "month": 5, "day": 20, "hour": 14, "minute": 30},
+        "gender": "male",
+        "time_precision": "L0",
+        "birthplace": dict(BEIJING),
+    })
+
+
 class TestSessionsWithoutJudgmentsDoNotDrawAnEmptyDrawer:
-    def test_an_astro_session_has_no_judgment_key(self):
-        """占星盘命中 0 条判据：视图里不加这个键，报告页整块不渲染。"""
-        chart = build_astro_chart({
-            "birth": {"year": 1990, "month": 5, "day": 20, "hour": 14, "minute": 30},
-            "gender": "male",
-            "time_precision": "L0",
-            "birthplace": dict(BEIJING),
-        })
-        assert not (chart.get("knowledge") or [])
+    def test_an_astro_session_now_has_judgments(self):
+        """星盘也有原典层了（P5-81）：样本盘命中 4 条，视图必须带 judgments。
+
+        改的是事实不是断言强度：这条此前钉的是"星盘 0 条判据"，
+        条目建好之后那个事实不再成立；"没有判据就不画空抽屉"这半条由下一条继续守。
+        """
+        chart = _astro_chart_with_knowledge()
+        ids = [item["id"] for item in chart.get("knowledge") or []]
+        assert ids, "星盘 12 条里样本盘应至少命中一条"
+        assert all(ident.startswith("astro.") for ident in ids), ids
         view = _report_views({"astro": chart})["astro"]
+        rows = view.get("judgments") or []
+        assert [row["id"] for row in rows] == ids
+        assert all(row["quote"] and row["claim"] for row in rows)
+
+    def test_an_astro_session_without_knowledge_still_has_no_key(self):
+        """反证：同一张盘去掉 knowledge 后视图照旧，只是没有判据块——不是 500。"""
+        chart = _astro_chart_with_knowledge()
+        stripped = {key: value for key, value in chart.items() if key != "knowledge"}
+        view = _report_views({"astro": stripped})["astro"]
         assert "judgments" not in view
-        assert jc.index_of({"astro": chart}) == {}
+        assert jc.index_of({"astro": stripped}) == {}
 
     def test_tarot_and_zodiac_never_grow_a_judgment_key(self):
         assert "judgments" not in view_for("zodiac", {"sign": "处女", "traits": []})
@@ -435,7 +476,7 @@ class TestTheFieldSetsMatchTheTypeScript:
     def test_the_judgment_fields_match_the_typescript_type(self, diverging):
         declared = _ts_interface_fields("JudgmentRow")
         assert declared == set(sm.JUDGMENT_FIELDS)
-        # 真发出去的行也必须正好是这 6 个键（声明与实际不许有一边是空话）
+        # 真发出去的行也必须正好是这 7 个键（声明与实际不许有一边是空话）
         rows = _report_views({"bazi": diverging})["bazi"]["judgments"]
         assert rows
         for row in rows:

@@ -303,6 +303,14 @@ _ALLOWED_SYNASTRY_LINE = (
 # 没有把第 2 条删掉：删了会逼模型每张牌都贴一句英文原句，而"为了显得有原典而每张都贴"
 # 是这个产品最不想要的写法（贴上去的往往是档位最低的那几张）。
 TAROT_QUOTE_RULES = """
+## 牌面：让读者看出这是塔罗
+
+「依据」的第一句必须是牌面句：`牌面：<牌名>（<韦特原型：画面或关键词>）→ 所以…`。
+- 牌名与关键词只能来自 `meanings` 与 `draw`，**不许自己加新牌义**；
+- 术语跟一句白话：「圣杯五（看着倒下的三只杯，没看见身后两只还立着）」合格，
+  「圣杯五，失落之牌」不合格（标签不是白话）；
+- 逆位就写逆位那层的读法（`reversed_note` 覆盖的那一层），别把正位句搬过去。
+
 ## 塔罗原文（`texts`）怎么用
 
 `texts.cards[]` 与 `draw.cards[]` 按位同序：每张牌一段 PKT 逐字英文原句（`quote`）、
@@ -575,6 +583,9 @@ def prompt_view(kind: str, chart: dict) -> dict:
             ],
             "aspects": chart.get("aspects"),
             "balance": chart.get("balance"),
+            # 知识库：命中条目的读法、依据、反例。与八字/紫微同一位置。
+            # P5-81 起星盘也有这一层；漏发等于让写手继续凭记忆回忆。
+            "knowledge": chart.get("knowledge"),
             "warnings": chart.get("warnings"),
         }
 

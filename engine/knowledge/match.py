@@ -15,7 +15,25 @@
 - ("三会五行", 五行)          三会成方的五行
 - ("日主旺衰", 身强|身弱|中和)  日主强弱判定（读盘上的 `day_master_strength.verdict`）
 - ("格局", 格名)               月令定格（读盘上的 `pattern.selected`）
+- ("五行偏旺", 五行, 阈值)      `wuxing_balance.percent[五行] >= 阈值`
+- ("五行偏弱", 五行, 阈值)      `wuxing_balance.percent[五行] <= 阈值`
+- ("忌神", 五行)               该行在 `yongshen.unfavorable` 里
 - ("太阳星座", 星座名)          星座入口那张事实表里的 `sign` 正是这颗
+- ("行星在宫", 行星名, 宫号)     星盘 `planets[].house` 等于该宫号（1–12）
+- ("行星在座", 行星名, 星座名)   星盘 `planets[].sign` 正是这个星座
+- ("宫主星", 宫号, 行星名)       星盘 `houses[].ruler`（**传统宫主星**）正是这颗
+- ("相位", 行星A, 行星B, 类型)   星盘 `aspects` 里有这两颗星的该类相位（合/对/三分/四分/六分）
+
+`行星在宫` / `行星在座` / `宫主星` / `相位` 是 P5-81 加的（星盘知识层，`rules_astro.py`）。
+**为什么四个一起加**：星盘盘面能给的入口就这四类结构（落宫、落座、宫主星、相位），
+少任何一个，都会出现"盘上算得出、条目写不了"的缺口。用户要求 12 条里含 2 条相位类，
+而既有谓词只读落宫/落座——没有 `相位` 这一条，那两条只能退回"星落宫"，是另一件事。
+**代价**：它们读的都是 `engine/astro/engine.py` 已经算好的字段，不是新算法；
+`行星在宫` 用的是**本盘选定的宫制**（默认 Placidus，极圈退回整宫），
+换宫制同一颗星的宫号会变——所以谓词证明的是"按本盘宫制它落第 N 宫"。
+`相位` 只收十行星，不把上升/天顶/北交点混进来（盘里确实有这些相位，但本批条目不用）。
+**测试**：`tests/test_knowledge.py::TestAstroPredicates` 穷举命中/不命中，
+并证明写错行星名、宫号越界、星座名错、相位类型错、拿非星盘求值都会抛 `PredicateError`。
 
 `日主旺衰` 是 P5-13 加的，加它的理由与代价都写在这里：
 **理由**：滴天髓的衰旺论/从化论整篇都在讲"旺""衰""极"，没有这个谓词，那几张原典页
@@ -31,10 +49,12 @@
 **理由**：八字 32 条里事业类 0 条，命中的全是偶发神煞——真样本里写手自己写了
 「没有一条对应收入入口」。而「格」是子平最核心的一层，`engine/bazi/strength.py`
 早就算出了 `pattern.candidates/selected`，只是没有谓词去读它。
-**判据**：只认 `pattern.selected`（月令本气定格，月令为禄/刃时是建禄/羊刃格），
-**不**把中气/余气的候选也算成格——那会把一张盘说成同时有几个格，而本工具没有做
-「中气透干方成格」的判定，拿候选冒充定格就是硬判。
-**代价**：`pattern` 层自己写着 `disputed: True`（子平正格简化版，特殊格局未判），
+**判据**：只认 `pattern.selected`。定格规则以月令**本气**为主；P5-73 起，本气藏干未透而
+**中气透于年/月/时干**（且不被本气所克）时，中气格会成为 `selected`——所以"候选不算格"
+这条边界仍然成立：算不算是 `strength.py` 的事，这里只读结论。
+**不**把 `candidates` 里其余候选也算成格——那会把一张盘说成同时有几个格。
+**代价**：`pattern` 层自己写着 `disputed: True`（子平正格简化版，特殊格局未判，
+月令被合/冲只在 `caveats` 里声明、不改 `selected`），
 所以这个谓词证明的是「本工具的定格是哪一格」，不是「这张盘在命理上只能是这一格」。
 写规则时 `counter` 必须写明这一层，并且不得把格名直接等同于职业。
 **测试**：`tests/test_knowledge.py::TestBaziPatternPredicate` 穷举命中／不命中，
@@ -48,6 +68,22 @@
 凡是要多一层结构的读法（上升、月亮、宫位）这条路走不了——想写就得先有出生时刻，别硬编。
 **测试**：`tests/test_knowledge.py::TestZodiacSignPredicate` 穷举命中／不命中，
 并证明写错星座名、拿非星座盘求值都会抛 `PredicateError`（不许静默返回 False）。
+
+`五行偏旺` / `五行偏弱` / `忌神` 是**健康批**加的（`rules_bazi.py` 的 `bz.jiankang.*` 四条）。
+**理由**：《滴天髓·疾病論》那套判据（五行和者一世無災、血氣亂者多疾、忌神入五臟、木不受水）
+读的都是"某一行在盘上偏多／偏少／是不是忌神"，而 `engine/bazi/strength.py` 早就算出了
+`wuxing_balance.percent` 与 `yongshen.unfavorable`，此前没有谓词去读——健康这一列因此是空的。
+**代价**：`percent` 是**加权占比**（天干各 1.0、藏干本气/中气/余气 1.0/0.5/0.25、月支×1.5），
+不是原书说的"旺衰"，更不是生克流向；阈值 0–100 是**本工具选的切点**，原书没有这条线。
+所以谓词证明的是"按本盘的权重口径，这一行占到多少"，不是"这一行在命理上旺不旺"。
+`忌神` 只读 `yongshen.unfavorable`（简易扶抑法，`disputed=True`），判不出原书要的
+「不制不化，不沖不散」，也判不出忌神往哪一处落。写规则时这两层限度必须进 `counter`。
+**测试**：`tests/test_knowledge.py::TestBaziWuxingPredicates` 穷举命中／不命中与边界值，
+并证明行名写错、阈值非整数/越界、盘上没算 `wuxing_balance`/`yongshen`、拿非八字盘求值
+都会抛 `PredicateError`（不许静默返回 False，也不许把缺数据当成不命中）。
+
+三条谓词的共同纪律：**行名只认 金木水火土**（取值域由 `_wuxing_names()` 从
+`engine/common/calendar.WUXING` 取，不另抄一份），阈值只认 0–100 的整数。
 """
 
 from __future__ import annotations
@@ -130,6 +166,127 @@ def _pattern_names() -> set[str]:
     return {"建禄格", "羊刃格"} | set(PATTERN_BY_SHISHEN.values())
 
 
+def _wuxing_names() -> tuple[str, ...]:
+    """五行的取值域：从 `engine.common.calendar.WUXING` 取，不另抄一份。
+
+    延迟导入的理由与 `_pattern_names()` 相同：知识库包不该在导入期把排盘那条链拽进来。
+    """
+    from engine.common.calendar import WUXING
+
+    return WUXING
+
+
+def _element(element) -> str:
+    """校验一个五行名。写错（含拿别的字当五行）当场炸，不许静默不命中。"""
+    known = _wuxing_names()
+    if element not in known:
+        raise PredicateError(f"五行只有 {known} 这五个取值，收到 {element!r}")
+    return element
+
+
+def _threshold(value, name: str) -> float:
+    """校验 `五行偏旺` / `五行偏弱` 的阈值：只认 0–100 的**整数**。
+
+    为什么整数而不是浮点：`percent` 已经是 1 位小数，阈值再取小数就等于把
+    "读法"伪装成"精度"——而且 30.0 与 30 写成两种东西，规则表就没人能一眼核。
+    `True` 在 Python 里是 `int` 的子类（`True == 1`），所以先单独挡掉。
+    """
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise PredicateError(f"{name} 的阈值必须是 0–100 的整数，收到 {value!r}")
+    if not 0 <= value <= 100:
+        raise PredicateError(f"{name} 的阈值必须落在 0–100 之间，收到 {value!r}")
+    return float(value)
+
+
+def _wuxing_percent(chart: dict, element: str) -> float:
+    """读 `wuxing_balance.percent[element]`。
+
+    **缺数据与不命中是两件事**（本模块开头那个坑）：盘上没有 `wuxing_balance`
+    （或没有 `percent`、或 `percent` 里没有这一行）说明这张盘不是八字盘或引擎形状变了，
+    一律抛错，不返回 False——返回 False 会让整批健康条目集体失效而没人报错。
+    """
+    balance = chart.get("wuxing_balance")
+    if not isinstance(balance, dict) or not balance:
+        raise PredicateError(
+            "盘上没有 wuxing_balance：五行谓词读不到，不是「盘不符合」，"
+            "是这张盘不是八字盘或没算（别把缺输入当成不命中）")
+    percent = balance.get("percent")
+    if not isinstance(percent, dict) or not percent:
+        raise PredicateError(
+            "盘上没有 wuxing_balance.percent：五行谓词读不到，不是「盘不符合」，是没算")
+    if element not in percent:
+        raise PredicateError(
+            f"wuxing_balance.percent 里没有 {element}（现有 {sorted(percent)}）："
+            "引擎的形状变了，谓词必须跟着改，不能静默不命中")
+    return float(percent[element])
+
+
+def _unfavorable(chart: dict) -> list[str]:
+    """读 `yongshen.unfavorable` 并校验它的取值，返回忌神名单。
+
+    `unfavorable` 为空列表是**算出来的结论**（扶抑法判不出忌神），不是缺数据，
+    所以空列表合法、返回空名单；键缺失或不是列表才是缺数据。
+    """
+    yongshen = chart.get("yongshen")
+    if not isinstance(yongshen, dict) or not yongshen:
+        raise PredicateError(
+            "盘上没有 yongshen：忌神谓词读不到，不是「盘不符合」，是没算"
+            "（别把缺数据当成不命中）")
+    unfavorable = yongshen.get("unfavorable")
+    if not isinstance(unfavorable, list):
+        raise PredicateError(
+            "盘上没有 yongshen.unfavorable 列表：忌神谓词读不到，是没算或引擎形状变了")
+    known = _wuxing_names()
+    unknown = [item for item in unfavorable if item not in known]
+    if unknown:
+        raise PredicateError(
+            f"yongshen.unfavorable 里有不是五行的取值 {unknown}（只允许 {known}）："
+            "引擎的形状变了，谓词必须跟着改")
+    return unfavorable
+
+
+def _astro_constants():
+    """延迟导入星盘常量：`engine.astro.constants` 只是个表，但知识库包不该在
+    导入期把星盘整条链拽进来（与 `_pattern_names()` 延迟导入八字同一个理由）。"""
+    from engine.astro import constants as K
+
+    return K
+
+
+def _astro_planet(chart: dict, name: str) -> dict:
+    """按名字取一颗行星。名字不在十行星里 / 盘上没这颗 → 抛错。
+
+    **缺数据与不命中是两件事**：盘上没有 `planets` 说明它不是星盘（或没算），
+    静默返回 False 会让整批条目集体失效而没人报错（本模块开头那个坑）。
+    """
+    known = _astro_constants().PLANETS
+    if name not in known:
+        raise PredicateError(f"星盘只有 {known} 这十颗行星，收到 {name!r}")
+    planets = chart.get("planets")
+    if not isinstance(planets, list) or not planets:
+        raise PredicateError(
+            "盘上没有 planets：行星谓词读不到，不是「盘不符合」，是这张盘不是星盘"
+            "（别把缺输入当成不命中）")
+    for planet in planets:
+        if planet.get("name") == name:
+            return planet
+    raise PredicateError(f"盘上没有这颗行星：{name}（盘上有 {[p.get('name') for p in planets]}）")
+
+
+def _astro_house(chart: dict, index: int) -> dict:
+    """按宫号取一宫。宫号必须是 1–12 的整数，越界当场炸。"""
+    if isinstance(index, bool) or not isinstance(index, int) or not 1 <= index <= 12:
+        raise PredicateError(f"宫号必须是 1–12 的整数，收到 {index!r}")
+    houses = chart.get("houses")
+    if not isinstance(houses, list) or not houses:
+        raise PredicateError(
+            "盘上没有 houses：星盘谓词读不到，不是「盘不符合」，是这张盘不是星盘")
+    for house in houses:
+        if house.get("index") == index:
+            return house
+    raise PredicateError(f"盘上没有第 {index} 宫（盘上有 {[h.get('index') for h in houses]}）")
+
+
 def holds(chart: dict, system: str, pred: tuple) -> bool:
     name = pred[0]
     if name == "宫有星":
@@ -192,6 +349,82 @@ def holds(chart: dict, system: str, pred: tuple) -> bool:
                 "引擎的定格写法变了，谓词必须跟着改，不能静默不命中")
         # 只认定格。候选（中气/余气）不据此判——见模块 docstring 的「判据」一段。
         return selected == wanted
+    if name in ("五行偏旺", "五行偏弱"):
+        if len(pred) != 3:
+            raise PredicateError(f"{name} 需要 (\"{name}\", 五行, 阈值)，收到 {pred!r}")
+        _, element, threshold = pred
+        if system != "bazi":
+            raise PredicateError(f"{name}谓词只用于八字")
+        _element(element)
+        limit = _threshold(threshold, name)
+        value = _wuxing_percent(chart, element)
+        return value >= limit if name == "五行偏旺" else value <= limit
+    if name == "忌神":
+        if len(pred) != 2:
+            raise PredicateError(f"忌神 需要 (\"忌神\", 五行)，收到 {pred!r}")
+        _, element = pred
+        if system != "bazi":
+            raise PredicateError("忌神谓词只用于八字")
+        _element(element)
+        return element in _unfavorable(chart)
+    if name == "行星在宫":
+        _, planet_name, house_index = pred
+        if system != "astro":
+            raise PredicateError("行星在宫谓词只用于星盘")
+        planet = _astro_planet(chart, planet_name)
+        house = _astro_house(chart, house_index)
+        actual = planet.get("house")
+        if actual is None:
+            # 有这颗星却没有 house：那是引擎字段漂移，不是"不在这一宫"。
+            raise PredicateError(f"行星 {planet_name} 没有 house 字段：引擎形状变了，谓词要跟着改")
+        return actual == house["index"]
+    if name == "行星在座":
+        _, planet_name, sign = pred
+        if system != "astro":
+            raise PredicateError("行星在座谓词只用于星盘")
+        signs = _astro_constants().SIGNS
+        if sign not in signs:
+            raise PredicateError(f"星盘只有 {signs} 这十二个星座，收到 {sign!r}")
+        planet = _astro_planet(chart, planet_name)
+        actual = planet.get("sign")
+        if not actual:
+            raise PredicateError(f"行星 {planet_name} 没有 sign 字段：引擎形状变了，谓词要跟着改")
+        return actual == sign
+    if name == "宫主星":
+        _, house_index, ruler = pred
+        if system != "astro":
+            raise PredicateError("宫主星谓词只用于星盘")
+        # 只认传统七曜的宫主星：盘里 `houses[].ruler` 就是传统表，
+        # `modern_ruler` 是另一列。写成冥王星之类会当场炸，而不是静默不命中。
+        rulers = set(_astro_constants().RULER_TRADITIONAL.values())
+        if ruler not in rulers:
+            raise PredicateError(f"宫主星只认传统七曜 {tuple(sorted(rulers))}，收到 {ruler!r}")
+        house = _astro_house(chart, house_index)
+        actual = house.get("ruler")
+        if not actual:
+            raise PredicateError(f"第 {house_index} 宫没有 ruler 字段：引擎形状变了，谓词要跟着改")
+        return actual == ruler
+    if name == "相位":
+        _, first, second, aspect = pred
+        if system != "astro":
+            raise PredicateError("相位谓词只用于星盘")
+        constants = _astro_constants()
+        for planet_name in (first, second):
+            if planet_name not in constants.PLANETS:
+                raise PredicateError(
+                    f"相位谓词只收十行星 {constants.PLANETS}，收到 {planet_name!r}")
+        if first == second:
+            raise PredicateError(f"相位谓词的两颗星不能相同：{first!r}")
+        labels = {label for label, _angle, _orb in constants.ASPECTS}
+        if aspect not in labels:
+            raise PredicateError(f"相位只有 {tuple(sorted(labels))}，收到 {aspect!r}")
+        aspects = chart.get("aspects")
+        if aspects is None:
+            raise PredicateError(
+                "盘上没有 aspects：相位谓词读不到，不是「盘不符合」，是这张盘不是星盘")
+        pair = {first, second}
+        return any({item.get("a"), item.get("b")} == pair and item.get("type") == aspect
+                   for item in aspects)
     if name == "太阳星座":
         _, wanted = pred
         if system != "zodiac":

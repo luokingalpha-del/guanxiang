@@ -210,12 +210,18 @@ class TestNoSourceNoReport:
         chart = {key: value for key, value in gua_chart.items() if key != "texts"}
         assert _quotes(check_card(_card("这一卦说的是先顺着来。"), {"gua": chart})) == []
 
-    def test_astro_session_has_nothing_to_quote(self, astro_chart):
-        """占星盘没有原典原文（`knowledge` 为空）：这条判据在占星会话里必须完全沉默。"""
+    def test_astro_session_does_not_require_verbatim_english(self, astro_chart):
+        """星盘有原典条目，但底本是**英文**：不要求写手在中文正文里逐字复现外文。
+
+        为什么这不是"放宽"：要求逐字抄外文，测的是复制粘贴，不是引用（与星座那条同理）。
+        原文由「原典依据」块自己展示，读者点开就能核；P5-84 据此把 astro 从"必引"集合里排除。
+        真样本证据：love 场景第一版 4 张卡里 2 张把 250 字英文抄进依据行——那正是
+        docs/70 §10 第 1 错（英文原文进中文正文）的形状。
+        """
         from engine.orchestrator.cards import _quote_sources
 
         assert _quote_sources({"astro": astro_chart}) == {}
-        card = _card("你开口前会把句子在心里改三遍。", anchor="[占星.太阳.星座=金牛]")
+        card = _card("你在关系里先看可靠，推进比多数人慢。", anchor="[占星.太阳.星座=金牛]")
         assert _quotes(check_card(card, {"astro": astro_chart})) == []
 
     def test_tarot_session_has_nothing_to_quote(self, tarot_chart):
@@ -287,19 +293,24 @@ class TestNormalizationIsNotTooLoose:
 # ── 6. 真数据一致性：真卦 / 真塔罗 / 真八字 ──────────────────────────────
 class TestRealDataConsistency:
     def test_real_bazi_knowledge_is_judged_on_what_was_actually_sent(self, bazi_chart):
-        """只查**真发给写手的那几条**（`judgment_cards.cards_from` 每体系上限 6 条）。
+        """只查**真发给写手的那几条**（`judgment_cards.cards_from` 每体系上限 `MAX_PER_SYSTEM`）。
 
-        查第 7 条等于要求模型引用它没见过的原文——那是最典型的误报。
+        查第 `MAX_PER_SYSTEM + 1` 条等于要求模型引用它没见过的原文——那是最典型的误报。
         """
+        from engine.reading.judgment_cards import MAX_PER_SYSTEM
         from engine.orchestrator.cards import _quote_sources
 
         segments = _quote_sources({"bazi": bazi_chart})["bazi"]
         assert len(bazi_chart["knowledge"]) > len(segments), "前提：本条盘面本就有被裁掉的条目"
-        assert len(segments) == 6, [label for label, _quote in segments]
+        assert len(segments) == MAX_PER_SYSTEM, [label for label, _quote in segments]
 
     def test_real_bazi_card_that_quotes_the_classic_is_clean(self, bazi_chart):
-        """真八字 + 真原典整句照抄 → 0 条引文 finding（真输出不会被全量误报）。"""
-        quote = bazi_chart["knowledge"][2]["evidence"]["text"]
+        """真八字 + 真原典整句照抄 → 0 条引文 finding（真输出不会被全量误报）。
+
+        引的是 `sources[0].quote`（判据卡现在给写手的就是这句逐字原文），
+        不是 `evidence.text`——后者是我们的读法，不能当原文引。
+        """
+        quote = bazi_chart["knowledge"][2]["evidence"]["sources"][0]["quote"]
         verdict = bazi_chart["day_master_strength"]["verdict"]
         card = _card(f"原典说「{quote}」，放到你身上就是遇事总有人接一句。",
                      anchor=f"[八字.日主.强弱={verdict}]")
@@ -312,11 +323,12 @@ class TestRealDataConsistency:
         被用上"这一个数，`metrics` 里也只有一个 `quote_misses`。
         """
         verdict = bazi_chart["day_master_strength"]["verdict"]
+        from engine.reading.judgment_cards import MAX_PER_SYSTEM
         card = _card("原典里讲的是这种位置带来的体面，你身上也有。",
                      anchor=f"[八字.日主.强弱={verdict}]")
         findings = _quotes(check_card(card, {"bazi": bazi_chart}))
         assert len(findings) == 1, findings
-        assert len(findings[0]["segments"]) == 6
+        assert len(findings[0]["segments"]) == MAX_PER_SYSTEM
 
     def test_real_gua_output_without_the_classic_is_reported(self, gua_chart):
         """真卦 + 一句没引（P5-36 的真跑就是 0 条）：必须报，且报得出缺哪段。"""

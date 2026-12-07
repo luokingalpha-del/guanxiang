@@ -739,7 +739,11 @@ def _resolve_alias(body: str, chart: dict, kind: str):
                 if value is MISSING:
                     return path, MISSING
                 if field in ("主星", "辅星", "杂曜"):
-                    value = [s.get("name") for s in value]
+                    # 本命盘里星曜是 dict（带 brightness/mutagen），流年盘里是纯字符串；
+                    # 只看 dict 会在流年盘上崩（`'str' object has no attribute 'get'`，
+                    # 真样本里整条追问直接 500）。两种形状都要认。
+                    value = [s.get("name") if isinstance(s, dict) else s
+                             for s in (value or [])]
                 elif field == "大限":
                     value = (value or {}).get("range") if isinstance(value, dict) else value
                 elif field == "三方":

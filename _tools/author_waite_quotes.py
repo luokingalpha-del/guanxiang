@@ -519,8 +519,37 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.dry_run or not args.write:
         return 0
+
+    # P5-76/P5-77 之后，数据里多了两样本脚本**不产出**的字段：`support_span` 与
+    # `support_kind`（"这一段引文撑得起哪句话"的判定，见 `docs/72`）。
+    # 直接整份重建会把它们连同手工改过的 `english_support` 一起抹掉——所以先合并：
+    #   · 引文没变 → 判定原样保留（磁盘那份是判过的，比 SPEC 新）；
+    #   · 引文变了 → 判定作废并点名，必须重新按 `docs/72` 判一遍。
+    disk_cards: dict = {}
+    if INDEX.exists():
+        try:
+            disk_cards = json.loads(INDEX.read_text(encoding="utf-8")).get("cards") or {}
+        except ValueError:
+            disk_cards = {}
+    kept: list[str] = []
+    stale: list[str] = []
+    for card, entry in cards.items():
+        old = disk_cards.get(card) or {}
+        if old.get("quote") and old.get("quote") == entry.get("quote"):
+            for key in ("english_support", "support_span", "support_kind"):
+                if key in old:
+                    entry[key] = old[key]
+            kept.append(card)
+        else:
+            stale.append(card)
+    if kept:
+        print(f"保留已判档位/支撑片段：{len(kept)} 张（引文未变）")
+    if stale:
+        print("引文变了、档位需要重判（旧判定已丢弃）：" + "、".join(stale))
+
     index["cards"] = dict(sorted(cards.items(), key=lambda kv: kv[1]["page"]))
-    INDEX.write_text(json.dumps(index, ensure_ascii=False, indent=2) + "\n",
+    # 缩进跟磁盘一致（1 空格）：写成 2 会让整份文件重排，diff 里看不出真正改了哪一条。
+    INDEX.write_text(json.dumps(index, ensure_ascii=False, indent=1) + "\n",
                      encoding="utf-8", newline="\n")
     print(f"写入 {INDEX.relative_to(ROOT)}：cards {len(index['cards'])} 条")
     return 0

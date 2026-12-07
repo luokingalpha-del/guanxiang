@@ -240,7 +240,9 @@ def coverage() -> dict:
     total = 0
     covered = 0
     missing: list[str] = []
-    for board in ("bazi", "ziwei"):
+    # 星盘（P5-81）的 12 条也挂原典落点，所以同样进 K7 的应判集合：
+    # 只量八字/紫微会让"星盘判过没有"这个问题没有答案。
+    for board in ("bazi", "ziwei", "astro"):
         for rule in rules_for(board):
             canonical = [s for s in rule.citation.sources
                          if s.is_canonical and s.paragraph.strip()]

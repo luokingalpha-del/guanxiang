@@ -43,6 +43,9 @@ SNAPSHOT_UNITS: dict[str, tuple[str, int, int]] = {
     "ditiansui": ("篇", 120, 42),
     "ziwei-mingkan": ("页", 120, 1),
     "waite-pictorial-key": ("组", 4096, 5),
+    # Ptolemy《Tetrabiblos》（PG #70850）：按「卷」切四卷（Book I–IV），各 77–133 KB。
+    # 单位与整卷一致，不是「篇/页/组」——原书本来就只有四卷。
+    "tetrabiblos": ("卷", 4096, 4),
 }
 
 

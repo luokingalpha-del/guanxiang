@@ -83,7 +83,7 @@ PLAN_DIRECTION_RE = re.compile(
 # 卡片标题：`## 表达方式` / `## 关系中的安全感`
 CARD_HEAD_RE = re.compile(r"^##\s+(?P<title>.+?)\s*$", re.MULTILINE)
 # 字段行：`观察：…` `张力：…` `尝试：…` `依据：…`
-FIELD_RE = re.compile(r"^\s*(?P<key>金句|观察|场景|张力|尝试|反思|依据|判据)\s*[：:]\s*(?P<value>.*)$")
+FIELD_RE = re.compile(r"^\s*(?P<key>金句|体系|盘面|观察|场景|张力|尝试|反思|依据|判据)\s*[：:]\s*(?P<value>.*)$")
 BULLET_RE = re.compile(r"^\s*(?:[-·•*]|\d+[.、)])\s+(?P<text>.+)$")
 ANCHOR_RE = re.compile(r"\[(?P<prefix>[^\[\].]+)\.[^\[\]]+?=(?P<value>[^\[\]]*)\]")
 
@@ -102,6 +102,13 @@ GENERIC_PATTERNS = (
     re.compile(r"其实你(?:很|是)"),
     re.compile(r"你(?:既|一方面).{0,20}另一方面"),
 )
+# 场景里的引号：对白、转述都算"编"（P5-105）。
+# 认全实测里真正出现的写法（`docs/78` H4）：对白常常是 ASCII `"`，只认「」时
+# 38 处引号 0 命中。弯引号 `“”` 同理——判据不能取决于排版用哪种引号。
+DIALOGUE_MARKS = ("「", "」", '"', "“", "”")
+# 内心戏的词。计数口径见 `check_card`：按**出现次数**、扫四个正文字段，
+# 不是按场景条数（旧版漏掉张力与尝试，7 处内心词 0 命中）。
+INNER_WORDS = ("心里", "嘴上", "暗自", "偷偷", "默默")
 # 洞察句里不该出现的术语：读者第一眼就该看懂，不该先查词
 JARGON_WORDS = ("宫位", "相位", "四分", "三分", "对分", "合相", "容许度", "十神",
                 "日主", "伤官", "正官", "偏财", "化忌", "化禄", "大限", "流年",
@@ -188,6 +195,17 @@ class Card:
     # 进程外（采样脚本、报告页）更是完全看不见。
     # 它进 `to_dict()`：卡片事件是"读者看到的那张卡"的唯一出口，槽的内容也在其中。
     basis: str = ""
+    # 「盘面：」那一行：一句能看出**这是命理**的推理（术语 + 白话 + 所以）。
+    # 卡片正文刻意说人话，代价是读者看不出结论从盘面哪来——像心理测评。
+    # 这一行就是补那口气：不超过 40 字，术语必须带白话，且必须来自本卡锚点。
+    basis_line: str = ""
+    # 「体系：」那一行：这张卡用哪套盘（八字/紫微/星盘/卦/塔罗）。
+    # 用户要的是"生辰测算分两部分输出"——前端按这个字段分栏，
+    # 没有它就只能一列混排（P5-102）。
+    script: str = ""
+    # 「判据：无（原因）」那一行的内容：显式弃权，与"整行没写"（`judgment:none`）不同。
+    # P5-87 实测：4 张卡 4/4 都没写判据行——模型把"挑不出就不写"理解成了"可以整行省掉"。
+    judgment_note: str = ""
     raw: str = ""
 
     def to_dict(self) -> dict:
@@ -195,7 +213,9 @@ class Card:
                 "observe": self.observe, "scenes": self.scenes,
                 "tension": self.tension, "attempt": self.attempt,
                 "reflect": self.reflect, "anchors": self.anchors,
-                "judgments": self.judgments, "basis": self.basis}
+                "judgments": self.judgments, "judgment_note": self.judgment_note,
+                "basis": self.basis, "basis_line": self.basis_line,
+                "script": self.script}
 
 
 # ── 「待核」标记该由什么触发 ────────────────────────────────────────────────
@@ -265,7 +285,26 @@ TRUST_KINDS = frozenset({"card:no_anchor", "insight:jargon",
 # 锚点也照旧可核。
 STYLE_KINDS = frozenset({"quote:not_verbatim", "quote:slot_missing",
                          "quote:overweight", "quote:padding",
-                         "quote:card_slot_missing"})
+                         "quote:card_slot_missing",
+                         # P5-86：外文原句贴进中文正文。读者侧已经换掉了（不再看到英文），
+                         # 所以它不是"核不到"，是写法问题——进 style，不进「· 待核」。
+                         "quote:foreign",
+                         # P5-95：套话（可核性为零的形容词/收尾句）。同样是写法问题。
+                         "style:boilerplate",
+                         # P5-99：盘面行里一个括号解释了好几个术语——读者仍然不知道每个词指什么。
+                         "style:thin_gloss",
+                         # P5-103：金句用了"你不是…是…"这类软句式（用户实测点名）。
+                         "style:soft_frame",
+                         # P5-103：场景写的是内心戏，不是可观察的行为。
+                         "style:inner_monologue",
+                         # P5-104：观察（白话版）里出现了术语——它把盘面又说了一遍。
+                         "style:term_in_plain",
+                         # P5-105：标题/观察用"别人…你…"比较句。
+                         "style:comparison_frame",
+                         # P5-105：场景里编了对白（引号）。
+                         "style:invented_dialogue",
+                         # P5-107：标题/描述里出现"你"（主语应是盘面或行为）。
+                         "style:subject_you"})
 
 
 def is_trust_finding(finding: dict) -> bool:
@@ -338,7 +377,69 @@ def marker_deviations(text: str) -> list[dict]:
 
 # 判据 id 形如 `bz.tiande` / `zw.futan`：前缀两字母 + 点 + 标识符。
 # 只认这个形状，避免把「紫微斗数」「三命通会」这类词当 id 收进来。
-JUDGMENT_ID_RE = re.compile(r"[a-z]{2,4}\.[a-z0-9_]+(?:\.[a-z0-9_]+)*")
+# 判据 id 的形态：`<体系>.<词>[.<词>…]`。体系前缀是 `bz` / `zw` / `zd` / `astro` 这类小写串。
+# P5-81 之前这里写死 `[a-z]{2,4}`，而新板块的前缀是 `astro`（5 个字母）——正则从第二个字母
+# 开始匹配，于是 `判据：astro.venus.saturn.square` 被读成 `stro.venus.saturn.square`，
+# 解析出来的 id 一条都对不上，卡片上出现一条空白的「unknown」判据（真样本实测）。
+# 上限放到 8：够长到能容纳后续板块，又不至于把正文里的英文句子当 id 吞掉。
+JUDGMENT_ID_RE = re.compile(r"[a-z]{2,8}\.[a-z0-9_]+(?:\.[a-z0-9_]+)*")
+
+
+def _base_term(text: str) -> str:
+    """去掉化禄/化权/化科/化忌这类修饰，只留主术语。
+
+    洞察写「夫妻宫太阳」、卡片写「夫妻宫太阳化禄」时，字面不等但说的是同一颗星；
+    直接按字符串比较会漏掉这种重复。
+    """
+    return re.sub(r"化[禄權权科忌]", "", text or "").strip()
+
+
+def _align_titles_with_insight(doc: CardsDoc) -> None:
+    """标题术语与洞察重复时，改用副行（金句）当标题（P5-114，用户选后处理）。
+
+    为什么在解析层做、而不是再改提示词：洞察先写、卡片后写，模型写卡片时
+    已经"忘了"洞察用过哪个术语——实测加了规则也只做到断语不同、术语照旧。
+    这里用确定性规则收尾：术语相同就以金句为标题，金句没有就保持原样（不硬改）。
+    """
+    if "：" not in doc.insight and ":" not in doc.insight:
+        return
+    # 洞察可能是两段并列（"夫妻宫太阳：…；日支七杀：…"）：按分号拆开，每段都参与比较。
+    clauses = [part for part in re.split(r"[；;]", doc.insight) if part.strip()]
+    terms = [re.split(r"[：:]", part, maxsplit=1)[0].strip() for part in clauses]
+    terms = [term for term in terms if term]
+    if not terms:
+        return
+    for card in doc.cards:
+        head = re.split(r"[：:]", card.title or "", maxsplit=1)[0].strip()
+        # 词序不同但说的是同一颗星（"太阳化禄坐夫妻宫" vs "夫妻宫太阳化禄"）：
+        # 按术语词集合比，不按字面比。重合 ≥2 个词才算同一件事。
+        head_tokens = {term for term in TERM_RE.findall(head)}
+        same = any(len(head_tokens & set(TERM_RE.findall(term))) >= 2 for term in terms)
+        if not same:
+            # 术语是另一个的子串（洞察写「太阳」、卡片写「夫妻宫太阳化禄」）也算同一件事。
+            for term in terms:
+                base_head, base_term = _base_term(head), _base_term(term)
+                if base_term and (base_term in base_head or base_head in base_term):
+                    same = True
+                    break
+        if not same and not any(_base_term(head) == _base_term(term) for term in terms):
+            continue
+        candidate = (card.takeaway or "").strip()
+        if not candidate:
+            # 没有副行就退一步：把标题里的术语切掉，只留断语部分。
+            # 宁可这张卡暂时没有术语前缀（盘面行里还有），也不让它和洞察说同一句。
+            candidate = re.split(r"[：:]", card.title or "", maxsplit=1)[-1].strip()
+        if not candidate:
+            continue
+        # 副行也常以同一个术语开头（"夫妻宫太阳化禄：肯摆到明处…"）：那就把术语切掉，
+        # 只留后半句当标题——盘面行里已经有一次术语，标题不必再来一遍。
+        if any(candidate.startswith(term) for term in terms):
+            candidate = candidate[len(term):].lstrip("：: ").strip()
+        # 切完只剩"化禄：…"这种残片时不改：标题留原样，宁可重复也不给读者一个半截词。
+        if not candidate or len(candidate) < 4 or candidate.startswith(("化禄", "化权", "化科", "化忌")):
+            continue
+        card.title = candidate
+        card.takeaway = ""
 
 
 def _parse_card(block: str) -> Card:
@@ -362,6 +463,12 @@ def _parse_card(block: str) -> Card:
             current = key
             if key == "金句":
                 card.takeaway = value
+            elif key == "体系":
+                # 这张卡用哪套盘：八字/紫微/星盘/卦/塔罗。前端按它分栏。
+                card.script = value.strip()
+            elif key == "盘面":
+                # 一句推理：术语 + 白话 + 所以。见 `Card.basis_line`。
+                card.basis_line = value
             elif key == "观察":
                 card.observe = value
             elif key == "张力":
@@ -373,7 +480,13 @@ def _parse_card(block: str) -> Card:
                 card.basis = f"{card.basis} {value}".strip() if card.basis else value
                 card.anchors.extend(match.group(0) for match in ANCHOR_RE.finditer(value))
             elif key == "判据":
-                card.judgments.extend(JUDGMENT_ID_RE.findall(value))
+                ids = JUDGMENT_ID_RE.findall(value)
+                card.judgments.extend(ids)
+                if not ids and value.strip():
+                    # 「判据：无（…）」是**显式弃权**，不是漏写：P5-87 起要求每张卡
+                    # 都必须写这一行，一条都挑不出时写「无」并给理由。
+                    # 它与 `judgment:none`（整行没写）是两件事，别混。
+                    card.judgment_note = value.strip()
             elif key == "场景" and value:
                 card.scenes.append(value)
             elif key == "反思" and value:
@@ -409,6 +522,19 @@ def parse_cards(text: str) -> CardsDoc:
     if current:
         blocks.append("\n".join(current))
     doc.cards = [_parse_card(block) for block in blocks if block.strip()]
+    # 去重（P5-113）：模型偶尔把同一张卡写两遍（真样本：01 与 02 逐字相同）。
+    # 同一份里标题与正文都相同的卡只留第一张；标题相同但内容不同的仍保留——
+    # 那可能是同一主题的两个方面，不该被吞掉。
+    deduped: list[Card] = []
+    seen: set[tuple[str, str]] = set()
+    for card in doc.cards:
+        key = (card.title.strip(), card.observe.strip())
+        if key in seen:
+            continue
+        seen.add(key)
+        deduped.append(card)
+    doc.cards = deduped
+    _align_titles_with_insight(doc)
     doc.plan = parse_plan(text)
     doc.plan_direction = parse_plan_direction(text)
 
@@ -683,11 +809,15 @@ def _judgment_problems(card: Card, charts: dict) -> list[dict]:
 
     known = index_of(charts)
     if not card.judgments:
+        # 显式弃权（`判据：无（原因）`）不是缺口：模型说了"这张卡没有对得上的条目"，
+        # 与"整行没写"（下面这条 judgment:none）是两件事，不能混成一个指标。
+        if card.judgment_note:
+            return []
         # 只有"我们真的给过判据"时，没挂才算问题。会话里没有判据（占星盘 0 条、
         # 调用方没传 charts）却强求「判据：」这一行，等于逐条误报——
         # 与 `_absent_namespace` 里"charts 为空就别报"是同一条边界。
         if card.anchors and known:
-            return [{"kind": "judgment:none", "severity": "advisory", "card": card.title,
+            return [{"kind": JUDGMENT_NONE_KIND, "severity": "advisory", "card": card.title,
                      "reason": "这张卡只有盘面依据、没有原典判据：结论能核到"
                                "「盘面值对不对」，核不到「凭什么这么判」"}]
         return []
@@ -813,17 +943,25 @@ def _canonical_ids(kind: str) -> dict[str, bool]:
 
 
 def _knowledge_quotes(chart: dict, kind: str) -> list[tuple[str, str]]:
-    """八字 / 紫微：`knowledge` 里每条的 `evidence.text`——**且只有真有底本的那些**。
+    """八字 / 紫微：`knowledge` 里每条的**逐字原文**（`card["quote"]`）——且只有真有底本的那些。
 
-    两道闸门：
+    三道闸门：
 
     1. 只查**真发给写手的那几条**：`llm_writer.build_payload` 走
        `judgment_cards.cards_from`，每个体系最多 `MAX_PER_SYSTEM` 条。查第 7 条
        等于要求模型引用它没见过的原文——那是最典型的误报。（所以先按发送口径截断，
        再按下面的原典口径过滤，顺序不能反：反了就会去查一条没发出去的。）
-    2. 只查**申报了原典落点**的条目（`_canonical_ids`）。星座 36 条全部不满足，
-       于是星座整条不参与——它没有底本，`evidence.text` 是我们自己的概括。
+    2. 只查**申报了原典落点**的条目（`_canonical_ids`），并且 `card["verbatim"]` 为真。
+       星座 36 条全部不满足（没有 `Source.quote`，`quote` 是空串），于是星座整条不参与——
+       它没有底本，`evidence.text` 是我们自己的概括，要求模型逐字复现它测的是复读，不是引用。
+    3. **只看中文底本（八字/紫微）**：星盘的底本是英文（Tetrabiblos）。要求写手在中文正文里
+       逐字复现一段英文，测的是**复制粘贴**，不是引用——这正是 docs/70 §10 第 1 错
+       （"让英文原文进中文正文"）的形状。原文由「原典依据」块自己展示，读者点开就能核；
+       依据行写中文读法即可，不强制抄外文。
     """
+    if kind not in ("bazi", "ziwei"):
+        return []
+
     from engine.reading.judgment_cards import MAX_PER_SYSTEM, card_of
 
     canonical = _canonical_ids(kind)
@@ -840,6 +978,8 @@ def _knowledge_quotes(chart: dict, kind: str) -> list[tuple[str, str]]:
             break
         if canonical.get(card["id"]) is not True:
             continue                     # 发出去过，但没有底本 → 不参与"逐字引"判定
+        if not card.get("verbatim"):
+            continue                     # 没有逐字原文 → 没有"引得到/引不到"这回事
         segments.append((f"判据 {card['id']}", card["quote"]))
     return segments
 
@@ -1334,6 +1474,62 @@ def check_card(card: Card, charts: dict) -> list[dict]:
         add("card:missing_field", f"「{card.title}」缺少：{'、'.join(missing)}")
     if card.scenes and len(card.scenes) < SCENE_MIN:
         add("card:thin_scene", f"「{card.title}」只有 1 个场景，读者很难对号入座")
+    # 全卡"不使用你"（P5-108 用户拍板）：整张卡都是说明书写法——
+    # 主语是盘面或行为，不直接对读者说话。标题/描述/场景/张力/尝试/反思一处都不许有。
+    # 标题这一格是补上的：注释一直写着"标题也不许有"，但字段表漏了它，
+    # 于是 `## 关系里你先算靠不靠得住` 这种标题一路放行——判据与文案不一致。
+    you_in = [name for name, text in (
+        ("标题", card.title), ("金句", card.takeaway), ("观察", card.observe),
+        ("张力", card.tension), ("尝试", card.attempt),
+        ("反思", "".join(card.reflect)), ("场景", "".join(card.scenes)))
+        if text and "你" in text]
+    if you_in:
+        add("style:subject_you",
+            f"「{card.title}」的{'、'.join(you_in)}里出现了「你」：整卡是说明书写法，"
+            "主语是盘面或行为，不直接对读者说话")
+
+    # 提示语（P5-110）：用户要求"不要写'意思是'，让界面去体现"。
+    # 观察/场景里出现这类元话术，说明写手在用文字解释版式。
+    if card.observe or card.scenes:
+        blob = (card.observe or "") + "".join(card.scenes)
+        meta = next((word for word in ("意思是", "常见情形", "换句话说", "也就是说")
+                     if word in blob), "")
+        if meta:
+            add("style:meta_label",
+                f"「{card.title}」里出现了「{meta}：」这类提示语：版式已经表达了这层，"
+                "正文直接写内容")
+    for field_name, text in (("金句", card.takeaway), ("观察", card.observe)):
+        if text and "别人" in text and "你" in text:
+            add("style:comparison_frame",
+                f"「{card.title}」的{field_name}用了「别人…你…」的比较句："
+                "标题只说一条可核对的行为规律，不跟别人比")
+            break
+    # 场景里引号对话是编的（P5-105）：读者没法核对"领导当时说了什么"。
+    # 引号认全（`docs/78` H4）：ASCII `"` 与弯引号 `“”` 和「」一样判，
+    # 否则判据只是在量排版用哪种引号。
+    if any(mark in scene for scene in card.scenes for mark in DIALOGUE_MARKS):
+        add("style:invented_dialogue",
+            f"「{card.title}」的场景里写了对白（引号）：改成概括情形，不编具体对话")
+
+    # 观察必须是把盘面翻成白话（P5-104）：里面出现术语，就说明它把盘面又说了一遍。
+    if card.observe:
+        leaked = sorted({m.group(0) for m in TERM_RE.finditer(card.observe)})
+        if leaked:
+            add("style:term_in_plain",
+                f"「{card.title}」的观察里出现术语（{'、'.join(leaked)}）："
+                "观察是盘面的白话版，要一个术语都不出现")
+    # 内心戏（P5-103）：正文要写"外人能看见的行为"，不写"心里想什么"。
+    # 用户实测："太细节太主观"——三句里两句是内心独白，读者没法核对。
+    # 计数口径（`docs/78` H4）：按**出现次数**算，不是按场景条数；观察/场景/张力/尝试
+    # 四个字段都扫（旧版只数场景、且一个场景最多算一处，7 处内心词 0 命中）。
+    # 阈值仍取 2：一两处"心里"在生活场景里是正常的（"心里过一遍"读者也能对上），
+    # 连着两处以上才是把内心戏当主体写。这个桶只进指标，不会打断阅读。
+    inner_text = " ".join([card.observe, card.tension, card.attempt, *card.scenes])
+    inner = sum(inner_text.count(word) for word in INNER_WORDS)
+    if inner >= 2:
+        add("style:inner_monologue",
+            f"「{card.title}」有 {inner} 处写的是内心活动（心里/嘴上/暗自…）："
+            "改成别人看得见的动作")
     if not card.anchors:
         # 没有锚点的卡等于"我说了算"：界面上的依据折叠会是空的，信任链断了。
         add("card:no_anchor", f"「{card.title}」没有引用任何盘面字段，无法溯源", "fatal")
@@ -1341,12 +1537,18 @@ def check_card(card: Card, charts: dict) -> list[dict]:
         add("card:no_reflection", f"「{card.title}」没有反思问题")
     if not card.takeaway:
         add("card:no_takeaway", f"「{card.title}」没有金句（读者扫读时抓不到重点）")
-    elif len(card.takeaway) > TAKEAWAY_MAX:
-        # 金句是读者唯一会单独摘走的那一句；超了就变成"摘要"，
-        # 而摘要没人愿意转发——这条规格一直只写在提示词里。
-        add("card:takeaway_too_long",
-            f"「{card.title}」的金句 {len(card.takeaway)} 字，超过 {TAKEAWAY_MAX} 字："
-            "金句要能被单独摘出来，长了就没人摘")
+    else:
+        soft = next((pat for pat in SOFT_FRAMES if pat in card.takeaway), "")
+        if soft:
+            add("style:soft_frame",
+                f"「{card.title}」的金句用了「{soft}」这种软句式：换个人也成立，"
+                "改成断语式/条件式（主语是盘面事实或行为），见提示词的四种风格")
+        elif len(card.takeaway) > TAKEAWAY_MAX:
+            # 金句是读者唯一会单独摘走的那一句；超了就变成"摘要"，
+            # 而摘要没人愿意转发——这条规格一直只写在提示词里。
+            add("card:takeaway_too_long",
+                f"「{card.title}」的金句 {len(card.takeaway)} 字，超过 {TAKEAWAY_MAX} 字："
+                "金句要能被单独摘出来，长了就没人摘")
     if card.reflect:
         # 灾难化问法把"自省"变成"预演最坏结果"，焦虑的人读完会更紧（docs/55 §3）。
         for question in card.reflect:
@@ -1520,13 +1722,18 @@ def check_cards(doc: CardsDoc, charts: dict | None = None, *,
             findings.append({"kind": "shape:long_insight",
                              "reason": f"洞察句 {len(doc.insight)} 字，契约要求 ≤{INSIGHT_MAX} 字",
                              "severity": "advisory", "card": ""})
-        jargon = [word for word in JARGON_WORDS if word in doc.insight]
-        jargon += [hit.group(0) for pattern in JARGON_PATTERNS
-                   for hit in [pattern.search(doc.insight)] if hit]
-        if jargon:
-            findings.append({"kind": "insight:jargon",
-                             "reason": f"洞察句里出现术语：{'、'.join(jargon)}",
-                             "severity": "advisory", "card": ""})
+        # 洞察句现在**要求**带术语（P5-108：`术语：断语`），所以这条判据只在
+        # 没有按新格式写时才查术语：
+        #   · 带「：」→ 是新体例的术语位，术语是本意，不判；
+        #   · 不带「：」→ 仍是旧式大白话，出现术语说明它没解释，照旧判。
+        if "：" not in doc.insight and ":" not in doc.insight:
+            jargon = [word for word in JARGON_WORDS if word in doc.insight]
+            jargon += [hit.group(0) for pattern in JARGON_PATTERNS
+                       for hit in [pattern.search(doc.insight)] if hit]
+            if jargon:
+                findings.append({"kind": "insight:jargon",
+                                 "reason": f"洞察句里出现术语：{'、'.join(jargon)}",
+                                 "severity": "advisory", "card": ""})
 
     if not doc.boundary:
         findings.append({"kind": "shape:no_boundary",
@@ -1592,6 +1799,10 @@ def metrics(doc: CardsDoc, text: str, charts: dict | None = None, *,
         # 这两个数一起看才能回答"契约改了之后写手有没有照做"。
         "quote_slot_missing": sum(1 for finding in findings
                                   if finding.get("kind") == QUOTE_SLOT_KIND),
+        # 有盘面锚点、却一条原典判据都没挂的卡数（P5-75）。它进 `done.plan` 供离线对账，
+        # 另由 `judgment_coverage_finding` 收成整份一条进自检块——数在、出口也得在。
+        "judgments_missing": sum(1 for finding in findings
+                                 if finding.get("kind") == JUDGMENT_NONE_KIND),
         # 正文里逐字原文占比超上限的卡数（P5-49）。与前三个数一起看才是完整的引用账：
         # "没引"（quote_misses）→"抄了半句"（quote_truncations）→"槽躲了"
         # （quote_slot_missing）→"**贴太多**"（这一条）。三个都是 0 而这条大于 0，
@@ -1609,6 +1820,135 @@ def metrics(doc: CardsDoc, text: str, charts: dict | None = None, *,
 
 
 QUOTE_COVERAGE_KIND = "quote:coverage"
+JUDGMENT_NONE_KIND = "judgment:none"
+
+# ── 外文引文（P5-86）────────────────────────────────────────────────────────
+#
+# 只量"引号里那段**不是中文**、却出现在中文正文里"的情形。它不判对错，只做一件
+# 确定的事：把那段外文从读者眼前换掉，换成"原文见《书名》"或"原文见原典依据"。
+#
+# 为什么必须换、而不是提示词劝：P5-84 真样本里 4 张卡有 2 张把 250 字英文抄进依据行，
+# 提示词加了两轮规则仍压不住——`theme_cards.md` 另一处"能引就必引"更硬。
+# 展示层（P5-85）已经把**判据块**换成中文读法，但依据行是写手自己的文字，
+# 只有在这一层拦。
+FOREIGN_QUOTE_RE = re.compile(
+    r"原文[「“](?P<quote>[^」”]{6,})[」”](?P<tail>\s*(?:——|—|--)?\s*《[^》]+》)?")
+FOREIGN_QUOTE_KIND = "quote:foreign"
+
+# 三段式（星座/塔罗）没有卡片可挂，英文原文会直接落进正文。这条正则找两样东西：
+# ① 引号里的大段英文（`"...长句..."`、「…」）；② 没有引号、但连着 60+ 字符的英文串。
+# 命中就换成「原文见原典依据」——读者能在判据块里看到原文，正文不再摆英文墙。
+FOREIGN_RUN_RE = re.compile(
+    r"[「“\"](?P<quoted>[^」”\"]{20,})[」”\"]"
+    r"|(?P<bare>(?:[A-Za-z][A-Za-z',;:\-]+\s+){10,}[A-Za-z][A-Za-z',;:\-]*)"
+)
+
+
+def scrub_foreign_runs(text: str) -> tuple[str, int]:
+    """把正文里成段的英文换成「原文见原典依据」。返回（新文本, 替换条数）。
+
+    与 `scrub_foreign_quotes` 的分工：那个只处理 `原文「…」` 这种带标记的引用，
+    这个处理"模型自己把英文抄进正文"——塔罗实测 383 字符一句，判据只记不改。
+    """
+    if not text:
+        return text, 0
+    count = 0
+
+    def _replace(match: re.Match) -> str:
+        nonlocal count
+        body = match.group("quoted") or match.group("bare") or ""
+        if not _mostly_foreign(body):
+            return match.group(0)
+        count += 1
+        return "原文见原典依据"
+
+    return FOREIGN_RUN_RE.sub(_replace, text), count
+
+
+# 「软句式」（P5-103）：用户实测点名"软绵绵"的三种开头/结构。
+# 它们是心理疏导腔，主语是"你的感受"而不是盘面事实，换个人也成立。
+SOFT_FRAMES: tuple[str, ...] = (
+    "你不是不想", "你不是不", "不是不想", "其实你", "你总是", "你总是把",
+    "你要学会", "你需要学会", "你要试着", "你该",
+)
+
+# 盘面行里"算术语"的词：星曜、宫位、十神、卦象。用来判"每个术语是不是都有自己的括号白话"
+# （P5-99）。宁可少收：收进常用词会让判据天天误报，那它就变成了背景噪音。
+TERM_RE = re.compile(
+    r"太阳|月亮|水星|金星|火星|木星|土星|天王星|海王星|冥王星|北交点|南交点"
+    r"|第[一二三四五六七八九十]{1,2}宫|上升|天顶"
+    r"|日主|正官|七杀|正印|偏印|正财|偏财|食神|伤官|比肩|劫财"
+    r"|命宫|财帛宫|夫妻宫|官禄宫|疾厄宫|迁移宫|福德宫|田宅宫|子女宫|父母宫|兄弟宫|仆役宫"
+    r"|本卦|变卦|互卦|动爻|体卦|用卦"
+)
+
+
+def _mostly_foreign(text: str) -> bool:
+    """汉字占比 <10% 就算外文（与 `judgment_cards._lang_of` 同一口径）。"""
+    text = (text or "").strip()
+    if not text:
+        return False
+    han = sum(1 for char in text if "\u4e00" <= char <= "\u9fff")
+    return han / max(1, len(text)) < 0.1
+
+
+def scrub_foreign_quotes(text: str) -> tuple[str, int]:
+    """把正文里的外文原句换成「原文见《书名》」。返回（新文本, 替换条数）。
+
+    为什么不是删掉整句：写手写那句是为了交代出处；删了出处就没了。
+    保留书名、去掉读者读不懂的那段外文，是这个产品一贯的取舍
+    （docs/70 §10 第 1 错：英文原文进中文正文）。
+    """
+    if not text or "原文" not in text:
+        return text, 0
+    count = 0
+
+    def _replace(match: re.Match) -> str:
+        nonlocal count
+        if not _mostly_foreign(match.group("quote")):
+            return match.group(0)
+        count += 1
+        tail = re.sub(r"^(?:——|—|--)\s*", "", (match.group("tail") or "").strip())
+        return f"原文见{tail}" if tail else "原文见原典依据"
+
+    return FOREIGN_QUOTE_RE.sub(_replace, text), count
+JUDGMENT_COVERAGE_KIND = "judgment:coverage"
+
+
+def judgment_coverage_finding(facts: dict) -> dict | None:
+    """把「几张卡没挂原典判据」收成**整份一条**，供自检块显示（P5-75）。
+
+    为什么不再让它只进 `card.style`：`card.style` 没有界面位，读者拿到的卡片上
+    既没有「原典依据」入口、也没有任何说明——看起来就像"这张卡本来就只讲盘面"，
+    而事实是"它本该挂一条出处，没挂上"。这跟 `quote:coverage` 是同一类缺口：
+    数一直有，读者一个字看不到。
+
+    为什么整份一条、不逐卡：P5-70 的真样本里 3 张卡有 1 张没判据（约三分之一）。
+    逐卡报就是三分之一的卡挂一条黄条，一份解读四五张卡立刻刷屏；而读者需要知道的
+    只是"这一篇有几张卡没出处"。形态与 `quote:coverage` / `quality:internal_language` 一致。
+
+    为什么 0 时不出：全挂上了是常态。给常态也发一条，等于每天亮一盏"一切正常"的灯，
+    读者很快学会忽略它。
+
+    措辞里不出现 `judgment:none` 这类内部字段名（P5-54）：读者看到的是
+    "几张卡没有原典判据"，不是 kind。
+    """
+    facts = facts or {}
+    total = int(facts.get("cards") or 0)
+    missing = int(facts.get("judgments_missing") or 0)
+    if not missing:
+        return None
+    where = f"{total} 张卡里有 " if total else ""
+    detail = (f"{where}{missing} 张只有盘面依据、没有原典判据："
+              "这些卡的结论能核到「盘面值对不对」，核不到「凭什么这么判」。"
+              "这一条只记录，不改写正文。")
+    return {
+        "kind": JUDGMENT_COVERAGE_KIND,
+        "severity": "advisory",
+        # `reason` 与 `detail` 同文：`ev.segment`/`summarize` 读 `reason`，自检块读 `detail`。
+        "reason": detail,
+        "detail": detail,
+    }
 
 
 def quote_coverage_finding(facts: dict) -> dict | None:

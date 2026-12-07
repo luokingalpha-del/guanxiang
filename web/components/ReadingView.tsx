@@ -142,7 +142,6 @@ export default function ReadingView({
   const [finished, setFinished] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const startedAt = useRef(Date.now());
-  const started = useRef(false);
   // 流式回调里读不到最新的 state，所以会话 id 另外存一份 ref
   const sessionRef = useRef<string | null>(null);
 
@@ -172,6 +171,9 @@ export default function ReadingView({
       switch (event.type) {
         case "state":
           setState(data.label ?? "");
+          // 盘面已经到齐、状态说"正在解读"时，把阶段推到"解读"——
+          // 否则阶段会一直停在"排盘"，用户看到的是"排盘 204 秒"（实测）。
+          if (charts.length > 0) setPhase((prev) => (prev === "charts" ? "writing" : prev));
           break;
         case "chart":
           // 按 kind 覆盖而不是追加：换方向重看时盘面相同，追加会造成重复 key 与闪一下
@@ -271,8 +273,11 @@ export default function ReadingView({
   }), []);
 
   useEffect(() => {
-    if (started.current) return;       // 严格模式下 effect 会跑两次，只发一次请求
-    started.current = true;
+    // **不要**用 `started` ref 挡第二次 effect：React 18 严格模式的顺序是
+    // 「effect → cleanup（abort）→ effect」，挡了第二次，等于把唯一一次请求掐死。
+    // 真实现场：浏览器发完 CORS 预检（OPTIONS 200）就再没发出 POST，
+    // 界面一直停在「排盘」等到 204 秒（用户实测，服务端日志里能看到 OPTIONS 之后什么都没有）。
+    // 正确做法是让 effect 重跑一次：第一次被 cleanup 取消，第二次正常跑。
     const controller = new AbortController();
     void run(input, controller.signal);
     return () => controller.abort();
@@ -470,25 +475,13 @@ export default function ReadingView({
 
       {phase === "charts" && charts.length === 0 && !finished && !crisis && (
         <p className="mt-3 pl-5 text-[11.5px] leading-relaxed text-ink/45">
-          {guaMode
-            ? "正在起卦：先把起卦时间、地点与农历取数算出来。这一步是确定性计算，同样的输入永远得到同一卦。"
-            : "正在起盘：先把八字、紫微、星盘算出来。这一步是确定性计算，同样的输入永远得到同一张盘。"}
+          正在排盘…
         </p>
       )}
 
       {chartsOnly && (
         <p className="mt-3 pl-5 text-[11.5px] leading-relaxed text-ink/45">
-          {guaMode
-            ? "卦已起出，正在组织解读——这一段由模型写，慢一些。"
-            : "盘面已出，正在组织解读——这段由模型写，慢一些。"}
-        </p>
-      )}
-
-      {!finished && elapsed >= 15 && !crisis && (
-        <p className="mt-2 pl-5 text-[11.5px] leading-relaxed text-ink/35">
-          {input.mode === "chart"
-            ? "三盘里西方星盘最慢，通常 30–50 秒；不会超过一分钟。"
-            : "还在生成，通常不会超过半分钟。"}
+          盘面已出，正在组织解读——这一段由模型写，慢一些。
         </p>
       )}
 
@@ -578,6 +571,10 @@ export default function ReadingView({
         <ThemeCards insight={segmentOf("verdict")?.text ?? ""} cards={cards}
                     boundary={boundary} sessionId={sessionId}
                     depth={depth} onDepthChange={setDepth}
+                    // 分栏说明：八字/紫微各给一句结构（引擎算的 summary），
+                    // 读者一眼能看到"这部分在算什么"（P5-102）。
+                    summaries={Object.fromEntries(
+                      charts.map((chart) => [chart.kind, chart.summary]))}
                     // 卦不叫"盘"：栏目名跟着体系走，不跟着组件走
                     title={guaMode ? "这一卦最突出的" : undefined}
                     boundaryTitle={guaMode ? "这卦哪里不可靠" : undefined} />

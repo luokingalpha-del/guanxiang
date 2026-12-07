@@ -71,6 +71,7 @@ SLUG_BY_BOOK: dict[str, str] = {
     # ── 塔罗 / 占星 ──
     "The Pictorial Key to the Tarot": "waite-pictorial-key",
     "Christian Astrology": "lilly-christian-astrology",
+    "Ptolemy's Tetrabiblos": "tetrabiblos",
 }
 
 

@@ -1,7 +1,7 @@
 /** 选择式解读的客户端类型与流式调用。 */
 import { API_BASE } from "@/lib/api";
 // 只借类型：塔罗牌的原文块与它在报告页用的是同一个形状（`web/lib/charttypes.ts`）
-import type { TarotCardReference, TarotTextsMeta } from "@/lib/charttypes";
+import type { JudgmentRow, TarotCardReference, TarotTextsMeta } from "@/lib/charttypes";
 
 export type ReadingMode = "chart" | "zodiac" | "tarot" | "gua";
 /**
@@ -114,6 +114,11 @@ export interface ReadingInput {
   card_id?: string | null;
   spread?: string;
   tier?: "quick" | "standard" | "deep";
+  /**
+   * 这次要看哪几套盘（P5-101）。不给 = 按入口默认（chart 三盘、zodiac 只太阳星座）。
+   * 生辰测算 → `["bazi","ziwei"]`；星座补生辰升级 → `["astro"]`。
+   */
+  systems?: ("bazi" | "ziwei" | "astro")[];
   /** 起卦参数：原样转给 `/api/reading`（`mode:"gua"`），前端不补默认值 */
   gua?: GuaRequest;
 }
@@ -193,6 +198,18 @@ export interface ReadingCard {
   /** 金句：≤16 字，这张卡的骨头。缺了后端会在自检里记一条 advisory。 */
   takeaway?: string;
   observe: string;
+  /**
+   * 盘面：一句推理（术语 + 一句白话 + 所以），≤40 字。
+   *
+   * 为什么单独一行：正文刻意说人话，读者容易读成"心理测评"。这一行交代结论从盘面哪来，
+   * 又不把正文变回术语堆。缺了不渲染——不摆占位。
+   */
+  basis_line?: string;
+  /**
+   * 这张卡用哪套盘（八字/紫微/星盘/塔罗/卦）。生辰测算 = 八字 + 紫微，
+   * 前端按它分两栏；缺了就照旧一列排（旧会话没有这个字段）。
+   */
+  script?: string;
   /** 生活场景。契约保证至少一条；条数跟着内容走，不按模板凑满。 */
   scenes?: string[];
   /** 张力：先给能力再给代价。可以只有一句，也可以整段不写。 */
@@ -206,9 +223,13 @@ export interface ReadingCard {
   quality?: { kind: string; reason: string }[];
   /** 风格类 finding（篇幅/句式/措辞）：只进统计，不上「待核」标记。 */
   style?: { kind: string; reason: string }[];
-  /** 原典判据（后端解析后的原文+出处）。空数组 = 本会话没有判据，界面不显示入口。 */
-  judgments?: { id: string; claim?: string; quote: string; source: string;
-                verdict: string; grade?: string }[];
+  /**
+   * 原典判据（后端解析后的原文 + 出处）。空数组 = 本会话没有判据，界面不显示入口。
+   *
+   * 用 `JudgmentRow` 而不再内联一份：P5-70 之前这里有第二份声明，加 `reading` 时
+   * 两处不同步，`tsc` 在 `ThemeCards` 上炸过一次。形状只有 `charttypes.ts` 一处真源。
+   */
+  judgments?: JudgmentRow[];
   blocked?: string[];
 }
 

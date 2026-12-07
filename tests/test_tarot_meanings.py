@@ -8,9 +8,12 @@ from __future__ import annotations
 
 from collections import Counter
 
+import pytest
+
 from engine.reading.prompt_builder import prompt_view
+from engine.tarot import meanings
 from engine.tarot.engine import build_tarot_draw
-from engine.tarot.meanings import MEANINGS, coverage, describe
+from engine.tarot.meanings import MEANINGS, assertion_of, coverage, describe
 from engine.tarot.taxonomy import COURT_RANKS, MAJOR_NUMBER
 from engine.tarot.vendor import tarot_draw as draw
 
@@ -50,9 +53,25 @@ class TestCoverage:
 
 class TestKeywords:
     def test_every_card_has_both_orientations(self):
+        """逆位恒 3 个；正位 3 个，**收窄名单**里的牌 2 个。
+
+        收窄只留了一张（圣杯五）：P5-79 试过高塔 / 权杖六 / 圣杯五三张，
+        前两张按 `docs/72` §8 的判据回退了（高塔删掉的是唯一出口、权杖六是纯损失）。
+        名单在 `meanings.NARROWED_UPRIGHT`。这里不写"1–3 个都行"：那等于把门槛放开，
+        以后谁都能悄悄删一个词。名单外的牌少一个就红，名单里的牌多一个也红。
+        """
         for card, item in MEANINGS.items():
-            assert len(item["upright"]) == 3, card
+            expected = 2 if card in meanings.NARROWED_UPRIGHT else 3
+            assert len(item["upright"]) == expected, card
             assert len(item["reversed"]) == 3, card
+
+    def test_the_narrowed_list_is_exactly_one_card(self):
+        """收窄名单不许悄悄变长：现在只有圣杯五，加牌要先说"从此不再说什么"。"""
+        assert len(meanings.NARROWED_UPRIGHT) == 1, sorted(meanings.NARROWED_UPRIGHT)
+        assert set(meanings.NARROWED_UPRIGHT) == {"圣杯五"}
+        for card in meanings.NARROWED_UPRIGHT:
+            assert len(MEANINGS[card]["upright"]) == 2, card
+            assert MEANINGS[card]["assertion"], card
 
     def test_keywords_are_not_interchangeable(self):
         """关键词不能互相顶替：正逆位不能相同，同一词不可大量复用。"""
@@ -63,6 +82,32 @@ class TestKeywords:
             counter.update(item["upright"] + item["reversed"])
         too_common = {w: n for w, n in counter.items() if n > 4}
         assert not too_common, f"这些关键词出现太多次，等于没给：{too_common}"
+
+
+class TestAssertion:
+    """每张牌那一句断言（判出处档位时被"撑不撑得起"的对象）。
+
+    为什么钉这三条：断言是 `reference.py` 判档位的**唯一对象**，它一旦空、重复或长得
+    像解释，档位就又回到"这一轮觉得"——三个关键词并排时的那种裁量会从后门回来。
+    """
+
+    def test_every_card_has_one_short_assertion(self):
+        for card, item in MEANINGS.items():
+            text = item["assertion"]
+            assert text and text == text.strip(), card
+            assert len(text) <= 30, f"{card} 的断言 {len(text)} 字：{text}"
+
+    def test_assertions_are_not_interchangeable(self):
+        """两句一样 = 这两张牌其实没区别，关键词等于白给。"""
+        seen: dict[str, str] = {}
+        for card, item in MEANINGS.items():
+            text = item["assertion"]
+            assert text not in seen, f"{card} 与 {seen[text]} 的断言一模一样：{text}"
+            seen[text] = card
+
+    def test_unknown_card_raises_instead_of_returning_empty(self):
+        with pytest.raises(KeyError):
+            assertion_of("不存在的牌")
 
 
 class TestDescribe:

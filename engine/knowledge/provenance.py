@@ -1,4 +1,4 @@
-"""四板块统一的**出处协议**：八字 / 紫微 / 塔罗 / 卦。
+"""五板块统一的**出处协议**：八字 / 紫微 / 星盘 / 塔罗 / 卦。
 
 ## 这一层解决什么
 
@@ -6,6 +6,11 @@
 塔罗的依据形状是 `engine/tarot/reference.provenance()` 算出来的三档，卦则连"读法依据"
 都还没有。三种形状各自诚实，但一旦要回答**同一个问题**——"这个板块有多少条真能指到原文"——
 就得同时读三份代码，而在读代码之前，报告层只能含糊过去（"多数条目都有出处"）。
+
+星盘（P5-81）与八字/紫微共用 `Citation` 形状：12 条都挂了 Tetrabiblos 的段落键，
+所以它走同一个 `_rule_entries()` 适配器。加它之前这里是"四板块"，加之后是五板块——
+`BOARDS` / `STATS_POLICY` / `_ADAPTERS` 三处必须同时登记，漏一处就会让
+`entries("astro")` 抛"未知板块"（而不是静默返回空）。
 
 本模块只做**统一回答**，不做统一存储。它对任一板块的任一条目回答同一组问题：
 
@@ -19,12 +24,13 @@
 | 读法落点是什么 | `locator` / `locator_kind` | 段落键 / 校对页 / 无 |
 | 文本层坐标在不在手上 | `text_coordinate` | 布尔（与"读法落点"是两件事） |
 
-## 四板块各自的数据真身（不搬家）
+## 五板块各自的数据真身（不搬家）
 
 | 板块 | 依据的真身 | 适配函数 | 读法落点长什么样 |
 |---|---|---|---|
 | 八字 | `Citation`（状态机 + 语料链） | `_rule_entries()` | `Source.paragraph`＝原典索引的键（`卷六·论正财`） |
 | 紫微 | 同上 | `_rule_entries()` | 同上 |
+| 星盘 | 同上（Tetrabiblos，P5-81） | `_rule_entries()` | `Source.paragraph`＝索引键（`Book IV·Ch. IV`） |
 | 塔罗 | `reference.provenance()` 三档 + 校对页坐标 | `_tarot_entries()` | `Page:The Pictorial Key to the Tarot.pdf/191`（**校对页**） |
 | 卦 | 没有落点（读法尚未接线） | `_gua_entries()` | 无（只有 64 卦的文本层 url+revision） |
 
@@ -60,23 +66,25 @@ D3 拍板：塔罗与卦一律不计入 K1（书页级定位率）与 K5（术�
 反证在 `tests/test_knowledge_provenance.py`：把某条塔罗的 `counts_in_k1` 手动改成 True，
 `counted()` 必须抛错（而不是"少算一条"这种没人会发现的错法）。
 
-## 档位（`GRADES`）与四板块的映射，逐条写下来
+## 档位（`GRADES`）与五板块的映射，逐条写下来
 
-| 档位 | 八字/紫微 | 塔罗 | 卦 |
-|---|---|---|---|
-| `原典直引` | **不给**（见下） | `aligned` + `english_support=strong` | — |
-| `原典部分支持` | **不给** | `aligned` + `partial` | — |
-| `原典有落点` | 有来源申报了原典落点（`Source.is_canonical`） | — | — |
-| `通行说法` | `level=通行说法` 且无落点 | — | — |
-| `口诀` | `level=口诀` 且无落点 | — | — |
-| `本工具推演` | `level=本工具推演` | `weak` / `divergent` / `adapted` | 全部读法 |
+星盘与八字/紫微同形：有同向性判定就用判定，没判过才退回「原典有落点」；
+12 条星盘条目全部判 `弱支持` → `原典部分支持`。
 
-**八字/紫微为什么不给「原典直引」**：`原典直引` 声称的是"这段原文**直接说了**这句读法"。
-八字/紫微里那些有落点的条目，"原典说的是不是与我们这句断语同向"**从来没有逐条判过**——
-docs/65 §W1 把同向性列为风险，要求写进 `counter`，那正是因为它还没做。硬把它们映射成
-`原典直引`，本协议一上线就在替这些断语做保（具体条数现算，见 `summary()` 与
-`_tools/knowledge_metrics.py` 的 K1），这是这一层最容易骗人的一处。所以那一档只给
-"真做过同向性判定"的塔罗，八字/紫微停在「有落点」——**有坐标 ≠ 原文支持这句话**。
+| 档位 | 八字/紫微 | 星盘 | 塔罗 | 卦 |
+|---|---|---|---|---|
+| `原典直引` | **不给**（见下） | **不给**（同向性判为弱支持） | `aligned` + `english_support=strong` | — |
+| `原典部分支持` | **不给** | 12 条（Tetrabiblos 主题级 + 本工具合读） | `aligned` + `partial` | — |
+| `原典有落点` | 有来源申报了原典落点（`Source.is_canonical`） | 同左 | — | — |
+| `通行说法` | `level=通行说法` 且无落点 | — | — | — |
+| `口诀` | `level=口诀` 且无落点 | — | — | — |
+| `本工具推演` | `level=本工具推演` | — | `weak` / `divergent` / `adapted` | 全部读法 |
+
+**「原典直引」只给判 `支持` 的条目**：它声称的是"这段原文**直接说了**这句读法"。
+八字/紫微/星盘的档位都跟 `engine.knowledge.direction` 的判定走：
+判 `支持` → 直引、`弱支持` → 部分支持、`反向` → 反证入仓、`无对应` → 落点不对题；
+只有没判过的才退回「原典有落点」（那正是 P5-5 当初不敢给「原典直引」的理由）。
+星盘 12 条全判 `弱支持`，所以一条 `原典直引` 都没有——**有坐标 ≠ 原文支持这句话**。
 
 ## L1 恒为 0，这是事实不是缺陷
 
@@ -98,13 +106,15 @@ from engine.knowledge.schema import (LEVEL_COMMON, LEVEL_DERIVED, LEVEL_MNEMONIC
 
 BOARD_BAZI = "bazi"
 BOARD_ZIWEI = "ziwei"
+BOARD_ASTRO = "astro"
 BOARD_TAROT = "tarot"
 BOARD_GUA = "gua"
-BOARDS = (BOARD_BAZI, BOARD_ZIWEI, BOARD_TAROT, BOARD_GUA)
+BOARDS = (BOARD_BAZI, BOARD_ZIWEI, BOARD_ASTRO, BOARD_TAROT, BOARD_GUA)
 
 BOARD_NAMES = {
     BOARD_BAZI: "八字",
     BOARD_ZIWEI: "紫微",
+    BOARD_ASTRO: "星盘",
     BOARD_TAROT: "塔罗",
     BOARD_GUA: "卦",
 }
@@ -179,6 +189,10 @@ METRICS = (METRIC_K1, METRIC_K5)
 STATS_POLICY: dict[str, tuple[bool, bool]] = {
     BOARD_BAZI: (True, True),
     BOARD_ZIWEI: (True, True),
+    # 星盘（P5-81）：12 条都挂了 Tetrabiblos 的段落键，所以它**进** K1——
+    # 不进就等于把"有坐标的条目"从书页级定位率里藏起来。K5（术语挂载率）
+    # 的分子分母来自术语表，不由条目数决定，标 True 只是与"它属于本命盘体系"一致。
+    BOARD_ASTRO: (True, True),
     BOARD_TAROT: (False, False),
     BOARD_GUA: (False, False),
 }
@@ -373,7 +387,7 @@ class Entry:
         return problems
 
     def to_dict(self) -> dict:
-        """协议回答的**固定形状**。四板块共用它，测试逐字段比对。"""
+        """协议回答的**固定形状**。各板块共用它，测试逐字段比对。"""
         return {
             "board": self.board,
             "kind": self.kind,
@@ -435,7 +449,7 @@ def direction_grade(rule_id: str) -> str | None:
 # ── 适配器：八字 / 紫微 ─────────────────────────────────────────────────────
 
 def _rule_entries(board: str) -> tuple[Entry, ...]:
-    """八字与紫微：直接读既有 `Citation`，不重新判断任何一条依据。
+    """八字 / 紫微 / 星盘：直接读既有 `Citation`，不重新判断任何一条依据。
 
     落点判据与 K1 一字不差（`paragraph` 非空**且不等于**引文本身）：
     口诀档把韵文当段落定位，那只说明"这段文本在我们手上"，不说明"能指到某书某段"。
@@ -486,9 +500,11 @@ def _tarot_entries(board: str) -> tuple[Entry, ...]:
     三档到协议字段的映射（判据全在 `reference.py`，这里只翻译，不重判）：
 
     - `原典直引` / `原典部分支持` → L0、`cited`、1 个独立来源（PKT）；
-    - `本工具推演` → L2、`draft`、0 个独立来源。**为什么不是 cited**：这 31 张里
-      12 张的引文是反证或"说了另一回事"，19 张一条引文都没有；引文再真，
-      只要它不支持这句读法，就不能算"这句读法有出处"。
+    - `本工具推演` → L2、`draft`、0 个独立来源。**为什么不是 cited**：这一档里
+      有引文是真的、但引文是反证或"说了另一回事"的，也有关键词一个都指不到的；
+      引文再真，只要它不支持这句读法，就不能算"这句读法有出处"。
+      （具体张数以 `reference.provenance_counts()` 为准，别在这里抄死——P5-71 之前
+      这里写着"31 张里 12 张…19 张"，一次重判就对不上了。）
 
     落点类型固定是**校对页**（`Page:…/191`），不是段落——所以 `locates_page` 恒为 False，
     K1 里永远看不到塔罗（这不是遗漏，是 D3 + 坐标形态共同决定的）。
@@ -569,6 +585,7 @@ def _gua_entries(board: str) -> tuple[Entry, ...]:
 _ADAPTERS = {
     BOARD_BAZI: _rule_entries,
     BOARD_ZIWEI: _rule_entries,
+    BOARD_ASTRO: _rule_entries,
     BOARD_TAROT: _tarot_entries,
     BOARD_GUA: _gua_entries,
 }
@@ -577,7 +594,7 @@ _CACHE: dict[str, tuple[Entry, ...]] = {}
 
 
 def entries(board: str | None = None) -> tuple[Entry, ...]:
-    """取条目。`board=None` 时返回四板块全量。
+    """取条目。`board=None` 时返回五板块全量。
 
     结果按板块缓存：塔罗 78 张的 `provenance()` 每张都要读引文账，重复算会让
     `--verbose` 下的指标脚本慢一倍；而条目本身是**数据驱动的**（改数据才变），

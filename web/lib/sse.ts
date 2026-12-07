@@ -89,6 +89,10 @@ export async function streamChat(
   handlers.onMeta?.(resp.headers);
   const decoder = new TextDecoder();
   let buffer = "";
+  // 流有没有走到"终止"：`done` 或 `error` 都算。**没有它就会出现"永远在起盘"**——
+  // 浏览器侧的读循环正常结束（服务端崩了、代理掐断、进程重启），但界面还在等第一张盘，
+  // 计时器一路加到 204s 也不报错（用户实测）。宁可报一条"连接中断"，也不要无声地等。
+  let terminal = false;
 
   while (true) {
     const { value, done } = await reader.read();
@@ -101,8 +105,20 @@ export async function streamChat(
       const frame = buffer.slice(0, idx);
       buffer = buffer.slice(idx + 2);
       const parsed = parseFrame(frame);
-      if (parsed) handlers.onEvent(parsed);
+      if (parsed) {
+        if (parsed.type === "done" || parsed.type === "error") terminal = true;
+        handlers.onEvent(parsed);
+      }
     }
+  }
+
+  if (!terminal) {
+    handlers.onError?.({
+      code: "stream_closed",
+      message: "连接中断：后端没说结束就断开了",
+      hint: "重试一次；若反复出现，看 api 那边有没有异常日志",
+      retryable: true,
+    });
   }
 }
 

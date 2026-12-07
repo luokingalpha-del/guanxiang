@@ -286,10 +286,16 @@ function CarryoverCard({ onPickFocus }: { onPickFocus: (focus: Focus) => void })
   );
 }
 
-export function BirthEntry({ onSubmit, initial }: {
+export function BirthEntry({ onSubmit, initial, systems }: {
   onSubmit: (input: ReadingInput) => void;
   /** 「改出生地」回来时带回上次填的内容：只改错的那一格，其余不用重填 */
   initial?: ReadingInput;
+  /**
+   * 这次要看哪几套盘（P5-101）。
+   * 默认 `["bazi","ziwei"]`：生辰测算给的是中式两套，星盘不该混进来。
+   * 从「星座 → 补生辰算本命盘」进来时传 `["astro"]`：那一路就是升级成星盘。
+   */
+  systems?: ("bazi" | "ziwei" | "astro")[];
 }) {
   const seed = (initial?.slots ?? {}) as Record<string, unknown>;
   const seedDate = typeof seed.birth_date === "string" ? seed.birth_date : "";
@@ -336,6 +342,7 @@ export function BirthEntry({ onSubmit, initial }: {
           mode: "chart",
           focus,
           slots: birthSlots(value),
+          systems: systems ?? ["bazi", "ziwei"],
         })}>
           起 盘
         </Submit>
@@ -413,7 +420,7 @@ export function SignEntry({
           观 象
         </Submit>
         <p className="text-center text-[11.5px] tracking-[0.08em] text-ink/40">
-          这是太阳星座的通用解读，不是你的本命盘。
+          太阳星座只知道出生那天太阳落在哪个星座（十二分之一）；不是你的本命盘。
           <button type="button" onClick={onWantChart}
                   className="ml-2 text-[#8f241c]/80 hover:text-[#8f241c]">
             补出生时辰算本命盘 ↑

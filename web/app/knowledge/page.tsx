@@ -294,7 +294,10 @@ export default function KnowledgePage() {
                     {item.status_label}
                   </span>
                   <div>
-                    <p className="font-serif text-[14px] leading-[1.85] text-ink/85" data-quote="">
+                    {/* 这一段是**我们的话**（对这条依据的读法），不是书里的原话：
+                        书里的原话排在下面每个来源行里，两者不许混成一团。 */}
+                    <p className="text-[10.5px] tracking-[0.14em] text-ink/40">我们的读法</p>
+                    <p className="mt-1 font-serif text-[14px] leading-[1.85] text-ink/85" data-quote="">
                       {item.claim}
                     </p>
                     <p className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1
@@ -317,6 +320,20 @@ export default function KnowledgePage() {
                         <li key={`${item.id}|${source.label}`}
                             data-kb-source="" data-kb-layer={source.layer}
                             className="border-l border-ink/10 pl-3">
+                          {/* 先原文、后书名：这一行是**这本书怎么说**，书名只说明是哪一版。
+                              quote 由接口原样下发（`Source.to_dict()`），这里不截断、不改写、
+                              也不做"摘要"——截断就是把证据变成摘要。空的来源不静默留白，
+                              明写一句"没有可引原文"，更不拿 claim 顶替。 */}
+                          {source.quote.trim() ? (
+                            <p className="mb-1.5 whitespace-pre-wrap font-serif text-[12.5px]
+                                          leading-[1.95] text-ink/75" data-quote="">
+                              {source.quote}
+                            </p>
+                          ) : (
+                            <p className="mb-1.5 text-[11px] leading-[1.9] text-ink/35">
+                              此来源没有可引原文
+                            </p>
+                          )}
                           <p className="flex flex-wrap items-baseline gap-x-2 text-[11.5px]
                                         leading-[1.9] text-ink/55">
                             <span className="border border-ink/15 px-1.5 py-px text-[10px]

@@ -345,7 +345,11 @@ def test_mounted_terms_are_used_by_the_rules(terms):
 
 
 def _rules_text() -> str:
-    """与 `knowledge_metrics.compute()` 的 K5 取同一个文本口径。"""
+    """与 `knowledge_metrics.compute()` 的 K5 取同一个文本口径。
+
+    星盘（P5-81）也进这个口径：`_tools/knowledge_metrics.py` 的 `_all_rules()`
+    已经含它，这里漏掉会让下界与指标的 `terms_in_rules` 分叉（本测试存在的理由）。
+    """
     return "\n".join(f"{rule.citation.text}\n{rule.claim}\n{rule.counter}"
-                     for kind in ("ziwei", "bazi") for rule in rules_for(kind))
+                     for kind in ("ziwei", "bazi", "astro") for rule in rules_for(kind))
 

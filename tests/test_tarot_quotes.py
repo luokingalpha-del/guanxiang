@@ -192,14 +192,16 @@ class TestIndexShape:
     def test_weak_aligned_cards_are_the_ones_named_in_the_module_docstring(self, index):
         """`english_support: weak` 是给自己留的反方证据，账不能悄悄变。
 
-        reference.py 的模块说明里点名列了 7 张 aligned（宝剑九已升 divergent，不在这一档）——
-        这里拿数据反过来对那串名字，改了档位就必须同时改说明，
+        reference.py 的模块说明点名了 12 张 aligned（宝剑九已升 divergent；
+        P5-72 按 docs/72 的尺子把世界/命运之轮/审判/权杖三/圣杯八/宝剑十降回 weak，
+        皇帝从 partial 降下来）——这里拿数据反过来对那串名字，改了档位就必须同时改说明，
         否则这份「承认对不上」的清单会先烂在文档里。
         """
         weak = sorted(card for card, entry in index["cards"].items()
                       if entry["alignment"] == "aligned"
                       and entry["english_support"] == "weak")
-        stated = ["战车", "命运之轮", "倒吊人", "太阳", "星币七", "星币九", "星币国王"]
+        stated = ["世界", "倒吊人", "命运之轮", "圣杯八", "太阳", "宝剑十", "审判",
+                  "战车", "星币七", "星币九", "权杖三", "皇帝"]
         assert weak == sorted(stated), f"弱支持的牌变了：数据 {weak} / 说明 {sorted(stated)}"
         missing = [card for card in stated if card not in (reference.__doc__ or "")]
         assert missing == [], f"reference.py 的说明里没点名这些弱支持的牌：{missing}"
@@ -210,11 +212,23 @@ class TestIndexShape:
         2026-12-01 用户拍板的那条口径，落地就是这个函数：
         `provenance()` 只看数据（alignment + english_support），
         所以谁想把某张牌的档位"调好看"，就得同时改数据与这里，改不动就红。
+
+        2026-12-03 P5-71：命运之轮曾 `weak`→`partial`；同日 P5-72 定下统一尺子
+        （`docs/72`）后又降回 `weak`，所以这组数字是 42 / 36。**降级不是放宽**：
+        P5-72 的尺子是「支撑片段覆盖至少两个关键词」，指不出来就只能是推演；
+        同日第三次改判把被数的对象换成 `meanings.MEANINGS[牌]["assertion"]` 那一句断言
+        （54 张 aligned 内部 strong 20→10、partial 22→32，合计仍是 42），
+        两轮的判据都记在 `engine/tarot/reference.py` 的模块说明里。
+        同日的收窄试点（高塔 / 权杖六 / 圣杯五）曾把高塔从 partial 抬到 strong
+        （strong 10→11、partial 32→31），**当晚按 `docs/72` §8 回退了两张**：
+        高塔删掉的是这张牌唯一的出口、权杖六没换到档位。所以现在是 10 / 32，
+        收窄只留下圣杯五（档位没动，修掉的是"读法与原句相抵"）。
+        合计仍是 42 / 36——升的降的都是 aligned 内部那几张，没有把推演说成原典。
         """
         counts = reference.provenance_counts()
         assert sum(counts.values()) == 78, counts
-        assert counts[reference.LABEL_VERBATIM] + counts[reference.LABEL_PARTIAL] == 47
-        assert counts[reference.LABEL_SELF] == 31
+        assert counts[reference.LABEL_VERBATIM] + counts[reference.LABEL_PARTIAL] == 42
+        assert counts[reference.LABEL_SELF] == 36
         for card in reference.DIVERGENT:
             assert reference.provenance(card)["provenance"] == reference.LABEL_SELF, card
         for card, entry in index["cards"].items():

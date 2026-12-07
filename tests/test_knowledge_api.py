@@ -30,7 +30,7 @@ BOOK_A = "测试样书甲"
 BOOK_B = "测试样书乙"
 EDITION = "构造用例，非真实出版物"
 
-KINDS = ("ziwei", "bazi")
+KINDS = ("ziwei", "bazi", "astro")
 
 
 def _all_rules() -> tuple:

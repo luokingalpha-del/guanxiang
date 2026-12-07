@@ -240,6 +240,14 @@ class TestAnchorsFromLiveRun:
         gz = chart["liunian"]["target"]["year_ganzhi"]
         assert check_entities(f"流年{gz}。", chart, "ziwei") == []
 
+    def test_string_star_list_does_not_crash_anchor_resolution(self):
+        """流年盘里星曜是字符串（本命盘是 dict）：旧代码 `s.get("name")` 直接崩，
+        用户点追问会拿到 500（真样本 `s_c29676488057` 实测）。"""
+        chart = {"palaces": [{"name": "夫妻", "branch": "辰",
+                              "major_stars": ["天机", "天梁"], "minor_stars": []}],
+                 "core": {}}
+        assert check_anchors("[紫微.宫.夫妻.主星=天机]", chart) == []
+
     def test_aspect_anchor_aliases(self, astro_chart):
         """相位必须有锚点可用——否则模型只能拿星座给相位盖章。"""
         asp = astro_chart["aspects"][0]

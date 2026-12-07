@@ -104,13 +104,15 @@ export function ReportBody({ report }: { report: ReportPayload }) {
   // 后端已校验过锚点 id 必须真实命中，所以这里查不到只可能是接口降级。
   const knowledge = knowledgeIndex(charts);
   const hasCharts = Object.keys(charts).length > 0;
-  // 能画的盘：八字/紫微/星盘，**加上塔罗牌阵**。
+  // 能画的盘：八字/紫微/星盘，**加上塔罗牌阵与太阳星座属性带**。
   // 塔罗不是"盘"，但它有专门的呈现（`TarotSpread`：牌位 + 正逆 + 韦特原文与出处），
   // 后端也一直在 `appendix.views.tarot` 里给这份数据——不画它，等于把抽牌结果与
   // 那几张牌的原文藏在 JSON 里（docs/33 当初补这个 view 就是为了这件事）。
-  // 星座仍不在这里画：太阳星座只有一条属性带、且只是 1/12 的通用描述，
-  // 报告正文与页首已声明它的精度，这一轮不动它。
-  const drawn = ["bazi", "ziwei", "astro", "tarot"].filter((kind) => kind in views);
+  // 星座现在画的是**属性带**（`ZodiacPanel`：区间/元素/形态/守护/节气 + traits +
+  // 交界日 + 盲点 + 精度声明），**不画十二宫轮盘**：单星座只有 1 个位置、1/12 的精度，
+  // 画成轮盘会让人以为"我也有本命盘了"，而报告要交代的恰恰是它没有本命盘那层精度。
+  // 派发仍走 `ChartBody`，与解读页同一套分支，不在报告页另写一份 kind 判断。
+  const drawn = ["bazi", "ziwei", "astro", "tarot", "zodiac"].filter((kind) => kind in views);
   // 本会话的判据：各盘 view 各带自己那份（后端 `index_of` 不设条数上限），
   // 在 `lib/report.ts` 里按 id 合并成一块。**没有就整块不渲染**——
   // 例如只有占星盘的会话命中 0 条，画一个空抽屉会让人以为页面坏了。
@@ -193,6 +195,7 @@ export function ReportBody({ report }: { report: ReportPayload }) {
             <p className="mt-6 max-w-2xl text-[11px] leading-[2] text-ink/40">
               盘面取自本会话生成解读时排出的那一份，不做重算——流年也不会随打开日期变。
               紫微的流年、八字的大运都在各自盘面下方，标注了口径与缺口。
+              星座只有太阳一个位置，所以是属性带而不是轮盘；它那 1/12 的精度写在属性带末尾。
             </p>
           </section>
         )}
@@ -580,9 +583,13 @@ function GoldenLine({ text, basis, note }: { text: string; basis: string[]; note
  * 本会话命中的原典判据，**全部**列出来（`judgment_cards.index_of` 不设条数上限）。
  *
  * 与解读页「原典依据（N）」的关系：同一条判据在两页上是**同一份数据、同一个形状**
- * （后端 `judgment_cards.resolve` 给的 `id/claim/quote/source/verdict/grade`），
+ * （后端 `judgment_cards.resolve` 给的 `id/claim/quote/reading/source/verdict/grade`），
  * 所以这里不做任何再加工——不截断引文、不把 `quote` 概括成一句、
  * 不把「原典部分支持」写成「有原文支持」。
+ *
+ * `quote`（原书逐字原文）与 `reading`（我们的读法）必须分行画：
+ * 文字块只放 `quote`，`reading` 只作下方一行小字，且与原文相同时不重复显示。
+ * 把两者并成一段，等于让读者以为概括也是书上写的。
  *
  * 为什么要把 `grade`（档位）单独摆出来：`verdict`（同向性）说的是"这条读法与原典
  * 同不同向"，`grade` 说的是"原典支持到哪一层"。只给同向性，读者会把
@@ -595,27 +602,49 @@ function JudgmentList({ rows }: { rows: JudgmentRow[] }) {
   return (
     <>
       <ul className="mt-8 space-y-7">
-        {rows.map((row, index) => (
-          <li key={row.id} className="grid grid-cols-[2.1rem_minmax(0,1fr)] gap-x-4 border-b rule pb-6 last:border-b-0">
-            <span className="num pt-1 text-[10px] tabular-nums tracking-[0.16em] text-ink/30">
-              {String(index + 1).padStart(2, "0")}
-            </span>
-            <div>
-              {/* 引文一字不改：不加省略号、不截断、不改排比、不翻译。
-                  `whitespace-pre-wrap` 保留原文自己的换行（韵文体靠它才不会糊成一段）。 */}
-              <blockquote className="whitespace-pre-wrap border-l-2 border-[#8f241c]/30 pl-4
-                                     font-serif text-[14px] leading-[2] tracking-[0.02em] text-ink/80">
-                {row.quote}
-              </blockquote>
-              <div className="mt-2.5 flex flex-wrap items-baseline gap-x-4 gap-y-1
-                              text-[11px] tracking-[0.04em] text-ink/40">
-                {row.source && <span>{row.source}</span>}
-                {row.verdict && <span className="text-[#8f241c]/70">同向性：{row.verdict}</span>}
-                {row.grade && <span>档位：{row.grade}</span>}
+        {rows.map((row, index) => {
+          // 「读法」是我们的概括，**不是原书文字**：仅当它确实有别于逐字原文时才单独摆一行。
+          // 空串 / 纯空白 / 与 `quote` 相同（含只差首尾空白）都不显示——
+          // 原文旁边再抄一遍，读者会把它也当成引文。
+          const reading = (row.reading ?? "").trim();
+          // 外文底本（星盘）：按中文读法展示，英文原文留在数据里供核对。
+          // 与解读页同一口径，判据只认后端给的 `lang`。
+          const foreign = row.lang === "en" && reading.length > 0;
+          const showReading = !foreign && reading.length > 0 && reading !== row.quote.trim();
+          return (
+            <li key={row.id} className="grid grid-cols-[2.1rem_minmax(0,1fr)] gap-x-4 border-b rule pb-6 last:border-b-0">
+              <span className="num pt-1 text-[10px] tabular-nums tracking-[0.16em] text-ink/30">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <div>
+                {/* 引文一字不改：不加省略号、不截断、不改排比、不翻译。
+                    `whitespace-pre-wrap` 保留原文自己的换行（韵文体靠它才不会糊成一段）。
+                    外文底本例外：版面摆中文读法，英文只在数据里（`lang === "en"`）。 */}
+                <blockquote className="whitespace-pre-wrap border-l-2 border-[#8f241c]/30 pl-4
+                                       font-serif text-[14px] leading-[2] tracking-[0.02em] text-ink/80">
+                  {foreign ? reading : row.quote}
+                </blockquote>
+                {foreign && (
+                  <p className="mt-1.5 text-[11px] leading-[1.8] tracking-[0.02em] text-ink/35">
+                    原文为英文，本版面按中文读法展示；原文可在数据中核对。
+                  </p>
+                )}
+                {showReading && (
+                  <p className="mt-2.5 break-words text-[11.5px] leading-[1.9] tracking-[0.02em] text-ink/55">
+                    <span className="mr-2 text-[10.5px] tracking-[0.12em] text-[#8a6a2a]/80">读法</span>
+                    {reading}
+                  </p>
+                )}
+                <div className="mt-2.5 flex flex-wrap items-baseline gap-x-4 gap-y-1
+                                text-[11px] tracking-[0.04em] text-ink/40">
+                  {row.source && <span>{row.source}</span>}
+                  {row.verdict && <span className="text-[#8f241c]/70">同向性：{row.verdict}</span>}
+                  {row.grade && <span>档位：{row.grade}</span>}
+                </div>
               </div>
-            </div>
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ul>
       <p className="mt-4 text-[11px] leading-[1.9] text-ink/35">{JUDGMENT_QUOTE_NOTE}</p>
     </>

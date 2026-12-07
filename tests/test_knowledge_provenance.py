@@ -11,8 +11,10 @@
 所以这里的断言分三类：结构一致（同形）、坐标诚实（同形不同质要写清）、
 反证（手动把某条标成可计入，统计必须**报错**而不是少算一条）。
 
-数字不钉死（`26 / 21 / 31` 那组除外——它是 D8 拍板时写进 `reference.py` 的账，
-数据一变就该红，`tests/test_tarot_quotes.py` 已经这么守了一次）。
+数字不钉死（`10 / 32 / 36` 那组除外——它是 `reference.py` 的账，2026-12-03 按「断言」
+重判 54 张 aligned 得到；同日的收窄试点曾把高塔抬到 strong（`11 / 31 / 36`），
+当晚按 `docs/72` §8 回退两张、只留圣杯五，所以回到 `10 / 32 / 36`；此前是 `20 / 22 / 36`，
+再往前是 `26 / 22 / 30`。数据一变就该红，`tests/test_tarot_quotes.py` 已经这么守了一次）。
 """
 
 from __future__ import annotations
@@ -81,6 +83,7 @@ class TestFourBoardsAnswerTheSameQuestions:
         """条目数必须跟着数据走，不是手写的清单。"""
         assert len(_entries(prov.BOARD_BAZI)) == len(rules_for("bazi"))
         assert len(_entries(prov.BOARD_ZIWEI)) == len(rules_for("ziwei"))
+        assert len(_entries(prov.BOARD_ASTRO)) == len(rules_for("astro")) == 18
         assert len(_entries(prov.BOARD_TAROT)) == len(MEANINGS) == len(draw.CARDS)
         gua = _entries(prov.BOARD_GUA)
         hexagrams = [entry for entry in gua if entry.kind == prov.KIND_HEXAGRAM]
@@ -96,10 +99,12 @@ class TestFourBoardsAnswerTheSameQuestions:
 class TestTarotAndGuaNeverCountInK1OrK5:
     """D3：塔罗与卦一律不计入 K1/K5，且这件事由**字段**保证，不由约定保证。"""
 
-    def test_only_bazi_and_ziwei_survive_the_filter(self):
+    def test_only_boards_that_carry_locators_survive_the_filter(self):
+        """P5-81 起星盘也进 K1（18 条都有 Tetrabiblos 段落键）；塔罗/卦仍然不进。"""
         for metric in prov.METRICS:
             boards = {entry.board for entry in prov.counted(prov.entries(), metric)}
-            assert boards == set(prov.K1_BOARDS) == {prov.BOARD_BAZI, prov.BOARD_ZIWEI}, metric
+            assert boards == set(prov.K1_BOARDS) == {
+                prov.BOARD_BAZI, prov.BOARD_ZIWEI, prov.BOARD_ASTRO}, metric
 
     def test_tarot_and_gua_flags_are_off(self):
         for board in prov.K5B_BOARDS:
@@ -138,9 +143,10 @@ class TestTarotAndGuaNeverCountInK1OrK5:
             prov.counted([forged], prov.METRIC_K5)
 
     def test_a_board_outside_the_policy_is_rejected(self):
+        """`synastry` 不在板块表里——改成 `astro` 会变成"合法板块"，测不到这条纪律。"""
         entry = _entries(prov.BOARD_BAZI)[0]
         with pytest.raises(prov.ProvenanceError):
-            prov.counted([replace(entry, board="astro")], prov.METRIC_K1)
+            prov.counted([replace(entry, board="synastry")], prov.METRIC_K1)
 
     def test_the_policy_still_matches_decision_d3(self):
         """政策表被改宽也要红：D3 是拍板结论，不是可调的参数默认值。"""
@@ -162,7 +168,7 @@ class TestTarotAndGuaNeverCountInK1OrK5:
 class TestBaziAndZiweiReadTheExistingCitation:
     def test_k1_denominator_and_hits_match_the_literal_definition(self):
         """协议里的 K1 就是 K1 的字面定义，不许多算也不许少算。"""
-        rules = [rule for kind in ("bazi", "ziwei") for rule in rules_for(kind)]
+        rules = [rule for kind in ("bazi", "ziwei", "astro") for rule in rules_for(kind)]
         literal = [rule.id for rule in rules
                    if rule.citation.paragraph.strip()
                    and rule.citation.paragraph.strip() != rule.citation.text.strip()]
@@ -184,8 +190,9 @@ class TestBaziAndZiweiReadTheExistingCitation:
         judged_grades = {prov.GRADE_VERBATIM, prov.GRADE_PARTIAL,
                          prov.GRADE_REVERSE, prov.GRADE_OFFTOPIC}
         by_id = {entry.entry_id: entry for entry in
-                 _entries(prov.BOARD_BAZI) + _entries(prov.BOARD_ZIWEI)}
-        for rule in [r for kind in ("bazi", "ziwei") for r in rules_for(kind)]:
+                 _entries(prov.BOARD_BAZI) + _entries(prov.BOARD_ZIWEI)
+                 + _entries(prov.BOARD_ASTRO)}
+        for rule in [r for kind in ("bazi", "ziwei", "astro") for r in rules_for(kind)]:
             entry = by_id[rule.id]
             if any(source.is_canonical for source in rule.citation.sources):
                 expected = direction.grade_for(rule.id) or prov.GRADE_ANCHORED
@@ -201,8 +208,9 @@ class TestBaziAndZiweiReadTheExistingCitation:
 
     def test_status_and_independent_sources_follow_the_citation(self):
         by_id = {entry.entry_id: entry for entry in
-                 _entries(prov.BOARD_BAZI) + _entries(prov.BOARD_ZIWEI)}
-        for rule in [r for kind in ("bazi", "ziwei") for r in rules_for(kind)]:
+                 _entries(prov.BOARD_BAZI) + _entries(prov.BOARD_ZIWEI)
+                 + _entries(prov.BOARD_ASTRO)}
+        for rule in [r for kind in ("bazi", "ziwei", "astro") for r in rules_for(kind)]:
             entry = by_id[rule.id]
             assert entry.status == rule.citation.status
             books = {source.book.strip() for source in rule.citation.sources
@@ -212,8 +220,9 @@ class TestBaziAndZiweiReadTheExistingCitation:
     def test_the_paragraph_that_equals_the_mnemonic_is_not_a_locator(self):
         """口诀档把韵文本身当 `paragraph`：那不算书页级定位，协议里必须落"无"。"""
         by_id = {entry.entry_id: entry for entry in
-                 _entries(prov.BOARD_BAZI) + _entries(prov.BOARD_ZIWEI)}
-        for rule in [r for kind in ("bazi", "ziwei") for r in rules_for(kind)]:
+                 _entries(prov.BOARD_BAZI) + _entries(prov.BOARD_ZIWEI)
+                 + _entries(prov.BOARD_ASTRO)}
+        for rule in [r for kind in ("bazi", "ziwei", "astro") for r in rules_for(kind)]:
             if rule.citation.paragraph.strip() == rule.citation.text.strip():
                 assert by_id[rule.id].locator_kind == prov.LOCATOR_NONE
                 assert by_id[rule.id].locates_page is False
@@ -224,8 +233,8 @@ class TestTarotKeepsItsOwnCoordinates:
 
     def test_three_grades_match_the_tarot_data(self):
         stated = reference.provenance_counts()
-        assert stated == {prov.GRADE_VERBATIM: 26, prov.GRADE_PARTIAL: 21,
-                          prov.GRADE_DERIVED: 31}
+        assert stated == {prov.GRADE_VERBATIM: 10, prov.GRADE_PARTIAL: 32,
+                          prov.GRADE_DERIVED: 36}
         assert sum(stated.values()) == len(MEANINGS) == 78
         tally = prov.summary()["tarot"]["by_grade"]
         for grade in (prov.GRADE_VERBATIM, prov.GRADE_PARTIAL, prov.GRADE_DERIVED):
@@ -257,7 +266,11 @@ class TestTarotKeepsItsOwnCoordinates:
                 assert entry.layer == prov.LAYER_L2
 
     def test_all_78_cards_have_a_text_coordinate(self):
-        """文本层坐标（哪一页哪一节）78 张齐——但支持读法的只有 47 张，两件事分开记。"""
+        """文本层坐标（哪一页哪一节）78 张齐——但支持读法的只有 42 张，两件事分开记。
+
+        42 = 原典直引 11 + 原典部分支持 31，与 `provenance_counts()` 同源；
+        另外 36 张（12 张 weak + 5 divergent + 19 adapted）读了引文也不算原典支持。
+        """
         entries = _entries(prov.BOARD_TAROT)
         assert len(entries) == 78
         assert all(entry.text_coordinate for entry in entries)

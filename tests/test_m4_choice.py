@@ -272,6 +272,38 @@ class TestReadingEndpoint:
         assert "本次会话还没有解读" not in md
         assert "[本周内]" in md, "建议条目没进报告"
 
+    def test_report_disclaimer_states_the_zodiac_precision(self, client):
+        """星座会话的报告必须自己带精度声明。
+
+        为什么是报告层：报告会被截图转发出去，读到它的人**看不到入口页那句
+        「十二分之一」**，只看到一份写满事业/感情结论的"命理分析报告"。
+        只承认"不构成专业建议"等于默认这些结论有本命盘的精度。
+
+        另一半同样重要：非星座会话的 `disclaimer` **逐字不变**——
+        这是"只追加"而不是"替换"，也不是给所有会话都加一句尾巴。
+        """
+        from api.report import DISCLAIMER
+
+        zodiac_sid = client.post("/api/reading", json={
+            "mode": "zodiac", "zodiac_sign": "狮子", "focus": "career",
+        }).headers["x-session-id"]
+        chart_sid = client.post("/api/reading", json={
+            "mode": "chart", "slots": SLOTS,
+        }).headers["x-session-id"]
+
+        zodiac = client.get(f"/api/session/{zodiac_sid}/report",
+                            params={"format": "json"}).json()
+        chart = client.get(f"/api/session/{chart_sid}/report",
+                           params={"format": "json"}).json()
+
+        assert "十二分之一" in zodiac["disclaimer"]
+        assert DISCLAIMER in zodiac["disclaimer"], "通用免责被替换掉了，不是追加"
+        assert chart["disclaimer"] == DISCLAIMER, "非星座会话的免责不该变"
+        # `md` 导出与 `json` 是同一份 payload（`api/routes/report.py`）：
+        # 「导出」按钮拿到的那份也必须带这句，否则转发出去的报告又少了精度。
+        md = client.get(f"/api/session/{zodiac_sid}/report").text
+        assert "十二分之一" in md
+
     def test_report_of_chart_reading_lists_three_systems(self, client):
         resp = client.post("/api/reading", json={"mode": "chart", "slots": SLOTS})
         sid = resp.headers["x-session-id"]

@@ -34,7 +34,7 @@ from engine.reading import quote_match
 QUOTE_KIND = "quote:not_verbatim"
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-REWRITE = "2026 年这一卦说的是先坏后好，你现在还在坏的那半段里，先把手里的三件事稳住。"
+REWRITE = "2026 年这一卦说的是先坏后好，眼下还在坏的那半段，先把手里的三件事稳住。"
 QUOTED = "爻辞「上九，倾否，先否后喜」——先闭着，后来才开。"
 
 
@@ -235,7 +235,8 @@ class TestOnlyCanonicalTextIsJudged:
             {"id": "bz.sanhe.huo", "claim": "三合会局",
              "evidence": {"text": "子平通行读法：三合化局，取其势顺"}},
             {"id": "bz.tiande", "claim": "天德在盘",
-             "evidence": {"text": "天德者，五行福德之神也。"}},
+             "evidence": {"text": "天德：十二位宫，回凶作善",
+                          "sources": [{"quote": "天德者，五行福德之神也。"}]}},
             {"id": "bz.not.in.rules", "claim": "表外的条目",
              "evidence": {"text": "没有坐标的一段话"}},
         ]}}
@@ -250,13 +251,14 @@ class TestOnlyCanonicalTextIsJudged:
         from engine.reading.judgment_cards import MAX_PER_SYSTEM
 
         knowledge = [{"id": "bz.tiande", "claim": f"第 {index} 条",
-                      "evidence": {"text": f"天德者，五行福德之神也（第 {index} 条）。"}}
+                      "evidence": {"text": f"天德：十二位宫（第 {index} 条）",
+                                   "sources": [{"quote": f"天德者，五行福德之神也（第 {index} 条）。"}]}}
                      for index in range(MAX_PER_SYSTEM + 2)]
         segments = _quote_sources_for_segment({"bazi": {"knowledge": knowledge}})["bazi"]
         assert len(segments) == MAX_PER_SYSTEM
         quotes = [quote for _label, quote in segments]
-        assert all("第 6 条" not in quote for quote in quotes)
-        assert all("第 7 条" not in quote for quote in quotes)
+        assert all(f"第 {MAX_PER_SYSTEM} 条" not in quote for quote in quotes)
+        assert all(f"第 {MAX_PER_SYSTEM + 1} 条" not in quote for quote in quotes)
 
 
 # ── 4. 八字：真盘 6 条判据卡 ──────────────────────────────────────────────
@@ -360,7 +362,7 @@ class TestAdviceSegmentIsNotJudged:
 
     def test_advice_quoting_the_classic_is_normal(self, gua_charts):
         """建议里出现原文片段是正常写法（引用原话给建议），在那里报就是误报。"""
-        advice = ("- 【今晚】原文说「倾否，先否后喜」，你先做一件最不想做的小事"
+        advice = ("- 【今晚】原文说「倾否，先否后喜」，先做一件最不想做的小事"
                   "（自检：记录做之前的犹豫秒数）。")
         findings = check_segment("advice", advice, gua_charts)
         assert _quotes(findings) == []

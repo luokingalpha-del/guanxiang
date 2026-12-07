@@ -515,7 +515,7 @@ class Rule:
     """一条知识条目。`when` 是谓词列表，全部满足才算命中。"""
 
     id: str
-    system: str                      # ziwei / bazi
+    system: str                      # ziwei / bazi / astro（zodiac 另有自己的表）
     when: tuple[tuple, ...]
     claim: str
     counter: str

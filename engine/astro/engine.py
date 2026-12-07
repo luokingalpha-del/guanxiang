@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
+from engine import knowledge
 from engine.astro import constants as K
 from engine.astro.backend import (
     AstroBackend,
@@ -335,7 +336,7 @@ def build_astro_chart(payload: dict, backend: AstroBackend | None = None) -> dic
         "out_of_scope": dict(K.OUT_OF_SCOPE),
     }
 
-    return {
+    chart = {
         "chart_source": "engine",
         "ruleset": ruleset,
         "uncertainty": {
@@ -374,3 +375,8 @@ def build_astro_chart(payload: dict, backend: AstroBackend | None = None) -> dic
             "aspect_count": len(aspects),
         },
     }
+    # 知识库条目：条件由代码对上面这份盘求值，不由模型判断。
+    # 放在最后算，因为它读的是 result 里的 planets / houses / aspects
+    # （与 `engine/bazi/engine.py` 同一位置、同一理由）。
+    chart["knowledge"] = knowledge.match("astro", chart)
+    return chart

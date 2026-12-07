@@ -57,7 +57,8 @@ WHAT_THE_BOOK_DOES_HAVE = ("安星",)
 
 
 def _rules():
-    return [rule for kind in ("ziwei", "bazi") for rule in rules_for(kind)]
+    # 星盘（P5-81）也进 K1；这里数的是"全表"，漏了它 K1 分母就对不上。
+    return [rule for kind in ("ziwei", "bazi", "astro") for rule in rules_for(kind)]
 
 
 def _by_id():

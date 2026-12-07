@@ -14,6 +14,33 @@
 它与本仓库其余部分按 **不同许可的汇编** 处理：AGPL-3.0 不覆盖本目录，
 本目录也不因为放在这个仓库里而变成 AGPL-3.0。
 
+### 1.1 Project Gutenberg 的英文电子本（`tetrabiblos/`）
+
+`tetrabiblos/` 的四卷不是维基文库来的，所以**不适用上面那行 CC BY-SA**：
+
+| 层 | 对象 | 状态 |
+|---|---|---|
+| 文本本身 | Ptolemy《Tetrabiblos》，J. M. Ashmand 1822 年英译 | **公有领域**（1822 年出版，作者与译者逝世均远超保护期） |
+| 数字化电子本 | Project Gutenberg eBook #70850（Distributed Proofreaders / PGDP 校对） | PG 对其电子本不主张新的著作权；其条款约束的是 "Project Gutenberg" 商标与未加署名的再分发 |
+
+本仓按**公有领域**使用这四卷，并保留出处：书名、电子本编号 #70850、取件地址
+（`https://www.gutenberg.org/ebooks/70850`）都写在 `canon/tetrabiblos.json` 的元数据里。
+**不要**把这一段改写成 CC BY-SA——那是中文维基文库那一类页面的许可，
+套到这里既不准（PG 不是 CC 授权方），也会让"这一卷到底能不能商用"这个问题被答错。
+
+取件时只保留 `*** START OF … ***` 与 `*** END OF … ***` 之间的正文，再按
+`BOOK THE FIRST`…`BOOK THE FOURTH` 四个大标题切卷；PG 的书头、书尾、许可证全文
+与目录页都不入仓（卷内保留原书的章标题与脚注，因为它们是正文的一部分）。
+原文件是 UTF-8 with BOM + CRLF，落盘时去 BOM、换行统一为 LF（与 `ziwei-quanshu/`、
+`waite-pictorial-key/` 一致），文字本身一个字符都没动。
+
+实际取件走的是镜像
+`https://www.mirrorservice.org/sites/gutenberg.org/7/0/8/5/70850/70850-0.txt`
+（2026-12-03 取件当日 `www.gutenberg.org` 主站在 503 维护）；镜像给的就是 PG 那份
+`70850-0.txt`，未做任何改写。重取时以索引里的 `source_url`（`ebooks/70850` 页面）为准，
+主站恢复后从该页取 txt；主站不可用时再走上面的镜像路径。
+
+
 ## 2. 每个快照都要带的东西
 
 - 书名、卷次（文件名即卷次）；
@@ -35,6 +62,12 @@
 
 没有这三样的文本不许放进本目录：无出处的快照与编造无法区分。
 
+**一处口径差异**：`tetrabiblos/` 的 `revision` 是整数 `70850`——那是 PG 的**电子本编号**，
+不是页面 revid。PG 没有"某页的第几版"这种东西，而 `verify_canon_index.py` 对
+`collation=電子本` 要求正整数 revision；把编号填进去，url 与 revision 两处出现同一个
+70850，读者一眼能看出它指的不是维基 revid。它的 `retrieved_at` 是本次入库声明的日期
+（不是 PG 的发布日）；真实抓取时刻另记在 `fetched_at`。
+
 ## 3. 署名与出处
 
 文本数字化成果来自中文维基文库（<https://zh.wikisource.org/>），
@@ -45,6 +78,10 @@
 （<https://en.wikisource.org/>，源文件 `Index:The Pictorial Key to the Tarot.pdf`），
 站点声明同样为 CC BY-SA；原著《The Pictorial Key to the Tarot》本身是公有领域。
 引文逐字取自校对页的 wikitext，**斜体标记 `''…''` 一并保留**，不做任何排版归一。
+
+英文占星侧（`tetrabiblos/`）的电子本来自 **Project Gutenberg #70850**（PGDP 校对），
+不是维基文库、**也不是 CC BY-SA**（见 §1.1）；底本 Ashmand 1822 英译属公有领域，
+本仓按公有领域使用并保留电子本编号与取件地址作为出处。
 
 ## 4. 本仓库对这些快照的承诺
 

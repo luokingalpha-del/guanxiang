@@ -139,6 +139,21 @@ class TestAstroView:
         view = astro_view(charts["astro"])
         assert view["aspects"] and all(a["orb"] is not None for a in view["aspects"])
 
+    def test_knowledge_reaches_the_view(self, charts):
+        """星盘知识层（P5-81）：命中条目必须进视图，否则"数据在、界面看不见"。"""
+        view = astro_view(charts["astro"])
+        assert view["knowledge"], "样本盘应至少命中原典条目"
+        for item in view["knowledge"]:
+            assert item["id"].startswith("astro."), item
+            assert item["claim"] and item["book"] and item["level"] == "通行说法"
+
+    def test_view_for_attaches_judgments(self, charts):
+        """`view_for()` 是解读页与报告页共用的通道：它必须把判据挂上。"""
+        view = view_for("astro", charts["astro"])
+        assert view["judgments"]
+        assert {row["id"] for row in view["judgments"]} == {
+            item["id"] for item in view["knowledge"]}
+
 
 class TestBaziView:
     def test_four_pillars(self, charts):
@@ -183,6 +198,27 @@ class TestBaziView:
         for item in view["knowledge"]:
             assert item["id"] and item["claim"] and item["counter"] and item["level"]
             assert item["book"], "依据只到书名，但书名不能空"
+
+    def test_pattern_caveats_reach_the_view(self):
+        """定格存疑必须跟到界面（P5-73）：引擎给了 `pattern.caveats`，视图不搬就等于没判。
+
+        用一张真有存疑的盘（戊辰 戊午 癸卯 己未：午与时未六合、癸与戊合）。
+        """
+        from tests.conftest import build_bazi_chart
+
+        chart = build_bazi_chart({"birth": {"year": 1988, "month": 6, "day": 17,
+                                            "hour": 14, "minute": 0},
+                                  "gender": "male", "time_precision": "L0"})
+        raw = chart["pattern"]["caveats"]
+        view = bazi_view(chart)
+        assert view["pattern_caveats"] == raw, "视图层不许改写或概括引擎的存疑原话"
+        assert any("六合" in item for item in view["pattern_caveats"])
+
+    def test_no_caveats_means_no_key(self, charts):
+        """没有存疑就不加这个键：空的「定格存疑」块会让人以为没判完。"""
+        chart = charts["bazi"]
+        assert not (chart.get("pattern") or {}).get("caveats")
+        assert "pattern_caveats" not in bazi_view(chart)
 
     def test_hour_missing_degrades_honestly(self, charts):
         """不知时辰时只出三柱，并显式标记——不是画一根空柱。"""

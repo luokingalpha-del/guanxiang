@@ -110,12 +110,19 @@ export default function Page() {
   const [history, setHistory] = useState<HistoryItem[]>([]);
   /** 模块内的「单人 / 合盘」档位。回首页或换模块时归位，避免带着上一档的预期填表。 */
   const [pair, setPair] = useState(false);
+  /**
+   * 从「星座 → 补生辰算本命盘」进来：这一路填完是**星盘**，不是八字+紫微。
+   * 用独立开关而不是塞进 stage：stage 的类型是联合体，多一个字段要在四五处跟着改。
+   */
+  const [astroUpgrade, setAstroUpgrade] = useState(false);
 
   // 回到首页时重读一遍：刚做完的那次解读要立刻出现在列表里
   useEffect(() => {
     if (stage.name === "home") {
       setHistory(loadHistory());
       setPair(false);
+      // 回首页就把"星盘升级"的意图清掉，免得下次生辰测算莫名其妙只出星盘
+      setAstroUpgrade(false);
     }
     if (stage.name === "entry" && !stage.initial) setPair(false);
   }, [stage]);
@@ -423,7 +430,8 @@ export default function Page() {
 
                 <div className="mt-9">
                   {stage.mode === "chart" && !pair && (
-                    <BirthEntry onSubmit={start} initial={stage.initial} />
+                    <BirthEntry onSubmit={start} initial={stage.initial}
+                                systems={astroUpgrade ? ["astro"] : ["bazi", "ziwei"]} />
                   )}
                   {stage.mode === "chart" && pair && (
                     <SynastryEntry
@@ -431,7 +439,8 @@ export default function Page() {
                   )}
                   {stage.mode === "zodiac" && !pair && (
                     <SignEntry onSubmit={start} initial={stage.initial}
-                               onWantChart={() => setStage({ name: "entry", mode: "chart" })} />
+                               onWantChart={() => { setAstroUpgrade(true);
+                                 setStage({ name: "entry", mode: "chart" }); }} />
                   )}
                   {stage.mode === "zodiac" && pair && (
                     <ZodiacSynastryEntry

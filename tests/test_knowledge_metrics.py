@@ -42,7 +42,8 @@ from engine.reading.lexicon import GLOSSARY  # noqa: E402
 
 
 def _rules():
-    return [rule for kind in ("ziwei", "bazi") for rule in rules_for(kind)]
+    # 星盘（P5-81）与八字/紫微同口径：K2/K4/K6 的条目总数必须与 K1 分母同源。
+    return [rule for kind in ("ziwei", "bazi", "astro") for rule in rules_for(kind)]
 
 
 def test_k1_is_the_literal_definition():
@@ -102,7 +103,8 @@ def test_k4_denominator_is_topic_x_system_not_rule_count():
     """K4 的分母是"主题×体系"切片，不是条目数（docs/62 §4 明写"不是条目数"）。"""
     report = metrics.compute()
     slices = {(kind, rule.topic) for kind, rules_ in
-              (("ziwei", rules_for("ziwei")), ("bazi", rules_for("bazi")))
+              (("ziwei", rules_for("ziwei")), ("bazi", rules_for("bazi")),
+               ("astro", rules_for("astro")))
               for rule in rules_}
     assert report["K4"]["slices_total"] == len(slices)
     assert report["K4"]["rule_level_total"] == len(_rules())

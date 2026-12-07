@@ -31,7 +31,28 @@ DISCLAIMER = (
     "重大人生决定建议。涉及健康问题请就医，涉及财务决策请咨询持牌人士。"
 )
 
+# 星座会话的精度声明：接在通用免责之后，**只说这一次多出来的那部分风险**。
+# 报告是会被截图转发的产物，而它的读者看不到入口页那句「十二分之一」——
+# 一份写满事业、感情结论的"命理分析报告"，如果只承认"不构成专业建议"，
+# 就等于默认这些结论有本命盘的精度（`engine/zodiac/knowledge.py` 的
+# `disclaimer` 说的是同一件事，只是它到达的是面板，不是导出的报告）。
+ZODIAC_DISCLAIMER = (
+    "本次只用了太阳星座一个位置（十二分之一精度），没有出生时刻，"
+    "不含宫位、相位与上升。"
+)
+
 GOLDEN_NOTE = "由程序按盘面字段生成，未经模型改写"
+
+
+def disclaimer_for(charts: dict | None) -> str:
+    """按本次盘面补免责：只有用到星座时才追加精度声明。
+
+    **只追加、不替换**：通用法律免责对每种会话都成立，不能因为星座而丢掉它；
+    反过来，非星座会话也一个字都不该多（`tests/test_m4_choice.py` 钉住这条）。
+    """
+    if not (charts or {}).get("zodiac"):
+        return DISCLAIMER
+    return DISCLAIMER + ZODIAC_DISCLAIMER
 
 
 # ---------------------------------------------------------------- 出生信息
@@ -477,7 +498,8 @@ def build_report_sections(*, session_id: str, slots: dict, charts: dict,
         # 本次用到哪几格能力（docs/56 §2）：报告是会被截图转发的产物，
         # 它得自己说清"这些结论背后是哪些技法、哪些只是旁证"。
         "capabilities": _capability_rows(charts),
-        "disclaimer": DISCLAIMER,
+        # 星座会话额外补一句精度（`charts` 里没有 zodiac 时与 `DISCLAIMER` 逐字相同）
+        "disclaimer": disclaimer_for(charts),
     }
 
 

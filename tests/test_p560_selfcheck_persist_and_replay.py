@@ -215,8 +215,14 @@ class TestTheStoredChartEventsCanResolveJudgments:
                     evidence = item.get("evidence")
                     assert isinstance(evidence, dict), (kind, item.get("id"))
                     source = by_id[item["id"]]["evidence"]
-                    assert evidence == {key: source[key]
-                                        for key in ("text", "book", "paragraph")}
+                    # 落库形状 = `text/book/paragraph` + 裁过的 `sources`（只要判据卡读的三键）。
+                    # `sources[].quote` 必须跟着落库，否则重放时判据卡拿不到逐字原文，
+                    # 整块「原典判据」会静默变空（见 `api/routes/reading.EVIDENCE_SOURCE_FIELDS`）。
+                    expected = {key: source[key] for key in ("text", "book", "paragraph")}
+                    expected["sources"] = [
+                        {key: src[key] for key in ("book", "paragraph", "quote") if key in src}
+                        for src in source.get("sources") or []]
+                    assert evidence == expected
                     # 引文一字不改：落库的必须是引擎那一份原文
                     assert evidence["text"] == source["text"]
                     assert evidence["text"].strip()

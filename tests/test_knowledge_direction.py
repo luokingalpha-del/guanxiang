@@ -38,6 +38,16 @@ def test_every_entry_with_a_canon_locator_is_judged():
     assert coverage["total"] > 0, "反证：应判集合不能是空的，否则这条测试没意义"
 
 
+def test_astro_entries_are_all_judged():
+    """星盘 18 条（P5-81 的 12 条 + P5-83 的 6 条）一条不落都判过。"""
+    astro = [rule.id for rule in rules_for("astro")]
+    assert astro, "反证：星盘条目必须还在表里"
+    missing = [rule_id for rule_id in astro if rule_id not in _records()]
+    assert not missing, f"这些星盘条目还没判同向性：{missing}"
+    for rule_id in astro:
+        assert direction.grade_for(rule_id) == prov.GRADE_PARTIAL, rule_id
+
+
 def test_every_verdict_is_one_of_the_four():
     strong = set(direction.VERDICTS)
     for rule_id, records in _records().items():

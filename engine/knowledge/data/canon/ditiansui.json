@@ -6,7 +6,7 @@
   "lineage": "滴天髓系",
   "source_url": "https://zh.wikisource.org/wiki/滴天髓",
   "retrieved_at": "2017-03-24T01:25:02Z",
-  "notes": "題劉基（劉伯溫）著，清·陳之遴（素庵）輯《滴天髓輯要》。維基文庫按篇分頁：首頁「滴天髓」為總目，下含 /01…/42 共 42 篇（舊記錄寫「30 個子頁」，實測 42）。本文件只收了本次挑過的 10 篇。書級 retrieved_at 記的是總目頁那一版（revid 見 revisions.json 的 _main），每條 entry 的 retrieved_at 是該篇那一版的時間戳（不是抓取時刻）；抓取時刻另見 revisions.json.fetched_at。",
+  "notes": "題劉基（劉伯溫）著，清·陳之遴（素庵）輯《滴天髓輯要》。維基文庫按篇分頁：首頁「滴天髓」為總目，下含 /01…/42 共 42 篇（舊記錄寫「30 個子頁」，實測 42）。本文件只收了本次挑過的 12 篇（健康批补了〈疾病論〉3 段）。書級 retrieved_at 記的是總目頁那一版（revid 見 revisions.json 的 _main），每條 entry 的 retrieved_at 是該篇那一版的時間戳（不是抓取時刻）；抓取時刻另見 revisions.json.fetched_at。",
   "entries": {
     "衰旺論·旺則宜洩宜傷": {
       "juan": "衰旺論",
@@ -103,6 +103,30 @@
       "retrieved_at": "2017-03-23T15:44:17Z",
       "quote": "日主弱矣，財官強矣，不能不從，中有所助者，便假，至於行運，財官得地，雖是假從，亦可富貴，但其人不能免禍，或心術不端耳。",
       "sha256": "c81a1c9f59e7be5b55c062a3cd30f98dd78d369f3b8e0c9983139b7589010053"
+    },
+    "疾病論·忌神入五臟而病凶": {
+      "juan": "疾病論",
+      "url": "https://zh.wikisource.org/wiki/滴天髓/35",
+      "revision": 844386,
+      "retrieved_at": "2017-03-23T15:48:47Z",
+      "quote": "忌神入五臟而病凶。\n\n: 柱中所忌之神，不制不化，不沖不散，隱伏深固，克人五臟，則其病凶。\n: 忌木而入土者脾病，忌火而入金則肺病，忌土而入水則腎病，忌金而入木則肝病，忌水而入火則心病。",
+      "sha256": "f81e441ae7695756a23bbc3abd297812affbf17a411894ae4fd4d362215758ce"
+    },
+    "疾病論·又看虛實": {
+      "juan": "疾病論",
+      "url": "https://zh.wikisource.org/wiki/滴天髓/35",
+      "revision": 844386,
+      "retrieved_at": "2017-03-23T15:48:47Z",
+      "quote": "又看虛實，如木入土，土旺者，則脾有餘之病，發於四季月，土衰者，則貏不足之病，發於春冬月，餘倣此。",
+      "sha256": "b82abc50ec0cdcda20279645c32729c59c93b5f533097262593a4566586bf5f1"
+    },
+    "疾病論·木不受水者血病": {
+      "juan": "疾病論",
+      "url": "https://zh.wikisource.org/wiki/滴天髓/35",
+      "revision": 844386,
+      "retrieved_at": "2017-03-23T15:48:47Z",
+      "quote": "木不受水者血病。\n\n: 木逄沖而或虛脫，則不受水，必主血病，蓋肝屬木而藏血，不納則病矣。",
+      "sha256": "ccc68cbe21da99d7bed433cf844563cda3f27674bf5dfbc612e72590b96ab514"
     }
   }
 }

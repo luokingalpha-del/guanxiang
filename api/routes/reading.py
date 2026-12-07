@@ -12,6 +12,7 @@ from __future__ import annotations
 import datetime as _dt
 import json
 import logging
+import time as _time
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
@@ -46,12 +47,21 @@ SLOT_FIELDS = ("birth_date", "hour", "minute", "time_precision", "gender",
 STORED_EVENT_TYPES = (ev.CHART, ev.SUGGEST, ev.REPLY)
 # 判据重放要从 knowledge 条里反查原文（`judgment_cards.card_of` 只读这三个键）。
 EVIDENCE_FIELDS = ("text", "book", "paragraph")
+# 判据卡的 `quote` 取自 `sources[].quote`（逐字原文，见 `judgment_cards.card_of`）。
+# 重放要能重算出同一张卡，所以这三个键必须跟着落库；`url/revision/retrieved_at/collation`
+# 不进来——它们是体积的大头（实测完整 sources 是这一份的 5 倍），重放不需要。
+EVIDENCE_SOURCE_FIELDS = ("book", "paragraph", "quote")
 
 
 @router.post("/reading")
 def create_reading(req: ReadingIn) -> StreamingResponse:
     if req.mode not in MODES_SUPPORTED:
         raise HTTPException(status_code=422, detail=f"不支持的入口：{req.mode}")
+
+    # 诊断用：浏览器**原样发来**的 slots。规范化之后缺字段会被填成 null，
+    # 光看落库的 slots 分不清"用户没填"和"前端没提交"（用户实测就卡在这一步）。
+    log.info("reading request mode=%s focus=%s tier=%s client=%s raw_slots=%s",
+             req.mode, req.focus, req.tier, req.client, req.slots)
 
     if req.mode == "chart":
         if not req.slots.get("birth_date") or not req.slots.get("gender"):
@@ -120,44 +130,95 @@ def create_reading(req: ReadingIn) -> StreamingResponse:
                              question=question, spread=spread,
                              gua=req.gua or {},
                              tier=req.tier,
+                             systems=tuple(req.systems) if req.systems else None,
                              avoid=tuple(avoid_themes(history)),
                              deeper=tuple(deeper_themes(history)))
 
     def stream():
         collected: list[ev.Event] = []
         charts: dict = {}
-        text = ""
         plan: dict = {}
+        first_at: float | None = None
+        started = _time.monotonic()
         try:
             for event in reading(request, writer=make_writer(), engines=get_engines(),
                                  today=_dt.date.today(), charts_out=charts):
+                if first_at is None:
+                    first_at = _time.monotonic()
+                    # 关键诊断：请求到第一帧隔了多久、第一帧是什么。
+                    # 用户报"一直在起盘"时，看这一行就知道是没进生成器、还是卡在模型。
+                    log.info("reading first event %s after %.3fs (session=%s, mode=%s)",
+                             event.type, first_at - started, session.id, req.mode)
                 collected.append(event)
                 if event.type == ev.DONE:
                     plan = event.data.get("plan") or {}
-                if event.type == ev.DELTA:
-                    text += event.data.get("text", "")
                 yield event.sse()
         except Exception as exc:      # noqa: BLE001 — 流已开始，只能发事件
-            log.exception("reading failed")
+            log.exception("reading failed (session=%s, mode=%s, slots=%s)",
+                          session.id, req.mode, req.slots)
             yield ("event: error\ndata: "
                    + json.dumps(describe(exc), ensure_ascii=False)
                    + "\n\n")
         finally:
-            _persist(store, session, req, question, spread, collected, text, plan, charts)
+            log.info("reading finished session=%s in %.2fs, events=%d, charts=%s",
+                     session.id, _time.monotonic() - started, len(collected),
+                     sorted(charts))
+            _persist(store, session, req, question, spread, collected, plan, charts)
 
     return StreamingResponse(stream(), media_type="text/event-stream",
                              headers={**SSE_HEADERS, "X-Session-Id": session.id})
 
 
+def _final_text(events: list[ev.Event]) -> str:
+    """把事件流折成**读者实际看到的终稿**：`delta` 追加，`corrected` 整段覆盖。
+
+    为什么必须这么折（docs/78 H1）：`answer._close_segment` 重写一段后发的是
+    `ev.corrected(seg, fixed)`，前端 `ReadingView`（`case "corrected"`）拿它**替换整段**；
+    而落库早先只累加 `delta`，于是终稿进了 SSE、没进库——
+    直播页看到重写后的稿子，刷新后的报告页却是重写前的旧稿（星座/塔罗都实测到）。
+
+    为什么按 `ev.SEGMENTS` 的顺序拼、而不是按到达顺序：
+    `answer.stream_answer` 用同一顺序拼出 `joined` 交给整篇级判据（`seg=form`），
+    报告页的正文必须与"自检量的那一份"逐字同源；三段式的实际到达顺序本来也是这个顺序
+    （结论被暂扣到依据段收齐后才判，`corrected(verdict)` 因此可能排在依据段的 delta 之后）。
+
+    段名不在 `ev.SEGMENTS` 里的文本事件**不落库、只记一条 warning**：
+    `ev.delta` / `ev.corrected` 的构造器已经挡掉了未知段名，走到这里说明有人绕过了契约；
+    静默吞掉会让报告少一段，所以至少要在日志里留一句。空段不拼（与 `joined` 一致）。
+    """
+    segments: dict[str, str] = {}
+    for event in events:
+        if event.type not in (ev.DELTA, ev.CORRECTED):
+            continue
+        data = event.data if isinstance(event.data, dict) else {}
+        seg = str(data.get("seg") or "")
+        chunk = data.get("text") or ""
+        if seg not in ev.SEGMENTS:
+            log.warning("落库忽略未知段名的文本事件 type=%s seg=%r text=%d 字",
+                        event.type, seg, len(str(chunk)))
+            continue
+        if event.type == ev.CORRECTED:
+            # 替换语义：重写后的这一段就是终稿，旧的 delta 全部作废
+            segments[seg] = str(chunk)
+        else:
+            segments[seg] = segments.get(seg, "") + str(chunk)
+    return "\n".join(segments[seg] for seg in ev.SEGMENTS if segments.get(seg))
+
+
 def _persist(store, session, req: ReadingIn, question: str, spread: str,
-             collected: list[ev.Event], text: str,
+             collected: list[ev.Event],
              plan: dict, charts: dict) -> None:
     """落库。失败不影响已经发给用户的内容，只记日志。
 
     `question`/`spread` 是**解析后**的值（问题卡文案、按档位选出的牌阵），
     不是请求里那两个字段：用卡片时 req.question 可能为空，落空会让历史记录
     和导出的报告只剩时间与牌面。
+
+    正文由 `_final_text(collected)` 现算，不另外维护一份累加变量：
+    单份真相就是这条事件流，报告页（`api/routes/report.py` → `api/report.py`）
+    读的 `messages.text` 因此与直播页看到的是同一份终稿。
     """
+    text = _final_text(collected)
     try:
         session.state = ev.S5
         session.slots = Slots(**{k: v for k, v in req.slots.items() if k in SLOT_FIELDS})
@@ -201,10 +262,10 @@ def _chart_event_data(data: dict, chart: dict | None) -> dict:
     少了它，每条判据都会被重算成 `judgment:unknown_id`（P5-56 实测 c1/c2 各 3 条），
     复核就只能重新起服务采样——那正是本批要消掉的成本。
 
-    为什么只存 `text/book/paragraph` 三个键：`card_of` 只读这三个；完整 evidence
-    还带 `sources[].url/revision/quote`，本轮两份真样本实测是这一份的 5.0–5.7 倍，
-    而**会话的 charts 列本来就存着完整盘面**（含原样 evidence），落库事件再存一份
-    只是把同一个事实写两遍。
+    为什么只存这几个键：`card_of` 读 `text/book/paragraph`，以及 `sources[].quote`
+    （判据卡的"原文"就是它）。完整 evidence 还带 `sources[].url/revision/retrieved_at`，
+    实测是这一份的 5 倍左右；而**会话的 charts 列本来就存着完整盘面**（含原样 evidence），
+    落库事件再存一份只是把同一个事实写两遍——所以只留判据卡真正读的那几格。
 
     `sihua` 不在这里补：事件里已经有一份展示形状的列表（禄/权/科/忌各一行），
     重放侧按 `{item["kind"]: item["star"]}` 解码即可**无损**还原引擎的 dict
@@ -225,6 +286,11 @@ def _chart_event_data(data: dict, chart: dict | None) -> dict:
         if isinstance(evidence, dict):
             item["evidence"] = {key: evidence[key] for key in EVIDENCE_FIELDS
                                 if key in evidence}
+            sources = evidence.get("sources")
+            if isinstance(sources, list):
+                item["evidence"]["sources"] = [
+                    {key: src[key] for key in EVIDENCE_SOURCE_FIELDS if key in src}
+                    for src in sources if isinstance(src, dict)]
     return out
 
 
