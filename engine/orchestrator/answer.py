@@ -648,6 +648,8 @@ ADVISORY_KINDS = {"quality:thin_reason", "quality:unstructured_reason",
                   "style:subject_you",
                   # 方向越界（P1-3 收尾）：标题里出现别的方向的术语，只标黄条。
                   "focus:off_terms",
+                  # 结尾不完整（P1-8）：已经替读者收在完整句子上，不需要再重写一遍。
+                  "quality:truncated",
                   # 形态（P5-25）：节数/分点/加粗/emoji/对照写法，全是「怎么排」。
                   # 判成硬伤会让报告为排版重写，实测越修越薄。
                   "form:too_few_sections", "form:section_without_bullets",
@@ -779,16 +781,15 @@ def _close_segment(writer, seg: str, buffers: dict, ctx: dict, charts: dict,
     # 报一条（见 `stream_answer`）；逐段各报一遍等于同一件事数三遍。
     # 判据本体没动——`check_segment` 单测仍逐段照报，只是产线换出口。
     findings = [f for f in findings if f.get("kind") != INTERNAL_LANGUAGE_KIND]
-    # 被 token 上限截断的建议段：收在最后一个完整句子上，并留一条 advisory。
-    if seg == ev.SEG_ADVICE:
-        trimmed, cut = _trim_to_sentence(text)
-        # 不看 finish_reason：真模型经常不报它，而"结尾没有句号"本身就是读者能看见的破绽。
-        if cut:
-            text = trimmed
-            buffers[seg] = text
-            findings.append({"kind": "quality:truncated",
-                             "reason": "建议段结尾不完整，已收在最后一个完整句子上",
-                             "severity": "advisory"})
+    # 结尾不完整（P1-8）：三段都可能以半句收尾，尤其尾部挂着「依据：…」时。
+    # 统一收在最后一个完整句子上，并留一条 advisory——读者不该看到半句话。
+    trimmed, cut = _trim_to_sentence(text)
+    if cut:
+        text = trimmed
+        buffers[seg] = text
+        findings.append({"kind": "quality:truncated",
+                         "reason": "这段结尾不完整（末尾可能挂着半句依据），已收在最后一个完整句子上",
+                         "severity": "advisory"})
     # 英文原文不进正文（P1-7，用户拍板）：判据先按**原文**量（这样 quote:overweight 仍会报），
     # 再把发给读者的文本洗一遍，并用 `corrected` 让界面与落库同步。
     from engine.orchestrator.cards import scrub_foreign_runs

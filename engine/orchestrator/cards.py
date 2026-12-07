@@ -1894,6 +1894,26 @@ FOREIGN_RUN_RE = re.compile(
 INTERNAL_ID_RE = re.compile(r"citation:[A-Za-z0-9_.\-]+|\b(?:zd|bz|zw|kb|KB)\.[a-z0-9_.\-]+")
 
 
+INLINE_ANCHOR_RE = re.compile(r"\[[^\[\]\n]{2,80}=[^\[\]\n]{0,80}\]")
+
+
+def strip_inline_anchors(text: str) -> str:
+    """删掉正文里内联的锚点（`[塔罗.位置.未来.牌=宝剑四]`）。
+
+    为什么要删：锚点是给"可核对"用的，应该待在「依据：」行；写进正文后，
+    读者读到的是 `…更容易先收着信息[星座.太阳.星座=天蝎]` 这种半句代码，
+    打分里"看不懂"就是它。证据本身在事件/判据里还在，不会丢。
+    """
+    if not text:
+        return text
+    cleaned = INLINE_ANCHOR_RE.sub("", text)
+    cleaned = re.sub(r"[（(]\s*[）)]", "", cleaned)
+    cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
+    cleaned = re.sub(r"\s+([，。；：！？])", r"\1", cleaned)
+    cleaned = re.sub(r"(?<=[\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])", "", cleaned)
+    return cleaned.strip()
+
+
 def strip_internal_ids(text: str) -> str:
     """删掉正文里的内部 id（`citation:zd.jinniu.bond` 这类），只用于**落库/报告**。
 
