@@ -294,10 +294,19 @@ def build_messages(ctx: dict, *, extra: str = "",
     # 出现"官禄宫"（违反 `gua_cards.md` 的禁词），星座被注入"夫妻宫/第七宫"
     # （而它明令不许提宫位）——那不是方向，是把别的体系的话塞进提示词。
     mode = _mode_of(ctx)
-    brief = focus_mod.brief_for(
-        ctx.get("focus") or (ctx.get("intent") or {}).get("domain"), mode)
+    focus_key = ctx.get("focus") or (ctx.get("intent") or {}).get("domain")
+    brief = focus_mod.brief_for(focus_key, mode)
     if brief:
         prompt = f"{prompt}\n\n## 本方向（只按这一段取角度）\n{brief}"
+    # 方案 R：方向先定"该问什么"，卡片再去回答。只对命盘入口注入——
+    # 这 33 条问题里的字段是八字/紫微/星盘的（官禄宫、文昌、大运），
+    # 卦/星座/塔罗读到只会照抄成禁词。
+    if mode == "chart":
+        from engine.reading import directions as directions_mod
+
+        questions = directions_mod.brief_for(focus_key)
+        if questions:
+            prompt = f"{prompt}\n\n{questions}"
     return [Message("system", prompt), Message("user", "\n".join(user))]
 
 
