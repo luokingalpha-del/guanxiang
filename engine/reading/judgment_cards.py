@@ -162,7 +162,7 @@ def card_of(item: dict) -> dict | None:
     if not (ident and claim and (quote or reading)):
         return None
     origin = item.get("origin") or {}
-    return {
+    card = {
         "id": ident,
         "claim": claim,
         "quote": quote,
@@ -175,6 +175,14 @@ def card_of(item: dict) -> dict | None:
         "counter": (item.get("counter") or "").strip(),
         "when": _when_text(item.get("when")),
     }
+    # 表现种子（docs/74 P1-4）：可选。不是原典、不进 `evidence`——
+    # 它只是一条"这种组合在生活里长什么样"的通行示例，写手有它就不必自己编形容词。
+    from engine.knowledge.scene_seeds import scene_seed_for
+
+    seed = scene_seed_for(ident)
+    if seed:
+        card["scene_seed"] = seed
+    return card
 
 
 def _ordered_systems(charts: dict | None, primary: str | None) -> list[tuple[str, dict]]:
