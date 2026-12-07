@@ -42,21 +42,20 @@
 
 ## `off_focus_terms` 的接线状态（docs/78 H3 的最后一条）
 
-判据本体在这里，**出口接在 `llm_writer.LLMWriter.insight()`**：洞察句写完、返回之前，
-用它检查"这句里有没有本方向白名单之外的命盘术语"，命中只记一条 advisory 进写手指标
-（`last_meta["focus"]["off_terms"]`）——**不改写、不降级**。洞察句是读者第一眼看到的那句，
-P5-38 的血账是"整段重写会把有内容的段落压薄"，而这条判据要的是被看见。
+判据本体在这里，出口有两处，**都已接上**（P5-128 更新，此前 docstring 说"没接"是旧账）：
 
-两处**没接**，写在下面免得下一次复盘又从头查一遍（docs/78 H3 的未闭合项）：
+1. **写手指标**：`llm_writer.LLMWriter.insight()` 写完洞察句后检查，命中只记一条
+   advisory 进 `last_meta["focus"]["off_terms"]`，**不改写、不降级**；
+2. **读者可见**：`answer._focus_form_finding()` 把全部卡片标题拼起来判一次，命中进
+   `SEG_FORM` 黄条 → 页脚「本篇自检」（`ReadingView` 的 `SelfCheckFold`）。
 
-1. **用户可见出口**：`SEG_FORM` 黄条（`answer._doc_level_findings`）与卡片「· 待核」
-   （`cards.check_card`）才是读者能看见的位置。这两个文件本轮由别的分支持有，
-   不在本次授权范围，所以判据只到写手指标为止。`FOCUS_OFF_KIND` 的 finding 形状
-   （`kind`/`severity`/`reason`）就是按那两处的入参写好的，接线只需一次调用。
-2. **只在 `mode="chart"` 上跑**：`FOCUS_TERMS` 只有命盘一份词表（八字/紫微/星盘词），
-   别的体系没有"方向白名单"可对照。硬在卦上跑，会把每一个正常出现的梅花术语都判成
-   "越界"——那不是判据，是噪声。卦/星座/塔罗的跨体系禁词由各自的契约与
-   `cards.check_card` 的 jargon 判据负责（docs/78b P0-2、docs/78a 发现 7）。
+逐卡那条（`cards.check_card` 的 `focus:off_terms`）仍在，但它只进卡片事件的 `style`
+数组，界面不渲染——它的用途是"指出是哪一张卡"，给人看的是整篇那一条。
+
+**仍只在 `mode="chart"` 上跑**：`FOCUS_TERMS` 只有命盘一份词表（八字/紫微/星盘词），
+别的体系没有"方向白名单"可对照。硬在卦上跑，会把每一个正常出现的梅花术语都判成
+"越界"——那不是判据，是噪声。卦/星座/塔罗的跨体系禁词由各自的契约与
+`cards.check_card` 的 jargon 判据负责（docs/78b P0-2、docs/78a 发现 7）。
 """
 
 from __future__ import annotations
@@ -83,7 +82,8 @@ FOCUS_TERMS: dict[str, tuple[str, ...]] = {
     "overall": ("日主", "旺衰", "格局", "喜用", "命宫", "上升", "太阳", "月亮"),
     "career": ("格局", "正官", "七杀", "伤官", "食神", "财星", "官禄宫", "迁移宫",
                "天顶", "土星", "大运"),
-    "love": ("夫妻宫", "正官", "财星", "太阳", "太阴", "日支", "第七宫", "金星", "月亮"),
+    "love": ("夫妻宫", "正官", "财星", "禄存", "天马", "太阳", "太阴", "日支",
+             "第七宫", "金星", "月亮"),
     "money": ("正财", "偏财", "禄存", "太阴", "财帛宫", "田宅宫", "第二宫", "第八宫", "木星"),
     "academic": ("正印", "偏印", "食神", "伤官", "文昌", "文曲", "命宫", "第三宫", "第九宫", "水星"),
     "study": ("食神", "伤官", "迁移宫", "驿马", "天马", "第九宫", "木星", "天王星"),
@@ -115,7 +115,8 @@ FOCUS_BRIEF_CHART: dict[str, str] = {
     ),
     "career": (
         "【本方向只看】格局、正官、七杀、财星、大运；官禄宫、迁移宫；天顶、土星。\n"
-        "【本方向不看】亲密关系细节、家庭分工；不写\"适合什么行业\"这种无来源的断言。\n"
+        "【本方向不看】亲密关系细节、家庭分工；不写\"适合什么行业\"这种无来源的断言；"
+        "不写钱从哪进、怎么留住（那是财运方向的问题）。\n"
         "【洞察只用】官禄宫、天顶、格局、大运这类**事业位**的词——不要用七杀/伤官这类通用性格词"
         "当洞察（它们是每张卡都会出现的底色）。\n"
         "【一句话】事业看的不是\"是什么人\"，而是\"在什么结构里能拿到位置\"。"
@@ -326,8 +327,32 @@ def topics_for(focus: str | None) -> tuple[str, ...] | None:
     return FOCUS_TOPICS.get(focus or "", None)
 
 
+def _derived_terms(focus: str) -> tuple[str, ...]:
+    """本方向问题里点名的术语也算本方向可用：白名单不再手写第二份。
+
+    O3 要求「大运 + 流年」、S4 要求「大运 + 流年 + 迁移」，而手写白名单里没有
+    「大运」——实测真实卡「乙酉大运」在 overall/study 各吃一条 `focus:off_terms`
+    （P5-128）。这里从 `DIRECTIONS[*]["fields"]` 里取**已知术语宇宙**中出现的词补进
+    本方向，判据与问题清单因此同源：改问题字段，白名单跟着变。
+    """
+    from engine.reading.directions import questions_for
+
+    known = {term for terms in FOCUS_TERMS.values() for term in terms}
+    extra: list[str] = []
+    for item in questions_for(focus):
+        fields = item.get("fields") or ""
+        for term in sorted(known):
+            if term in fields and term not in extra:
+                extra.append(term)
+    return tuple(extra)
+
+
 def terms_for(focus: str | None) -> tuple[str, ...]:
-    return FOCUS_TERMS.get(focus or "", ())
+    """本方向允许出现的命盘术语：手写白名单 + 问题字段里点名的术语。"""
+    base = FOCUS_TERMS.get(focus or "", ())
+    if not base:
+        return ()
+    return base + tuple(term for term in _derived_terms(focus) if term not in base)
 
 
 def brief_for(focus: str | None, mode: str | None = None) -> str:

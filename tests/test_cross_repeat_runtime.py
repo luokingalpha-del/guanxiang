@@ -31,6 +31,16 @@ def test_same_direction_history_is_not_a_cross_repeat():
     assert findings == []
 
 
+def test_history_only_duplicates_are_not_reported_again():
+    """历史里两个别的方向重复过，不该在第三次解读里再报一遍（P5-128 实测）。"""
+    findings = _cross_repeat_findings(
+        ["怎么吸收：先搭骨架"],
+        {"career": ["钱从哪进：靠关系"], "money": ["钱从哪进：按月"]},
+        "academic",
+    )
+    assert findings == []
+
+
 def test_no_history_means_no_check():
     assert _cross_repeat_findings(["x：y"], {}, "career") == []
     assert _cross_repeat_findings([], {"love": ["a：b"]}, "career") == []

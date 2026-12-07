@@ -193,11 +193,16 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
     focus_finding = _focus_form_finding(doc, focus_key)
     if focus_finding:
         doc_findings.append(focus_finding)
-    # 跨方向重复（方案 R 收尾）：同一个 client 最近的解读里出现过同一句断语。
+    # 跨方向重复（方案 R 收尾）：同一个 client 最近的解读里出现过同一个主语。
     recent = ctx.get("recent_titles") or {}
     if recent:
         doc_findings.extend(
             _cross_repeat_findings([card.title for card in doc.cards], recent, focus_key))
+    # 方向问题覆盖率（P5-128）：逐卡那条只进 `style`、界面不渲染，这里收成整篇一条。
+    # 放最前面：`Event.segment` 的 detail 只带前 6 条（events.py:139），排在队尾会被截掉。
+    gap = _question_gap_finding(doc, focus_key)
+    if gap:
+        doc_findings.insert(0, gap)
     # 严重性不在这里另判一套，就按 finding 自己声明的：fatal → 整篇不可读，
     # 与 `cards:none` 同一条约定（`degraded`：不假装这是卡文档，原文照发）。
     # 今天唯一的整篇级 fatal 就是 `cards:none`，所以这条等价于原来的 `not doc.cards`；
@@ -222,23 +227,38 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
     # fatal 不进这条 warn：它的出口是上面那次 `degraded`（同一条事实不报两次——
     # 降级时已经有一条 `SEG_REASON` 的黄条，再叠一条"没有解析出卡"没有新信息）。
     #
-    # ── 出口只走到这里，界面层还差一格（P5-56 盘查，Fact）─────────────────
-    # `seg=form` 的 segment 事件是**整篇级判据唯一的出口**（连同 `_card_form_findings`
-    # 与 `marker_deviations`），它在 SSE 帧里、离线脚本里都看得见；但 `web/` 里
-    # 没有任何渲染位：`ReadingView.tsx:202-207` 的归并是 `prev.map(...)`（只更新
-    # **已存在**的段，而 `form` 段从来没有 `delta`），于是事件被直接丢掉；`renderSegment`
-    # 也只被 verdict/reason/advice 三处调用（:559/:572/:573），`SEG_LABEL` 里
-    # `form: "形态"`（:30）是个没有落点的标签。所以到读者眼前是 0。
-    # 本轮不动 `web/`（不在授权范围）：接口这一侧没有可修的——判据、事件、顺序都对，
-    # 缺的是前端一行 `renderSegment(segmentOf("form"))` 与一个摆放位（产品决定）。
-    # 记在这里，是为了让下一次"整篇级判据没有出口"的复盘不要再从引擎侧重查一遍。
+    # ── 出口（P5-56 盘查的旧结论已在 P5-128 更正）─────────────────────────
+    # `seg=form` 是**整篇级判据唯一的出口**（连同 `_card_form_findings` 与
+    # `marker_deviations`）。它以前在 `web/` 里被丢掉（`prev.map` 只更新已存在的段，
+    # 而 `form` 段从来没有 `delta`）；现在 `ReadingView.tsx:209-217` 把这条事件
+    # 单独收进 `selfCheck`，页脚 `SelfCheckFold` 渲染，报告页也读同一份 `self_check`。
+    # 真实约束只剩两条：`why` 只带前三条理由，`detail` 只带前六条（`events.py:139`）。
     advisory_doc = [f for f in doc_findings if f.get("severity") != "fatal"]
     form_findings = advisory_doc + _card_form_findings(doc, charts, text)
     if form_findings:
         yield ev.segment(ev.SEG_FORM, status="warn",
                          why=summarize(form_findings), detail=form_findings)
 
-    return text, degraded, facts, doc.to_dict()
+    return text, degraded, facts, _with_questions(doc, focus_key)
+
+
+def _with_questions(doc, focus_key: str | None) -> dict:
+    """落库用的卡片文档：每张卡补上它答的那条问题（P5-128）。
+
+    为什么补在这里：`card` 事件**不落库**（`api/routes/reading.py:47` 只存
+    chart/suggest/reply），历史回看读的是 `plan.cards_doc`。不补的话，
+    "每卡能标出问题编号"只在实时那一遍成立，回看与离线审计都复算不出来。
+    """
+    payload = doc.to_dict()
+    if not focus_key:
+        return payload
+    from engine.reading.directions import question_for
+
+    for card, item in zip(doc.cards, payload.get("cards") or []):
+        matched = question_for(card.title or "", focus_key)
+        if matched:
+            item["question"] = {"id": matched["id"], "text": matched["question"]}
+    return payload
 
 
 # 契约「3–5 张」的上限：一张卡是一个主题，超过五张不是更丰富，是拆碎了说
@@ -293,6 +313,15 @@ def _card_event(card, index: int, charts: dict, check_card,
     from engine.orchestrator.cards import is_trust_finding
 
     data = card.to_dict()
+    # 方向问题（P5-128）：这张卡答的是哪一条必答问题。`cards.check_card` 里只用它
+    # 判"对不上"，这里把 id 与问题原文带上——读者侧（自检折叠）与审计脚本都要能
+    # 复算，不能只有一个布尔。
+    if focus:
+        from engine.reading.directions import question_for
+
+        matched = question_for(card.title or "", focus)
+        if matched:
+            data["question"] = {"id": matched["id"], "text": matched["question"]}
     # 外文引文（P5-86）：写手有时把英文原句抄进依据行（P5-84 真样本 4 张卡里 2 张）。
     # 提示词压不住，所以在**发出去之前**换掉：外文段换成「原文见《书名》」，
     # 中文引文一个字符不动。同时记一条 advisory，供复盘看频次。
@@ -409,10 +438,10 @@ def _card_body(doc) -> str:
 
 def _cross_repeat_findings(current: list[str], recent: dict[str, list[str]],
                            focus: str | None) -> list[dict]:
-    """跨方向重复（方案 R 收尾）：同一句断语在别的方向已经出现过。
+    """跨方向重复（方案 R 收尾）：同一个主语在别的方向已经出现过。
 
     `recent` 是同一个 client 最近几次解读的 {方向: 标题列表}。只报 advisory——
-    它说明"这次和上次看到的是同一句话"，读者感受得到，但改写会伤内容。
+    它说明"这次和上次看到的是同一个东西"，读者感受得到，但改写会伤内容。
     """
     if not focus or not current or not recent:
         return []
@@ -420,18 +449,48 @@ def _cross_repeat_findings(current: list[str], recent: dict[str, list[str]],
 
     merged = dict(recent)
     merged[focus] = list(merged.get(focus, [])) + list(current)
+    # 只有**这次真的写了**的主语才报：历史里两个别的方向重复过，不该在第三次解读里
+    # 再报一遍（P5-128 实测：academic 收到一条「钱从哪进」的重复提示，它自己根本没写）。
+    current_heads = {(title or "").partition("：")[0].strip() for title in current}
     findings: list[dict] = []
     for head, tail, focuses in cross_repeat(merged):
+        if head not in current_heads:
+            continue
         others = [item for item in focuses if item != focus]
         if not others:
             continue
+        label = f"{head}：{tail}" if tail else head
         findings.append({
             "kind": "focus:cross_repeat",
             "severity": "advisory",
-            "reason": f"「{head}：{tail}」在 {'/'.join(sorted(set(others)))} 方向已经出现过："
-                      "同一个方向换了个问法，答案却是一句",
+            "reason": f"「{label}」在 {'/'.join(sorted(set(others)))} 方向已经出现过："
+                      "同一个主语，换个方向又讲一遍",
         })
     return findings
+
+
+def _question_gap_finding(doc, focus_key: str | None) -> dict | None:
+    """有多少张卡对不上本方向的必答问题（整篇一条，advisory）。
+
+    逐卡那条 `focus:no_question` 只进卡片事件的 `style`，`ReadingView` 不渲染
+    （P5-128 核实），所以这里收成整篇一条进 `SEG_FORM`：读者点开「本篇自检」能看见，
+    又不会给每张卡挂一条「· 待核」（那会让信任标记失去意义）。
+    """
+    if not focus_key or not doc.cards:
+        return None
+    from engine.reading.directions import question_for
+
+    missing = [card.title for card in doc.cards
+               if card.title and not question_for(card.title, focus_key)]
+    if not missing:
+        return None
+    return {
+        "kind": "focus:no_question",
+        "severity": "advisory",
+        "reason": (f"本次 {len(doc.cards)} 张卡里有 {len(missing)} 张对不上本方向的必答问题："
+                   + "、".join(missing[:4])
+                   + "——这些句子换到别的方向也成立"),
+    }
 
 
 def _focus_form_finding(doc, focus_key: str | None) -> dict | None:
@@ -646,9 +705,9 @@ def stream_answer(writer, ctx: dict, *, charts: dict | None = None,
     # 同一句「本仓未收底本」在结论段和依据段各报一次，读者分不出是一处还是三处。
     # 这里扫的是**终稿** `joined`（重写后的正文），所以重写把它改掉了就不会报。
     #
-    # 与卡片路径同一条边界（P5-56）：这条 `seg=form` 事件在 `web/` 里没有渲染位，
-    # `ReadingView` 会把它丢掉（`prev.map` 只更新已存在的段）。事件层可见、界面层 0，
-    # 完整证据与前端要补的那一格写在 `stream_cards` 结尾那段注释里，不在这里重抄。
+    # 与卡片路径同一个出口：这条 `seg=form` 事件由 `ReadingView.tsx:209-217` 收进
+    # `selfCheck`，页脚 `SelfCheckFold` 渲染（P5-128 更正：早前注释说"web 没有渲染位"，
+    # 那条已经过时）。`detail` 仍只带前 6 条，见 `events.py:139`。
     form_findings = (internal_language_doc_findings(joined)
                      + _marker_deviations(writer)
                      + check_segment(ev.SEG_FORM, joined, charts, deep=False,
