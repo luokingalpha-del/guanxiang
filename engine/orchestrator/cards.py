@@ -1526,6 +1526,16 @@ def check_card(card: Card, charts: dict, focus: str | None = None) -> list[dict]
             add("focus:off_terms",
                 f"「{card.title}」的标题用了不属于本方向的术语：{'、'.join(stray)}")
 
+    # 方向问题（方案 R）：这张卡答的是不是本方向的问题。
+    # 对不上就说明"又写了一张开谁都能贴的卡"，这是六个方向同质化的直接征兆。
+    if focus:
+        from engine.reading.directions import match_question
+
+        if match_question(card.title or "", focus) is None:
+            add("focus:no_question",
+                f"「{card.title}」对不上本方向任何一条必答问题："
+                "它多半是一张通用卡，答案放哪个方向都成立")
+
     # 术语白话（用户要求"易懂有条理"）：括号里不能拿术语解释术语，
     # 也不能短到等于没解释（"七杀＝压力"这种一句话要能独立读懂）。
     for term, gloss in re.findall(r"([\u4e00-\u9fa5A-Za-z]{2,10})（([^）]{1,40})）",

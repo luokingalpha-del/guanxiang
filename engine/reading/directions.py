@@ -116,3 +116,53 @@ def brief_for(focus: str | None) -> str:
         lines.append(f"- {item['id']} {item['question']}（依据字段：{item['fields']}）")
     lines.append("【不许这么答】" + "；".join(item["anti"] for item in items[:3]))
     return "\n".join(lines)
+
+
+# 判断"这张卡答的是哪一条"时忽略的词：它们几乎出现在每个问题里，拿来做匹配会全中。
+_STOP = {"什么", "怎么", "哪些", "是否", "一个", "这张", "一条", "时候", "情况"}
+
+
+def _tokens(question: str) -> set[str]:
+    parts = [part.strip() for part in question.replace("（", "：").replace("）", "：")
+             .replace("/", "：").replace("、", "：").replace("，", "：").split("：")]
+    tokens: set[str] = set()
+    for part in parts:
+        for piece in part.split():
+            if len(piece) >= 2 and piece not in _STOP:
+                tokens.add(piece)
+    return tokens
+
+
+def match_question(title: str, focus: str | None) -> str | None:
+    """这张卡的标题回答的是哪一条问题？对不上返回 None。
+
+    匹配规则刻意宽松：标题里出现该问题任一关键词就算对上。它要抓的是
+    "这张卡根本没在答本方向的问题"（比如事业方向冒出一张纯性格卡），
+    而不是替写手判措辞好坏。
+    """
+    text = (title or "").strip()
+    if not text:
+        return None
+    for item in questions_for(focus):
+        keys = item.get("keys") or _tokens(item["question"])
+        if any(key in text for key in keys):
+            return item["id"]
+    return None
+
+
+def cross_repeat(by_focus: dict[str, list[str]]) -> list[tuple[str, str, list[str]]]:
+    """跨方向重复检测：同一个标题（或同一句断语）出现在 ≥2 个方向。
+
+    返回 [(标题, 断语, 出现在哪些方向)]。只做统计，不改内容——
+    它是"六个方向一个味"的回归探针。
+    """
+    seen: dict[str, list[str]] = {}
+    for focus, titles in by_focus.items():
+        for title in titles:
+            head, _, tail = (title or "").partition("：")
+            key = (head.strip(), tail.strip())
+            if not key[0]:
+                continue
+            seen.setdefault(f"{key[0]}｜{key[1]}", []).append(focus)
+    return [(key.split("｜")[0], key.split("｜")[1], focuses)
+            for key, focuses in seen.items() if len(set(focuses)) >= 2]

@@ -103,6 +103,9 @@ def replay_events(session) -> list[ev.Event]:
     events: list[ev.Event] = []
     generator = stream_cards(_TextWriter(text),
                              {"charts": session.charts,
+                              # 重放要带上方向（方案 R）：逐卡判据里有"这张卡答的是不是
+                              # 本方向的问题"，不带 focus 会得到与在线不同的 finding 集合。
+                              "focus": plan.get("focus") or "overall",
                               "focus_label": focus_label(plan)},
                              charts=session.charts)
     while True:
