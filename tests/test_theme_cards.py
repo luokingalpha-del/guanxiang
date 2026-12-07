@@ -231,10 +231,10 @@ class TestCardLimit:
         assert len(cards) == 3
         assert not any("多写了" in item for item in boundary)
 
-    def test_eight_cards_are_capped_at_five(self):
+    def test_eight_cards_are_capped_at_four(self):
         cards, boundary, _facts = self._collect(self._writer(8))
-        assert len(cards) == 5
-        assert any("多写了 3 张" in item for item in boundary), "多写的张数必须说明白"
+        assert len(cards) == 4
+        assert any("多写了 4 张" in item for item in boundary), "多写的张数必须说明白"
 
     def test_advisory_only_cards_are_not_emitted_twice(self):
         """每张卡都带 advisory 时，曾经会整份重发一遍（事件数 = 卡数 × 2）。
@@ -292,7 +292,7 @@ class TestCardLimit:
     def test_cap_is_recorded_in_metrics(self):
         _cards, _boundary, facts = self._collect(self._writer(7))
         # metrics 是平铺的：cards=实际张数，cards_written=模型原始写了多少张
-        assert facts["cards"] == 5
+        assert facts["cards"] == 4
         assert facts["cards_written"] == 7
 
 

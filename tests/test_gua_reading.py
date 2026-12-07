@@ -108,7 +108,7 @@ class TestPipeline:
 
     def test_card_range_switches_by_system(self):
         assert card_range({"gua": {}}) == (2, 3)
-        assert card_range({"bazi": {}}) == (3, 5)
+        assert card_range({"bazi": {}}) == (3, 4)
 
     def test_insight_must_not_use_gua_jargon(self):
         """一句话洞察里出现"本卦/动爻"就算违反"无术语"（这是规范的第二条）。"""

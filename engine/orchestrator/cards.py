@@ -121,7 +121,7 @@ JARGON_WORDS = ("宫位", "相位", "四分", "三分", "对分", "合相", "容
 # `第七宫` / `第 7 宫` 这种也是术语，但没法用词表穷举，单列一条正则
 JARGON_PATTERNS = (re.compile(r"第\s*[0-9一二三四五六七八九十]+\s*宫"),)
 
-CARD_MIN, CARD_MAX = 3, 5
+CARD_MIN, CARD_MAX = 3, 4
 # 一卦一事：卦只回答一个具体问题。硬凑到 5 张，必然出现"这张卡和所问无关"，
 # 正好撞上规范里"全领域覆盖导致重点消失"那条禁项。下限放到 2：两张说透胜过三张注水。
 GUA_CARD_RANGE = (2, 3)
@@ -1512,6 +1512,19 @@ def check_card(card: Card, charts: dict) -> list[dict]:
         add("style:subject_you",
             f"「{card.title}」的{'、'.join(you_in)}里出现了「你」：整卡是说明书写法，"
             "主语是盘面或行为，不直接对读者说话")
+
+    # 句长（P1-7）：读者反馈"读不动"。平均句长 58 字是直接原因——
+    # 一句里塞两三个分句，扫读时眼睛没有落点。判据按"最长句"报，不改写。
+    for field_name, text in (("观察", card.observe), ("张力", card.tension),
+                             ("尝试", card.attempt)):
+        if not text:
+            continue
+        sentences = [part for part in re.split(r"[。！？；]", text) if part.strip()]
+        longest = max((len(part) for part in sentences), default=0)
+        if longest > 35:
+            add("style:long_sentence",
+                f"「{card.title}」的{field_name}有 {longest} 字的长句（上限 35）："
+                "长句会让读者读不动，拆成两句")
 
     # 段落长度（P1-6）：读者反馈"文字堆砌、看不清"。判据只标黄条不改写——
     # 改短等于替写手重写，实测会把内容压没；这里只让"太长"变成可见的数字。

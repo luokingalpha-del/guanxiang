@@ -339,6 +339,20 @@ export default function ReadingView({
   const renderSegment = (item?: Segment, hide = false) => {
     if (!item || hide) return null;
     const isVerdict = item.seg === "verdict";
+    // 「依据：…」行从正文里拆出来（P1-8）：它占 1–3 行，混在正文里像附录，
+    // 读者扫到那儿就断了。拆出来放进折叠块，正文只留"说了什么"。
+    const evidenceLines: string[] = [];
+    const bodyText = item.text
+      .split("\n")
+      .filter((line) => {
+        if (/^\s*依据\s*[：:]/.test(line)) {
+          evidenceLines.push(line.trim().replace(/^\s*依据\s*[：:]\s*/, ""));
+          return false;
+        }
+        return true;
+      })
+      .join("\n")
+      .trim();
     return (
       <section key={item.seg} className="rise mt-12">
         <p className="label">
@@ -350,16 +364,26 @@ export default function ReadingView({
         </p>
         {isVerdict ? (
           <p className="mt-5 max-w-3xl whitespace-pre-wrap border-l-[3px] border-[#8f241c] pl-6 font-serif text-[1.5rem] leading-[1.9] tracking-[0.02em]">
-            <AnchoredText text={item.text} knowledge={kb} />
+            <AnchoredText text={bodyText} knowledge={kb} />
           </p>
         ) : item.seg === "reason" ? (
           <div className="mt-4 border-l border-[#8a7442]/45 pl-5">
-            <StructuredReason text={item.text} knowledge={kb} />
+            <StructuredReason text={bodyText} knowledge={kb} />
           </div>
         ) : (
           <p className="mt-4 max-w-3xl whitespace-pre-wrap border-l border-[#8a7442]/45 pl-5 text-[14px] leading-[2] text-ink/80">
-            <AnchoredText text={item.text} knowledge={kb} />
+            <AnchoredText text={bodyText} knowledge={kb} />
           </p>
+        )}
+        {evidenceLines.length > 0 && (
+          <details className="mt-3 max-w-3xl">
+            <summary className="cursor-pointer text-[11.5px] tracking-[0.12em] text-ink/40">
+              依据 {evidenceLines.length} 条
+            </summary>
+            <ul className="mt-2 space-y-1.5 text-[12.5px] leading-[1.8] text-ink/55">
+              {evidenceLines.map((line, index) => <li key={index}>{line}</li>)}
+            </ul>
+          </details>
         )}
       </section>
     );

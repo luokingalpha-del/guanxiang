@@ -33,6 +33,7 @@ _tools/iztro-oracle/*
 !_tools/ziwei_liunian_golden_raw.json
 
 _ref/
+.venv/
 __pycache__/
 *.pyc
 .pytest_cache/

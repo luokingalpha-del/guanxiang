@@ -68,7 +68,7 @@ yongshen/dayun/liunian`，`prompts/` 目录里「原典」出现 0 次。
 """
 from __future__ import annotations
 
-MAX_PER_SYSTEM = 10
+MAX_PER_SYSTEM = 6
 
 # 判据卡只带写手要用的字段。`strength`/`topic` 留在引擎里：写手看到"旁证"会开始讨论证据等级，
 # 那不是读者要的东西；证据等级由 `judgment_cards.py` 之外的界面层表达。
