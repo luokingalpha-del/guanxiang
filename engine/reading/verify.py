@@ -122,6 +122,13 @@ BAZI_ALIASES = {
     "年柱.干支": ["pillars", "year", "ganzhi"],
     "月柱.干支": ["pillars", "month", "ganzhi"],
     "日柱.干支": ["pillars", "day", "ganzhi"],
+    # 「日支」是「日柱地支」的口语写法：模型与读者都这么叫（实测出现过
+    # `[八字.日支.藏干=辛]` 被判 path_not_found）。这里认作同一条路径。
+    "日支": ["pillars", "day", "zhi"],
+    "日支.藏干": ["pillars", "day", "hide_gan"],
+    "日支.地支": ["pillars", "day", "zhi"],
+    "月支": ["pillars", "month", "zhi"],
+    "月支.藏干": ["pillars", "month", "hide_gan"],
     "时柱.干支": ["pillars", "time", "ganzhi"],
     "月令.地支": ["pillars", "month", "zhi"],
     "月令.藏干": ["pillars", "month", "hide_gan"],

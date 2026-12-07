@@ -1534,7 +1534,7 @@ def check_card(card: Card, charts: dict, focus: str | None = None) -> list[dict]
             add("style:gloss_repeats_term",
                 f"「{term}」的白话里又用了「{term}」自己：等于没解释，"
                 "要写它在生活里对应什么")
-        elif len(gloss) < 6:
+        elif len(gloss) < 8:
             add("style:thin_gloss",
                 f"「{term}」的白话只有 {len(gloss)} 字：读者看不懂这个词指什么")
 
