@@ -343,6 +343,20 @@ TAROT_QUOTE_RULES = """
 """
 
 
+ANCHOR_WRITING_RULES_GENERIC = """## 锚点写法（硬约束，违反即判"事实漂移"）
+
+1. **锚点必须写全**：`[体系.字段.子字段=值]`，子字段不许省。
+   ✅ `[体系.字段.子字段=值]`　✘ `[体系.字段=值]`（省了子字段）
+2. **锚点值只能是短标量**，最多 40 字：不写 JSON、不写引号/方括号/花括号、不用分号串长句。
+   多个值用逗号；数字照抄盘面（可留两位小数）。
+3. **锚点值必须在本句正文里出现**——它证明的是"这句话是从这个字段读出来的"：
+   ✅ 盘面事实 + 锚点，且值与正文一致
+   ✘ 正文没用到锚点里的值，锚点只是句尾盖章
+4. **找不到对应字段的判断句不要写**。无锚点的性格断言一律删除，或改写成有锚点的因果链。
+5. 盘面字段为空时按本体系术语写"空/无"，不要写 `[]`、`None`、`无数据`。
+"""
+
+
 def anchor_rules(kinds: Iterable[str] | None = None) -> str:
     """锚点规则按"本会话有哪套数据"改写其中的体系清单。
 
@@ -353,6 +367,34 @@ def anchor_rules(kinds: Iterable[str] | None = None) -> str:
     `llm_writer._system_prompt` 都调它），所以别再另开一个"给提示词加规则"的入口。
     """
     rules = ANCHOR_WRITING_RULES
+    kinds_set = set(kinds or ())
+    # 卦/星座/塔罗没有命盘：整段命盘锚点规则对它们是噪音，还会把"夫妻宫/官禄宫"
+    # 这类禁词喂进去（审查 docs/78 §7-4）。这三条入口换成通用版，只留共性规则。
+    if kinds and not (kinds_set & {"bazi", "ziwei", "astro", "synastry"}):
+        rules = ANCHOR_WRITING_RULES_GENERIC
+    # 示例只给本会话真有的体系（P1-3）：这段规则对所有入口注入，
+    # 卦/星座/塔罗读到「[紫微.宫.官禄.主星=空宫]」会照抄成"夫妻宫/官禄宫"，
+    # 而那正是它们契约里禁用的词。没有紫微就换成占位式，不出现具体宫名。
+    if kinds and "ziwei" not in kinds_set:
+        rules = rules.replace(
+            "   ✅ `[紫微.宫.官禄.主星=空宫]`　✘ `[紫微.宫.官禄.主星=[]]`",
+            "   ✅ `[体系.宫.<宫名>.主星=<星名>]`　✘ 星名写成空列表")
+        rules = rules.replace(
+            "   多个值用逗号：`[紫微.宫.命宫.主星=天机,天梁]`；",
+            "   多个值用逗号：`[体系.宫.<宫名>.主星=星A,星B]`；")
+    if kinds and "bazi" not in kinds_set:
+        rules = rules.replace(
+            "   ✅ `[八字.大运.方向=顺行]`　✘ `[八字.大运=顺行]`（省了子字段）",
+            "   ✅ `[体系.<字段>.<子字段>=值]`　✘ 省掉子字段")
+        rules = rules.replace(
+            "   ✅ `[八字.喜用.喜=水,木]`　✘ `[八字.喜用=水,木]`（把喜/忌混成一个字段）",
+            "   ✅ `[体系.<字段>.<子字段>=值A,值B]`　✘ 把两个子字段混成一个")
+        rules = rules.replace(
+            "   ✅ `日主身弱[八字.日主.强弱=身弱]`，承载偏紧",
+            "   ✅ 盘面事实 + 锚点，且值与正文一致")
+        rules = rules.replace(
+            "   ✘ `你很有韧性[八字.日主.强弱=身弱]`（正文没用到\"身弱\"，锚点只是句尾盖章）",
+            "   ✘ 正文没用到锚点里的值，锚点只是句尾盖章")
     if kinds is not None and "synastry" in tuple(kinds):
         rules = rules.replace(_FORBIDDEN_SYNASTRY_LINE, _ALLOWED_SYNASTRY_LINE)
     if kinds is not None and "tarot" in tuple(kinds):

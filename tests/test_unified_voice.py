@@ -88,6 +88,25 @@ class TestGuaCardsVoice:
         offenders = [line for line in positives if "你" in line]
         assert not offenders, offenders
 
+    def test_basics_positive_examples_are_impersonal(self):
+        """basics.md 被所有入口追加，它的 ✅ 正例写"你会…"，模型就照抄（P1-2）。"""
+        text = _prompt("basics.md")
+        positives = [line for line in text.splitlines() if line.strip().startswith("✅")]
+        assert positives
+        offenders = [line for line in positives if "你" in line]
+        assert not offenders, offenders
+
+    def test_anchor_examples_follow_the_systems_present(self):
+        """锚点示例只给本会话真有的体系（P1-3）：卦/星座不该读到紫微宫位示例。"""
+        from engine.reading.prompt_builder import anchor_rules
+
+        gua = anchor_rules(["gua"])
+        assert "紫微" not in gua and "夫妻宫" not in gua
+        zodiac = anchor_rules(["zodiac"])
+        assert "紫微" not in zodiac and "八字" not in zodiac
+        chart = anchor_rules(["bazi", "ziwei"])
+        assert "[紫微.宫.官禄.主星=空宫]" in chart
+
 
 class TestSubjectYouScope:
     """判据范围与文案对齐：三段正文都判，不只结论（docs/78a 建议 3）。"""
