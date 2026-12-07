@@ -1513,6 +1513,18 @@ def check_card(card: Card, charts: dict) -> list[dict]:
             f"「{card.title}」的{'、'.join(you_in)}里出现了「你」：整卡是说明书写法，"
             "主语是盘面或行为，不直接对读者说话")
 
+    # 术语白话（用户要求"易懂有条理"）：括号里不能拿术语解释术语，
+    # 也不能短到等于没解释（"七杀＝压力"这种一句话要能独立读懂）。
+    for term, gloss in re.findall(r"([\u4e00-\u9fa5A-Za-z]{2,10})（([^）]{1,40})）",
+                                  card.basis_line or ""):
+        if term in gloss and len(gloss) - len(term) < 6:
+            add("style:gloss_repeats_term",
+                f"「{term}」的白话里又用了「{term}」自己：等于没解释，"
+                "要写它在生活里对应什么")
+        elif len(gloss) < 6:
+            add("style:thin_gloss",
+                f"「{term}」的白话只有 {len(gloss)} 字：读者看不懂这个词指什么")
+
     # 句长（P1-7）：读者反馈"读不动"。平均句长 58 字是直接原因——
     # 一句里塞两三个分句，扫读时眼睛没有落点。判据按"最长句"报，不改写。
     for field_name, text in (("观察", card.observe), ("张力", card.tension),
@@ -1895,6 +1907,25 @@ INTERNAL_ID_RE = re.compile(r"citation:[A-Za-z0-9_.\-]+|\b(?:zd|bz|zw|kb|KB)\.[a
 
 
 INLINE_ANCHOR_RE = re.compile(r"\[[^\[\]\n]{2,80}=[^\[\]\n]{0,80}\]")
+
+
+def finalize_text(text: str) -> str:
+    """落库/导出前的收尾：丢掉末尾的「依据：…」行，并保证以句末标点结束。
+
+    为什么单独一层：模型会把证据行写在正文最后（`…\n 依据：火象两张…`），
+    读者看到的是没说完的半句。收尾放在这里，模型怎么写都不会露出来。
+    """
+    if not text:
+        return text
+    lines = text.splitlines()
+    while lines and re.match(r"^\s*依据\s*[：:]", lines[-1]):
+        lines.pop()
+    body = "\n".join(lines).strip()
+    if body and body[-1] not in "。！？…」”）：）】":
+        cut = max(body.rfind(mark) for mark in "。！？…")
+        if cut > 0:
+            body = body[:cut + 1].rstrip()
+    return body
 
 
 def strip_inline_anchors(text: str) -> str:
