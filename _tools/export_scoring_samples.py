@@ -26,7 +26,7 @@ OUT = Path("docs/79-样本评分表.csv")
 MODES = ("chart", "astro", "tarot", "gua", "zodiac")
 QUOTA = {"chart": 15, "astro": 8, "tarot": 10, "gua": 8, "zodiac": 9}
 TEXT_LIMIT = 1200
-MIN_CHARS, MAX_CHARS = 300, 8000
+MIN_CHARS, MAX_CHARS = 150, 8000
 
 
 def mode_of(charts_json: str) -> str:
