@@ -206,7 +206,7 @@ function CardBlock({ card, sessionId, depth, order }: {
   return (
     <li className="grid grid-cols-[auto_1fr] gap-x-5 border-b rule pb-9">
       <span className="num pt-1">{String(order ?? card.index + 1).padStart(2, "0")}</span>
-      <div>
+      <div className="max-w-[38rem]">
         <h3 className="font-serif text-[1.05rem] tracking-[0.06em] text-ink/85">
           {card.title}
           {warn && (
@@ -229,7 +229,7 @@ function CardBlock({ card, sessionId, depth, order }: {
         {/* 观察是骨架里必填的那一句：它缺了，这张卡就没有可读的正文。
             所以不摆一个空段落占位——这一行也一起不渲染。 */}
         {observe && (
-          <p className="mt-3 text-[15px] leading-[1.95] text-ink/85">
+          <p className="mt-3.5 text-[15px] leading-[1.95] text-ink/85">
             <AnchoredText text={observe} />
           </p>
         )}
@@ -264,14 +264,14 @@ function CardBlock({ card, sessionId, depth, order }: {
                 一旦把标签挪到条件外面、只留内容在条件里，页面就会出现
                 一个写着「张力」后面什么都没有的行。 */}
             {tension && (
-              <p className="mt-4 text-[13.5px] leading-[1.95] text-ink/60">
+              <p className="mt-5 border-t border-dashed border-ink/10 pt-3.5 text-[13.5px] leading-[1.9] text-ink/60">
                 <AnchoredText text={tension} />
               </p>
             )}
 
             {attempt && (
-              <p className="mt-4 border-l-2 border-[#8f241c]/40 pl-4 text-[13.5px]
-                            leading-[1.95] text-ink/80">
+              <p className="mt-3 border-l-2 border-[#8f241c]/40 pl-4 text-[13.5px]
+                            leading-[1.9] text-ink/80">
                 <AnchoredText text={attempt} />
               </p>
             )}

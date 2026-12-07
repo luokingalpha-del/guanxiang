@@ -1513,7 +1513,15 @@ def check_card(card: Card, charts: dict) -> list[dict]:
             f"「{card.title}」的{'、'.join(you_in)}里出现了「你」：整卡是说明书写法，"
             "主语是盘面或行为，不直接对读者说话")
 
-    # 提示语（P5-110）：用户要求"不要写'意思是'，让界面去体现"。
+    # 段落长度（P1-6）：读者反馈"文字堆砌、看不清"。判据只标黄条不改写——
+    # 改短等于替写手重写，实测会把内容压没；这里只让"太长"变成可见的数字。
+    for field_name, text, cap in (("观察", card.observe, 80),
+                                  ("张力", card.tension, 60),
+                                  ("尝试", card.attempt, 60)):
+        if text and len(text) > cap:
+            add("style:long_field",
+                f"「{card.title}」的{field_name} {len(text)} 字，超过 {cap} 字："
+                "长段落会让页面变成一堵字墙，读者扫不动")
     # 观察/场景里出现这类元话术，说明写手在用文字解释版式。
     if card.observe or card.scenes:
         blob = (card.observe or "") + "".join(card.scenes)
