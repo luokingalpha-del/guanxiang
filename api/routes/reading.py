@@ -219,8 +219,15 @@ def _persist(store, session, req: ReadingIn, question: str, spread: str,
     读的 `messages.text` 因此与直播页看到的是同一份终稿。
     """
     text = _final_text(collected)
+    # 生成失败不该被存成"空的正常解读"（P1-4 修）：模型连接中断时只有 chart 事件，
+    # 正文与卡片都没有。以前照样写一条空 assistant 消息，读者刷新后看到空白页，
+    # 分不清"没写"和"生成失败"。现在标 SX，并且不写 assistant 消息——
+    # 报告页对缺失的答复本来就有"（这条还没答——会话中断了）"的兜底。
+    cards_doc = (plan or {}).get("cards_doc") or {}
+    has_cards = bool(isinstance(cards_doc, dict) and cards_doc.get("cards"))
+    failed = not text.strip() and not has_cards
     try:
-        session.state = ev.S5
+        session.state = ev.SX if failed else ev.S5
         session.slots = Slots(**{k: v for k, v in req.slots.items() if k in SLOT_FIELDS})
         session.charts = charts or {}
         session.domain = req.focus
@@ -230,6 +237,10 @@ def _persist(store, session, req: ReadingIn, question: str, spread: str,
             ReadingRequest(mode=req.mode, slots=req.slots, zodiac_sign=req.zodiac_sign,
                            focus=req.focus, question=question)),
             events=[{"type": "choice", "data": {"mode": req.mode, "focus": req.focus}}])
+        if failed:
+            log.warning("reading produced nothing (session=%s, mode=%s, events=%d)",
+                        session.id, req.mode, len(collected))
+            return
         store.append_message(session.id, "assistant", text,
                              events=[_stored_event(e, charts) for e in collected
                                      if e.type in STORED_EVENT_TYPES or _is_form_event(e)])
