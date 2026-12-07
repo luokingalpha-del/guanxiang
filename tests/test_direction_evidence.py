@@ -13,7 +13,7 @@ from engine.reading.judgment_cards import cards_from
 
 
 def test_each_direction_has_six_entries_with_counter():
-    for focus in ("academic", "study"):
+    for focus in ("career", "money", "academic", "study"):
         items = evidence_for(focus)
         assert len(items) == 6, focus
         assert all(item.get("counter") for item in items), focus
