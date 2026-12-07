@@ -1484,8 +1484,12 @@ def _padding_reuse_problems(doc: CardsDoc, charts: dict) -> list[dict]:
     return findings
 
 
-def check_card(card: Card, charts: dict) -> list[dict]:
-    """一张卡的自检。返回 finding 列表，空列表表示这张卡合格。"""
+def check_card(card: Card, charts: dict, focus: str | None = None) -> list[dict]:
+    """一张卡的自检。返回 finding 列表，空列表表示这张卡合格。
+
+    `focus`（P1-11）：本方向的白名单。给了就查标题术语有没有跑到别的方向去——
+    整篇级那条（`answer._focus_form_finding`）只能事后汇总，逐卡这条能指出是哪一张。
+    """
     findings: list[dict] = []
 
     def add(kind: str, reason: str, severity: str = "advisory") -> None:
@@ -1512,6 +1516,15 @@ def check_card(card: Card, charts: dict) -> list[dict]:
         add("style:subject_you",
             f"「{card.title}」的{'、'.join(you_in)}里出现了「你」：整卡是说明书写法，"
             "主语是盘面或行为，不直接对读者说话")
+
+    # 方向越界（P1-11）：本方向的标题术语白名单在 `focus.FOCUS_TERMS`。
+    if focus:
+        from engine.reading.focus import off_focus_terms
+
+        stray = off_focus_terms(card.title or "", focus)
+        if stray:
+            add("focus:off_terms",
+                f"「{card.title}」的标题用了不属于本方向的术语：{'、'.join(stray)}")
 
     # 术语白话（用户要求"易懂有条理"）：括号里不能拿术语解释术语，
     # 也不能短到等于没解释（"七杀＝压力"这种一句话要能独立读懂）。

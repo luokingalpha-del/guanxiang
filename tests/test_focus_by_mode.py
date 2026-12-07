@@ -214,6 +214,16 @@ class TestOffFocusIsWired:
         writer = LLMWriter(FakeProvider([text]))
         assert writer.insight(_ctx("bazi"), []) == text
 
+    def test_card_level_off_focus_is_flagged_per_card(self):
+        """逐卡判据（P1-11）：标题术语越界时，能指出是哪一张卡。"""
+        from engine.orchestrator.cards import Card, check_card
+
+        card = Card(title="夫妻宫太阳化禄：明处得利", observe="x")
+        assert "focus:off_terms" in {f["kind"] for f in check_card(card, {}, focus="career")}
+
+        ok = Card(title="官禄宫空宫：路是被推出来的", observe="x")
+        assert "focus:off_terms" not in {f["kind"] for f in check_card(ok, {}, focus="career")}
+
     def test_doc_level_finding_reaches_the_form_segment(self):
         """读者可见出口（P1-3 收尾）：卡片标题越界 → `SEG_FORM` 黄条里能看到。"""
         from engine.orchestrator.answer import _focus_form_finding

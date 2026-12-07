@@ -92,12 +92,24 @@ def measure(text: str) -> dict:
     sents = sentences(text)
     long_sents = [s for s in sents if len(s) > 60]
     count, value = max_value_recall(text)
+    # 套话命中数（docs/74 P2-8）：判据在产线里已经用同一份词表，
+    # 这里直接借，避免"报告一套、闸门一套"。
+    from engine.reading.boilerplate import measure as boilerplate_measure
+
+    boiler = boilerplate_measure(body)
+    # 场景密度：每千字里有多少条"可对号入座"的条目（列表项 + 顿号分列的情形）。
+    # 不是"字越多越好"——它量的是"具体例子占多少"，太高也说明在堆例子。
+    chars = len(body.strip())
+    bullets = len([line for line in text.splitlines()
+                   if re.match(r"^\s*(?:[-*·]|\d+[.、])", line)])
     return {
-        "chars": len(body.strip()),
+        "chars": chars,
         "sentences": len(sents),
         "avg_sentence": round(len(body) / len(sents), 1) if sents else 0.0,
         "long_sentences": len(long_sents),
-        "bullets": len([line for line in text.splitlines() if re.match(r"^\s*(?:[-*]|\d+[.、])", line)]),
+        "bullets": bullets,
+        "boilerplate_hits": boiler["boilerplate_hits"],
+        "scene_density": round(bullets * 1000 / chars, 1) if chars else 0.0,
         "meta_openers": len(META_RE.findall(body)),
         "tics": len(TIC_RE.findall(body)),
         "repeat_rate": repeat_rate(text),

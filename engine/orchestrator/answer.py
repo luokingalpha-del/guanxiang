@@ -56,6 +56,8 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
     cursor = 0          # 已处理到 doc.cards 的第几张（可能被跳过）
     emitted = 0         # 已真正发给前端的张数（去重后）
     sent_insight = 0
+    # 本方向（P1-11）：逐卡判据要用它查标题术语越界；整篇级那条也用同一份值。
+    focus_key = ctx.get("focus") or (ctx.get("intent") or {}).get("domain")
     # 已经发出去的卡长什么样：收尾时只补发**内容变过**的那些
     sent_signature: dict[int, tuple] = {}
     # 发过的卡签名：模型偶尔把整组卡写两遍（真样本 8 张 = 4 张 × 2），
@@ -86,7 +88,7 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
                 dedupe_key = ((candidate.title or "").strip(),
                               (candidate.observe or "").strip())
                 if dedupe_key not in seen_signatures:
-                    yield _card_event(candidate, emitted, charts, check_card)
+                    yield _card_event(candidate, emitted, charts, check_card, focus_key)
                     seen_signatures.add(dedupe_key)
                     sent_signature[emitted] = signature
                     emitted += 1
@@ -147,7 +149,7 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
         # 发过且一字未改的不重发——事件数与卡数要能对上。
         if index in sent_signature and sent_signature[index] == _signature(card):
             continue
-        yield _card_event(card, index, charts, check_card)
+        yield _card_event(card, index, charts, check_card, focus_key)
         sent_signature[index] = _signature(card)
     # 这里原来还有一个 `while sent_cards < len(doc.cards)` 的"补齐"循环。
     # 它是死代码：上面的 for 已经把每个 index 都处理过，但**不推进 sent_cards**，
@@ -188,7 +190,6 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
     doc_findings = _doc_level_findings(doc, charts, ctx.get("focus_label") or "", facts)
     # 方向越界（P1-3 收尾）：前面的 hint 只到写手指标；这里接上读者可见的出口，
     # 与其它整篇级判据同一条黄条（`SEG_FORM`）。命中的术语来自卡片标题。
-    focus_key = ctx.get("focus") or (ctx.get("intent") or {}).get("domain")
     focus_finding = _focus_form_finding(doc, focus_key)
     if focus_finding:
         doc_findings.append(focus_finding)
@@ -268,12 +269,13 @@ def _resolve_judgments(ids, charts) -> list[dict]:
     return resolve(list(ids or ()), charts)
 
 
-def _card_event(card, index: int, charts: dict, check_card) -> ev.Event:
+def _card_event(card, index: int, charts: dict, check_card,
+                focus: str | None = None) -> ev.Event:
     """一张卡 + 它自己的自检结果。fatal 的卡也发，但把原因写进 `blocked`：
     少一张卡比"整篇没了"好，界面会把它标成待核。"""
     from engine.orchestrator.evidence import explain
 
-    findings = check_card(card, charts)
+    findings = check_card(card, charts, focus) if focus else check_card(card, charts)
     # 内部语言（P5-55）：一份解读只报一条，出口在整篇那一半
     # （`_doc_level_findings` → `SEG_FORM` 黄条）。逐卡再报一遍的话，
     # 3 张卡就是 3 条同样的「· 待核」——同一件事被数了三遍。
