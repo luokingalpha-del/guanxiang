@@ -341,8 +341,16 @@ export default function ReadingView({
     const isVerdict = item.seg === "verdict";
     // 「依据：…」行从正文里拆出来（P1-8）：它占 1–3 行，混在正文里像附录，
     // 读者扫到那儿就断了。拆出来放进折叠块，正文只留"说了什么"。
+    //
+    // 流式时还要处理**半截行**：`依据：火象两张` 这种还没换行、也还没写完的尾巴，
+    // 若不提前切掉，正文会先显示半句代码，等下一块 delta 到了才消失（闪一下）。
     const evidenceLines: string[] = [];
-    const bodyText = item.text
+    const trailing = item.text.match(/\s*依据\s*[：:][^\n]*$/);
+    const head = trailing ? item.text.slice(0, trailing.index) : item.text;
+    if (trailing) {
+      evidenceLines.push(trailing[0].trim().replace(/^依据\s*[：:]\s*/, ""));
+    }
+    const bodyText = head
       .split("\n")
       .filter((line) => {
         if (/^\s*依据\s*[：:]/.test(line)) {
