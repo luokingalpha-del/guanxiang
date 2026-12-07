@@ -268,6 +268,31 @@ def cards_from(charts: dict | None, *, limit: int = MAX_PER_SYSTEM,
         over = sum(len(group) for group in cards_by_topic.values()) - len(taken)
         if over > 0:
             dropped[kind] = over
+    # 方向证据补充（方案 R）：学业/成长两张表里原典太少，一张盘常一条都匹配不上。
+    # 补的是「通行说法」——`verbatim=False`，读者侧 `resolve` 不会展示，
+    # 只进写手材料，并在 `source` 里如实写明不是原典。
+    if focus and len(out) < 3:
+        from engine.knowledge.direction_evidence import evidence_for
+
+        for item in evidence_for(focus):
+            if len(out) >= 4:
+                break
+            out.append({
+                "id": item["id"],
+                "claim": item["claim"],
+                "quote": "",
+                "reading": item["claim"],
+                "lang": "zh",
+                "verbatim": False,
+                "source": "通行说法（本工具整理）",
+                "verdict": "通行说法",
+                "grade": "",
+                "counter": item.get("counter") or "",
+                "when": item.get("fields") or "",
+                "system": primary or "",
+                "primary": True,
+                "topic": "补充",
+            })
     if stats is not None:
         stats.update({"primary": primary, "by_system": by_system,
                       "dropped": dropped, "total": len(out),
