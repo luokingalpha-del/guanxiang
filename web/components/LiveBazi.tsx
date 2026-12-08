@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { PillarGrid } from "@/components/BaziPillars";
+import BirthDial from "@/components/BirthDial";
 import { fetchCharts } from "@/lib/api";
 import type { BaziView, ChartOut } from "@/lib/charttypes";
 
@@ -91,71 +92,73 @@ export default function LiveBazi({
   const warnings = row?.warnings ?? [];
 
   return (
-    <section className="rounded-lg border border-ink/12 bg-white/60 p-4">
+    <section className="relative isolate overflow-hidden border border-ink/15 bg-ink/[0.03] p-3 font-serif">
       {!slots && (
-        <p className="text-[11.5px] leading-relaxed text-ink/40">
+        <p className="text-xs leading-relaxed text-ink/65">
           {missing.length > 0 ? `还差「${missing.join("」「")}」` : "填好出生信息"}
         </p>
       )}
 
       {slots && error && (
-        <p className="text-[11.5px] leading-relaxed text-[#8f241c]/80">{error}</p>
+        <p className="text-xs leading-relaxed text-seal/80">{error}</p>
       )}
 
       {view && (
-        <div className={pending ? "space-y-3 opacity-55 transition-opacity" : "space-y-3 transition-opacity"}>
-          <PillarGrid view={view} />
+        <>
+          <BirthDial className="pointer-events-none absolute inset-x-0 top-1/2 -z-10 mx-auto max-w-40 -translate-y-1/2 text-ink opacity-[0.06]" />
+          <div className={pending ? "space-y-2.5 opacity-55 transition-opacity" : "space-y-2.5 transition-opacity"}>
+            <PillarGrid view={view} />
 
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5 text-[12.5px] text-ink/60">
-            {/* 时辰名放在最前面：用户填的是"06:30"，要看的是"卯时"——
-                换算这一步得看得见，否则会怀疑有没有按时刻算。 */}
-            {hourBranch && (
-              <span className="rounded-sm border border-[#8f241c]/25 bg-[#8f241c]/[0.04]
-                               px-1.5 py-0.5 text-[12px] tracking-[0.08em] text-[#8f241c]/85">
-                {hourBranch}时
-              </span>
-            )}
-            {view.strength && <span>{view.strength}</span>}
-            {view.pattern && <span className="text-ink/40">{view.pattern}</span>}
-            {/* 口径类信息一律压成一个可悬停的短标签：这里不是解释页，
-                读者要的是"这盘按什么算的"，一句话就够，长句会盖过盘面本身。 */}
-            {place?.resolved === false && (
-              <span title="没有出生地就没有经纬度，真太阳时未校正：钟表 06:30 与真太阳时可能差十几分钟，恰好跨在时辰边界上时时柱会变。"
-                    className="cursor-help border-b border-dashed border-ink/25 pb-px text-[11.5px] text-ink/40">
-                未校正真太阳时
-              </span>
-            )}
-            {place?.approximate && (
-              <span title="该区县没有中心点，坐标按上级驻地估算。"
-                    className="cursor-help border-b border-dashed border-ink/25 pb-px text-[11.5px] text-ink/40">
-                坐标估算
-              </span>
-            )}
-            {Boolean(place?.ambiguous) && (
-              <span title={(place?.alternatives ?? []).join("；") || "此名有多个同名地"}
-                    className="cursor-help border-b border-dashed border-[#8a7442]/50 pb-px text-[11.5px] text-[#8a6a2a]/80">
-                同名 {place?.ambiguous}
-              </span>
-            )}
-            {place?.resolved && (
-              <span className="text-[11px] text-ink/35">
-                {place.latitude?.toFixed(2)}, {place.longitude?.toFixed(2)}
-              </span>
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-xs leading-relaxed text-ink/70">
+              {/* 时辰名放在最前面：用户填的是"06:30"，要看的是"卯时"——
+                  换算这一步得看得见，否则会怀疑有没有按时刻算。 */}
+              {hourBranch && (
+                <span className="border border-seal/25 bg-seal/[0.04] px-1.5 py-0.5 tracking-wider text-seal/85">
+                  {hourBranch}时
+                </span>
+              )}
+              {view.strength && <span>{view.strength}</span>}
+              {view.pattern && <span className="text-ink/65">{view.pattern}</span>}
+              {/* 口径类信息一律压成一个可悬停的短标签：这里不是解释页，
+                  读者要的是"这盘按什么算的"，一句话就够，长句会盖过盘面本身。 */}
+              {place?.resolved === false && (
+                <span title="没有出生地就没有经纬度，真太阳时未校正：钟表 06:30 与真太阳时可能差十几分钟，恰好跨在时辰边界上时时柱会变。"
+                      className="cursor-help border-b border-dashed border-ink/25 pb-px text-[11px] text-ink/65">
+                  未校正真太阳时
+                </span>
+              )}
+              {place?.approximate && (
+                <span title="该区县没有中心点，坐标按上级驻地估算。"
+                      className="cursor-help border-b border-dashed border-ink/25 pb-px text-[11px] text-ink/65">
+                  坐标估算
+                </span>
+              )}
+              {Boolean(place?.ambiguous) && (
+                <span title={(place?.alternatives ?? []).join("；") || "此名有多个同名地"}
+                      className="cursor-help border-b border-dashed border-accent/50 pb-px text-[11px] text-accent">
+                  同名 {place?.ambiguous}
+                </span>
+              )}
+              {place?.resolved && (
+                <span className="text-[11px] text-ink/65">
+                  {place.latitude?.toFixed(2)}, {place.longitude?.toFixed(2)}
+                </span>
+              )}
+            </div>
+
+            {/* 口径类提示（农历换算、晚子时）**不截断**：截一半会读成病句
+                （截图里就出现过「已换算为公历 1997-10-1… +1」）。
+                多条时只显示第一条全文，其余挂到悬停上。 */}
+            {warnings.length > 0 && (
+              <p title={warnings.slice(1).join("\n")}
+                 className={`text-[11px] leading-relaxed text-accent ${
+                   warnings.length > 1 ? "cursor-help" : ""}`}>
+                {warnings[0]}
+                {warnings.length > 1 ? `（另有 ${warnings.length - 1} 条，悬停查看）` : ""}
+              </p>
             )}
           </div>
-
-          {/* 口径类提示（农历换算、晚子时）**不截断**：截一半会读成病句
-              （截图里就出现过「已换算为公历 1997-10-1… +1」）。
-              多条时只显示第一条全文，其余挂到悬停上。 */}
-          {warnings.length > 0 && (
-            <p title={warnings.slice(1).join("\n")}
-               className={`text-[11.5px] leading-relaxed text-[#8a6a2a]/85 ${
-                 warnings.length > 1 ? "cursor-help" : ""}`}>
-              {warnings[0]}
-              {warnings.length > 1 ? `（另有 ${warnings.length - 1} 条，悬停查看）` : ""}
-            </p>
-          )}
-        </div>
+        </>
       )}
     </section>
   );

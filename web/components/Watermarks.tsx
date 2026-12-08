@@ -29,15 +29,24 @@ const SIGN_GLYPHS = ["♈", "♉", "♊", "♋", "♌", "♍", "♎", "♏", "�
 const SYMBOL_FONT = "Segoe UI Symbol, Noto Sans Symbols 2, DejaVu Sans, serif";
 const HAN_FONT = "Songti SC, SimSun, serif";
 
+const roundCoordinate = (value: number) => value.toFixed(2);
+
 /* ────────────────────────────────────────────────────────────
-   生辰起盘：十二生肖环 + 八卦
+   十二生肖环 + 八卦
    ──────────────────────────────────────────────────────────── */
-export function BaguaRing({ size = 520, className = "" }: { size?: number; className?: string }) {
+export function BaguaRing({ size = 520, className = "", monochrome = false }: {
+  size?: number;
+  className?: string;
+  monochrome?: boolean;
+}) {
   const c = 200;
+  const ink = monochrome ? "currentColor" : INK;
+  const gold = monochrome ? ink : GOLD;
+  const center = monochrome ? ink : CINNABAR;
   return (
     <svg viewBox="0 0 400 400" width={size} height={size} className={className}
          role="img" aria-label="十二生肖与八卦环">
-      <g fill="none" stroke={INK} strokeOpacity="0.5">
+      <g fill="none" stroke={ink} strokeOpacity="0.5">
         <circle cx={c} cy={c} r="193" strokeWidth="1.1" />
         <circle cx={c} cy={c} r="176" strokeWidth="0.5" strokeOpacity="0.45" />
         <circle cx={c} cy={c} r="130" strokeWidth="0.7" strokeOpacity="0.5" />
@@ -45,15 +54,15 @@ export function BaguaRing({ size = 520, className = "" }: { size?: number; class
       </g>
 
       {/* 24 道刻线 */}
-      <g stroke={INK} strokeOpacity="0.35">
+      <g stroke={ink} strokeOpacity="0.35">
         {Array.from({ length: 24 }).map((_, i) => {
           const a = ((i * 15 - 90) * Math.PI) / 180;
           const major = i % 2 === 0;
           return (
             <line key={i} strokeWidth={major ? 0.9 : 0.5}
-                  x1={c + 176 * Math.cos(a)} y1={c + 176 * Math.sin(a)}
-                  x2={c + (major ? 193 : 184) * Math.cos(a)}
-                  y2={c + (major ? 193 : 184) * Math.sin(a)} />
+                  x1={roundCoordinate(c + 176 * Math.cos(a))} y1={roundCoordinate(c + 176 * Math.sin(a))}
+                  x2={roundCoordinate(c + (major ? 193 : 184) * Math.cos(a))}
+                  y2={roundCoordinate(c + (major ? 193 : 184) * Math.sin(a))} />
           );
         })}
       </g>
@@ -64,16 +73,16 @@ export function BaguaRing({ size = 520, className = "" }: { size?: number; class
         const mid = a + (15 * Math.PI) / 180;
         return (
           <g key={branch}>
-            <line x1={c + 130 * Math.cos(a)} y1={c + 130 * Math.sin(a)}
-                  x2={c + 176 * Math.cos(a)} y2={c + 176 * Math.sin(a)}
-                  stroke={INK} strokeOpacity="0.22" strokeWidth="0.6" />
-            <text x={c + 164 * Math.cos(mid)} y={c + 164 * Math.sin(mid)}
-                  fontSize="10.5" fill={GOLD} fillOpacity="0.8" textAnchor="middle"
+            <line x1={roundCoordinate(c + 130 * Math.cos(a))} y1={roundCoordinate(c + 130 * Math.sin(a))}
+                  x2={roundCoordinate(c + 176 * Math.cos(a))} y2={roundCoordinate(c + 176 * Math.sin(a))}
+                  stroke={ink} strokeOpacity="0.22" strokeWidth="0.6" />
+            <text x={roundCoordinate(c + 164 * Math.cos(mid))} y={roundCoordinate(c + 164 * Math.sin(mid))}
+                  fontSize="10.5" fill={gold} fillOpacity="0.8" textAnchor="middle"
                   dominantBaseline="central" fontFamily={HAN_FONT}>
               {branch}
             </text>
-            <text x={c + 146 * Math.cos(mid)} y={c + 146 * Math.sin(mid)}
-                  fontSize="17" fill={INK} fillOpacity="0.62" textAnchor="middle"
+            <text x={roundCoordinate(c + 146 * Math.cos(mid))} y={roundCoordinate(c + 146 * Math.sin(mid))}
+                  fontSize="17" fill={ink} fillOpacity="0.62" textAnchor="middle"
                   dominantBaseline="central" fontFamily={HAN_FONT}>
               {ANIMALS[i]}
             </text>
@@ -86,13 +95,13 @@ export function BaguaRing({ size = 520, className = "" }: { size?: number; class
         const a = ((i * 45 - 90) * Math.PI) / 180;
         return (
           <g key={name}>
-            <text x={c + 100 * Math.cos(a)} y={c + 94 * Math.sin(a)}
-                  fontSize="23" fill={INK} fillOpacity="0.6" textAnchor="middle"
+            <text x={roundCoordinate(c + 100 * Math.cos(a))} y={roundCoordinate(c + 94 * Math.sin(a))}
+                  fontSize="23" fill={ink} fillOpacity="0.6" textAnchor="middle"
                   dominantBaseline="central" fontFamily={SYMBOL_FONT}>
               {glyph}
             </text>
-            <text x={c + 100 * Math.cos(a)} y={c + 113 * Math.sin(a)}
-                  fontSize="11" fill={INK} fillOpacity="0.5" textAnchor="middle"
+            <text x={roundCoordinate(c + 100 * Math.cos(a))} y={roundCoordinate(c + 113 * Math.sin(a))}
+                  fontSize="11" fill={ink} fillOpacity="0.5" textAnchor="middle"
                   dominantBaseline="central" fontFamily={HAN_FONT}>
               {name}
             </text>
@@ -100,10 +109,9 @@ export function BaguaRing({ size = 520, className = "" }: { size?: number; class
         );
       })}
 
-      {/* 中心：同心环 + 朱点。不画太极——几何画不准就不画，比画歪了好 */}
-      <circle cx={c} cy={c} r="34" fill="none" stroke={INK} strokeOpacity="0.3" strokeWidth="0.7" />
-      <circle cx={c} cy={c} r="18" fill="none" stroke={GOLD} strokeOpacity="0.4" strokeWidth="0.8" />
-      <circle cx={c} cy={c} r="3.6" fill={CINNABAR} fillOpacity="0.65" />
+      <circle cx={c} cy={c} r="34" fill="none" stroke={ink} strokeOpacity="0.3" strokeWidth="0.7" />
+      <circle cx={c} cy={c} r="18" fill="none" stroke={gold} strokeOpacity="0.4" strokeWidth="0.8" />
+      <circle cx={c} cy={c} r="3.6" fill={center} fillOpacity="0.65" />
     </svg>
   );
 }
@@ -116,48 +124,54 @@ export function ZodiacWheel({ size = 520, className = "" }: { size?: number; cla
   return (
     <svg viewBox="0 0 400 400" width={size} height={size} className={className}
          role="img" aria-label="黄道十二宫盘">
-      <g fill="none" stroke={INK} strokeOpacity="0.5">
-        <circle cx={c} cy={c} r="193" strokeWidth="1" />
-        <circle cx={c} cy={c} r="168" strokeWidth="0.5" strokeOpacity="0.4" />
-        <circle cx={c} cy={c} r="126" strokeWidth="0.8" strokeOpacity="0.5" />
-        <circle cx={c} cy={c} r="70" strokeWidth="0.6" strokeOpacity="0.35" />
-      </g>
+      <g opacity="0.14" fill="none" stroke="currentColor">
+        <g strokeOpacity="0.5">
+          <circle cx={c} cy={c} r="193" strokeWidth="1" />
+          <circle cx={c} cy={c} r="168" strokeWidth="0.5" strokeOpacity="0.4" />
+          <circle cx={c} cy={c} r="126" strokeWidth="0.8" strokeOpacity="0.5" />
+          <circle cx={c} cy={c} r="70" strokeWidth="0.6" strokeOpacity="0.35" />
+        </g>
 
-      <g stroke={INK} strokeOpacity="0.35">
-        {Array.from({ length: 72 }).map((_, i) => {
-          const a = ((i * 5 - 90) * Math.PI) / 180;
-          const major = i % 6 === 0;
+        <g strokeOpacity="0.35">
+          {Array.from({ length: 72 }).map((_, i) => {
+            const a = ((i * 5 - 90) * Math.PI) / 180;
+            const major = i % 6 === 0;
+            return (
+              <line key={i} strokeWidth={major ? 0.9 : 0.4}
+                    x1={roundCoordinate(c + 168 * Math.cos(a))} y1={roundCoordinate(c + 168 * Math.sin(a))}
+                    x2={roundCoordinate(c + (major ? 193 : 178) * Math.cos(a))}
+                    y2={roundCoordinate(c + (major ? 193 : 178) * Math.sin(a))} />
+            );
+          })}
+        </g>
+
+        {SIGN_GLYPHS.map((glyph, i) => {
+          const a = ((i * 30 - 90) * Math.PI) / 180;
+          const mid = a + (15 * Math.PI) / 180;
           return (
-            <line key={i} strokeWidth={major ? 0.9 : 0.4}
-                  x1={c + 168 * Math.cos(a)} y1={c + 168 * Math.sin(a)}
-                  x2={c + (major ? 193 : 178) * Math.cos(a)}
-                  y2={c + (major ? 193 : 178) * Math.sin(a)} />
+            <g key={glyph}>
+              <line x1={roundCoordinate(c + 126 * Math.cos(a))} y1={roundCoordinate(c + 126 * Math.sin(a))}
+                    x2={roundCoordinate(c + 168 * Math.cos(a))} y2={roundCoordinate(c + 168 * Math.sin(a))}
+                    strokeOpacity="0.22" strokeWidth="0.6" />
+              <text x={roundCoordinate(c + 147 * Math.cos(mid))} y={roundCoordinate(c + 147 * Math.sin(mid))}
+                    fontSize="19" fill="currentColor" fillOpacity="0.55" stroke="none" textAnchor="middle"
+                    dominantBaseline="central" fontFamily={SYMBOL_FONT}>
+                {glyph}
+              </text>
+            </g>
           );
         })}
-      </g>
 
-      {SIGN_GLYPHS.map((glyph, i) => {
-        const a = ((i * 30 - 90) * Math.PI) / 180;
-        const mid = a + (15 * Math.PI) / 180;
-        return (
-          <g key={glyph}>
-            <line x1={c + 126 * Math.cos(a)} y1={c + 126 * Math.sin(a)}
-                  x2={c + 168 * Math.cos(a)} y2={c + 168 * Math.sin(a)}
-                  stroke={INK} strokeOpacity="0.22" strokeWidth="0.6" />
-            <text x={c + 147 * Math.cos(mid)} y={c + 147 * Math.sin(mid)}
-                  fontSize="19" fill={INK} fillOpacity="0.55" textAnchor="middle"
-                  dominantBaseline="central" fontFamily={SYMBOL_FONT}>
-              {glyph}
-            </text>
-          </g>
-        );
-      })}
-
-      <g stroke={GOLD} strokeOpacity="0.28" strokeWidth="0.8">
-        <line x1={c} y1={c - 126} x2={c} y2={c + 126} />
-        <line x1={c - 126} y1={c} x2={c + 126} y2={c} />
+        <g strokeOpacity="0.28" strokeWidth="0.8">
+          <line x1={c} y1={c - 126} x2={c} y2={c + 126} />
+          <line x1={c - 126} y1={c} x2={c + 126} y2={c} />
+        </g>
+        <circle cx={c} cy={c} r="3" fill="currentColor" fillOpacity="0.5" stroke="none" />
       </g>
-      <circle cx={c} cy={c} r="3" fill={CINNABAR} fillOpacity="0.5" />
+      <g fill="none" stroke="currentColor" strokeWidth="1" opacity="0.1">
+        <polygon points="200.00,56.00 324.71,272.00 75.29,272.00" />
+        <polygon points="200.00,344.00 75.29,128.00 324.71,128.00" />
+      </g>
     </svg>
   );
 }

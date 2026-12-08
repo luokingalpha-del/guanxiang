@@ -43,26 +43,28 @@ export default function TarotSpread({ view }: { view: TarotView }) {
       <div className="flex flex-wrap gap-4">
         {cards.map((card, index) => (
           <div key={`${card.position}-${index}`}
-               className="relative flex aspect-[2/3] w-[132px] flex-col items-center justify-between
-                          border border-accent/60 bg-[#efe6d1] px-3 py-3 text-[#241a12]
+               className="relative flex aspect-[2/3] w-[132px] max-w-full flex-col items-center justify-between
+                          border border-accent/60 bg-paper bg-gradient-to-b from-accent/10 to-transparent
+                          px-3 py-3 text-ink
                           shadow-[0_22px_44px_-32px_rgba(0,0,0,.9)]">
             {/* 内金线：牌面是"物"，不是表格单元格 */}
-            <span aria-hidden className="pointer-events-none absolute inset-[5px] border border-accent/25" />
-            <span className="block text-[9px] tabular-nums text-[#6f5a2e]">
+            <span aria-hidden className="pointer-events-none absolute inset-[6px] border border-accent/30" />
+            <span className="block text-[10px] tabular-nums text-accent/80">
               {String(index + 1).padStart(2, "0")}
             </span>
-            <div className="text-center">
-              <span className={`block font-serif text-[15px] leading-[1.45] tracking-[0.06em] ${
-                card.reversed ? "text-[#96291f]" : ""
+            <div className="max-w-full break-words text-center">
+              <span className={`block font-serif text-base leading-snug tracking-[0.06em] ${
+                card.reversed ? "text-accent" : ""
               }`}>
                 {card.reversed ? "↓ " : ""}{card.name}
               </span>
-              <span className="mt-1.5 block text-[9.5px] tracking-[0.2em] text-[#96291f]">
+              <span className="mt-1.5 block text-[10px] tracking-[0.16em] text-accent">
                 {card.reversed ? "逆位" : "正位"}
                 {card.is_major ? " · 大牌" : ""}
               </span>
             </div>
-            <span className="block text-[9px] tracking-[0.16em] text-[#241a12]/70">
+            <span className="block max-w-full break-words text-center text-[11px]
+                             leading-snug tracking-[0.16em] text-ink/80">
               {card.position}
             </span>
           </div>

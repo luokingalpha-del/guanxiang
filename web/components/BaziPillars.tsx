@@ -135,26 +135,28 @@ function YongshenMethods({ methods }: { methods?: BaziView["yongshen_methods"] }
  */
 export function PillarGrid({ view }: { view: BaziView }) {
   return (
-    <div className="grid grid-cols-4 gap-2">
+    <div className="grid grid-cols-4 gap-1.5 font-serif sm:gap-2">
       {view.pillars.map((pillar) => (
-        <div key={pillar.label} className="rounded-sm border border-ink/20 bg-ink/[0.03] p-2 text-center">
-          <div className="text-[11px] text-ink/45">{pillar.label}</div>
-          <div className={`mt-1 text-[19px] font-semibold leading-tight ${WUXING[pillar.gan_wuxing] ?? ""}`}>
+        <div key={pillar.label} className="flex min-w-0 flex-col border border-ink/15 bg-ink/[0.03] px-1 py-1.5 text-center">
+          <div className="border-b border-ink/30 pb-1 text-[11px] leading-4 tracking-wider text-ink/70">{pillar.label}</div>
+          <div className={`mt-1.5 text-[26px] font-semibold leading-7 ${WUXING[pillar.gan_wuxing] ?? "text-ink"}`}>
             {pillar.gan}
           </div>
-          <div className={`text-[19px] font-semibold leading-tight ${WUXING[pillar.zhi_wuxing] ?? ""}`}>
+          <div className={`text-[24px] font-medium leading-7 ${WUXING[pillar.zhi_wuxing] ?? "text-ink"}`}>
             {pillar.zhi}
           </div>
-          <div className="mt-1 text-[11.5px] text-ink/60">{pillar.shishen}</div>
-          <div className="text-[11px] text-ink/40">藏干 {pillar.hide.join(" ") || "—"}</div>
-          <div className="text-[11px] text-ink/40">{pillar.nayin}</div>
+          <div className="mt-1 text-xs font-medium leading-4 text-ink/80">{pillar.shishen}</div>
+          <div className="mb-1 mt-0.5 text-[11px] leading-4 text-ink/65">藏干 {pillar.hide.join(" ") || "—"}</div>
+          <div className="mt-auto border-t border-ink/10 pt-1 text-[11px] leading-4 text-ink/65">{pillar.nayin}</div>
         </div>
       ))}
       {view.missing_hour && (
-        <div className="flex items-center justify-center rounded-lg border border-dashed border-ink/20 p-2 text-center text-[11.5px] leading-relaxed text-ink/45">
-          时辰未提供
-          <br />
-          时柱相关判断已跳过
+        <div className="flex items-center justify-center border border-dashed border-ink/20 bg-ink/[0.03] px-1 py-1.5 text-center text-[11px] leading-relaxed text-ink/65">
+          <span>
+            时辰未提供
+            <br />
+            时柱相关判断已跳过
+          </span>
         </div>
       )}
     </div>

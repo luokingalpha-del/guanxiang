@@ -40,11 +40,11 @@ export default function GuaSubjectCard({ data }: { data: GuaSubject }) {
     : "";
 
   return (
-    <section className="rise mt-10 rounded-sm border border-ink/20 bg-ink/[0.03] px-5 py-4">
+    <section className="rise mt-10 border rule bg-paper/80 px-4 py-4 sm:px-5">
       {/* 体系与起卦方式：原文照抄，改写就等于替用户决定了按哪套读 */}
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
-        <span className="text-[11.5px] tracking-[0.14em] text-ink/40">按这个起卦</span>
-        <span className="font-serif text-[14px] tracking-[0.06em] text-ink/85">
+        <span className="text-[11.5px] tracking-[0.14em] text-ink/60">按这个起卦</span>
+        <span className="font-serif text-base tracking-[0.06em] text-ink/90">
           {data.label ?? "—"}
         </span>
         <span className="text-[11.5px] text-ink/30">·</span>
@@ -64,11 +64,11 @@ export default function GuaSubjectCard({ data }: { data: GuaSubject }) {
       )}
 
       {/* 起卦条件：一行一样，缺的写「—」，不拿别的字段顶替 */}
-      <dl className="mt-3.5 grid gap-x-6 gap-y-1.5 border-t rule pt-3 text-[12px] leading-[1.8] sm:grid-cols-2">
+      <dl className="mt-3.5 grid gap-x-5 border-b rule pb-1 text-[12px] leading-[1.8] sm:grid-cols-2">
         <Row label="起卦时间">
           {when.civil ?? "—"}
           {tzText && <span className="ml-1.5 text-ink/35">{tzText}</span>}
-          {when.dst && <span className="ml-1.5 text-[#8a6a2a]">含夏令时</span>}
+          {when.dst && <span className="ml-1.5 text-accent">含夏令时</span>}
         </Row>
         <Row label="起卦地点">
           {place.resolved === false ? (
@@ -79,7 +79,7 @@ export default function GuaSubjectCard({ data }: { data: GuaSubject }) {
             <>
               {place.label || place.typed || "—"}
               {coords && <span className="ml-1.5 text-ink/35">{coords}</span>}
-              {place.approximate && <span className="ml-1.5 text-[#8a6a2a]">按上级驻地估算</span>}
+              {place.approximate && <span className="ml-1.5 text-accent">按上级驻地估算</span>}
             </>
           )}
         </Row>
@@ -118,7 +118,7 @@ export default function GuaSubjectCard({ data }: { data: GuaSubject }) {
 
       {/* 地点没解析出来 → 后果那句话必须显示：用户以为校正过了，其实没有 */}
       {place.resolved === false && place.consequence && (
-        <p className="mt-2.5 border-l-2 border-[#8f241c]/45 pl-3 text-[11.5px] leading-[1.9] text-seal/85">
+        <p className="mt-2.5 border-l border-seal/50 pl-3 text-[11.5px] leading-[1.9] text-seal">
           {place.consequence}
         </p>
       )}
@@ -144,7 +144,7 @@ export default function GuaSubjectCard({ data }: { data: GuaSubject }) {
       {/* 《周易》原文：默认折叠（读者先要生活语言），但原文与来源必须能被看到 */}
       {texts?.available && (
         <details className="mt-3 border-t rule pt-3">
-          <summary className="cursor-pointer text-[11.5px] tracking-[0.1em] text-[#8f241c]/70 outline-none hover:text-[#8f241c]">
+          <summary className="cursor-pointer text-[11.5px] tracking-[0.1em] text-seal/80 hover:text-seal">
             卦辞原文与来源
           </summary>
           <div className="mt-2.5 space-y-2">
@@ -164,7 +164,7 @@ export default function GuaSubjectCard({ data }: { data: GuaSubject }) {
               </p>
             ))}
             {texts.status === "disputed" && (texts.disputed?.length ?? 0) > 0 && (
-              <div className="border-l-2 border-[#8f241c]/45 pl-3">
+              <div className="border-l border-seal/50 pl-3">
                 <p className="text-[11.5px] leading-[1.85] text-seal/85">
                   这卦的字句各本略有出入，这里照来源未改：
                 </p>
@@ -189,12 +189,12 @@ export default function GuaSubjectCard({ data }: { data: GuaSubject }) {
 
       {/* 不确定项：这一项的出口。有就显眼，没有就不占位 */}
       {uncertain.length > 0 && (
-        <div className="mt-3.5 border-l-[3px] border-[#8f241c] bg-[#8f241c]/[0.04] px-4 py-3">
-          <p className="text-[11px] tracking-[0.14em] text-[#8f241c]">这一项不确定</p>
+        <div className="mt-3.5 border-l-2 border-seal bg-seal/[0.04] px-4 py-3">
+          <p className="text-[11px] tracking-[0.14em] text-seal">这一项不确定</p>
           <ul className="mt-1.5 space-y-1">
             {uncertain.map((item, index) => (
               <li key={index} className="flex gap-2 text-[12px] leading-[1.9] text-ink/75">
-                <span className="text-[#8f241c]/60">·</span>
+                <span className="text-seal/60">·</span>
                 <span>{item}</span>
               </li>
             ))}
@@ -203,7 +203,7 @@ export default function GuaSubjectCard({ data }: { data: GuaSubject }) {
       )}
 
       {textual.length > 0 && (
-        <div className="mt-3 border-l-[3px] border-ink/20 px-4 py-2.5">
+        <div className="mt-3 border-l rule px-4 py-2.5">
           <p className="text-[11px] tracking-[0.14em] text-ink/45">原文版本说明</p>
           <ul className="mt-1 space-y-1">
             {textual.map((item, index) => (
@@ -220,7 +220,7 @@ export default function GuaSubjectCard({ data }: { data: GuaSubject }) {
         <ul className="mt-2.5 space-y-1">
           {warnings.map((item, index) => (
             <li key={index} className="flex gap-2 text-[11.5px] leading-[1.9] text-accent/85">
-              <span className="text-[#8a6a2a]/50">·</span>
+              <span className="text-accent/50">·</span>
               <span>{item}</span>
             </li>
           ))}
@@ -232,9 +232,9 @@ export default function GuaSubjectCard({ data }: { data: GuaSubject }) {
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-      <dt className="shrink-0 text-[11px] tracking-[0.1em] text-ink/35">{label}</dt>
-      <dd className="min-w-0 flex-1 text-ink/75">{children}</dd>
+    <div className="grid min-w-0 grid-cols-[4.5em_minmax(0,1fr)] items-baseline gap-x-2 border-t rule py-1.5">
+      <dt className="text-[11px] tracking-[0.1em] text-ink/60">{label}</dt>
+      <dd className="break-words text-ink/75">{children}</dd>
     </div>
   );
 }

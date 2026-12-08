@@ -430,7 +430,7 @@ html.js-motion .entry-grid.in .entry-col:nth-child(3) { transition-delay: 0.2s; 
 .float-slow { animation: float-slow 11s ease-in-out infinite; }
 
 /* ── 星座卡片 ─────────────────────────────────────────────
-   卡片要有"物"的感觉：底纸、内金线、符号光晕、hover 微抬。
+   卡片要有"物"的感觉：底纸、内金线、光晕、hover 微抬。
    不是表格单元格，所以用 gap 隔开而不是共用边框。 */
 .zodiac-card {
   position: relative;
@@ -438,7 +438,7 @@ html.js-motion .entry-grid.in .entry-col:nth-child(3) { transition-delay: 0.2s; 
   flex-direction: column;
   align-items: center;
   overflow: hidden;
-  padding: 22px 12px 16px;
+  padding: 12px 4px;
   border: 1px solid var(--hairline);
   background-color: rgba(241, 233, 216, 0.72);
   color: var(--ink);
@@ -463,7 +463,6 @@ html.js-motion .entry-grid.in .entry-col:nth-child(3) { transition-delay: 0.2s; 
   box-shadow: 0 10px 24px -18px rgba(23, 21, 15, 0.7);
   background-color: rgba(245, 238, 224, 0.95);
 }
-.zodiac-card:hover .glyph { color: var(--cinnabar); }
 .zodiac-card .zodiac-glow {
   position: absolute;
   inset: -30% -10% auto -10%;
@@ -483,6 +482,26 @@ html.js-motion .entry-grid.in .entry-col:nth-child(3) { transition-delay: 0.2s; 
 .zodiac-card.is-active .zodiac-glow {
   opacity: 1;
   background: radial-gradient(circle at 50% 0%, rgba(241, 233, 216, 0.22), transparent 70%);
+}
+
+.tarot-entry {
+  display: grid;
+  row-gap: 2rem;
+}
+
+@media (min-width: 1024px) {
+  .tarot-entry {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    column-gap: 3rem;
+  }
+
+  .tarot-entry > * { grid-column: 1; }
+
+  .tarot-entry > .tarot-preview {
+    grid-column: 2;
+    grid-row: 1 / span 5;
+    align-self: center;
+  }
 }
 
 /* 迟缓光晕：星座页的"动态感"靠它，不铺星点 */

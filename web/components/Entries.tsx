@@ -2,14 +2,17 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import ConstellationArt from "@/components/ConstellationArt";
 import LiveBazi from "@/components/LiveBazi";
+import TarotCardBack from "@/components/TarotCardBack";
+import YaoLine from "@/components/YaoLine";
 import {
   FOCUS_OPTIONS, FOCUS_LABEL, PRIVACY_NOTE, TAROT_QUESTIONS_URL,
   type Focus, type ReadingInput, type TarotQuestions, type TierOption,
 } from "@/lib/reading";
 import {
   GUA_METHODS, LINE_POSITIONS, THROW_OPTIONS, guaFormEmpty, guaMissing, guaMissingText,
-  guaPayload, guaWhenText, nowStamp, throwLabel, tossValue, type GuaForm,
+  guaPayload, guaWhenText, nowStamp, tossValue, type GuaForm,
 } from "@/lib/gua";
 import { VERDICT_LABEL, fetchCarryover, type Carryover } from "@/lib/api";
 import { clientId } from "@/lib/client";
@@ -40,7 +43,7 @@ export const SIGNS: { name: string; glyph: string; range: string; element: strin
 const TIER_FALLBACK: TierOption[] = [
   { value: "quick", label: "单张 · 直给", note: "一张牌，看此刻最紧的那件事" },
   { value: "standard", label: "三张 · 过去现在未来", note: "时间线，看趋势怎么走到现在" },
-  { value: "deep", label: "更深一层", note: "按问题自动换牌阵，张数更多" },
+  { value: "deep", label: "更深一层", note: "" },
 ];
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -324,18 +327,8 @@ export function BirthEntry({ onSubmit, initial, systems }: {
 
   return (
     <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
-      <div className="lg:col-start-1 lg:row-start-1">
+      <div className="min-w-0 space-y-8">
         <BirthFields value={value} onChange={setValue} idSuffix="self" />
-      </div>
-
-      {/* 移动端：紧跟在「出生地」之后，正好是刚填完时辰的位置；
-          桌面端：移到右栏并吸顶（row-span-2），填表时一直看得见。
-          只挂一个实例——挂两个（移动一份、桌面一份）会重复请求排盘。 */}
-      <aside className="lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:sticky lg:top-24">
-        <LiveBazi slots={liveSlots} missing={missing} />
-      </aside>
-
-      <div className="space-y-8 lg:col-start-1 lg:row-start-2">
         <CarryoverCard onPickFocus={setFocus} />
 
         <FocusRow value={focus} onChange={setFocus} />
@@ -349,6 +342,9 @@ export function BirthEntry({ onSubmit, initial, systems }: {
           起 盘
         </Submit>
       </div>
+      <aside className="min-w-0 lg:sticky lg:top-24">
+        <LiveBazi slots={liveSlots} missing={missing} />
+      </aside>
     </div>
   );
 }
@@ -373,30 +369,29 @@ export function SignEntry({
   // 手填的日期先解析成 ISO 再认星座：直接 new Date("1990年5月20日") 在部分浏览器返回 Invalid
   const detected = useMemo(() => guessSign(parseBirthDate(birthday)), [birthday]);
   const active = detected ?? sign;
-  const meta = SIGNS.find((item) => item.name === active);
 
   return (
     <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_290px]">
       <div className="space-y-8">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-3">
         {SIGNS.map((item) => {
           const on = active === item.name;
           return (
             <button
               key={item.name}
               type="button"
+              aria-pressed={on}
               onClick={() => { setSign(item.name); setBirthday(""); }}
-              className={`zodiac-card group ${on ? "is-active" : ""}`}
+              className={`zodiac-card ${on ? "is-active" : ""}`}
             >
               <span aria-hidden className="zodiac-glow" />
-              <span className="glyph relative text-[23px]">{item.glyph}</span>
-              <span className="relative mt-1.5 block font-serif text-[15px] tracking-[0.12em]">
+              <span aria-hidden className="glyph relative block text-[22px] leading-none opacity-90">
+                {item.glyph}
+              </span>
+              <span className="relative mt-1 block font-serif text-[15px] tracking-[0.12em]">
                 {item.name}
               </span>
-              <span className="relative mt-1 block text-[10px] tracking-[0.1em] opacity-60">
-                {item.element}象 · {item.modality}
-              </span>
-              <span className="relative mt-0.5 block text-[9.5px] tabular-nums opacity-40">
+              <span className="relative mt-1 block whitespace-nowrap text-[10px] tabular-nums opacity-75">
                 {item.range}
               </span>
             </button>
@@ -433,44 +428,22 @@ export function SignEntry({
       </div>
       </div>
 
-      <aside className="hidden border-l border-ink/15 pl-8 lg:block">
-        {meta ? (
-          <div className="sticky top-8">
-            <span aria-hidden className="glyph block text-[104px] leading-none text-accent">
-              {meta.glyph}
-            </span>
-            <p className="mt-4 font-serif text-[26px] tracking-[0.16em]">{meta.name}</p>
-            <p className="mt-1 text-[11px] tracking-[0.18em] text-ink/40">{meta.range}</p>
-            <dl className="mt-8 space-y-3 text-[11.5px]">
-              <div className="flex items-baseline justify-between border-t border-ink/10 pt-2">
-                <dt className="text-ink/40">元素</dt><dd>{meta.element}</dd>
-              </div>
-              <div className="flex items-baseline justify-between border-t border-ink/10 pt-2">
-                <dt className="text-ink/40">模式</dt><dd>{meta.modality}</dd>
-              </div>
-              <div className="flex items-baseline justify-between border-t border-ink/10 pt-2">
-                <dt className="text-ink/40">区间</dt><dd>{meta.range}</dd>
-              </div>
-            </dl>
-          </div>
-        ) : (
-          <p className="text-[12px] leading-[1.9] text-ink/35">选一个星座，这里会亮起它的符号。</p>
-        )}
-      </aside>
+      {active && (
+        <aside className="hidden border-l border-ink/15 pl-8 lg:col-start-2 lg:block">
+          <ConstellationArt sign={active} className="sticky top-8 block h-auto w-full" />
+        </aside>
+      )}
     </div>
   );
 }
 
 /** 入口三：塔罗 → 选一张问题卡 + 一档深度，然后抽牌 */
-export function TarotEntry({ onSubmit, initial, onTierChange }: {
+export function TarotEntry({ onSubmit, initial }: {
   onSubmit: (input: ReadingInput) => void;
   initial?: ReadingInput;
-  /** 把当前档位交给外层，右栏的牌阵预览跟着变 */
-  onTierChange?: (tier: "quick" | "standard" | "deep") => void;
 }) {
   useTheme("tarot");
   const [tier, setTier] = useState<"quick" | "standard" | "deep">(initial?.tier ?? "standard");
-  useEffect(() => { onTierChange?.(tier); }, [tier, onTierChange]);
   const [focus, setFocus] = useState<Focus>(initial?.focus ?? "overall");
   const [cardId, setCardId] = useState<string | null>(initial?.card_id ?? null);
   const [note, setNote] = useState(initial?.question ?? "");
@@ -493,10 +466,11 @@ export function TarotEntry({ onSubmit, initial, onTierChange }: {
     [data, focus],
   );
   const tiers = data?.tiers ?? TIER_FALLBACK;
+  const tierNote = tier === "deep" ? "" : tiers.find((item) => item.value === tier)?.note;
   const canSubmit = cardId !== null || note.trim().length > 0;
 
   return (
-    <div className="space-y-8">
+    <div className="tarot-entry">
       {/* 主题必须在卡片之前：它决定下面出现哪三张卡，放在下面等于让人先看再改 */}
       <div>
         <span className="mb-3 block text-[11px] tracking-[0.24em] text-ink/45">看哪个方向</span>
@@ -539,39 +513,33 @@ export function TarotEntry({ onSubmit, initial, onTierChange }: {
             </p>
           )}
         </div>
-        <div className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-2">
-          <span className="text-[11.5px] tracking-[0.06em] text-ink/40">
-            没有合适的？
-          </span>
-          <button
-            type="button"
-            onClick={() => { setCardId(null); noteRef.current?.focus(); }}
-            className={`border-b pb-0.5 text-[12px] tracking-[0.1em] ${
-              cardId === null ? "border-seal text-seal" : "border-transparent text-ink/50 hover:text-ink/80"
-            }`}
-          >
-            自己写一个
-          </button>
-        </div>
       </div>
 
-      <Field label={cardId ? "想补充一句？（可留空）" : "你的问题"}>
-        <textarea
-          ref={noteRef}
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          rows={2}
-          placeholder={cardId ? "比如时间、对象、已经发生的关键一件事" : "要不要接下这个新项目？"}
-          className="w-full resize-none bg-transparent text-[15.5px] leading-[1.9] outline-none placeholder:text-ink/25"
-        />
-      </Field>
+      <div>
+        <Field label={cardId ? "想补充一句？（可留空）" : "你的问题"}>
+          <textarea
+            ref={noteRef}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            rows={2}
+            placeholder={cardId ? "比如时间、对象、已经发生的关键一件事" : "要不要接下这个新项目？"}
+            className="w-full resize-none bg-transparent text-[15.5px] leading-[1.9] outline-none placeholder:text-ink/25"
+          />
+        </Field>
+        {cardId !== null && (
+          <button type="button" onClick={() => { setCardId(null); noteRef.current?.focus(); }}
+                  className="mt-2 border-b border-transparent pb-0.5 text-[12px] tracking-[0.1em] text-ink/50 hover:text-ink/80">
+            自己写一个
+          </button>
+        )}
+      </div>
 
       <div>
         <span className="mb-3 block text-[11px] tracking-[0.24em] text-ink/45">看多深</span>
         <div className="flex flex-wrap items-baseline gap-x-8 gap-y-3">
           {tiers.map((item) => (
             <button key={item.value} type="button" onClick={() => setTier(item.value)}
-                    title={item.note}
+                    title={item.value === "deep" ? undefined : item.note}
                     className={`border-b pb-1 text-[13.5px] tracking-[0.14em] transition-colors ${
                       tier === item.value
                         ? "border-seal text-seal"
@@ -581,10 +549,14 @@ export function TarotEntry({ onSubmit, initial, onTierChange }: {
             </button>
           ))}
         </div>
-        <p className="mt-2.5 text-[11px] leading-[1.7] tracking-[0.05em] text-ink/35">
-          {tiers.find((t) => t.value === tier)?.note ?? ""}
-        </p>
+        {tierNote && (
+          <p className="mt-2.5 text-[11px] leading-[1.7] tracking-[0.05em] text-ink/35">
+            {tierNote}
+          </p>
+        )}
       </div>
+
+      <TarotPreview tier={tier} />
 
       <Submit tone="ink" disabled={!canSubmit}
               onClick={() => onSubmit({
@@ -680,8 +652,7 @@ export function GuaEntry({ onSubmit, initial }: {
   const method = GUA_METHODS.find((item) => item.value === form.method);
 
   return (
-    <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_290px]">
-      <div className="space-y-8">
+    <div className="space-y-8">
       <div>
         <span className="mb-3 block text-[11px] tracking-[0.24em] text-ink/45">怎么起卦</span>
         <div className="flex flex-wrap items-baseline gap-x-7 gap-y-3">
@@ -750,11 +721,11 @@ export function GuaEntry({ onSubmit, initial }: {
 
       {form.method === "摇卦" && (
         <div>
-          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-5 gap-y-2">
-            <span className="text-[11px] tracking-[0.24em] text-ink/45">
+          <div className="mb-3 flex items-baseline justify-between gap-x-2">
+            <span className="text-[11px] tracking-[0.08em] text-ink/45 sm:tracking-[0.24em]">
               六次摇卦记录 · 自下而上
             </span>
-            <span className="flex flex-wrap items-baseline gap-x-5 gap-y-2 text-[11.5px]">
+            <span className="flex shrink-0 items-baseline gap-x-2 whitespace-nowrap text-[11px] sm:gap-x-5 sm:text-[11.5px]">
               <button type="button" onClick={toss} disabled={nextEmpty < 0}
                       className={`border-b pb-0.5 tracking-[0.1em] transition-colors
                                   disabled:cursor-not-allowed disabled:border-transparent
@@ -779,33 +750,36 @@ export function GuaEntry({ onSubmit, initial }: {
               const value = form.throws[index];
               return (
                 <li key={position}
-                    className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b rule py-2.5">
-                  <span className="w-14 shrink-0 text-[11px] tracking-[0.1em] text-ink/40">
+                    className="grid grid-cols-[auto_minmax(0,1fr)_3.5rem_2.5rem] items-center gap-x-1 border-b rule py-2.5
+                               sm:grid-cols-[3.5rem_minmax(0,1fr)_5.5rem_3.5rem] sm:gap-x-4">
+                  <span className="whitespace-nowrap text-[11px] text-ink/40 sm:tracking-[0.1em]">
                     第 {position} 爻
                   </span>
-                  <span className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1.5">
+                  <span className="flex min-w-0 items-baseline justify-between whitespace-nowrap sm:justify-start sm:gap-x-4">
                     {THROW_OPTIONS.map((option) => (
                       <button key={option.value} type="button"
                               onClick={() => setThrow(index, option.value)}
+                              aria-pressed={value === option.value}
                               title={option.faces}
-                              className={`border-b pb-0.5 text-[13px] tracking-[0.06em] transition-colors ${
+                              className={`border-b pb-0.5 text-[11px] transition-colors sm:text-[13px] sm:tracking-[0.06em] ${
                                 value === option.value
                                   ? "border-seal text-seal"
                                   : "border-transparent text-ink/45 hover:text-ink/80"
                               }`}>
                         {option.label}
-                        <span className="ml-0.5 text-[10.5px] opacity-60">{option.value}</span>
+                        <span className="ml-0.5 text-[9px] opacity-60 sm:text-[10.5px]">{option.value}</span>
                       </button>
                     ))}
                   </span>
-                  <span className="ml-auto flex items-baseline gap-3 text-[10.5px]">
-                    {value !== null && (
-                      <span className="tabular-nums text-ink/45">{throwLabel(value)}</span>
-                    )}
-                    {tossed[index] && (
-                      <span className="text-seal/70">本地掷出</span>
-                    )}
-                  </span>
+                  {value !== null && (
+                    <YaoLine className="col-start-3" yang={value === 7 || value === 9}
+                             moving={value === 6 || value === 9} />
+                  )}
+                  {tossed[index] && (
+                    <span className="col-start-4 whitespace-nowrap text-right text-[10px] text-seal/70">
+                      本地掷出
+                    </span>
+                  )}
                 </li>
               );
             })}
@@ -847,33 +821,6 @@ export function GuaEntry({ onSubmit, initial }: {
               }}>
         起 卦
       </Submit>
-      </div>
-
-      <aside className="hidden border-l border-ink/15 pl-8 lg:block">
-        <p className="text-[11px] tracking-[0.24em] text-ink/35">六爻</p>
-        <div className="mt-5 space-y-3">
-          {["上", "五", "四", "三", "二", "初"].map((position) => (
-            <div key={position} className="flex items-center gap-3">
-              <span className="w-6 shrink-0 text-right text-[10px] text-ink/30">{position}</span>
-              <span className="h-px flex-1 border-b border-dashed border-ink/25" />
-            </div>
-          ))}
-        </div>
-        <p className="mt-4 text-[10.5px] leading-[1.8] text-ink/35">
-          起卦后这里画出阴阳与动爻。
-        </p>
-        <dl className="mt-7 space-y-2 text-[11px]">
-          <div className="flex items-baseline justify-between border-t border-ink/10 pt-2">
-            <dt className="text-ink/40">方式</dt><dd>{method?.label ?? "—"}</dd>
-          </div>
-          <div className="flex items-baseline justify-between border-t border-ink/10 pt-2">
-            <dt className="text-ink/40">时间</dt><dd>{form.when || "—"}</dd>
-          </div>
-          <div className="flex items-baseline justify-between border-t border-ink/10 pt-2">
-            <dt className="text-ink/40">地点</dt><dd className="text-right">{form.place || "—"}</dd>
-          </div>
-        </dl>
-      </aside>
     </div>
   );
 }
@@ -909,34 +856,22 @@ function guessSign(iso: string | null): string | null {
  * 塔罗入口右栏：按当前档位显示牌阵位（不抽牌、不显示牌面）。
  * 牌背用公版纹样（`web/public/patterns/`），与阅读页是同一份材质。
  */
-export function TarotPreview({ tier }: { tier: "quick" | "standard" | "deep" }) {
-  const positions = tier === "quick"
-    ? ["此刻"]
-    : tier === "standard"
-      ? ["过去", "现在", "未来"]
-      : ["一", "二", "三", "四", "五"];
+function TarotPreview({ tier }: { tier: "quick" | "standard" | "deep" }) {
   return (
-    <div className="hidden lg:block">
-      <p className="text-[11px] tracking-[0.24em] text-ink/35">牌阵</p>
-      <div className="mt-4 flex flex-wrap gap-3">
-        {positions.map((position, index) => (
-          <div key={`${position}-${index}`}
-               className="relative h-[124px] w-[84px] overflow-hidden border border-accent/45
-                          bg-[url('/patterns/grammar-ornament.jpg')] bg-cover bg-center">
-            <span aria-hidden className="absolute inset-0 bg-[#140d18]/60" />
-            <span aria-hidden className="absolute inset-[6px] border border-accent/25" />
-            <span aria-hidden className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#140d18] to-transparent" />
-            {tier !== "deep" && (
-              <span className="absolute inset-x-0 bottom-2 text-center text-[9px]
-                               tracking-[0.2em] text-ink/90">{position}</span>
-            )}
-          </div>
-        ))}
-      </div>
-      {tier === "deep" && (
-        <p className="mt-3 text-[10.5px] leading-relaxed text-ink/35">
-          更深一层按问题定牌阵，张数会变。
-        </p>
+    <div className="tarot-preview flex min-w-0 items-center justify-center gap-2 sm:gap-3">
+      {tier === "deep" ? (
+        <svg aria-hidden="true" viewBox="0 0 144 144" fill="none" stroke="currentColor"
+             className="block h-auto w-36 text-accent">
+          <circle cx="72" cy="72" r="61" strokeOpacity=".55" />
+          <circle cx="72" cy="72" r="54" strokeOpacity=".72" strokeDasharray="1 5" />
+          <path d="M72 36 79 64 101 51 85 72 101 93 79 80 72 108 65 80 43 93 59 72 43 51 65 64Z"
+                strokeLinejoin="round" />
+          <circle cx="72" cy="72" r="3" fill="currentColor" stroke="none" />
+        </svg>
+      ) : (
+        (tier === "quick" ? ["此刻"] : ["过去", "现在", "未来"]).map((position) => (
+          <TarotCardBack key={position} position={position} className="min-w-0" />
+        ))
       )}
     </div>
   );

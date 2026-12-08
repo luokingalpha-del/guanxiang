@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BirthEntry, GuaEntry, SignEntry, TarotEntry, TarotPreview } from "@/components/Entries";
+import BirthDial from "@/components/BirthDial";
+import { BirthEntry, GuaEntry, SignEntry, TarotEntry } from "@/components/Entries";
 import SynastryEntry from "@/components/SynastryEntry";
 import SynastryView from "@/components/SynastryView";
 import ZodiacSynastryEntry from "@/components/ZodiacSynastryEntry";
@@ -107,8 +108,6 @@ export default function Page() {
    * 用独立开关而不是塞进 stage：stage 的类型是联合体，多一个字段要在四五处跟着改。
    */
   const [astroUpgrade, setAstroUpgrade] = useState(false);
-  /** 塔罗档位提到这一层：右栏牌阵预览要跟着变 */
-  const [tarotTier, setTarotTier] = useState<"quick" | "standard" | "deep">("standard");
 
   // 回到首页时重读一遍：刚做完的那次解读要立刻出现在列表里
   useEffect(() => {
@@ -372,111 +371,80 @@ export default function Page() {
 
       {stage.name === "entry" && (
         <section className="relative flex min-h-[calc(100vh-92px)] flex-col justify-center overflow-hidden">
-          {/* 水印对应体系：起盘与起卦同属八卦（静），星座用黄道盘（缓转） */}
-          {mounted && (
-          <span aria-hidden className="pointer-events-none absolute -right-[320px] top-1/2 hidden -translate-y-1/2 opacity-[0.14] md:block">
-            {(stage.mode === "chart" || stage.mode === "gua") && <BaguaRing size={780} />}
-            {stage.mode === "zodiac" && (
-              <span className="spin-slow block">
-                <ZodiacWheel size={780} />
-              </span>
-            )}
-          </span>
+          {stage.mode === "chart" && (
+            <BirthDial className="pointer-events-none absolute bottom-0 right-0 w-[min(680px,100vw)] translate-x-[28%] translate-y-1/4 text-ink opacity-[0.06]" />
           )}
-          {/* 动态光晕：缓慢明暗，比铺一层星点安静 */}
+          {stage.mode === "gua" && (
+            <span aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 w-[min(780px,110vw)] translate-x-1/2 text-ink opacity-[0.07]">
+              <BaguaRing size={780} monochrome className="block h-auto w-full" />
+            </span>
+          )}
           {stage.mode === "zodiac" && (
-            <span aria-hidden className="halo pointer-events-none absolute inset-0" />
+            <>
+              <span aria-hidden="true" className="halo pointer-events-none absolute inset-0" />
+              <span aria-hidden="true" className="pointer-events-none absolute -right-10 top-1/2 w-[clamp(320px,60vw,780px)] -translate-y-1/2 text-accent sm:-right-16">
+                <ZodiacWheel size={780} className="spin-slow block h-auto w-full" />
+              </span>
+            </>
           )}
 
-          {/* 起盘（单人）与塔罗是两列：左填右看。生辰这列放的是实时四柱，
-              窄栏（max-w-3xl）塞不下两列，所以这两个模式下放宽到 1120px。 */}
           <div className={`relative mx-auto w-full px-6 py-12 sm:px-10 ${
-            stage.mode === "tarot" || stage.mode === "gua"
+            stage.mode === "tarot"
               || ((stage.mode === "chart" || stage.mode === "zodiac") && !pair)
               ? "max-w-[1120px]"
               : "max-w-3xl"
           }`}>
-            <div className={stage.mode === "tarot"
-              ? "grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_340px]"
-              : ""}>
-              <div>
-                {/* 返回一级（回到意图页），不是直接回首页：用户改选方式比回首页更常见 */}
-                <button onClick={() => stage.name === "entry"
-                                  && setStage({ name: "chooser", intent: intentOf(stage.mode) })}
-                        className="mb-6 block text-[11px] tracking-[0.2em] text-ink/35 transition-colors hover:text-seal">
-                  ← {INTENTS.find((item) => item.key === intentOf(stage.mode))?.title ?? "返回"}
-                </button>
-                <h2 className="font-serif text-[2.1rem] tracking-[0.14em]">
-                  <span className="mr-3 text-[1.4rem] text-seal">{entry?.cn}</span>
-                  {entry?.title}
-                  {pair && <span className="ml-3 text-[0.95rem] tracking-[0.18em] text-seal">· 合盘</span>}
-                </h2>
+            {/* 返回一级（回到意图页），不是直接回首页：用户改选方式比回首页更常见 */}
+            <button onClick={() => setStage({ name: "chooser", intent: intentOf(stage.mode) })}
+                    className="mb-6 block text-[11px] tracking-[0.2em] text-ink/35 transition-colors hover:text-seal">
+              ← {INTENTS.find((item) => item.key === intentOf(stage.mode))?.title ?? "返回"}
+            </button>
+            <h2 className="font-serif text-[2.1rem] tracking-[0.14em]">
+              {entry?.title}
+              {pair && <span className="ml-3 text-[0.95rem] tracking-[0.18em] text-seal">· 合盘</span>}
+            </h2>
 
-                {/* 双人模式是**下级功能**，不是第四个入口：它复用同一个模块的算法与口径，
-                    只是把"一副盘"换成"两副盘"。所以做成模块内的一档切换。 */}
-                {(stage.mode === "chart" || stage.mode === "zodiac") && (
-                  <div className="mt-6 flex flex-wrap items-baseline gap-x-5 gap-y-2">
-                    {([false, true] as const).map((flag) => (
-                      <button key={String(flag)} type="button"
-                              onClick={() => setPair(flag)}
-                              className={`border-b pb-1 text-[12.5px] tracking-[0.18em] transition-colors ${
-                                pair === flag
-                                  ? "border-seal text-seal"
-                                  : "border-transparent text-ink/40 hover:text-ink/75"
-                              }`}>
-                        {flag ? "合盘 · 两个人" : "单人"}
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                <div className="mt-9">
-                  {stage.mode === "chart" && !pair && (
-                    <BirthEntry onSubmit={start} initial={stage.initial}
-                                systems={astroUpgrade ? ["astro"] : ["bazi", "ziwei"]} />
-                  )}
-                  {stage.mode === "chart" && pair && (
-                    <SynastryEntry
-                      onDone={(result) => setStage({ name: "synastry-result", pair: "chart", result })} />
-                  )}
-                  {stage.mode === "zodiac" && !pair && (
-                    <SignEntry onSubmit={start} initial={stage.initial}
-                               onWantChart={() => { setAstroUpgrade(true);
-                                 setStage({ name: "entry", mode: "chart" }); }} />
-                  )}
-                  {stage.mode === "zodiac" && pair && (
-                    <ZodiacSynastryEntry
-                      onDone={(result) => setStage({ name: "synastry-result", pair: "zodiac", result })} />
-                  )}
-                  {stage.mode === "tarot" && (
-                    <TarotEntry onSubmit={start} initial={stage.initial} onTierChange={setTarotTier} />
-                  )}
-                  {stage.mode === "gua" && (
-                    <GuaEntry onSubmit={start} initial={stage.initial} />
-                  )}
-                </div>
-
-                {/* 塔罗没有双盘模式，理由写在页面上而不是藏起来：
-                    一个人抽三张、另一个人也抽三张，得到的是两组独立抽牌，
-                    不是同一张牌阵的两半。硬叫"合盘"等于把两次随机数说成一副牌。 */}
-                {stage.mode === "tarot" && (
-                  <p className="mt-8 border-t rule pt-5 text-[11.5px] leading-[1.95] text-ink/50">
-                    塔罗没有合盘：两个人各抽一次，是两组互不相干的抽牌。
-                  </p>
-                )}
-
-                {stage.mode === "gua" && (
-                  <p className="mt-8 border-t rule pt-5 text-[11.5px] leading-[1.95] text-ink/50">
-                    按梅花体用与互卦/变卦读；不引入六亲、六神、世应。一卦只答一件事。
-                  </p>
-                )}
+            {/* 双人模式是**下级功能**，不是第四个入口：它复用同一个模块的算法与口径，
+                只是把"一副盘"换成"两副盘"。所以做成模块内的一档切换。 */}
+            {(stage.mode === "chart" || stage.mode === "zodiac") && (
+              <div className="mt-6 flex flex-wrap items-baseline gap-x-5 gap-y-2">
+                {([false, true] as const).map((flag) => (
+                  <button key={String(flag)} type="button"
+                          onClick={() => setPair(flag)}
+                          className={`border-b pb-1 text-[12.5px] tracking-[0.18em] transition-colors ${
+                            pair === flag
+                              ? "border-seal text-seal"
+                              : "border-transparent text-ink/40 hover:text-ink/75"
+                          }`}>
+                    {flag ? "合盘 · 两个人" : "单人"}
+                  </button>
+                ))}
               </div>
+            )}
 
-              {/* 塔罗：右侧实时牌阵预览（随档位变），牌背用公版纹样 */}
+            <div className="mt-9">
+              {stage.mode === "chart" && !pair && (
+                <BirthEntry onSubmit={start} initial={stage.initial}
+                            systems={astroUpgrade ? ["astro"] : ["bazi", "ziwei"]} />
+              )}
+              {stage.mode === "chart" && pair && (
+                <SynastryEntry
+                  onDone={(result) => setStage({ name: "synastry-result", pair: "chart", result })} />
+              )}
+              {stage.mode === "zodiac" && !pair && (
+                <SignEntry onSubmit={start} initial={stage.initial}
+                           onWantChart={() => { setAstroUpgrade(true);
+                             setStage({ name: "entry", mode: "chart" }); }} />
+              )}
+              {stage.mode === "zodiac" && pair && (
+                <ZodiacSynastryEntry
+                  onDone={(result) => setStage({ name: "synastry-result", pair: "zodiac", result })} />
+              )}
               {stage.mode === "tarot" && (
-                <div className="hidden justify-self-center lg:block">
-                  <TarotPreview tier={tarotTier} />
-                </div>
+                <TarotEntry onSubmit={start} initial={stage.initial} />
+              )}
+              {stage.mode === "gua" && (
+                <GuaEntry onSubmit={start} initial={stage.initial} />
               )}
             </div>
           </div>
