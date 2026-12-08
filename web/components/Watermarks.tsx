@@ -211,8 +211,9 @@ function TarotCard({ x, y, rotate, motif }: {
                   stroke={GOLD} strokeOpacity="0.85" strokeWidth="1.1" />
           {Array.from({ length: 12 }).map((_, i) => {
             const a = (i * 30 * Math.PI) / 180;
-            return <line key={i} x1={19 * Math.cos(a)} y1={19 * Math.sin(a)}
-                         x2={28 * Math.cos(a)} y2={28 * Math.sin(a)}
+            const r2 = (n: number) => Math.round(n * 100) / 100;
+            return <line key={i} x1={r2(19 * Math.cos(a))} y1={r2(19 * Math.sin(a))}
+                         x2={r2(28 * Math.cos(a))} y2={r2(28 * Math.sin(a))}
                          stroke={GOLD} strokeOpacity="0.7" strokeWidth="1.1" />;
           })}
         </g>

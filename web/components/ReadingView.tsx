@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import AnchoredText from "@/components/AnchoredText";
@@ -328,9 +328,6 @@ export default function ReadingView({
                                  + (item.why ? `\n   因为：${item.why}` : "")
                                  + `\n   自检：${item.verify}`).join("\n"), "all");
 
-  // 盘面出完、正文还没开始时，用户最容易以为卡死——这句话专门说清"在等了"
-  const chartsOnly = charts.length > 0 && segments.length === 0 && !finished;
-
   // 知识库索引：正文里的 `[KB.<id>]` 要显示成读法（带失效条件），否则用户看到一串机器 id。
   // 条目随盘面卡一起来（`payload.knowledge`，实测 2–3 条），不额外请求。
   const kb = knowledgeIndex(
@@ -517,19 +514,13 @@ export default function ReadingView({
         </p>
       )}
 
-      {chartsOnly && (
-        <p className="mt-3 pl-5 text-[11.5px] leading-relaxed text-ink/45">
-          盘面已出，正在组织解读——这一段由模型写，慢一些。
-        </p>
-      )}
-
       {/* 桌面端左盘右读：盘面本身承担解释，右侧只放结论与卡片。
           没有盘面（塔罗/纯文本）时不摆空栏。 */}
       <div className={`mt-10 ${hasRail
         ? "grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,560px)_minmax(0,1fr)]"
         : ""}`}>
         {hasRail && (
-        <div className="min-w-0">
+        <div className="min-w-0 lg:sticky lg:top-6 lg:self-start">
       {charts.length > 0 && (
         <section>
           <p className="label mb-1">{guaMode ? "卦象" : "盘面"}</p>

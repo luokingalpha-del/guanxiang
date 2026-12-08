@@ -133,6 +133,10 @@ export default function Page() {
   const compassScrollRef = useScrollParallax<HTMLDivElement>(46);
   const fanRef = usePointerParallax<HTMLDivElement>(22);
   const grid = useInView<HTMLDivElement>();
+  // 装饰用的罗盘/牌扇/水印全是三角函数坐标：SSR 与客户端最后一位可能不同，
+  // 会触发 hydration mismatch。它们不承担信息，等挂载后再画。
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   return (
     <div className="min-h-screen">
@@ -164,6 +168,7 @@ export default function Page() {
               版式：标题压左下（编辑式海报的落款位），右侧留白给罗盘出血。
               动效：逐行遮罩升起 → 朱线拉伸 → 引文淡入，全部只在进场时跑一次。 */}
           <section className="relative overflow-hidden border-y">
+            {mounted && (
             <div aria-hidden
                  className="pointer-events-none absolute -right-[270px] top-1/2 hidden -translate-y-1/2 lg:block">
               <div ref={compassScrollRef}>
@@ -176,6 +181,7 @@ export default function Page() {
                 </div>
               </div>
             </div>
+            )}
 
 
             <div className="relative mx-auto flex w-full max-w-[1240px] flex-col justify-end px-6 pb-14 pt-16 sm:px-10 sm:pb-20 lg:min-h-[52vh] lg:pb-14">
@@ -200,6 +206,7 @@ export default function Page() {
           {/* ── 两条入口：进入视口后逐个落下，hover 时界栏线自左填朱 ──
               只有两条，因为第一层问的是"你想看谁"，不是"你信哪一派"。 */}
           <section className="relative overflow-hidden">
+            {mounted && (
             <div aria-hidden
                  className="float-slow pointer-events-none absolute -right-24 top-1/2 hidden -translate-y-1/2 opacity-[0.10] lg:block">
               <div ref={fanRef}>
@@ -208,6 +215,7 @@ export default function Page() {
                 </div>
               </div>
             </div>
+            )}
             <div className="relative mx-auto w-full max-w-[1240px] px-6 pb-28 pt-10 sm:px-10 sm:pt-12">
             <div ref={grid.ref}
                  className={`entry-grid grid gap-y-14 sm:grid-cols-2 ${grid.inView ? "in" : ""}`}>
@@ -310,10 +318,12 @@ export default function Page() {
         const intent = INTENTS.find((item) => item.key === stage.intent)!;
         return (
           <section className="relative flex min-h-[calc(100vh-92px)] flex-col justify-center overflow-hidden">
+            {mounted && (
             <span aria-hidden className="pointer-events-none absolute -right-[320px] top-1/2 hidden -translate-y-1/2 opacity-[0.14] md:block">
               {/* 意图决定水印：看人 → 八卦静盘；问事 → 牌扇 */}
               {intent.key === "person" ? <BaguaRing size={780} /> : <TarotFan size={620} />}
             </span>
+            )}
             <div className="relative mx-auto w-full max-w-[1120px] px-6 py-12 sm:px-10">
               <button onClick={home}
                       className="mb-6 block text-[11px] tracking-[0.2em] text-ink/35 transition-colors hover:text-seal">
@@ -361,6 +371,7 @@ export default function Page() {
       {stage.name === "entry" && (
         <section className="relative flex min-h-[calc(100vh-92px)] flex-col justify-center overflow-hidden">
           {/* 水印对应体系：起盘与起卦同属八卦（静），星座用黄道盘（缓转） */}
+          {mounted && (
           <span aria-hidden className="pointer-events-none absolute -right-[320px] top-1/2 hidden -translate-y-1/2 opacity-[0.14] md:block">
             {(stage.mode === "chart" || stage.mode === "gua") && <BaguaRing size={780} />}
             {stage.mode === "zodiac" && (
@@ -369,6 +380,7 @@ export default function Page() {
               </span>
             )}
           </span>
+          )}
           {/* 动态光晕：缓慢明暗，比铺一层星点安静 */}
           {stage.mode === "zodiac" && (
             <span aria-hidden className="halo pointer-events-none absolute inset-0" />

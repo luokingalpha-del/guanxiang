@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useMemo, useState } from "react";
 
@@ -204,7 +204,7 @@ function CardBlock({ card, sessionId, depth, order }: {
   const showTakeaway = Boolean(takeaway) && termOf(takeaway) !== termOf(card.title);
 
   return (
-    <li className="grid grid-cols-[auto_1fr] gap-x-5 border-b rule pb-9">
+    <div className="grid grid-cols-[auto_1fr] gap-x-5 border-b rule pb-9">
       <span className="num pt-1">{String(order ?? card.index + 1).padStart(2, "0")}</span>
       <div className="max-w-[38rem]">
         <h3 className="font-serif text-[1.05rem] tracking-[0.06em] text-ink/85">
@@ -375,7 +375,7 @@ function CardBlock({ card, sessionId, depth, order }: {
           </>
         )}
       </div>
-    </li>
+    </div>
   );
 }
 
