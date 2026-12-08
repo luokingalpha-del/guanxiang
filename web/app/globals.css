@@ -1,4 +1,4 @@
-@tailwind base;
+﻿@tailwind base;
 @tailwind components;
 @tailwind utilities;
 
@@ -64,7 +64,7 @@ html[data-theme="zodiac"] {
   color-scheme: dark;
   --ink-rgb: 232 238 248;
   --paper-rgb: 8 12 20;
-  --accent-rgb: 201 169 110;
+  --accent-rgb: 227 199 120;
   --jade-rgb: 120 150 190;
   --rouge-rgb: 190 90 80;
   --seal-rgb: 201 169 110;
@@ -76,7 +76,7 @@ html[data-theme="tarot"] {
   color-scheme: dark;
   --ink-rgb: 236 227 210;
   --paper-rgb: 20 13 24;
-  --accent-rgb: 201 162 39;
+  --accent-rgb: 224 190 96;
   --jade-rgb: 130 100 140;
   --rouge-rgb: 170 70 60;
   --seal-rgb: 201 162 39;
@@ -563,12 +563,19 @@ html[data-theme="zodiac"] .zodiac-card.is-active {
 /* 夜底对比度（P5-135）：ink/35–45 在深底上只有 2.8–3.8:1，
    正文与小字都读不清。夜底主题统一抬高这几档透明度（纸本不变）。 */
 html[data-theme="tarot"] .text-ink\/25,
-html[data-theme="zodiac"] .text-ink\/25 { color: rgb(var(--ink-rgb) / 0.40); }
+html[data-theme="zodiac"] .text-ink\/25 { color: rgb(var(--ink-rgb) / 0.55); }
 html[data-theme="tarot"] .text-ink\/30,
-html[data-theme="zodiac"] .text-ink\/30 { color: rgb(var(--ink-rgb) / 0.45); }
+html[data-theme="zodiac"] .text-ink\/30 { color: rgb(var(--ink-rgb) / 0.55); }
 html[data-theme="tarot"] .text-ink\/35,
-html[data-theme="zodiac"] .text-ink\/35 { color: rgb(var(--ink-rgb) / 0.52); }
+html[data-theme="zodiac"] .text-ink\/35 { color: rgb(var(--ink-rgb) / 0.58); }
 html[data-theme="tarot"] .text-ink\/40,
-html[data-theme="zodiac"] .text-ink\/40 { color: rgb(var(--ink-rgb) / 0.56); }
+html[data-theme="zodiac"] .text-ink\/40 { color: rgb(var(--ink-rgb) / 0.62); }
 html[data-theme="tarot"] .text-ink\/45,
-html[data-theme="zodiac"] .text-ink\/45 { color: rgb(var(--ink-rgb) / 0.60); }
+html[data-theme="zodiac"] .text-ink\/45 { color: rgb(var(--ink-rgb) / 0.68); }
+
+/* 章节小标在夜底也用金色：原来是朱红 #8f241c，深底上只有 2.2:1 */
+html[data-theme="tarot"] .label,
+html[data-theme="zodiac"] .label { color: rgb(var(--seal-rgb)); }
+
+html[data-theme="tarot"] .text-ink\/50,
+html[data-theme="zodiac"] .text-ink\/50 { color: rgb(var(--ink-rgb) / 0.62); }

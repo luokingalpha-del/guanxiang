@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import type { TarotCardReference, TarotView } from "@/lib/charttypes";
 
@@ -48,7 +48,7 @@ export default function TarotSpread({ view }: { view: TarotView }) {
                           shadow-[0_22px_44px_-32px_rgba(0,0,0,.9)]">
             {/* 内金线：牌面是"物"，不是表格单元格 */}
             <span aria-hidden className="pointer-events-none absolute inset-[5px] border border-accent/25" />
-            <span className="num block text-[9px] text-accent">
+            <span className="block text-[9px] tabular-nums text-[#6f5a2e]">
               {String(index + 1).padStart(2, "0")}
             </span>
             <div className="text-center">
@@ -62,7 +62,7 @@ export default function TarotSpread({ view }: { view: TarotView }) {
                 {card.is_major ? " · 大牌" : ""}
               </span>
             </div>
-            <span className="block text-[9px] tracking-[0.16em] text-[#241a12]/60">
+            <span className="block text-[9px] tracking-[0.16em] text-[#241a12]/70">
               {card.position}
             </span>
           </div>
@@ -77,7 +77,7 @@ export default function TarotSpread({ view }: { view: TarotView }) {
           {cards.filter((card) => card.asks).map((card, index) => (
             <div key={`ask-${card.position}-${index}`}
                  className="flex gap-3 text-[10.5px] leading-[1.7] tracking-[0.05em]">
-              <dt className="w-16 shrink-0 text-[#8f241c]/65">{card.position}</dt>
+              <dt className="w-16 shrink-0 text-seal/90">{card.position}</dt>
               <dd className="flex-1 text-ink/50">
                 {card.asks}
                 {card.watch && (
@@ -111,7 +111,7 @@ export default function TarotSpread({ view }: { view: TarotView }) {
       {/* 韦特原文：默认折叠；标题上先把"有没有原文、各档几张"摆出来 */}
       {hasReference && (
         <details className="border-t rule pt-3">
-          <summary className="cursor-pointer text-[11.5px] tracking-[0.1em] text-[#8f241c]/70 outline-none hover:text-[#8f241c]">
+          <summary className="cursor-pointer text-[11.5px] tracking-[0.1em] text-seal/75 outline-none hover:text-[#8f241c]">
             韦特原文与出处
             <span className="ml-2 text-[10px] tracking-normal text-ink/35">
               {quoted}/{cards.length} 张有原文{tierTally ? ` · ${tierTally}` : ""}
@@ -163,10 +163,10 @@ export default function TarotSpread({ view }: { view: TarotView }) {
                     )}
                   </p>
                   {ref.note && (
-                    <p className="pl-3 text-[10px] leading-[1.8] text-[#8f241c]/75">{ref.note}</p>
+                    <p className="pl-3 text-[10px] leading-[1.8] text-seal/80">{ref.note}</p>
                   )}
                   {ref.reversed_note && (
-                    <p className="pl-3 text-[10px] leading-[1.8] text-[#8a6a2a]/85">
+                    <p className="pl-3 text-[10px] leading-[1.8] text-accent/90">
                       {ref.reversed_note}
                     </p>
                   )}
@@ -206,3 +206,7 @@ function tallyTiers(refs: TarotCardReference[]): string {
   }
   return Array.from(counts, ([tier, count]) => `${tier} ${count}`).join(" · ");
 }
+
+
+
+

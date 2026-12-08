@@ -925,9 +925,10 @@ export function TarotPreview({ tier }: { tier: "quick" | "standard" | "deep" }) 
                           bg-[url('/patterns/grammar-ornament.jpg')] bg-cover bg-center">
             <span aria-hidden className="absolute inset-0 bg-[#140d18]/60" />
             <span aria-hidden className="absolute inset-[6px] border border-accent/25" />
+            <span aria-hidden className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#140d18] to-transparent" />
             {tier !== "deep" && (
               <span className="absolute inset-x-0 bottom-2 text-center text-[9px]
-                               tracking-[0.2em] text-ink/70">{position}</span>
+                               tracking-[0.2em] text-ink/90">{position}</span>
             )}
           </div>
         ))}
