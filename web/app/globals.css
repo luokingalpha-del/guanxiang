@@ -559,3 +559,16 @@ html[data-theme="zodiac"] .zodiac-card.is-active {
   border-color: #8f241c;
   color: #f1e9d8;
 }
+
+/* 夜底对比度（P5-135）：ink/35–45 在深底上只有 2.8–3.8:1，
+   正文与小字都读不清。夜底主题统一抬高这几档透明度（纸本不变）。 */
+html[data-theme="tarot"] .text-ink\/25,
+html[data-theme="zodiac"] .text-ink\/25 { color: rgb(var(--ink-rgb) / 0.40); }
+html[data-theme="tarot"] .text-ink\/30,
+html[data-theme="zodiac"] .text-ink\/30 { color: rgb(var(--ink-rgb) / 0.45); }
+html[data-theme="tarot"] .text-ink\/35,
+html[data-theme="zodiac"] .text-ink\/35 { color: rgb(var(--ink-rgb) / 0.52); }
+html[data-theme="tarot"] .text-ink\/40,
+html[data-theme="zodiac"] .text-ink\/40 { color: rgb(var(--ink-rgb) / 0.56); }
+html[data-theme="tarot"] .text-ink\/45,
+html[data-theme="zodiac"] .text-ink\/45 { color: rgb(var(--ink-rgb) / 0.60); }

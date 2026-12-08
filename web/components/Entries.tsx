@@ -680,7 +680,8 @@ export function GuaEntry({ onSubmit, initial }: {
   const method = GUA_METHODS.find((item) => item.value === form.method);
 
   return (
-    <div className="space-y-8">
+    <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_290px]">
+      <div className="space-y-8">
       <div>
         <span className="mb-3 block text-[11px] tracking-[0.24em] text-ink/45">怎么起卦</span>
         <div className="flex flex-wrap items-baseline gap-x-7 gap-y-3">
@@ -846,6 +847,33 @@ export function GuaEntry({ onSubmit, initial }: {
               }}>
         起 卦
       </Submit>
+      </div>
+
+      <aside className="hidden border-l border-ink/15 pl-8 lg:block">
+        <p className="text-[11px] tracking-[0.24em] text-ink/35">六爻</p>
+        <div className="mt-5 space-y-3">
+          {["上", "五", "四", "三", "二", "初"].map((position) => (
+            <div key={position} className="flex items-center gap-3">
+              <span className="w-6 shrink-0 text-right text-[10px] text-ink/30">{position}</span>
+              <span className="h-px flex-1 border-b border-dashed border-ink/25" />
+            </div>
+          ))}
+        </div>
+        <p className="mt-4 text-[10.5px] leading-[1.8] text-ink/35">
+          起卦后这里画出阴阳与动爻。
+        </p>
+        <dl className="mt-7 space-y-2 text-[11px]">
+          <div className="flex items-baseline justify-between border-t border-ink/10 pt-2">
+            <dt className="text-ink/40">方式</dt><dd>{method?.label ?? "—"}</dd>
+          </div>
+          <div className="flex items-baseline justify-between border-t border-ink/10 pt-2">
+            <dt className="text-ink/40">时间</dt><dd>{form.when || "—"}</dd>
+          </div>
+          <div className="flex items-baseline justify-between border-t border-ink/10 pt-2">
+            <dt className="text-ink/40">地点</dt><dd className="text-right">{form.place || "—"}</dd>
+          </div>
+        </dl>
+      </aside>
     </div>
   );
 }

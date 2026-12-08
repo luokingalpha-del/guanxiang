@@ -391,7 +391,8 @@ export default function Page() {
           {/* 起盘（单人）与塔罗是两列：左填右看。生辰这列放的是实时四柱，
               窄栏（max-w-3xl）塞不下两列，所以这两个模式下放宽到 1120px。 */}
           <div className={`relative mx-auto w-full px-6 py-12 sm:px-10 ${
-            stage.mode === "tarot" || ((stage.mode === "chart" || stage.mode === "zodiac") && !pair)
+            stage.mode === "tarot" || stage.mode === "gua"
+              || ((stage.mode === "chart" || stage.mode === "zodiac") && !pair)
               ? "max-w-[1120px]"
               : "max-w-3xl"
           }`}>
