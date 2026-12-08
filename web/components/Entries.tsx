@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -19,6 +19,7 @@ import {
   type BirthFieldsValue,
 } from "@/lib/birth";
 import PlacePicker from "@/components/PlacePicker";
+import { useTheme } from "@/lib/theme";
 
 /* 符号取 Unicode 黄道十二宫标准符号；元素与宫位类型与 engine/zodiac/knowledge.py 同一口径 */
 export const SIGNS: { name: string; glyph: string; range: string; element: string; modality: string }[] = [
@@ -46,7 +47,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return (
     <label className="block">
       <span className="mb-2 block text-[12px] tracking-[0.16em] text-ink/50">{label}</span>
-      <span className="block border-b pb-2 transition-colors focus-within:border-[#8f241c]/50">
+      <span className="block border-b pb-2 transition-colors focus-within:border-seal/50">
         {children}
       </span>
     </label>
@@ -82,7 +83,7 @@ export function BirthFields({ value, onChange, idSuffix }: {
                     onClick={() => patch({ calendar: key })}
                     className={`border-b pb-0.5 transition-colors ${
                       value.calendar === key
-                        ? "border-[#8f241c] text-[#8f241c]"
+                        ? "border-seal text-seal"
                         : "border-transparent text-ink/35 hover:text-ink/70"
                     }`}>
               {label}
@@ -92,7 +93,7 @@ export function BirthFields({ value, onChange, idSuffix }: {
             <button type="button" onClick={() => patch({ leap: !value.leap })}
                     className={`ml-2 border-b pb-0.5 transition-colors ${
                       value.leap
-                        ? "border-[#8f241c] text-[#8f241c]"
+                        ? "border-seal text-seal"
                         : "border-transparent text-ink/30 hover:text-ink/60"
                     }`}>
               闰月
@@ -113,7 +114,7 @@ export function BirthFields({ value, onChange, idSuffix }: {
                   onClick={() => patch(withUnknownHour(value))}
                   className={`shrink-0 border-b pb-0.5 text-[12px] tracking-wide transition-colors ${
                     value.unknownHour
-                      ? "border-[#8f241c] text-[#8f241c]"
+                      ? "border-seal text-seal"
                       : "border-transparent text-ink/35 hover:text-ink/70"
                   }`}>
             时辰未知
@@ -126,7 +127,7 @@ export function BirthFields({ value, onChange, idSuffix }: {
             <button key={key} type="button" onClick={() => patch({ gender: key })}
                     className={`border-b pb-0.5 text-[15px] tracking-[0.2em] transition-colors ${
                       value.gender === key
-                        ? "border-[#8f241c] text-[#8f241c]"
+                        ? "border-seal text-seal"
                         : "border-transparent text-ink/45 hover:text-ink/80"
                     }`}>
               {label}
@@ -166,7 +167,7 @@ function DateField({ value, onChange }: {
              onBlur={commit}
              className="w-full bg-transparent text-[15px] tabular-nums outline-none placeholder:text-ink/25" />
       {error && (
-        <span className="mt-1.5 block text-[11.5px] leading-relaxed text-[#8f241c]">
+        <span className="mt-1.5 block text-[11.5px] leading-relaxed text-seal">
           这个日期读不出来。写成 1990-05-20、1990/5/20 或 1990年5月20日都行。
         </span>
       )}
@@ -184,7 +185,7 @@ function FocusRow({ value, onChange }: { value: Focus; onChange: (f: Focus) => v
           onClick={() => onChange(item.value)}
           className={`border-b pb-1 text-[13.5px] tracking-[0.14em] transition-colors ${
             value === item.value
-              ? "border-[#8f241c] text-[#8f241c]"
+              ? "border-seal text-seal"
               : "border-transparent text-ink/45 hover:text-ink/80"
           }`}
         >
@@ -211,10 +212,10 @@ function Submit({ disabled, onClick, children, tone = "cinnabar", note = PRIVACY
         onClick={onClick}
         className={`w-full py-3.5 text-[13px] tracking-[0.42em] text-[#f1e9d8] transition-all ${
           disabled
-            ? "cursor-not-allowed bg-[#17150f]/10 text-[#17150f]/30"
+            ? "cursor-not-allowed bg-ink/10 text-ink/30"
             : tone === "cinnabar"
-              ? "bg-[#8f241c] hover:bg-[#7c1d16]"
-              : "bg-[#17150f] hover:bg-[#2a271f]"
+              ? "bg-seal hover:bg-[#7c1d16]"
+              : "bg-ink hover:bg-ink/90"
         }`}
       >
         {children}
@@ -254,7 +255,7 @@ function CarryoverCard({ onPickFocus }: { onPickFocus: (focus: Focus) => void })
   const next = data.next_focus as Focus;
 
   return (
-    <div className="border-l-[3px] border-[#8f241c]/50 pl-5">
+    <div className="border-l-[3px] border-seal/50 pl-5">
       <p className="label">承接上次</p>
       <p className="mt-2 text-[12.5px] leading-[1.9] text-ink/60">
         上次（{FOCUS_LABEL[data.last_session?.focus as Focus] ?? "整体"}）给了
@@ -266,7 +267,7 @@ function CarryoverCard({ onPickFocus }: { onPickFocus: (focus: Focus) => void })
           <li key={item.index} className="text-[11.5px] leading-[1.85] text-ink/50">
             <span className="text-ink/70">{item.do}</span>
             {item.verdict && (
-              <span className="ml-2 text-[11.5px] tracking-[0.06em] text-[#8f241c]/85">
+              <span className="ml-2 text-[11.5px] tracking-[0.06em] text-seal/85">
                 {VERDICT_LABEL[item.verdict]}
               </span>
             )}
@@ -277,7 +278,7 @@ function CarryoverCard({ onPickFocus }: { onPickFocus: (focus: Focus) => void })
         <p className="mt-3 text-[12px] leading-[1.9] text-ink/45">
           {data.ranking[0]?.reason}
           <button type="button" onClick={() => onPickFocus(next)}
-                  className="ml-2 border-b border-[#8f241c]/40 pb-0.5 text-[12px] tracking-[0.06em] text-[#8f241c] hover:border-[#8f241c]">
+                  className="ml-2 border-b border-seal/40 pb-0.5 text-[12px] tracking-[0.06em] text-seal hover:border-seal">
             改为先看{FOCUS_LABEL[next]}
           </button>
         </p>
@@ -297,6 +298,7 @@ export function BirthEntry({ onSubmit, initial, systems }: {
    */
   systems?: ("bazi" | "ziwei" | "astro")[];
 }) {
+  useTheme("chart");
   const seed = (initial?.slots ?? {}) as Record<string, unknown>;
   const seedDate = typeof seed.birth_date === "string" ? seed.birth_date : "";
   const seedHour = typeof seed.hour === "number" ? seed.hour : null;
@@ -361,6 +363,7 @@ export function SignEntry({
   onWantChart: () => void;
   initial?: ReadingInput;
 }) {
+  useTheme("zodiac");
   const seed = (initial?.slots ?? {}) as Record<string, unknown>;
   const [sign, setSign] = useState<string | null>(initial?.zodiac_sign ?? null);
   const [birthday, setBirthday] = useState(
@@ -422,7 +425,7 @@ export function SignEntry({
         <p className="text-center text-[11.5px] tracking-[0.08em] text-ink/40">
           太阳星座只知道出生那天太阳落在哪个星座（十二分之一）；不是你的本命盘。
           <button type="button" onClick={onWantChart}
-                  className="ml-2 text-[#8f241c]/80 hover:text-[#8f241c]">
+                  className="ml-2 text-seal/80 hover:text-seal">
             补出生时辰算本命盘 ↑
           </button>
         </p>
@@ -436,6 +439,7 @@ export function TarotEntry({ onSubmit, initial }: {
   onSubmit: (input: ReadingInput) => void;
   initial?: ReadingInput;
 }) {
+  useTheme("tarot");
   const [tier, setTier] = useState<"quick" | "standard" | "deep">(initial?.tier ?? "standard");
   const [focus, setFocus] = useState<Focus>(initial?.focus ?? "overall");
   const [cardId, setCardId] = useState<string | null>(initial?.card_id ?? null);
@@ -481,12 +485,12 @@ export function TarotEntry({ onSubmit, initial }: {
                 onClick={() => setCardId(card.id)}
                 className={`border px-3.5 py-3 text-left transition-colors ${
                   on
-                    ? "border-[#8f241c] bg-[#8f241c]/[0.05]"
-                    : "border-[#8a7442]/35 hover:border-[#8a7442]/70"
+                    ? "border-seal bg-seal/[0.05]"
+                    : "border-accent/35 hover:border-accent/70"
                 }`}
               >
                 <span className={`block font-serif text-[14.5px] leading-[1.55] tracking-[0.04em] ${
-                  on ? "text-[#8f241c]" : "text-ink/85"
+                  on ? "text-seal" : "text-ink/85"
                 }`}>
                   {card.text}
                 </span>
@@ -513,7 +517,7 @@ export function TarotEntry({ onSubmit, initial }: {
             type="button"
             onClick={() => { setCardId(null); noteRef.current?.focus(); }}
             className={`border-b pb-0.5 text-[12px] tracking-[0.1em] ${
-              cardId === null ? "border-[#8f241c] text-[#8f241c]" : "border-transparent text-ink/50 hover:text-ink/80"
+              cardId === null ? "border-seal text-seal" : "border-transparent text-ink/50 hover:text-ink/80"
             }`}
           >
             自己写一个
@@ -540,7 +544,7 @@ export function TarotEntry({ onSubmit, initial }: {
                     title={item.note}
                     className={`border-b pb-1 text-[13.5px] tracking-[0.14em] transition-colors ${
                       tier === item.value
-                        ? "border-[#8f241c] text-[#8f241c]"
+                        ? "border-seal text-seal"
                         : "border-transparent text-ink/45 hover:text-ink/80"
                     }`}>
               {item.label}
@@ -582,6 +586,7 @@ export function GuaEntry({ onSubmit, initial }: {
   onSubmit: (input: ReadingInput) => void;
   initial?: ReadingInput;
 }) {
+  useTheme("gua");
   const seed = initial?.gua;
   const [form, setForm] = useState<GuaForm>(() => ({
     ...guaFormEmpty(seed?.method ?? "时间卦"),
@@ -654,7 +659,7 @@ export function GuaEntry({ onSubmit, initial }: {
                     onClick={() => patch({ method: item.value })}
                     className={`border-b pb-1 text-[13.5px] tracking-[0.14em] transition-colors ${
                       form.method === item.value
-                        ? "border-[#8f241c] text-[#8f241c]"
+                        ? "border-seal text-seal"
                         : "border-transparent text-ink/45 hover:text-ink/80"
                     }`}>
               {item.label}
@@ -675,7 +680,7 @@ export function GuaEntry({ onSubmit, initial }: {
                  onChange={(e) => patch({ when: e.target.value.replace("T", " ") })}
                  className="w-full bg-transparent text-[15px] tabular-nums outline-none" />
           {form.when && !guaWhenText(form.when) && (
-            <span className="mt-1.5 block text-[11.5px] leading-relaxed text-[#8f241c]">
+            <span className="mt-1.5 block text-[11.5px] leading-relaxed text-seal">
               这个时刻读不出来。写成 2026-11-30 15:22 这样（日期 + 时:分）。
             </span>
           )}
@@ -725,12 +730,12 @@ export function GuaEntry({ onSubmit, initial }: {
                                   disabled:text-ink/25 ${
                         nextEmpty < 0
                           ? "border-transparent text-ink/25"
-                          : "border-[#8f241c]/50 text-[#8f241c] hover:border-[#8f241c]"
+                          : "border-seal/50 text-seal hover:border-seal"
                       }`}>
                 {nextEmpty < 0 ? "六爻已满" : `掷一次（第 ${nextEmpty + 1} 爻）`}
               </button>
               <button type="button" onClick={resetThrows}
-                      className="text-ink/40 transition-colors hover:text-[#8f241c]">
+                      className="text-ink/40 transition-colors hover:text-seal">
                 全部重来
               </button>
             </span>
@@ -754,7 +759,7 @@ export function GuaEntry({ onSubmit, initial }: {
                               title={option.faces}
                               className={`border-b pb-0.5 text-[13px] tracking-[0.06em] transition-colors ${
                                 value === option.value
-                                  ? "border-[#8f241c] text-[#8f241c]"
+                                  ? "border-seal text-seal"
                                   : "border-transparent text-ink/45 hover:text-ink/80"
                               }`}>
                         {option.label}
@@ -767,7 +772,7 @@ export function GuaEntry({ onSubmit, initial }: {
                       <span className="tabular-nums text-ink/45">{throwLabel(value)}</span>
                     )}
                     {tossed[index] && (
-                      <span className="text-[#8f241c]/70">本地掷出</span>
+                      <span className="text-seal/70">本地掷出</span>
                     )}
                   </span>
                 </li>
@@ -781,7 +786,7 @@ export function GuaEntry({ onSubmit, initial }: {
             用真硬币掷的，照着手点即可。
           </p>
           {tossError && (
-            <p className="mt-2 text-[11.5px] leading-relaxed text-[#8f241c]">{tossError}</p>
+            <p className="mt-2 text-[11.5px] leading-relaxed text-seal">{tossError}</p>
           )}
         </div>
       )}
@@ -793,7 +798,7 @@ export function GuaEntry({ onSubmit, initial }: {
                   className="w-full resize-none bg-transparent text-[15.5px] leading-[1.9] outline-none placeholder:text-ink/25" />
       </Field>
       {question.length === 0 && (
-        <p className="text-[11.5px] leading-[1.85] text-[#8f241c]/80">
+        <p className="text-[11.5px] leading-[1.85] text-seal/80">
           一卦只回答一件事：写上你要问的那一件（例如「这份工作要不要接」）。空着不起卦。
         </p>
       )}
@@ -841,3 +846,5 @@ function guessSign(iso: string | null): string | null {
   }
   return null;
 }
+
+

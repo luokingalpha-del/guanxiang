@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import AnchoredText from "@/components/AnchoredText";
@@ -23,6 +23,7 @@ import { FOCUS_LABEL, READING_URL, subtitle, type GuaSubject, type ReadingCard,
 import { knowledgeIndex } from "@/lib/report";
 import { selfCheckOf, type SelfCheck } from "@/lib/selfcheck";
 import { streamChat, type ErrorPayload } from "@/lib/sse";
+import { themeOf, useTheme } from "@/lib/theme";
 
 // 三段正文的栏目标签。整篇级判据（`seg=form`）**不在这里**：
 // 它没有正文可贴，落点是页脚的「本篇自检」折叠块（`SelfCheckFold`）。
@@ -111,6 +112,8 @@ export default function ReadingView({
   onEdit?: () => void;
 }) {
   const [charts, setCharts] = useState<ReadingChart[]>([]);
+  // 主题（P0）：命盘/卦=纸本，星座/塔罗=夜底。只换 token，不换组件。
+  useTheme(themeOf(input.mode));
   // 主题卡（docs/46）：一张卡一个事件，卡片写完就渲染，不等整篇
   const [cards, setCards] = useState<ReadingCard[]>([]);
   const [boundary, setBoundary] = useState<string[]>([]);
@@ -371,15 +374,15 @@ export default function ReadingView({
           )}
         </p>
         {isVerdict ? (
-          <p className="mt-5 max-w-3xl whitespace-pre-wrap border-l-[3px] border-[#8f241c] pl-6 font-serif text-[1.5rem] leading-[1.9] tracking-[0.02em]">
+          <p className="mt-5 max-w-3xl whitespace-pre-wrap border-l-[3px] border-seal pl-6 font-serif text-[1.5rem] leading-[1.9] tracking-[0.02em]">
             <AnchoredText text={bodyText} knowledge={kb} />
           </p>
         ) : item.seg === "reason" ? (
-          <div className="mt-4 border-l border-[#8a7442]/45 pl-5">
+          <div className="mt-4 border-l border-accent/45 pl-5">
             <StructuredReason text={bodyText} knowledge={kb} />
           </div>
         ) : (
-          <p className="mt-4 max-w-3xl whitespace-pre-wrap border-l border-[#8a7442]/45 pl-5 text-[14px] leading-[2] text-ink/80">
+          <p className="mt-4 max-w-3xl whitespace-pre-wrap border-l border-accent/45 pl-5 text-[14px] leading-[2] text-ink/80">
             <AnchoredText text={bodyText} knowledge={kb} />
           </p>
         )}
@@ -397,13 +400,16 @@ export default function ReadingView({
     );
   };
 
+  // 有盘面（或确认卡）才摆左栏；塔罗/纯文本不占一列空白。
+  const hasRail = charts.length > 0 || Boolean(birthSubject) || Boolean(guaSubject);
+
   return (
     <div className="py-12">
       {/* 返回上一页并**带回填过的内容**：重排一次只要几十毫秒，
           让用户从头再填一遍生日才是真正的成本。位置与入口页的返回一致——左上角。 */}
       {onEdit && (
         <button onClick={onEdit}
-                className="mb-5 block text-[11px] tracking-[0.2em] text-ink/40 transition-colors hover:text-[#8f241c]">
+                className="mb-5 block text-[11px] tracking-[0.2em] text-ink/40 transition-colors hover:text-seal">
           ← 返回
         </button>
       )}
@@ -419,16 +425,16 @@ export default function ReadingView({
             <>
               {/* 新开一页：本页的 SSE 状态留在内存里，不能被导航冲掉 */}
               <a href={`/session/${sessionId}/report`} target="_blank" rel="noreferrer"
-                 className="border-b border-[#8f241c]/40 pb-0.5 text-[#8f241c]/85 hover:border-[#8f241c] hover:text-[#8f241c]">
+                 className="border-b border-seal/40 pb-0.5 text-seal/85 hover:border-seal hover:text-seal">
                 四段报告 →
               </a>
               <button onClick={() => window.open(reportUrl(sessionId), "_blank")}
-                      className="text-ink/40 hover:text-[#8f241c]">
+                      className="text-ink/40 hover:text-seal">
                 导出 Markdown
               </button>
             </>
           )}
-          <button onClick={onReset} className="text-[#8f241c]/80 hover:text-[#8f241c]">
+          <button onClick={onReset} className="text-seal/80 hover:text-seal">
             重新选择
           </button>
         </div>
@@ -444,7 +450,7 @@ export default function ReadingView({
                     disabled={!finished}
                     className={`border-b pb-0.5 transition-colors disabled:cursor-not-allowed ${
                       key === activeFocus
-                        ? "border-[#8f241c] text-[#8f241c]"
+                        ? "border-seal text-seal"
                         : "border-transparent text-ink/45 hover:text-ink/80 disabled:hover:text-ink/45"
                     }`}>
               {FOCUS_LABEL[key]}
@@ -454,7 +460,7 @@ export default function ReadingView({
       )}
 
       {crisis && (
-        <div className="rise mt-10 border-l-2 border-[#8f241c] bg-[#8f241c]/[0.04] px-6 py-7">
+        <div className="rise mt-10 border-l-2 border-seal bg-seal/[0.04] px-6 py-7">
           <p className="label">先停一下</p>
           <p className="mt-4 whitespace-pre-wrap font-serif text-[1.05rem] leading-[2]">
             {crisis}
@@ -463,14 +469,14 @@ export default function ReadingView({
       )}
 
       {notes.map((note, i) => (
-        <p key={i} className="rise mt-6 border-l-2 border-[#8a7442]/60 pl-4 text-[12px] leading-[1.95] text-ink/60">
+        <p key={i} className="rise mt-6 border-l-2 border-accent/60 pl-4 text-[12px] leading-[1.95] text-ink/60">
           {note}
         </p>
       ))}
 
       {errors.map((error, i) => (
-        <div key={i} className="mt-6 border-l-2 border-[#8f241c] pl-4">
-          <p className="text-[13px] text-[#8f241c]">{error.message}</p>
+        <div key={i} className="mt-6 border-l-2 border-seal pl-4">
+          <p className="text-[13px] text-seal">{error.message}</p>
           {error.hint && (
             <p className="mt-1.5 text-[12px] leading-relaxed text-ink/55">{error.hint}</p>
           )}
@@ -478,13 +484,13 @@ export default function ReadingView({
             {/* 出生地写错不该是死路：带着日期时辰回表单，只改那一格 */}
             {error.field === "birthplace" && onEdit && (
               <button onClick={onEdit}
-                      className="border-b border-[#8f241c] pb-0.5 text-[11px] tracking-[0.2em] text-[#8f241c]">
+                      className="border-b border-seal pb-0.5 text-[11px] tracking-[0.2em] text-seal">
                 改出生地
               </button>
             )}
             {error.retryable && (
               <button onClick={retry}
-                      className="border-b border-[#8f241c]/40 pb-0.5 text-[11px] tracking-[0.2em] text-[#8f241c]/85 hover:border-[#8f241c] hover:text-[#8f241c]">
+                      className="border-b border-seal/40 pb-0.5 text-[11px] tracking-[0.2em] text-seal/85 hover:border-seal hover:text-seal">
                 重试一次
               </button>
             )}
@@ -494,10 +500,10 @@ export default function ReadingView({
 
       {/* 等待可见（4.1）：阶段 + 秒数。47 秒的星盘如果不说话，用户会以为卡死 */}
       {!finished && !crisis && (
-        <div className="rise mt-8 flex flex-wrap items-center gap-x-7 gap-y-3 border-l-2 border-[#8a7442]/40 pl-5 text-[11px] tracking-[0.2em] text-ink/40">
+        <div className="rise mt-8 flex flex-wrap items-center gap-x-7 gap-y-3 border-l-2 border-accent/40 pl-5 text-[11px] tracking-[0.2em] text-ink/40">
           {progress.map(([key, label]) => (
             <span key={key}
-                  className={phaseAtLeast(phase, key) ? "text-[#8f241c]/80" : "text-ink/25"}>
+                  className={phaseAtLeast(phase, key) ? "text-seal/80" : "text-ink/25"}>
               {phaseAtLeast(phase, key) ? "●" : "○"} {label}
             </span>
           ))}
@@ -517,8 +523,15 @@ export default function ReadingView({
         </p>
       )}
 
+      {/* 桌面端左盘右读：盘面本身承担解释，右侧只放结论与卡片。
+          没有盘面（塔罗/纯文本）时不摆空栏。 */}
+      <div className={`mt-10 ${hasRail
+        ? "grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,430px)_minmax(0,1fr)]"
+        : ""}`}>
+        {hasRail && (
+        <div className="min-w-0">
       {charts.length > 0 && (
-        <section className="mt-12">
+        <section>
           <p className="label mb-1">{guaMode ? "卦象" : "盘面"}</p>
           <div className="border-t rule">
             {charts.map((chart) => (
@@ -546,7 +559,7 @@ export default function ReadingView({
                   {chart.kind !== "zodiac" && chart.kind !== "tarot" && (
                     <button
                       onClick={() => setExpanded((prev) => ({ ...prev, [chart.kind]: !prev[chart.kind] }))}
-                      className="text-[10.5px] tracking-[0.22em] text-[#8f241c]/70 hover:text-[#8f241c]"
+                      className="text-[10.5px] tracking-[0.22em] text-seal/70 hover:text-seal"
                     >
                       {expanded[chart.kind] ? "收起" : "看盘"}
                     </button>
@@ -561,7 +574,7 @@ export default function ReadingView({
                 )}
 
                 {chart.payload?.boundary && (
-                  <p className="mt-4 max-w-xl border-l-2 border-[#8a7442]/50 pl-3 text-[11px] leading-[1.95] text-[#8a6a2a] sm:pl-28">
+                  <p className="mt-4 max-w-xl border-l-2 border-accent/50 pl-3 text-[11px] leading-[1.95] text-accent sm:pl-28">
                     {chart.payload.boundary}
                   </p>
                 )}
@@ -595,10 +608,13 @@ export default function ReadingView({
           再看到"这盘说了什么"，中间缺一个把两边连起来的层。 */}
       {birthSubject && <SubjectCardView data={birthSubject} />}
       {guaSubject && <GuaSubjectCard data={guaSubject} />}
-      {renderSegment(segmentOf("verdict"), cards.length > 0)}
       {charts.length > 0 && <ReadingOverview charts={charts} />}
       {/* 时间维度：只放引擎算得出的（大运/流年/命宫），不编月份窗口 */}
       {charts.some((chart) => chart.kind === "bazi") && <TimeWindow charts={charts} />}
+        </div>
+        )}
+        <div className="min-w-0">
+      {renderSegment(segmentOf("verdict"), cards.length > 0)}
       {cards.length > 0 ? (
         <ThemeCards insight={segmentOf("verdict")?.text ?? ""} cards={cards}
                     boundary={boundary} sessionId={sessionId}
@@ -630,8 +646,8 @@ export default function ReadingView({
             <p className="label">可以做的事</p>
             {/* 建议要能带走：这两行是给"记进备忘录"的人用的 */}
             <button onClick={() => copyAll(items)}
-                    className={`text-[11px] tracking-[0.18em] hover:text-[#8f241c] ${
-                      copied === "failed" ? "text-[#8f241c]/80" : "text-ink/35"}`}>
+                    className={`text-[11px] tracking-[0.18em] hover:text-seal ${
+                      copied === "failed" ? "text-seal/80" : "text-ink/35"}`}>
               {copied === "all" ? "已复制" : copied === "failed" ? "复制失败，请手动选中" : "复制全部"}
             </button>
           </div>
@@ -642,7 +658,7 @@ export default function ReadingView({
                 <div>
                   {/* 时间窗独立成签：一眼能看出"什么时候做"，比埋在一句话开头好扫 */}
                   <p className="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <span className="rounded-sm border border-[#8a7442]/40 bg-[#fbf7ec]/60 px-2 py-0.5 text-[12px] tracking-[0.04em] text-[#8a6a2a]">
+                    <span className="rounded-sm border border-accent/40 bg-ink/[0.05] px-2 py-0.5 text-[12px] tracking-[0.04em] text-accent">
                       {item.when}
                     </span>
                   </p>
@@ -650,21 +666,18 @@ export default function ReadingView({
 
                   {/* 为什么是这条：模型给的指针（≤20 字）。没有就不占位。 */}
                   {item.why && (
-                    <p className="mt-2 border-l-2 border-[#8a7442]/35 pl-3 text-[12.5px] leading-relaxed text-ink/55">
+                    <p className="mt-2 border-l-2 border-accent/35 pl-3 text-[12.5px] leading-relaxed text-ink/55">
                       {item.why}
                     </p>
                   )}
 
                   <div className="mt-3 flex flex-wrap items-baseline justify-between gap-3 border-t border-ink/8 pt-2.5">
                     <p className="flex items-baseline gap-1.5 text-[12px] leading-relaxed text-ink/55">
-                      <span className="text-[#8a6a2a]/70">✓</span>
-                      <span>
-                        <span className="mr-1 text-[11px] tracking-[0.08em] text-ink/35">怎么算做到了</span>
-                        {item.verify}
-                      </span>
+                      <span className="text-accent/70">✓</span>
+                      <span>{item.verify}</span>
                     </p>
                     <button onClick={() => copyOne(item, i)}
-                            className="shrink-0 text-[10.5px] tracking-[0.18em] text-ink/30 hover:text-[#8f241c]">
+                            className="shrink-0 text-[10.5px] tracking-[0.18em] text-ink/30 hover:text-seal">
                       {copied === `item-${i}` ? "已复制"
                         : copied === "failed" ? "复制失败" : "复制"}
                     </button>
@@ -682,38 +695,14 @@ export default function ReadingView({
         <FollowUp sessionId={sessionId} charts={charts} />
       )}
 
-      {degraded && (
-        <p className="mt-8 text-[11.5px] text-ink/35">本次有段落未通过自检，正文按原样保留。</p>
-      )}
-
-      {/* 整篇自检（`seg=form`）：与上面那条降级提示同区——都是"这一篇要留意"。
+      {/* 整篇自检（`seg=form`）：降级与自检共用这一块，不再单独占一行字。
           没有条目时组件自己 return null，不留空抽屉。 */}
-      <SelfCheckFold check={selfCheck} />
-
-      {/* 报告入口显性化（4.4）：原先是右上角一行小字，多数人看不见 */}
-      {sessionId && finished && !errors.length && !crisis && (
-        <div className="rise mt-14 border border-[#8a7442]/40 bg-[#fbf7ec]/50 px-7 py-6">
-          <p className="label">四段报告</p>
-          <p className="mt-3 max-w-2xl text-[13px] leading-[1.95] text-ink/65">
-            把{guaMode ? "这一卦" : "这一盘"}拆成「{guaMode ? "卦象" : "盘面"} / 结论 / 依据 / 建议」四段，
-            标注每句话的出处，可打印、可留档。
-          </p>
-          <a href={`/session/${sessionId}/report`} target="_blank" rel="noreferrer"
-             className="mt-5 inline-block border-b-2 border-[#8f241c] pb-1 font-serif text-[1.05rem] tracking-[0.16em] text-[#8f241c] hover:text-[#8f241c]/80">
-            看四段报告 →
-          </a>
-          {/* 只给"复制链接"，不叫"分享"：服务还只是在你自己机器上跑，
-              发给别人是打不开的。说清楚，比给个假按钮诚实。 */}
-          <button onClick={() => put(`${window.location.origin}/session/${sessionId}/report`, "link")}
-                  className="ml-6 text-[11px] tracking-[0.18em] text-ink/35 hover:text-[#8f241c]">
-            {copied === "link" ? "已复制"
-              : copied === "failed" ? "复制失败，请手动选中" : "复制链接"}
-          </button>
+      <SelfCheckFold check={selfCheck} degraded={degraded} />
         </div>
-      )}
+      </div>
 
       <p className="mt-14 border-t rule pt-5 text-[11px] leading-[1.95] text-ink/35">
-        盘面由程序计算，语言由模型组织；结果用于自我梳理，不预测必然发生的事。
+        盘由程序算，话由模型说；不预测必然。
       </p>
     </div>
   );
@@ -727,4 +716,5 @@ function compactDraw(chart: ReadingChart): string {
   const time = chart.payload?.time_factor ? ` · ${chart.payload.time_factor}` : "";
   return `${spread} · seed ${chart.payload?.seed}${time}`;
 }
+
 

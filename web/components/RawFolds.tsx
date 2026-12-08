@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 
@@ -89,9 +89,9 @@ export default function RawFolds({ charts, subject, slots }: {
       {raw && (
         <div className="mt-4">
           {error ? (
-            <p className="text-[12px] text-[#8f241c]/80">{error}</p>
+            <p className="text-[12px] text-seal/80">{error}</p>
           ) : payload ? (
-            <pre className="max-h-80 overflow-auto rounded-sm bg-[#fbf7ec]/70 p-4
+            <pre className="max-h-80 overflow-auto rounded-sm bg-ink/[0.05] p-4
                             text-[11px] leading-[1.7] text-ink/60">{payload}</pre>
           ) : (
             <p className="text-[12px] text-ink/40">正在取…</p>
@@ -101,3 +101,4 @@ export default function RawFolds({ charts, subject, slots }: {
     </section>
   );
 }
+

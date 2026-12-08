@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useMemo, useState } from "react";
 
@@ -110,7 +110,7 @@ export default function ThemeCards({
             <button key={key} type="button" onClick={() => onDepthChange(key)}
                     className={`border-b pb-0.5 tracking-[0.08em] transition-colors ${
                       depth === key
-                        ? "border-[#8f241c] text-[#8f241c]"
+                        ? "border-seal text-seal"
                         : "border-transparent text-ink/35 hover:text-ink/65"
                     }`}>
               {DEPTH_LABEL[key]}
@@ -120,7 +120,7 @@ export default function ThemeCards({
       </div>
 
       {insight && (
-        <p className="max-w-3xl border-l-[3px] border-[#8f241c] pl-6 font-serif text-[1.45rem]
+        <p className="max-w-3xl border-l-[3px] border-seal pl-6 font-serif text-[1.45rem]
                       leading-[1.95] tracking-[0.02em]">
           {insight}
         </p>
@@ -140,7 +140,7 @@ export default function ThemeCards({
               {head && (
                 <div className="mb-5 border-t rule pt-5">
                   <p className="flex flex-wrap items-baseline gap-x-3">
-                    <span className="text-[11px] tracking-[0.24em] text-[#8f241c]/80">{script}</span>
+                    <span className="text-[11px] tracking-[0.24em] text-seal/80">{script}</span>
                     {summaryOf(script) && (
                       <span className="text-[11.5px] leading-[1.7] tracking-[0.02em] text-ink/35">
                         {summaryOf(script)}
@@ -161,7 +161,7 @@ export default function ThemeCards({
           <ul className="space-y-1.5">
             {boundary.map((item, index) => (
               <li key={index} className="flex gap-2 text-[12.5px] leading-[1.9] text-ink/65">
-                <span className="text-[#8a6a2a]/70">·</span>
+                <span className="text-accent/70">·</span>
                 <span>{item}</span>
               </li>
             ))}
@@ -270,7 +270,7 @@ function CardBlock({ card, sessionId, depth, order }: {
             )}
 
             {attempt && (
-              <p className="mt-3 border-l-2 border-[#8f241c]/40 pl-4 text-[13.5px]
+              <p className="mt-3 border-l-2 border-seal/40 pl-4 text-[13.5px]
                             leading-[1.9] text-ink/80">
                 <AnchoredText text={attempt} />
               </p>
@@ -311,7 +311,7 @@ function CardBlock({ card, sessionId, depth, order }: {
         </div>
 
         {openJudgments && judgments.length > 0 && (
-          <ul className="mt-3 space-y-2 rounded-sm bg-[#f7f3e8]/70 px-4 py-3">
+          <ul className="mt-3 space-y-2 rounded-sm bg-ink/[0.05] px-4 py-3">
             {judgments.map((row, index) => {
               // 「读法」是我们的概括，**不是原文**：只有在它确实有别于逐字原文时才摆出来。
               // 空串 / 纯空白 / 与 `quote` 相同（含只差首尾空白）都不显示——
@@ -324,7 +324,7 @@ function CardBlock({ card, sessionId, depth, order }: {
               const showReading = !foreign && reading.length > 0 && reading !== row.quote.trim();
               return (
                 <li key={index} className="text-[12px] leading-[1.9] text-ink/65">
-                  <blockquote className="border-l-2 border-[#8f241c]/25 pl-2.5
+                  <blockquote className="border-l-2 border-seal/25 pl-2.5
                                          text-ink/70">{foreign ? reading : row.quote}</blockquote>
                   {foreign && (
                     <p className="mt-1 text-[11px] leading-[1.8] text-ink/35">
@@ -333,13 +333,13 @@ function CardBlock({ card, sessionId, depth, order }: {
                   )}
                   {showReading && (
                     <p className="mt-1.5 break-words text-[11.5px] leading-[1.8] text-ink/50">
-                      <span className="mr-1.5 text-[11px] tracking-[0.1em] text-[#8a6a2a]/80">读法</span>
+                      <span className="mr-1.5 text-[11px] tracking-[0.1em] text-accent/80">读法</span>
                       {reading}
                     </p>
                   )}
                   <div className="mt-1 flex flex-wrap items-baseline gap-x-2 text-[11.5px] text-ink/40">
                     <span>{row.source}</span>
-                    {row.verdict && <span className="text-[#8f241c]/70">同向性：{row.verdict}</span>}
+                    {row.verdict && <span className="text-seal/70">同向性：{row.verdict}</span>}
                   </div>
                 </li>
               );
@@ -352,13 +352,13 @@ function CardBlock({ card, sessionId, depth, order }: {
 
         {(openEvidence || depth === "expert") && evidence.length > 0 && (
           <>
-            <ul className="mt-3 space-y-1 rounded-sm bg-[#fbf7ec]/60 px-4 py-3">
+            <ul className="mt-3 space-y-1 rounded-sm bg-ink/[0.05] px-4 py-3">
               {evidence.map((row, index) => (
                 <li key={index} className="flex flex-wrap items-baseline gap-x-2 text-[12px]
                                            leading-[1.8] text-ink/60">
                   <span className="text-ink/40">{row.system}</span>
                   <span className="text-ink/75">{row.field}</span>
-                  <span className="text-[#8f241c]/75">{row.value}</span>
+                  <span className="text-seal/75">{row.value}</span>
                   {row.detail && <span className="text-ink/40">{row.detail}</span>}
                 </li>
               ))}
@@ -418,7 +418,7 @@ function Feedback({ sessionId, index, verdict, onPick }: {
   ];
 
   if (thanks) {
-    return <span className="text-[11.5px] text-[#8f241c]/80">{thanks}</span>;
+    return <span className="text-[11.5px] text-seal/80">{thanks}</span>;
   }
 
   return (
@@ -434,7 +434,7 @@ function Feedback({ sessionId, index, verdict, onPick }: {
                   await send(key);
                 }}
                 className={`transition-colors ${
-                  verdict === key ? "text-[#8f241c]" : "text-ink/45 hover:text-ink/80"
+                  verdict === key ? "text-seal" : "text-ink/45 hover:text-ink/80"
                 }`}>
           {label}
         </button>
@@ -450,7 +450,7 @@ function Feedback({ sessionId, index, verdict, onPick }: {
                       await send("partial", label);
                     }}
                     className="border-b border-dashed border-ink/25 pb-px text-[11.5px]
-                               text-ink/45 transition-colors hover:text-[#8f241c]">
+                               text-ink/45 transition-colors hover:text-seal">
               {label}
             </button>
           ))}
@@ -459,3 +459,4 @@ function Feedback({ sessionId, index, verdict, onPick }: {
     </span>
   );
 }
+

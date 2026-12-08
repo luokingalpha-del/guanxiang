@@ -1,4 +1,4 @@
-@tailwind base;
+﻿@tailwind base;
 @tailwind components;
 @tailwind utilities;
 
@@ -20,12 +20,84 @@
   --gold: #8a7442;
   --hairline: rgba(23, 21, 15, 0.16);
 
+  /* 主题 token（P0）：Tailwind 的 ink/paper/accent/jade/rouge 读这三组 RGB。
+     默认=宣纸（首页/文档/命盘/卦）；星座与塔罗用夜底，只换 token 不换组件。 */
+  --ink-rgb: 23 21 15;
+  --paper-rgb: 241 233 216;
+  --accent-rgb: 138 116 66;
+  --jade-rgb: 74 107 92;
+  --rouge-rgb: 143 36 28;
+  --seal-rgb: 143 36 28;
+
   /* 字体：中文宋体优先（SimSun 排最后，它是兜底不是首选），正文用思源/苹方黑 */
   --serif: "Songti SC", "Noto Serif SC", "Source Han Serif SC", "Source Han Serif CN",
     "STZhongsong", "STSong", "SimSun", "Georgia", serif;
   --sans: "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei",
     ui-sans-serif, system-ui, sans-serif;
   --latin: "Georgia", "Times New Roman", serif;
+}
+
+/* 命盘：宣纸 + 朱墨（比默认纸略暖） */
+html[data-theme="chart"] {
+  --ink-rgb: 28 26 20;
+  --paper-rgb: 239 230 210;
+  --accent-rgb: 138 116 66;
+  --jade-rgb: 79 95 74;
+  --rouge-rgb: 150 41 31;
+  --seal-rgb: 150 41 31;
+  --hairline: rgba(28, 26, 20, 0.16);
+}
+
+/* 卦：与命盘同一套纸墨，不另起底色 */
+html[data-theme="gua"] {
+  --ink-rgb: 28 26 20;
+  --paper-rgb: 239 230 210;
+  --accent-rgb: 138 116 66;
+  --jade-rgb: 79 95 74;
+  --rouge-rgb: 150 41 31;
+  --seal-rgb: 150 41 31;
+  --hairline: rgba(28, 26, 20, 0.16);
+}
+
+/* 星座：夜穹 + 银蓝 */
+html[data-theme="zodiac"] {
+  color-scheme: dark;
+  --ink-rgb: 232 238 248;
+  --paper-rgb: 8 12 20;
+  --accent-rgb: 201 169 110;
+  --jade-rgb: 120 150 190;
+  --rouge-rgb: 190 90 80;
+  --seal-rgb: 201 169 110;
+  --hairline: rgba(207, 217, 234, 0.16);
+}
+
+/* 塔罗：深紫绒 + 金 */
+html[data-theme="tarot"] {
+  color-scheme: dark;
+  --ink-rgb: 236 227 210;
+  --paper-rgb: 20 13 24;
+  --accent-rgb: 201 162 39;
+  --jade-rgb: 130 100 140;
+  --rouge-rgb: 170 70 60;
+  --seal-rgb: 201 162 39;
+  --hairline: rgba(201, 162, 39, 0.20);
+}
+
+html[data-theme="zodiac"] body {
+  background-color: #080c14;
+  background-image:
+    radial-gradient(900px 600px at 76% -10%, rgba(120, 160, 220, 0.16), transparent 60%),
+    radial-gradient(700px 520px at 8% 104%, rgba(201, 169, 110, 0.10), transparent 64%),
+    radial-gradient(1400px 900px at 50% 120%, rgba(30, 60, 110, 0.30), transparent 70%),
+    linear-gradient(180deg, #070a11, #0b1220 55%, #080c14);
+}
+
+html[data-theme="tarot"] body {
+  background-color: #140d18;
+  background-image:
+    radial-gradient(900px 600px at 78% -10%, rgba(201, 162, 39, 0.14), transparent 60%),
+    radial-gradient(700px 520px at 6% 108%, rgba(120, 60, 110, 0.22), transparent 64%),
+    linear-gradient(180deg, #110b15, #1a1120 55%, #120c16);
 }
 
 html {

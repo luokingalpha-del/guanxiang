@@ -50,38 +50,34 @@ type IntentKey = "person" | "question";
  * 只留意象会让人不知道差别，只留说明就退回成功能列表——两层都写才两全。
  */
 const METHODS: Record<ReadingMode, {
-  cn: string; title: string; line: string; desc: string; pair?: string;
+  cn: string; title: string; line: string; pair?: string;
 }> = {
   chart: {
     cn: "一",
     title: "生辰起盘",
     line: "同此一辰，三盘并起。",
-    desc: "八字纪气、紫微定位、黄道量度——同一副盘，三个切面互参。",
     pair: "两个人的生辰交叉：日主与地支、跨盘相位、夫妻宫与命宫互看",
   },
   zodiac: {
     cn: "二",
     title: "星座观象",
     line: "时辰未定，先观太阳。",
-    desc: "只取日座之象，不谈宫位与相位；先给方向，再决定要不要深排。",
     pair: "两个太阳星座的相对位置：星座距离、元素、形态、阴阳",
   },
   tarot: {
     cn: "一",
     title: "塔罗开牌",
     line: "一问既立，三牌列象。",
-    desc: "带一个问题入阵，过去、现在、未来各一张；正逆位与牌义逐张对照，不自由发挥。",
   },
   gua: {
     cn: "二",
     title: "起卦",
     line: "一问既动，六爻成象。",
-    desc: "时间起卦、报数起卦、或六次摇卦；按梅花体用读这一件事的走向，一事一卦，不答别的。",
   },
 };
 
 const INTENTS: {
-  key: IntentKey; cn: string; title: string; line: string; desc: string;
+  key: IntentKey; cn: string; title: string; line: string;
   methods: ReadingMode[]; pair?: string;
 }[] = [
   {
@@ -89,8 +85,6 @@ const INTENTS: {
     cn: "一",
     title: "看这个人",
     line: "先立其形，再论其时。",
-    desc: "生辰起盘：八字、紫微、黄道三盘互参；或只取太阳星座，不谈宫位相位。"
-      + "看的是「你是谁、你怎么运转」——不回答某一件正在发生的事。",
     methods: ["chart", "zodiac"],
     pair: "两个人的生辰交叉：日主与地支、跨盘相位、夫妻宫与命宫互看",
   },
@@ -99,8 +93,6 @@ const INTENTS: {
     cn: "二",
     title: "问这件事",
     line: "一问既立，借象观机。",
-    desc: "塔罗开牌或梅花起卦：一次只回答一件正在发生的事。"
-      + "它不给「我这一生」，也不替你拍板——只给这一件事的走向与两种代价。",
     methods: ["tarot", "gua"],
   },
 ];
@@ -140,12 +132,11 @@ export default function Page() {
   const compassRef = usePointerParallax<HTMLDivElement>(14);
   const compassScrollRef = useScrollParallax<HTMLDivElement>(46);
   const fanRef = usePointerParallax<HTMLDivElement>(22);
-  const bandRef = useScrollParallax<HTMLImageElement>(18);
   const grid = useInView<HTMLDivElement>();
 
   return (
     <div className="min-h-screen">
-      <div aria-hidden className="h-[3px] w-full bg-[#8f241c]" />
+      <div aria-hidden className="h-[3px] w-full bg-seal" />
 
       <header className="mx-auto w-full max-w-[1240px] px-6 py-5 sm:px-10">
         <button onClick={home} className="seal-solid" aria-label="回到首页">观象</button>
@@ -153,6 +144,22 @@ export default function Page() {
 
       {stage.name === "home" && (
         <>
+          {/* 整页水印：十二地支（不挡字，只在纸纹上多一层"历法"的气）。 */}
+          <div aria-hidden className="pointer-events-none fixed -bottom-52 -right-40 hidden opacity-[0.05] lg:block">
+            <svg width="620" height="620" viewBox="0 0 600 600" fill="none">
+              <circle cx="300" cy="300" r="284" stroke="currentColor" />
+              <circle cx="300" cy="300" r="236" stroke="currentColor" />
+              <circle cx="300" cy="300" r="180" stroke="currentColor" />
+              <circle cx="300" cy="300" r="88" stroke="currentColor" />
+              <path d="M300 16V584M16 300H584M99 99L501 501M501 99L99 501" stroke="currentColor" />
+              <g fill="currentColor" fontFamily="STSong, SimSun, serif" fontSize="26" textAnchor="middle">
+                <text x="300" y="86">子</text><text x="418" y="128">丑</text><text x="502" y="226">寅</text>
+                <text x="522" y="310">卯</text><text x="500" y="396">辰</text><text x="418" y="492">巳</text>
+                <text x="300" y="534">午</text><text x="182" y="492">未</text><text x="100" y="396">申</text>
+                <text x="78" y="310">酉</text><text x="100" y="226">戌</text><text x="182" y="128">亥</text>
+              </g>
+            </svg>
+          </div>
           {/* ── 首屏 ───────────────────────────────────────────────
               版式：标题压左下（编辑式海报的落款位），右侧留白给罗盘出血。
               动效：逐行遮罩升起 → 朱线拉伸 → 引文淡入，全部只在进场时跑一次。 */}
@@ -177,7 +184,7 @@ export default function Page() {
                   <span className="line"><span>盘算清楚</span></span>
                   <span className="line"><span>再谈选择</span></span>
                 </h1>
-                <span aria-hidden className="rule-draw mt-8 block h-[3px] w-[92px] bg-[#8f241c]" />
+                <span aria-hidden className="rule-draw mt-8 block h-[3px] w-[92px] bg-seal" />
                 {/* 这里不放功能说明。首屏要立的是气象，不是"怎么用"——
                     怎么用下面三个入口各自写清了。这句取《易·系辞》"天垂象"的骨架，
                     但把"见吉凶"换成"择其行"：本系统不判宿命，只给可核对的依据与可选的动作。 */}
@@ -188,18 +195,7 @@ export default function Page() {
             </div>
           </section>
 
-          {/* ── 书影：宋刻本《周易》界栏（公有领域）。两端做渐隐，避免像一块贴图 ── */}
-          <div aria-hidden className="relative h-[72px] w-full overflow-hidden border-b">
-            <img ref={bandRef}
-                 src="/refs/song-page.jpg" alt=""
-                 className="h-[136%] w-full object-cover object-[50%_42%] opacity-[0.2] will-change-transform"
-                 style={{
-                   filter: "sepia(0.35) contrast(1.05)",
-                   maskImage: "linear-gradient(90deg, transparent 0%, #000 9%, #000 91%, transparent 100%)",
-                   WebkitMaskImage: "linear-gradient(90deg, transparent 0%, #000 9%, #000 91%, transparent 100%)",
-                 }} />
-            <span className="absolute inset-0 bg-paper/40" />
-          </div>
+          {/* 直接进入两条入口：不再摆书影横条——它是纹理噪声，不承担信息。 */}
 
           {/* ── 两条入口：进入视口后逐个落下，hover 时界栏线自左填朱 ──
               只有两条，因为第一层问的是"你想看谁"，不是"你信哪一派"。 */}
@@ -225,7 +221,6 @@ export default function Page() {
                   <span className="entry-num" aria-hidden>{item.cn}</span>
                   <span className="entry-title">{item.title}</span>
                   <span className="entry-line">{item.line}</span>
-                  <span className="entry-desc">{item.desc}</span>
                   {/* 第二层的两个方式在这里先露一遍名字：进第二层时不必再从零理解 */}
                   <span className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[11.5px] tracking-[0.16em] text-ink/45">
                     {item.methods.map((mode) => (
@@ -253,17 +248,17 @@ export default function Page() {
                 清单说"引的是哪本书、核到哪一步"——想挑错的人从这里进。 */}
             <p className="mt-12 text-center text-[11.5px] tracking-[0.12em] text-ink/35">
               排盘口径、证据与不做的部分 ——{" "}
-              <a href="/capability" className="border-b border-ink/20 pb-px hover:text-[#8f241c]">
+              <a href="/capability" className="border-b border-ink/20 pb-px hover:text-seal">
                 能力地图
               </a>
               {" · "}
-              <a href="/knowledge" className="border-b border-ink/20 pb-px hover:text-[#8f241c]">
+              <a href="/knowledge" className="border-b border-ink/20 pb-px hover:text-seal">
                 知识库清单
               </a>
               {" · "}
               {/* 行运入口：这一层只答位置、不预测事件，所以放在"口径与证据"这一行末尾，
                   而不是混进上面的两条主入口（看盘 / 问事）。 */}
-              <a href="/transits" className="border-b border-ink/20 pb-px hover:text-[#8f241c]">
+              <a href="/transits" className="border-b border-ink/20 pb-px hover:text-seal">
                 行运位置层
               </a>
             </p>
@@ -277,7 +272,7 @@ export default function Page() {
                 <div className="mb-6 flex flex-wrap items-baseline justify-between gap-3">
                   <p className="label">最近的记录</p>
                   <button onClick={() => { clearHistory(); setHistory([]); }}
-                          className="text-[11px] tracking-[0.18em] text-ink/30 hover:text-[#8f241c]">
+                          className="text-[11px] tracking-[0.18em] text-ink/30 hover:text-seal">
                     清空
                   </button>
                 </div>
@@ -291,11 +286,11 @@ export default function Page() {
                       </span>
                       <span className="flex shrink-0 items-baseline gap-x-5 text-[11px] tracking-[0.16em]">
                         <a href={`/session/${item.sessionId}/report`} target="_blank" rel="noreferrer"
-                           className="text-[#8f241c]/80 hover:text-[#8f241c]">
+                           className="text-seal/80 hover:text-seal">
                           看报告
                         </a>
                         <button onClick={() => start(item.input)}
-                                className="text-ink/35 hover:text-[#8f241c]">
+                                className="text-ink/35 hover:text-seal">
                           再看一次
                         </button>
                       </span>
@@ -303,7 +298,7 @@ export default function Page() {
                   ))}
                 </ul>
                 <p className="mt-4 text-[11px] leading-relaxed text-ink/30">
-                  记录只存在这台设备的浏览器里，换设备或清缓存就没了；生辰不会因此上传到别处。
+                  只存在本机浏览器，换设备就没了。
                 </p>
               </div>
             </section>
@@ -321,20 +316,16 @@ export default function Page() {
             </span>
             <div className="relative mx-auto w-full max-w-[1120px] px-6 py-12 sm:px-10">
               <button onClick={home}
-                      className="mb-6 block text-[11px] tracking-[0.2em] text-ink/35 transition-colors hover:text-[#8f241c]">
+                      className="mb-6 block text-[11px] tracking-[0.2em] text-ink/35 transition-colors hover:text-seal">
                 ← 返回
               </button>
               <h2 className="font-serif text-[2.1rem] tracking-[0.14em]">
-                <span className="mr-3 text-[1.4rem] text-[#8f241c]">{intent.cn}</span>
+                <span className="mr-3 text-[1.4rem] text-seal">{intent.cn}</span>
                 {intent.title}
               </h2>
               <p className="mt-4 font-serif text-[1.05rem] leading-[2] tracking-[0.2em] text-ink/70">
                 {intent.line}
               </p>
-              <p className="mt-3 max-w-[46rem] text-[12.5px] leading-[2] text-ink/55">
-                {intent.desc}
-              </p>
-              <p className="mt-2 text-[11px] tracking-[0.18em] text-ink/30">选一种方式</p>
 
               {/* 与首页同一套入场：entry-grid 要带 `in` 才会从隐藏态升上来
                   （少了 in，卡片会停在 opacity:0 的初始态——snapshot 里看得出来） */}
@@ -349,7 +340,6 @@ export default function Page() {
                     <span className="entry-num" aria-hidden>{METHODS[mode].cn}</span>
                     <span className="entry-title">{METHODS[mode].title}</span>
                     <span className="entry-line">{METHODS[mode].line}</span>
-                    <span className="entry-desc">{METHODS[mode].desc}</span>
                     {METHODS[mode].pair && (
                       <span className="entry-pair">
                         <span aria-hidden className="entry-pair-dot" />
@@ -398,13 +388,13 @@ export default function Page() {
                 {/* 返回一级（回到意图页），不是直接回首页：用户改选方式比回首页更常见 */}
                 <button onClick={() => stage.name === "entry"
                                   && setStage({ name: "chooser", intent: intentOf(stage.mode) })}
-                        className="mb-6 block text-[11px] tracking-[0.2em] text-ink/35 transition-colors hover:text-[#8f241c]">
+                        className="mb-6 block text-[11px] tracking-[0.2em] text-ink/35 transition-colors hover:text-seal">
                   ← {INTENTS.find((item) => item.key === intentOf(stage.mode))?.title ?? "返回"}
                 </button>
                 <h2 className="font-serif text-[2.1rem] tracking-[0.14em]">
-                  <span className="mr-3 text-[1.4rem] text-[#8f241c]">{entry?.cn}</span>
+                  <span className="mr-3 text-[1.4rem] text-seal">{entry?.cn}</span>
                   {entry?.title}
-                  {pair && <span className="ml-3 text-[0.95rem] tracking-[0.18em] text-[#8f241c]">· 合盘</span>}
+                  {pair && <span className="ml-3 text-[0.95rem] tracking-[0.18em] text-seal">· 合盘</span>}
                 </h2>
 
                 {/* 双人模式是**下级功能**，不是第四个入口：它复用同一个模块的算法与口径，
@@ -416,15 +406,12 @@ export default function Page() {
                               onClick={() => setPair(flag)}
                               className={`border-b pb-1 text-[12.5px] tracking-[0.18em] transition-colors ${
                                 pair === flag
-                                  ? "border-[#8f241c] text-[#8f241c]"
+                                  ? "border-seal text-seal"
                                   : "border-transparent text-ink/40 hover:text-ink/75"
                               }`}>
                         {flag ? "合盘 · 两个人" : "单人"}
                       </button>
                     ))}
-                    <span className="text-[10.5px] leading-relaxed text-ink/30">
-                      {pair ? (entry?.pair ?? "") : "一个人的盘"}
-                    </span>
                   </div>
                 )}
 
@@ -458,33 +445,15 @@ export default function Page() {
                     一个人抽三张、另一个人也抽三张，得到的是两组独立抽牌，
                     不是同一张牌阵的两半。硬叫"合盘"等于把两次随机数说成一副牌。 */}
                 {stage.mode === "tarot" && (
-                  <div className="mt-8 border-t rule pt-5">
-                    <p className="text-[11px] tracking-[0.2em] text-ink/35">塔罗没有合盘</p>
-                    <p className="mt-2 max-w-[42rem] text-[11.5px] leading-[1.95] text-ink/50">
-                      塔罗不是一张"盘"，它是问句落定的那一刻抽出的几张牌。两个人各抽一次，
-                      得到的是两组互不相干的抽牌——牌与牌之间没有可以交叉计算的几何关系
-                      （生辰合盘能算，是因为两支、两颗星之间有合冲、有角度）。
-                      把两次抽牌并排放在一起叫"合盘"，只是给随机数加一层语气。
-                    </p>
-                    <p className="mt-2 text-[11px] leading-[1.9] text-ink/35">
-                      想比较两个人：用「生辰起盘 → 合盘」（有盘可算），或「星座观象 → 合盘」（只有日座，但可算）。
-                    </p>
-                  </div>
+                  <p className="mt-8 border-t rule pt-5 text-[11.5px] leading-[1.95] text-ink/50">
+                    塔罗没有合盘：两个人各抽一次，是两组互不相干的抽牌。
+                  </p>
                 )}
 
-                {/* 起卦：先声明体系与起卦方式，再谈解读——顺序不能倒过来 */}
                 {stage.mode === "gua" && (
-                  <div className="mt-8 border-t rule pt-5">
-                    <p className="text-[11px] tracking-[0.2em] text-ink/35">这一卦按什么读</p>
-                    <p className="mt-2 max-w-[42rem] text-[11.5px] leading-[1.95] text-ink/50">
-                      三种起卦方式：时间卦与数字卦是梅花本门，摇卦用的是六爻的记录法。
-                      不论哪一种起卦，解读一律按梅花易数的体用生克与互卦/变卦，
-                      不引入六亲、六神、世应。起卦之后会把这一卦的取数与不确定项写清在页面上。
-                    </p>
-                    <p className="mt-2 text-[11px] leading-[1.9] text-ink/35">
-                      一卦只回答你写下的那一件事；想再问别的，就再起一卦。
-                    </p>
-                  </div>
+                  <p className="mt-8 border-t rule pt-5 text-[11.5px] leading-[1.95] text-ink/50">
+                    按梅花体用与互卦/变卦读；不引入六亲、六神、世应。一卦只答一件事。
+                  </p>
                 )}
               </div>
 
@@ -522,3 +491,4 @@ export default function Page() {
     </div>
   );
 }
+

@@ -43,21 +43,27 @@ export default function TarotSpread({ view }: { view: TarotView }) {
       <div className="flex flex-wrap gap-4">
         {cards.map((card, index) => (
           <div key={`${card.position}-${index}`}
-               className="w-[104px] border border-[#8a7442]/45 bg-[#fbf7ec] px-2.5 pb-3 pt-2.5 text-center">
-            <span className="num block text-[9px]">{String(index + 1).padStart(2, "0")}</span>
-            {card.position && (
-              <span className="mt-0.5 block text-[9.5px] tracking-[0.16em] text-ink/40">
-                {card.position}
-              </span>
-            )}
-            <span className={`mt-2 block font-serif text-[14px] leading-[1.45] tracking-[0.06em] ${
-              card.reversed ? "text-[#8f241c]" : ""
-            }`}>
-              {card.reversed ? "↓ " : ""}{card.name}
+               className="relative flex aspect-[2/3] w-[132px] flex-col items-center justify-between
+                          border border-accent/60 bg-[#efe6d1] px-3 py-3 text-[#241a12]
+                          shadow-[0_22px_44px_-32px_rgba(0,0,0,.9)]">
+            {/* 内金线：牌面是"物"，不是表格单元格 */}
+            <span aria-hidden className="pointer-events-none absolute inset-[5px] border border-accent/25" />
+            <span className="num block text-[9px] text-accent">
+              {String(index + 1).padStart(2, "0")}
             </span>
-            <span className="mt-1 block text-[9.5px] tracking-[0.2em] text-[#8f241c]">
-              {card.reversed ? "逆位" : "正位"}
-              {card.is_major ? " · 大牌" : ""}
+            <div className="text-center">
+              <span className={`block font-serif text-[15px] leading-[1.45] tracking-[0.06em] ${
+                card.reversed ? "text-[#96291f]" : ""
+              }`}>
+                {card.reversed ? "↓ " : ""}{card.name}
+              </span>
+              <span className="mt-1.5 block text-[9.5px] tracking-[0.2em] text-[#96291f]">
+                {card.reversed ? "逆位" : "正位"}
+                {card.is_major ? " · 大牌" : ""}
+              </span>
+            </div>
+            <span className="block text-[9px] tracking-[0.16em] text-[#241a12]/45">
+              {card.position}
             </span>
           </div>
         ))}
