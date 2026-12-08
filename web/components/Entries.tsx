@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -210,12 +210,12 @@ function Submit({ disabled, onClick, children, tone = "cinnabar", note = PRIVACY
         type="button"
         disabled={disabled}
         onClick={onClick}
-        className={`w-full py-3.5 text-[13px] tracking-[0.42em] text-[#f1e9d8] transition-all ${
+        className={`w-full py-3.5 text-[13px] tracking-[0.42em] transition-all ${
           disabled
             ? "cursor-not-allowed bg-ink/10 text-ink/30"
             : tone === "cinnabar"
-              ? "bg-seal hover:bg-[#7c1d16]"
-              : "bg-ink hover:bg-ink/90"
+              ? "bg-seal text-[#f1e9d8] hover:bg-[#7c1d16]"
+              : "bg-ink text-paper hover:bg-ink/90"
         }`}
       >
         {children}
@@ -373,9 +373,11 @@ export function SignEntry({
   // 手填的日期先解析成 ISO 再认星座：直接 new Date("1990年5月20日") 在部分浏览器返回 Invalid
   const detected = useMemo(() => guessSign(parseBirthDate(birthday)), [birthday]);
   const active = detected ?? sign;
+  const meta = SIGNS.find((item) => item.name === active);
 
   return (
-    <div className="space-y-8">
+    <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_290px]">
+      <div className="space-y-8">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {SIGNS.map((item) => {
           const on = active === item.name;
@@ -408,7 +410,6 @@ export function SignEntry({
           <DateField value={birthday}
                      onChange={(next) => { setBirthday(next); setSign(null); }} />
         </span>
-        <span className="shrink-0 text-[10.5px] tracking-[0.05em] text-ink/35">填了就自动认星座</span>
       </div>
 
       <FocusRow value={focus} onChange={setFocus} />
@@ -423,24 +424,53 @@ export function SignEntry({
           观 象
         </Submit>
         <p className="text-center text-[11.5px] tracking-[0.08em] text-ink/40">
-          太阳星座只知道出生那天太阳落在哪个星座（十二分之一）；不是你的本命盘。
+          只知道太阳星座（十二分之一），不是本命盘。
           <button type="button" onClick={onWantChart}
                   className="ml-2 text-seal/80 hover:text-seal">
             补出生时辰算本命盘 ↑
           </button>
         </p>
       </div>
+      </div>
+
+      <aside className="hidden border-l border-ink/15 pl-8 lg:block">
+        {meta ? (
+          <div className="sticky top-8">
+            <span aria-hidden className="glyph block text-[104px] leading-none text-accent">
+              {meta.glyph}
+            </span>
+            <p className="mt-4 font-serif text-[26px] tracking-[0.16em]">{meta.name}</p>
+            <p className="mt-1 text-[11px] tracking-[0.18em] text-ink/40">{meta.range}</p>
+            <dl className="mt-8 space-y-3 text-[11.5px]">
+              <div className="flex items-baseline justify-between border-t border-ink/10 pt-2">
+                <dt className="text-ink/40">元素</dt><dd>{meta.element}</dd>
+              </div>
+              <div className="flex items-baseline justify-between border-t border-ink/10 pt-2">
+                <dt className="text-ink/40">模式</dt><dd>{meta.modality}</dd>
+              </div>
+              <div className="flex items-baseline justify-between border-t border-ink/10 pt-2">
+                <dt className="text-ink/40">区间</dt><dd>{meta.range}</dd>
+              </div>
+            </dl>
+          </div>
+        ) : (
+          <p className="text-[12px] leading-[1.9] text-ink/35">选一个星座，这里会亮起它的符号。</p>
+        )}
+      </aside>
     </div>
   );
 }
 
 /** 入口三：塔罗 → 选一张问题卡 + 一档深度，然后抽牌 */
-export function TarotEntry({ onSubmit, initial }: {
+export function TarotEntry({ onSubmit, initial, onTierChange }: {
   onSubmit: (input: ReadingInput) => void;
   initial?: ReadingInput;
+  /** 把当前档位交给外层，右栏的牌阵预览跟着变 */
+  onTierChange?: (tier: "quick" | "standard" | "deep") => void;
 }) {
   useTheme("tarot");
   const [tier, setTier] = useState<"quick" | "standard" | "deep">(initial?.tier ?? "standard");
+  useEffect(() => { onTierChange?.(tier); }, [tier, onTierChange]);
   const [focus, setFocus] = useState<Focus>(initial?.focus ?? "overall");
   const [cardId, setCardId] = useState<string | null>(initial?.card_id ?? null);
   const [note, setNote] = useState(initial?.question ?? "");
@@ -846,5 +876,43 @@ function guessSign(iso: string | null): string | null {
   }
   return null;
 }
+
+/**
+ * 塔罗入口右栏：按当前档位显示牌阵位（不抽牌、不显示牌面）。
+ * 牌背用公版纹样（`web/public/patterns/`），与阅读页是同一份材质。
+ */
+export function TarotPreview({ tier }: { tier: "quick" | "standard" | "deep" }) {
+  const positions = tier === "quick"
+    ? ["此刻"]
+    : tier === "standard"
+      ? ["过去", "现在", "未来"]
+      : ["一", "二", "三", "四", "五"];
+  return (
+    <div className="hidden lg:block">
+      <p className="text-[11px] tracking-[0.24em] text-ink/35">牌阵</p>
+      <div className="mt-4 flex flex-wrap gap-3">
+        {positions.map((position, index) => (
+          <div key={`${position}-${index}`}
+               className="relative h-[124px] w-[84px] overflow-hidden border border-accent/45
+                          bg-[url('/patterns/grammar-ornament.jpg')] bg-cover bg-center">
+            <span aria-hidden className="absolute inset-0 bg-[#140d18]/60" />
+            <span aria-hidden className="absolute inset-[6px] border border-accent/25" />
+            {tier !== "deep" && (
+              <span className="absolute inset-x-0 bottom-2 text-center text-[9px]
+                               tracking-[0.2em] text-ink/70">{position}</span>
+            )}
+          </div>
+        ))}
+      </div>
+      {tier === "deep" && (
+        <p className="mt-3 text-[10.5px] leading-relaxed text-ink/35">
+          更深一层按问题定牌阵，张数会变。
+        </p>
+      )}
+    </div>
+  );
+}
+
+
 
 

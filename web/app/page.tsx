@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BirthEntry, GuaEntry, SignEntry, TarotEntry } from "@/components/Entries";
+import { BirthEntry, GuaEntry, SignEntry, TarotEntry, TarotPreview } from "@/components/Entries";
 import SynastryEntry from "@/components/SynastryEntry";
 import SynastryView from "@/components/SynastryView";
 import ZodiacSynastryEntry from "@/components/ZodiacSynastryEntry";
@@ -107,6 +107,8 @@ export default function Page() {
    * 用独立开关而不是塞进 stage：stage 的类型是联合体，多一个字段要在四五处跟着改。
    */
   const [astroUpgrade, setAstroUpgrade] = useState(false);
+  /** 塔罗档位提到这一层：右栏牌阵预览要跟着变 */
+  const [tarotTier, setTarotTier] = useState<"quick" | "standard" | "deep">("standard");
 
   // 回到首页时重读一遍：刚做完的那次解读要立刻出现在列表里
   useEffect(() => {
@@ -389,7 +391,7 @@ export default function Page() {
           {/* 起盘（单人）与塔罗是两列：左填右看。生辰这列放的是实时四柱，
               窄栏（max-w-3xl）塞不下两列，所以这两个模式下放宽到 1120px。 */}
           <div className={`relative mx-auto w-full px-6 py-12 sm:px-10 ${
-            stage.mode === "tarot" || (stage.mode === "chart" && !pair)
+            stage.mode === "tarot" || ((stage.mode === "chart" || stage.mode === "zodiac") && !pair)
               ? "max-w-[1120px]"
               : "max-w-3xl"
           }`}>
@@ -446,7 +448,7 @@ export default function Page() {
                       onDone={(result) => setStage({ name: "synastry-result", pair: "zodiac", result })} />
                   )}
                   {stage.mode === "tarot" && (
-                    <TarotEntry onSubmit={start} initial={stage.initial} />
+                    <TarotEntry onSubmit={start} initial={stage.initial} onTierChange={setTarotTier} />
                   )}
                   {stage.mode === "gua" && (
                     <GuaEntry onSubmit={start} initial={stage.initial} />
@@ -469,10 +471,10 @@ export default function Page() {
                 )}
               </div>
 
-              {/* 塔罗：右侧一组实物牌，不做淡背景——要的就是"牌"本身 */}
+              {/* 塔罗：右侧实时牌阵预览（随档位变），牌背用公版纹样 */}
               {stage.mode === "tarot" && (
-                <div aria-hidden className="float-slow hidden justify-self-center lg:block">
-                  <TarotFan size={360} />
+                <div className="hidden justify-self-center lg:block">
+                  <TarotPreview tier={tarotTier} />
                 </div>
               )}
             </div>
@@ -503,4 +505,5 @@ export default function Page() {
     </div>
   );
 }
+
 

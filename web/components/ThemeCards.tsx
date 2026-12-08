@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useMemo, useState } from "react";
 
@@ -327,7 +327,7 @@ function CardBlock({ card, sessionId, depth, order }: {
                   <blockquote className="border-l-2 border-seal/25 pl-2.5
                                          text-ink/70">{foreign ? reading : row.quote}</blockquote>
                   {foreign && (
-                    <p className="mt-1 text-[11px] leading-[1.8] text-ink/35">
+                    <p className="mt-1 text-[10px] leading-[1.75] text-ink/30">
                       原文为英文，本版面按中文读法展示；原文可在数据中核对。
                     </p>
                   )}
@@ -344,7 +344,7 @@ function CardBlock({ card, sessionId, depth, order }: {
                 </li>
               );
             })}
-            <li className="pt-1 text-[11.5px] leading-[1.8] text-ink/40">
+            <li className="pt-1 text-[10px] leading-[1.75] text-ink/30">
               {JUDGMENT_QUOTE_NOTE}
             </li>
           </ul>
@@ -369,7 +369,7 @@ function CardBlock({ card, sessionId, depth, order }: {
                 文案取自 lib/evidence.ts，与报告页「核对依据」同一句：
                 依据只到通行说法、我们没核过影印原文，两处说法必须一致，
                 否则读者会以为其中一处更权威（docs/22 的分档只有三档）。 */}
-            <p className="mt-1.5 text-[11.5px] leading-[1.8] text-ink/40">
+            <p className="mt-1.5 text-[10px] leading-[1.75] text-ink/30">
               {EVIDENCE_TIER_NOTE}
             </p>
           </>
@@ -459,4 +459,5 @@ function Feedback({ sessionId, index, verdict, onPick }: {
     </span>
   );
 }
+
 

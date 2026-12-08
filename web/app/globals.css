@@ -543,3 +543,19 @@ html.js-motion .entry-grid.in .entry-col:nth-child(3) { transition-delay: 0.2s; 
 .astro-stroke{stroke:rgb(var(--ink-rgb))}
 .astro-fill{fill:rgb(var(--ink-rgb))}
 .astro-accent{fill:rgb(var(--accent-rgb))}
+
+/* 星座入口：夜底下的 12 张卡不能用纸色（会像贴在黑底上的纸片） */
+html[data-theme="zodiac"] .zodiac-card {
+  background-color: rgba(10, 16, 28, 0.55);
+  color: rgb(var(--ink-rgb));
+  border-color: rgba(207, 217, 234, 0.20);
+}
+html[data-theme="zodiac"] .zodiac-card:hover {
+  background-color: rgba(20, 30, 48, 0.9);
+  border-color: rgba(201, 169, 110, 0.55);
+}
+html[data-theme="zodiac"] .zodiac-card.is-active {
+  background-color: #8f241c;
+  border-color: #8f241c;
+  color: #f1e9d8;
+}
