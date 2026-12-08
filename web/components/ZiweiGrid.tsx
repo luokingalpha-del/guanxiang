@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import FlyingSihua from "@/components/FlyingSihua";
@@ -85,9 +85,6 @@ export default function ZiweiGrid({ view, onEnableFlying }: {
           <span className="h-2 w-2 rounded-full bg-jade/70" />三方四正（命宫）
         </span>
         <span className="text-ink/30">|</span>
-        <span>主星 14px 带亮度条</span>
-        <span>辅星 11px</span>
-        <span>杂曜 9.5px</span>
         <span className="flex items-center gap-1">
           {(["禄", "权", "科", "忌"] as const).map((kind) => (
             <span key={kind} className={`rounded-[2px] px-1 text-[9px] ${MUTAGEN_STYLE[kind]}`}>
@@ -96,11 +93,10 @@ export default function ZiweiGrid({ view, onEnableFlying }: {
           ))}
           生年四化
         </span>
-        <span className="text-ink/30">悬停任一宫 → 点亮三方四正</span>
       </div>
 
       <div className="-mx-1 overflow-x-auto pb-1">
-      <div className="grid min-w-[900px] grid-cols-4 grid-rows-4 gap-px overflow-hidden rounded-xl border border-ink/15 bg-ink/[0.12] shadow-[0_1px_0_rgba(255,255,255,0.6)_inset]">
+      <div className="grid min-w-[560px] grid-cols-4 grid-rows-4 gap-px overflow-hidden rounded-sm border border-ink/25 bg-ink/20">
         {cells.map((cell) => {
           const isDecadal = daxianRange.length === 2
             && cell.decadal[0] === daxianRange[0] && cell.decadal[1] === daxianRange[1];
@@ -122,7 +118,7 @@ export default function ZiweiGrid({ view, onEnableFlying }: {
               onMouseEnter={() => setHover(cell.branch)}
               onMouseLeave={() => setHover(null)}
               className={[
-                "relative flex min-h-[152px] flex-col px-2 py-1.5 transition-colors",
+                "relative flex min-h-[132px] flex-col px-2 py-1.5 transition-colors",
                 cell.is_soul ? "ring-1 ring-inset ring-accent/40" : "",
                 lit ? CELL_BG.lit : cell.is_soul ? CELL_BG.soul
                   : cell.sanfang ? CELL_BG.sanfang : CELL_BG.plain,
@@ -227,7 +223,7 @@ export default function ZiweiGrid({ view, onEnableFlying }: {
         {/* 中宫：不参与排布，占 2×2 */}
         <div
           style={{ gridRow: "2 / span 2", gridColumn: "2 / span 2" }}
-          className="relative flex flex-col justify-center gap-3 bg-[#fdfbf6] px-6 py-4"
+          className="relative flex flex-col justify-center gap-3 bg-ink/[0.02] px-6 py-4"
         >
           <svg aria-hidden viewBox="0 0 200 200"
                className="pointer-events-none absolute inset-0 m-auto h-[300px] w-[300px] opacity-[0.05]">
@@ -462,3 +458,5 @@ function Liunian({ liunian }: { liunian: NonNullable<ZiweiView["liunian"]> }) {
     </section>
   );
 }
+
+

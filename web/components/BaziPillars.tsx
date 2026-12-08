@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import KnowledgeList from "@/components/KnowledgeList";
 import type { BaziRelation, BaziView } from "@/lib/charttypes";
@@ -53,7 +53,7 @@ export default function BaziPillars({ view }: { view: BaziView }) {
         <div className="flex gap-1 overflow-x-auto pb-1">
           {view.dayun.map((step, i) => (
             <div key={`${step.ganzhi}-${i}`}
-                 className="shrink-0 rounded border border-ink/10 bg-white px-2 py-1 text-center text-[10px]">
+                 className="shrink-0 rounded-sm border border-ink/15 bg-ink/[0.03] px-2 py-1 text-center text-[10px]">
               <div className="font-medium text-ink/80">{step.ganzhi}</div>
               <div className="text-ink/45">{step.start_age ?? "—"} 岁起</div>
             </div>
@@ -137,7 +137,7 @@ export function PillarGrid({ view }: { view: BaziView }) {
   return (
     <div className="grid grid-cols-4 gap-2">
       {view.pillars.map((pillar) => (
-        <div key={pillar.label} className="rounded-lg border border-ink/15 bg-white p-2 text-center">
+        <div key={pillar.label} className="rounded-sm border border-ink/20 bg-ink/[0.03] p-2 text-center">
           <div className="text-[11px] text-ink/45">{pillar.label}</div>
           <div className={`mt-1 text-[19px] font-semibold leading-tight ${WUXING[pillar.gan_wuxing] ?? ""}`}>
             {pillar.gan}
@@ -235,7 +235,7 @@ function Shensha({ shensha }: { shensha: BaziView["shensha"] }) {
             <span
               key={star.name}
               title={[star.basis, star.source, star.confidence].filter(Boolean).join(" · ")}
-              className="cursor-help rounded-sm border border-ink/15 bg-white px-1.5 py-0.5 text-[11px] text-ink/75"
+              className="cursor-help rounded-sm border border-ink/20 bg-ink/[0.03] px-1.5 py-0.5 text-[11px] text-ink/75"
             >
               {star.name}
             </span>
@@ -258,3 +258,4 @@ function Shensha({ shensha }: { shensha: BaziView["shensha"] }) {
     </section>
   );
 }
+

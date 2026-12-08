@@ -25,47 +25,47 @@ export default function GuaCastCard({ cast }: { cast: GuaCast }) {
     <section className="rise">
       <div className="flex flex-col gap-7 sm:flex-row sm:items-start sm:gap-9">
         {/* 六爻：自下而上画，所以渲染时倒序——第 6 爻在上 */}
-        <div className="min-w-0 sm:w-[188px] sm:shrink-0">
-          <div className="flex flex-col gap-[7px]">
+        <div className="min-w-0 sm:w-[248px] sm:shrink-0">
+          <div className="flex flex-col gap-[10px]">
             {[...lines].reverse().map((line) => {
               const on = line.label ? moving.has(line.label) : false;
               return (
                 <div key={line.position ?? line.label}
-                     className="flex items-center gap-2.5">
+                     className="flex items-center gap-3">
                   <span className={`w-9 shrink-0 text-right text-[11px] tracking-[0.06em] ${
-                    on ? "text-[#8f241c]" : "text-ink/35"
+                    on ? "text-seal" : "text-ink/35"
                   }`}>
                     {line.label ?? "—"}
                   </span>
-                  <span className="min-w-0 flex-1">
+                  <span className="relative min-w-0 flex-1">
+                    {on && (
+                      <span aria-hidden
+                            className="pointer-events-none absolute -inset-x-3 -inset-y-2 rounded-full border border-seal/60" />
+                    )}
                     {line.yang ? (
-                      <span className={`block h-[6px] w-full rounded-[1px] ${
-                        on ? "bg-[#8f241c]" : "bg-ink/75"
+                      <span className={`block h-[8px] w-full rounded-[1px] ${
+                        on ? "bg-seal" : "bg-ink/80"
                       }`} />
                     ) : (
-                      <span className="flex w-full items-center gap-[10px]">
-                        <span className={`h-[6px] flex-1 rounded-[1px] ${
-                          on ? "bg-[#8f241c]" : "bg-ink/75"
+                      <span className="flex w-full items-center gap-[12px]">
+                        <span className={`h-[8px] flex-1 rounded-[1px] ${
+                          on ? "bg-seal" : "bg-ink/80"
                         }`} />
-                        <span className={`h-[6px] flex-1 rounded-[1px] ${
-                          on ? "bg-[#8f241c]" : "bg-ink/75"
+                        <span className={`h-[8px] flex-1 rounded-[1px] ${
+                          on ? "bg-seal" : "bg-ink/80"
                         }`} />
                       </span>
                     )}
                   </span>
-                  <span className="w-3 shrink-0 text-[10px] text-[#8f241c]">
+                  <span className="w-3 shrink-0 text-[10px] text-seal">
                     {on ? "动" : ""}
                   </span>
                 </div>
               );
             })}
           </div>
-          {lines.length === 0 ? (
+          {lines.length === 0 && (
             <p className="text-[12px] text-ink/35">六爻数据未到（—）</p>
-          ) : (
-            <p className="mt-3 pl-11 text-[10px] leading-relaxed tracking-[0.08em] text-ink/30">
-              自下而上 · 朱色为动爻
-            </p>
           )}
         </div>
 
@@ -83,7 +83,7 @@ export default function GuaCastCard({ cast }: { cast: GuaCast }) {
           <dl className="mt-3 flex flex-wrap gap-x-7 gap-y-2 text-[12.5px] leading-relaxed">
             <div className="flex items-baseline gap-2">
               <dt className="text-[11px] tracking-[0.14em] text-ink/40">动爻</dt>
-              <dd className={cast.moving_labels?.length ? "text-[#8f241c]" : "text-ink/60"}>
+              <dd className={cast.moving_labels?.length ? "text-seal" : "text-ink/60"}>
                 {cast.moving_labels?.length ? cast.moving_labels.join("、") : "无动爻"}
               </dd>
             </div>
@@ -101,16 +101,16 @@ export default function GuaCastCard({ cast }: { cast: GuaCast }) {
             </div>
           </dl>
 
-          <div className="mt-4 border-l-2 border-[#8a7442]/45 pl-3.5">
+          <div className="mt-4 border-l-2 border-accent/50 pl-3.5">
             <p className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-[13px] text-ink/80">
               <span className="text-[11px] tracking-[0.14em] text-ink/40">体用</span>
               <span className="font-serif tracking-[0.04em]">
-                {trigramText(bodyUse.body)} / {trigramText(bodyUse.use)}
+                {glyphOf(bodyUse.body)} {trigramText(bodyUse.body)} / {glyphOf(bodyUse.use)} {trigramText(bodyUse.use)}
               </span>
               <span className="text-ink/30">·</span>
               <span>{relation.kind ?? "—"}</span>
               <span className="text-ink/30">·</span>
-              <span className="text-[#8f241c]/85">{relation.leaning ?? "—"}</span>
+              <span className="text-seal/85">{relation.leaning ?? "—"}</span>
             </p>
             {relation.gloss && (
               <p className="mt-1.5 text-[12.5px] leading-[1.85] text-ink/60">{relation.gloss}</p>
@@ -118,7 +118,7 @@ export default function GuaCastCard({ cast }: { cast: GuaCast }) {
             {/* 体用不专（上下皆动 / 六爻皆静）时必须写在它旁边：
                 这两处正是"看起来有结论、其实取法不成立"的地方 */}
             {bodyUse.uncertain && (
-              <p className="mt-2 border-l-2 border-[#8f241c]/45 pl-2.5 text-[11.5px] leading-relaxed text-[#8f241c]/85">
+              <p className="mt-2 border-l-2 border-seal/45 pl-2.5 text-[11.5px] leading-relaxed text-seal/85">
                 体用不专：{bodyUse.reason ?? "—"}
               </p>
             )}
@@ -139,3 +139,13 @@ function trigramText(trigram?: { name?: string; element?: string }): string {
   if (!trigram?.name && !trigram?.element) return "—";
   return `${trigram.name ?? ""}${trigram.element ?? ""}`;
 }
+
+/** 八个卦符：只在体用这一行当"卦的记号"，不参与任何判定。 */
+const TRIGRAM_GLYPH: Record<string, string> = {
+  乾: "☰", 兑: "☱", 离: "☲", 震: "☳", 巽: "☴", 坎: "☵", 艮: "☶", 坤: "☷",
+};
+
+function glyphOf(trigram?: { name?: string }): string {
+  return trigram?.name ? TRIGRAM_GLYPH[trigram.name] ?? "" : "";
+}
+
