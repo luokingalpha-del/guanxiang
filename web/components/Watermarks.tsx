@@ -192,11 +192,22 @@ export function StarField({ className = "" }: { className?: string }) {
 function TarotCard({ x, y, rotate, motif }: {
   x: number; y: number; rotate: number; motif: "sun" | "moon" | "star";
 }) {
+  // 公版纹样（Owen Jones《The Grammar of Ornament》, 1856）压在牌背，
+  // 只做材质、不抢符号；授权写在 THIRD_PARTY.md。
+  const clipId = `tarot-clip-${Math.round(x)}-${Math.round(y)}`;
   return (
     <g transform={`translate(${x} ${y}) rotate(${rotate})`}>
+      <defs>
+        <clipPath id={clipId}>
+          <rect x="-44" y="-70" width="88" height="140" rx="4" />
+        </clipPath>
+      </defs>
       <rect x="-44" y="-70" width="88" height="140" rx="4"
             fill={INK} fillOpacity="0.09"
             stroke={GOLD} strokeOpacity="0.8" strokeWidth="1.3" />
+      <image href="/patterns/grammar-ornament.jpg" x="-44" y="-70" width="88" height="140"
+             preserveAspectRatio="xMidYMid slice" opacity="0.20"
+             clipPath={`url(#${clipId})`} />
       <rect x="-37" y="-63" width="74" height="126" rx="2.5"
             fill="none" stroke={GOLD} strokeOpacity="0.42" strokeWidth="0.7" />
       {[[-31, -55], [31, -55], [-31, 55], [31, 55]].map(([cx, cy], i) => (

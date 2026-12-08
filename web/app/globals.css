@@ -1,4 +1,4 @@
-﻿@tailwind base;
+@tailwind base;
 @tailwind components;
 @tailwind utilities;
 
@@ -106,8 +106,8 @@ html {
 }
 
 body {
-  background-color: var(--paper);
-  color: var(--ink);
+  background-color: rgb(var(--paper-rgb));
+  color: rgb(var(--ink-rgb));
   font-family: var(--sans);
   font-feature-settings: "palt";
   /* 纸：暖底 + 极淡纤维（横纹），不要"颗粒噪点"那种廉价质感 */

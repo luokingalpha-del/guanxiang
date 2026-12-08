@@ -517,7 +517,9 @@ export default function ReadingView({
       {/* 桌面端左盘右读：盘面本身承担解释，右侧只放结论与卡片。
           没有盘面（塔罗/纯文本）时不摆空栏。 */}
       <div className={`mt-10 ${hasRail
-        ? "grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,560px)_minmax(0,1fr)]"
+        ? (input.mode === "zodiac"
+          ? "grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)]"
+          : "grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,560px)_minmax(0,1fr)]")
         : ""}`}>
         {hasRail && (
         <div className="min-w-0 lg:sticky lg:top-6 lg:self-start">

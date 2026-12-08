@@ -62,7 +62,7 @@ export default function TarotSpread({ view }: { view: TarotView }) {
                 {card.is_major ? " · 大牌" : ""}
               </span>
             </div>
-            <span className="block text-[9px] tracking-[0.16em] text-[#241a12]/45">
+            <span className="block text-[9px] tracking-[0.16em] text-[#241a12]/60">
               {card.position}
             </span>
           </div>

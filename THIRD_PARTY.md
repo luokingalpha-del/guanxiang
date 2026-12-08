@@ -145,6 +145,14 @@
 > 若未来要重新生成，需 `npm i iztro@2.6.5`，且仅在测试环境运行。
 > 亮度表的抽取脚本 `_tools/gen_brightness_table.mjs` 亦已入版本库。
 
+## 视觉素材（随前端分发）
+
+| 文件 | 来源 | 许可 | 用法 |
+|---|---|---|---|
+| `web/public/patterns/grammar-ornament.jpg` | Owen Jones《The Grammar of Ornament》（1856），图版 XXV（Pompeian No.3）；Wikimedia Commons 扫描件 `The grammar of ornament (1868) (14773766672).jpg` | **公有领域**（PD-old，作者 1874 年去世；扫描件为 PD scan） | 裁取边框纹样、缩到 600×775、quality 72；作塔罗牌背底纹（opacity 0.20），不单独展示 |
+
+> 只取 PD-old 版画，不取现代“免费素材”；使用处不改变原图内容，仅裁剪与降采样。
+
 ## 本仓库自身许可证
 
 **AGPL-3.0**（见 `LICENSE`）。该选择由项目负责人裁定，用于换取使用 Swiss Ephemeris（AGPL-3.0）实现西方占星的能力；代价与隔离方案见 `docs/02-技术选型与评审.md` §3。
