@@ -537,3 +537,9 @@ html.js-motion .entry-grid.in .entry-col:nth-child(3) { transition-delay: 0.2s; 
   outline: 2px solid rgba(143, 36, 28, 0.45);
   outline-offset: 4px;
 }
+
+/* 星盘轮：用主题变量画，纸本/夜底都能读 */
+.astro-disc{fill:rgb(var(--paper-rgb));stroke:rgb(var(--ink-rgb));stroke-opacity:.25}
+.astro-stroke{stroke:rgb(var(--ink-rgb))}
+.astro-fill{fill:rgb(var(--ink-rgb))}
+.astro-accent{fill:rgb(var(--accent-rgb))}

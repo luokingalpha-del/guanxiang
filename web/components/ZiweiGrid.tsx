@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState } from "react";
 import FlyingSihua from "@/components/FlyingSihua";
@@ -225,6 +225,9 @@ export default function ZiweiGrid({ view, onEnableFlying }: {
           style={{ gridRow: "2 / span 2", gridColumn: "2 / span 2" }}
           className="relative flex flex-col justify-center gap-3 bg-ink/[0.02] px-6 py-4"
         >
+          <span aria-hidden
+                className="absolute right-5 top-4 flex h-10 w-10 items-center justify-center
+                           bg-seal text-[15px] leading-none text-[#f6ecd6]">命</span>
           <svg aria-hidden viewBox="0 0 200 200"
                className="pointer-events-none absolute inset-0 m-auto h-[300px] w-[300px] opacity-[0.05]">
             <circle cx="100" cy="100" r="92" fill="none" stroke="currentColor" strokeWidth="0.6" />
@@ -266,7 +269,7 @@ export default function ZiweiGrid({ view, onEnableFlying }: {
               {Object.entries(center.sihua).map(([kind, star]) => (
                 <span
                   key={kind}
-                  className="inline-flex items-center gap-1 rounded-[3px] border border-ink/10 bg-white/70 px-1.5 py-0.5 text-[10px] text-ink/75"
+                  className="inline-flex items-center gap-1 rounded-[3px] border border-ink/10 bg-ink/[0.04] px-1.5 py-0.5 text-[10px] text-ink/75"
                 >
                   <span className={`rounded-[2px] px-1 text-[9px] ${MUTAGEN_STYLE[kind] ?? "bg-ink/10"}`}>
                     {kind}

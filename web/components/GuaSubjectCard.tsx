@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import type { GuaSubject } from "@/lib/reading";
 
@@ -40,7 +40,7 @@ export default function GuaSubjectCard({ data }: { data: GuaSubject }) {
     : "";
 
   return (
-    <section className="rise mt-10 rounded-sm border border-ink/12 bg-white/40 px-5 py-4">
+    <section className="rise mt-10 rounded-sm border border-ink/20 bg-ink/[0.03] px-5 py-4">
       {/* 体系与起卦方式：原文照抄，改写就等于替用户决定了按哪套读 */}
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
         <span className="text-[11.5px] tracking-[0.14em] text-ink/40">按这个起卦</span>
@@ -60,7 +60,7 @@ export default function GuaSubjectCard({ data }: { data: GuaSubject }) {
         </p>
       )}
       {data.note && (
-        <p className="mt-1 text-[12px] leading-[1.85] text-[#8a6a2a]/85">{data.note}</p>
+        <p className="mt-1 text-[12px] leading-[1.85] text-accent/85">{data.note}</p>
       )}
 
       {/* 起卦条件：一行一样，缺的写「—」，不拿别的字段顶替 */}
@@ -72,7 +72,7 @@ export default function GuaSubjectCard({ data }: { data: GuaSubject }) {
         </Row>
         <Row label="起卦地点">
           {place.resolved === false ? (
-            <span className="text-[#8f241c]/85">
+            <span className="text-seal/85">
               {place.typed || "（未填）"}：{place.reason ?? "查不到可用坐标"}
             </span>
           ) : (
@@ -95,7 +95,7 @@ export default function GuaSubjectCard({ data }: { data: GuaSubject }) {
               )}
             </>
           ) : (
-            <span className="text-[#8f241c]/85">未校正：{solar.reason ?? "—"}</span>
+            <span className="text-seal/85">未校正：{solar.reason ?? "—"}</span>
           )}
         </Row>
         <Row label="农历取数">
@@ -118,7 +118,7 @@ export default function GuaSubjectCard({ data }: { data: GuaSubject }) {
 
       {/* 地点没解析出来 → 后果那句话必须显示：用户以为校正过了，其实没有 */}
       {place.resolved === false && place.consequence && (
-        <p className="mt-2.5 border-l-2 border-[#8f241c]/45 pl-3 text-[11.5px] leading-[1.9] text-[#8f241c]/85">
+        <p className="mt-2.5 border-l-2 border-[#8f241c]/45 pl-3 text-[11.5px] leading-[1.9] text-seal/85">
           {place.consequence}
         </p>
       )}
@@ -165,7 +165,7 @@ export default function GuaSubjectCard({ data }: { data: GuaSubject }) {
             ))}
             {texts.status === "disputed" && (texts.disputed?.length ?? 0) > 0 && (
               <div className="border-l-2 border-[#8f241c]/45 pl-3">
-                <p className="text-[11.5px] leading-[1.85] text-[#8f241c]/85">
+                <p className="text-[11.5px] leading-[1.85] text-seal/85">
                   这卦的字句各本略有出入，这里照来源未改：
                 </p>
                 <ul className="mt-1 space-y-1">
@@ -219,7 +219,7 @@ export default function GuaSubjectCard({ data }: { data: GuaSubject }) {
       {warnings.length > 0 && (
         <ul className="mt-2.5 space-y-1">
           {warnings.map((item, index) => (
-            <li key={index} className="flex gap-2 text-[11.5px] leading-[1.9] text-[#8a6a2a]/85">
+            <li key={index} className="flex gap-2 text-[11.5px] leading-[1.9] text-accent/85">
               <span className="text-[#8a6a2a]/50">·</span>
               <span>{item}</span>
             </li>
@@ -258,3 +258,4 @@ function rawRows(raw?: Record<string, unknown>): { label: string; value: string 
     }))
     .filter((row) => row.value !== "");
 }
+

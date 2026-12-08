@@ -48,8 +48,8 @@ export default function AstroWheel({ view }: { view: AstroView }) {
     <div className="flex flex-col items-center gap-2">
       <svg viewBox="0 0 400 400" className="w-full max-w-[420px]" role="img"
            aria-label="西方本命盘轮盘">
-        <circle cx={CX} cy={CY} r={R_OUT} fill="#fdfcf9" stroke="#1b1a17" strokeOpacity={0.25} />
-        <circle cx={CX} cy={CY} r={R_SIGN} fill="none" stroke="#1b1a17" strokeOpacity={0.15} />
+        <circle cx={CX} cy={CY} r={R_OUT} className="astro-disc" />
+        <circle cx={CX} cy={CY} r={R_SIGN} fill="none" className="astro-stroke" strokeOpacity={0.15} />
 
         {/* 十二星座分区 */}
         {SIGNS.map((sign, i) => {
@@ -59,9 +59,9 @@ export default function AstroWheel({ view }: { view: AstroView }) {
           return (
             <g key={sign}>
               <line x1={start.x} y1={start.y} x2={end.x} y2={end.y}
-                    stroke="#1b1a17" strokeOpacity={0.18} />
+                    className="astro-stroke" strokeOpacity={0.18} />
               <text x={label.x} y={label.y} textAnchor="middle" dominantBaseline="middle"
-                    fontSize={9} fill="#1b1a17" fillOpacity={0.55}>
+                    fontSize={9} className="astro-fill" fillOpacity={0.55}>
                 {sign}
               </text>
             </g>
@@ -76,10 +76,10 @@ export default function AstroWheel({ view }: { view: AstroView }) {
           return (
             <g key={cusp.house}>
               <line x1={outer.x} y1={outer.y} x2={inner.x} y2={inner.y}
-                    stroke="#1b1a17"
+                    className="astro-stroke"
                     strokeOpacity={cusp.house % 3 === 1 ? 0.5 : 0.18}
                     strokeWidth={cusp.house % 3 === 1 ? 1.2 : 0.6} />
-              <text x={label.x} y={label.y} fontSize={7.5} fill="#8c5b36">
+              <text x={label.x} y={label.y} fontSize={7.5} className="astro-accent">
                 {cusp.house}
               </text>
             </g>
@@ -109,13 +109,13 @@ export default function AstroWheel({ view }: { view: AstroView }) {
           const pos = point(planet.lon, planet.radius);
           return (
             <g key={planet.name}>
-              <circle cx={pos.x} cy={pos.y} r={2.6} fill="#1b1a17" />
-              <text x={pos.x} y={pos.y - 5} textAnchor="middle" fontSize={8} fill="#1b1a17">
+              <circle cx={pos.x} cy={pos.y} r={2.6} className="astro-fill" />
+              <text x={pos.x} y={pos.y - 5} textAnchor="middle" fontSize={8} className="astro-fill">
                 {planet.name.replace("星", "")}
                 {planet.retrograde ? "℞" : ""}
               </text>
               <text x={pos.x} y={pos.y + 11} textAnchor="middle" fontSize={6.5}
-                    fill="#1b1a17" fillOpacity={0.45}>
+                    className="astro-fill" fillOpacity={0.45}>
                 {planet.sign}
                 {planet.deg.toFixed(0)}°
               </text>
@@ -130,7 +130,7 @@ export default function AstroWheel({ view }: { view: AstroView }) {
           const pos = point(angle.lon, R_OUT + 8);
           return (
             <text key={name} x={pos.x} y={pos.y} textAnchor="middle"
-                  dominantBaseline="middle" fontSize={8} fontWeight={600} fill="#8c5b36">
+                  dominantBaseline="middle" fontSize={8} fontWeight={600} className="astro-accent">
               {name === "上升" ? "ASC" : "MC"}
             </text>
           );
@@ -146,10 +146,6 @@ export default function AstroWheel({ view }: { view: AstroView }) {
           </span>
         ))}
       </p>
-      <p className="text-center text-[10.5px] text-ink/35">
-        线越实＝容许度越小；入相（℞ 方向还在靠近）标在表格里。
-      </p>
-
       <AspectTable aspects={aspects} />
     </div>
   );
@@ -194,3 +190,4 @@ function AspectTable({ aspects }: { aspects: AstroView["aspects"] }) {
     </table>
   );
 }
+

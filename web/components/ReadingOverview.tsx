@@ -111,9 +111,8 @@ export default function ReadingOverview({ charts }: { charts: ReadingChart[] }) 
 
   return (
     <section className="rise mt-12">
-      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
+      <div className="mb-4">
         <p className="label">三盘一瞥</p>
-        <span className="text-[11px] tracking-[0.12em] text-ink/35">同一件事，三种读法</span>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -121,7 +120,7 @@ export default function ReadingOverview({ charts }: { charts: ReadingChart[] }) 
           const payload = chart.payload ?? {};
           return (
             <article key={chart.kind}
-                     className="flex flex-col rounded-lg border border-ink/12 bg-white/70 p-4">
+                     className="flex flex-col rounded-sm border border-ink/20 bg-ink/[0.03] p-4">
               <header className="flex items-center gap-2 text-ink/50">
                 <Mark kind={chart.kind} />
                 <span className="text-[12px] tracking-[0.2em]">
@@ -178,14 +177,14 @@ export default function ReadingOverview({ charts }: { charts: ReadingChart[] }) 
       </div>
 
       {clock.length > 0 && (
-        <div className="mt-3 flex flex-wrap items-stretch gap-0 overflow-hidden rounded-lg border border-ink/12">
+        <div className="mt-3 flex flex-wrap items-stretch gap-0 overflow-hidden rounded-sm border border-ink/20">
           <span className="flex items-center px-3 text-[11px] tracking-[0.16em] text-ink/35">
             现在
           </span>
           {clock.map((item, index) => (
             <div key={item.label}
                  className={`flex-1 basis-40 border-l border-ink/10 px-3 py-2.5 ${
-                   index === clock.length - 1 ? "bg-[#8f241c]/[0.035]" : ""}`}>
+                   index === clock.length - 1 ? "bg-seal/[0.05]" : ""}`}>
               <div className="text-[11.5px] tracking-[0.1em] text-ink/40">{item.label}</div>
               <div className="mt-1 text-[13px] text-ink/85">{item.value}</div>
             </div>
@@ -195,3 +194,4 @@ export default function ReadingOverview({ charts }: { charts: ReadingChart[] }) 
     </section>
   );
 }
+

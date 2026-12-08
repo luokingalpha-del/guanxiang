@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import type { SubjectCard as Subject } from "@/lib/reading";
 
@@ -24,7 +24,7 @@ export default function SubjectCard({ data }: { data: Subject }) {
   const lowPrecision = (data.precision ?? "L0") !== "L0";
 
   return (
-    <section className="rise mt-10 rounded-sm border border-ink/12 bg-white/40 px-5 py-4">
+    <section className="rise mt-10 rounded-sm border border-ink/20 bg-ink/[0.03] px-5 py-4">
       <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2 text-[12.5px] text-ink/65">
         <span className="text-[11.5px] tracking-[0.14em] text-ink/40">按这个算</span>
         <span>
@@ -33,7 +33,7 @@ export default function SubjectCard({ data }: { data: Subject }) {
           <span className="mx-1.5 text-ink/25">·</span>
           {time}
         </span>
-        <span className={lowPrecision ? "text-[#8f241c]/85" : ""}>{precision}</span>
+        <span className={lowPrecision ? "text-seal/85" : ""}>{precision}</span>
         {data.birthplace && (
           <span>
             {data.birthplace}
@@ -49,10 +49,11 @@ export default function SubjectCard({ data }: { data: Subject }) {
       </div>
 
       {lowPrecision && (
-        <p className="mt-2 text-[12px] leading-[1.8] text-[#8f241c]/80">
+        <p className="mt-2 text-[12px] leading-[1.8] text-seal/80">
           出生时间精度不足：上升、天顶与宫位落点会漂移，涉及宫位的结论只按倾向读。
         </p>
       )}
     </section>
   );
 }
+
