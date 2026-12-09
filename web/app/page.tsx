@@ -176,6 +176,13 @@ export default function Page() {
             <a href="/knowledge" className="page-link">知识库清单</a>
             <a href="/transits" className="page-link">行运位置层</a>
           </nav>
+          <div className="home-colophon text-note">
+            <p className="home-colophon__edition">
+              <span className="font-serif">观象 · 图谱本</span>
+              <time dateTime="2026">2026</time>
+            </p>
+            <p>盘由程序算，话由模型说；不预测必然。</p>
+          </div>
         </PageFooter>
       </PageFrame>
     );

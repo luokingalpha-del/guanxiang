@@ -320,6 +320,15 @@ body {
 .atlas-compass .glyph { font-family: var(--symbols); font-size: var(--size-label); }
 
 .home-references, .home-history__actions { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.home-colophon {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 18px;
+  margin-block-start: 12px;
+  padding-block-start: 10px;
+  border-block-start: var(--rule-fine) solid var(--edge);
+}
+.home-colophon__edition { display: flex; gap: 12px; align-items: baseline; }
 .home-history { margin-block-end: 15px; }
 .home-history__header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .home-history__item {
@@ -334,7 +343,12 @@ body {
 .home-history > p { margin-block-start: 8px; }
 
 @media (min-width: 900px) {
-  .home-main { flex: 1; grid-template-columns: minmax(0, .96fr) minmax(0, 1.04fr); align-items: center; }
+  .home-main {
+    flex: 1;
+    grid-template-columns: minmax(0, .96fr) minmax(0, 1.04fr);
+    align-items: center;
+    padding-block-end: max(16px, calc(clamp(32px, 7vh, 86px) - 20px));
+  }
 }
 
 @media (max-width: 639px) {
@@ -342,6 +356,7 @@ body {
   .page-shell { width: calc(100% - 44px); }
   .page-masthead { min-height: 42px; padding-block: 0 8px; }
   .home-main { gap: 19px; padding-block: 21px 24px; }
+  .home-colophon { grid-template-columns: minmax(0, 1fr); }
   .home-intro { margin-block-end: 17px; padding-inline-start: 10px; }
   .home-title { font-size: var(--size-page); line-height: var(--line-page); }
   .home-motto { margin-block-start: 9px; }
