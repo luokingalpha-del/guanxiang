@@ -28,7 +28,7 @@ export default function SelfCheckFold({
   if (notes.length === 0) return null;
   return (
     <details className="group mt-8 max-w-3xl border-l-2 border-accent/40 pl-4">
-      <summary className="flex cursor-pointer list-none items-baseline gap-2 text-[11.5px] tracking-[0.14em] text-ink/45 [&::-webkit-details-marker]:hidden hover:text-seal">
+      <summary className="flex cursor-pointer list-none items-baseline gap-2 text-note tracking-[0.14em] text-muted [&::-webkit-details-marker]:hidden hover:text-seal">
         <span aria-hidden className="inline-block group-open:hidden">▸</span>
         <span aria-hidden className="hidden group-open:inline-block">▾</span>
         {`${SELF_CHECK_TITLE} · ${notes.length} 条`}
@@ -37,8 +37,8 @@ export default function SelfCheckFold({
         <ul className="space-y-2.5">
           {notes.map((note, index) => (
             <li key={index}
-                className="grid grid-cols-[auto_1fr] gap-x-2.5 text-[11.5px] leading-[1.9] text-ink/60">
-              <span className="num text-ink/30">{index + 1}.</span>
+                className="grid grid-cols-[auto_1fr] gap-x-2.5 text-note leading-[1.9] text-muted">
+              <span className="num text-muted">{index + 1}.</span>
               {/* 原话照录：不截断、不概括、不翻译 */}
               <span className="whitespace-pre-wrap">{note}</span>
             </li>

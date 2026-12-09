@@ -26,7 +26,7 @@ export default function StructuredReason({
       {blocks.map((block, blockIndex) => (
         <section key={`${block.heading}-${blockIndex}`}>
           {block.heading && (
-            <p className="mb-2.5 flex items-baseline gap-3 text-[11px] tracking-[0.22em] text-ink/40">
+            <p className="mb-2.5 flex items-baseline gap-3 text-note tracking-[0.22em] text-muted">
               <span className="min-w-0">{block.heading}</span>
               <span aria-hidden className="h-px flex-1 bg-ink/12" />
             </p>
@@ -34,7 +34,7 @@ export default function StructuredReason({
           <ul className="space-y-2">
             {block.items.map((item, itemIndex) => (
               <li key={itemIndex}
-                  className="relative pl-4 text-[14px] leading-[1.95] text-ink/80
+                  className="relative pl-4 p3-prose
                              before:absolute before:left-0 before:top-[0.72em]
                              before:h-[3px] before:w-[3px] before:rounded-full
                              before:bg-[#8a7442]/60">

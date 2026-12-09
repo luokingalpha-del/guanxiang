@@ -37,12 +37,12 @@ export default function TimeWindow({ charts }: { charts: ReadingChart[] }) {
       <div className="grid gap-x-8 gap-y-3 sm:grid-cols-3">
         {rows.map((row) => (
           <div key={row.label} className="border-l-2 border-ink/12 pl-4">
-            <p className="text-[11.5px] tracking-[0.1em] text-ink/50">{row.label}</p>
-            <p className="mt-1 text-[14px] text-ink/90">{row.value}</p>
+            <p className="text-note tracking-[0.1em] text-muted">{row.label}</p>
+            <p className="mt-1 text-label text-ink/90">{row.value}</p>
           </div>
         ))}
       </div>
-      <p className="mt-3 text-[11.5px] leading-[1.8] text-ink/50">
+      <p className="mt-3 text-note leading-[1.8] text-muted">
         行运只说明倾向，不预示具体事件；换运按节气算，出生时间精度不足时前后可能差几天。
       </p>
     </section>

@@ -77,18 +77,18 @@ export default function FollowUp({
     <section className="rise mt-14 border-t rule pt-7">
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
         <p className="label">还想问什么</p>
-        {pending && <span className="text-[11px] text-ink/40">正在回答…</span>}
+        {pending && <span className="text-note text-muted">正在回答…</span>}
       </div>
 
       <div className="flex flex-wrap gap-2">
         {questions.map((question) => (
           <button key={question} type="button" disabled={pending}
                   onClick={() => ask(question)}
-                  className={`rounded-full border px-3.5 py-1.5 text-[12.5px] transition-colors
+                  className={`rounded-full border px-3.5 py-1.5 text-note transition-colors
                               disabled:cursor-not-allowed ${
                     asked.has(question)
-                      ? "border-ink/10 text-ink/30"
-                      : "border-ink/20 text-ink/70 hover:border-[#8f241c]/60 hover:text-[#8f241c]"
+                      ? "border-ink/10 text-muted"
+                      : "border-ink/20 text-ink/70 hover:border-[#8f241c]/60 hover:text-seal"
                   }`}>
             {question}
           </button>
@@ -99,32 +99,31 @@ export default function FollowUp({
             className="mt-4 flex items-baseline gap-3 border-b rule pb-2">
         <input value={draft} onChange={(event) => setDraft(event.target.value)}
                maxLength={120} placeholder="或者自己问一句（只问这盘能答的）"
-               className="w-full bg-transparent text-[14px] outline-none
-                          placeholder:text-ink/25" />
+               className="w-full bg-transparent text-label outline-none
+                          placeholder:text-muted" />
         <button type="submit" disabled={pending || draft.trim().length < 2}
-                className="shrink-0 text-[12px] tracking-[0.16em] text-[#8f241c]/85
-                           transition-colors hover:text-[#8f241c]
-                           disabled:cursor-not-allowed disabled:text-ink/25">
+                className="shrink-0 text-note tracking-[0.16em] text-seal
+                           transition-colors hover:text-seal
+                           disabled:cursor-not-allowed disabled:text-muted">
           问
         </button>
       </form>
 
-      {error && <p className="mt-4 text-[12.5px] leading-relaxed text-[#8f241c]/85">{error}</p>}
+      {error && <p className="mt-4 text-note leading-relaxed text-seal">{error}</p>}
 
       {entries.length > 0 && (
         <ol className="mt-7 space-y-7">
           {entries.map((entry, index) => (
             <li key={index} className="grid grid-cols-[auto_1fr] gap-x-4">
-              <span className="num pt-0.5 text-[11px]">{String(index + 1).padStart(2, "0")}</span>
+              <span className="num pt-0.5 text-note">{String(index + 1).padStart(2, "0")}</span>
               <div>
-                <p className="text-[13.5px] leading-relaxed text-ink/55">{entry.question}</p>
-                <p className="mt-2 whitespace-pre-wrap border-l-2 border-[#8f241c]/35 pl-4
-                              text-[14.5px] leading-[2] text-ink/85">
+                <p className="text-note leading-relaxed text-muted">{entry.question}</p>
+                <p className="p3-prose mt-2 whitespace-pre-wrap border-l-2 border-seal/35 pl-4">
                   <AnchoredText text={entry.answer} />
                 </p>
                 {entry.anchors.length > 0 && (
                   <p title={entry.anchors.join("\n")}
-                     className="mt-2 cursor-help pl-4 text-[11px] text-ink/35">
+                     className="mt-2 cursor-help pl-4 text-note text-muted">
                     · 有 {entry.anchors.length} 处引用的盘面字段对不上（悬停查看）
                   </p>
                 )}

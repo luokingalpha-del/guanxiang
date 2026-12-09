@@ -1,6 +1,6 @@
 "use client";
 
-import { MUTAGEN_FULL, MUTAGEN_STYLE } from "@/lib/ziweiStyle";
+import { MUTAGEN_FULL } from "@/lib/ziweiStyle";
 import type { ZiweiFlying, ZiweiFlyingHua } from "@/lib/charttypes";
 
 /**
@@ -33,14 +33,14 @@ export default function FlyingSihua({
       className="mt-4 rounded-md border border-ink/12 bg-white p-3"
     >
       <details data-flying-details className="group">
-        <summary className="flex cursor-pointer list-none flex-wrap items-baseline gap-x-2 text-ink/45 transition-colors hover:text-ink/70">
+        <summary className="flex cursor-pointer list-none flex-wrap items-baseline gap-x-2 text-muted transition-colors hover:text-ink/70">
           <span className="inline-block transition-transform group-open:rotate-90">›</span>
           <span className="label mb-0">宫干飞化</span>
-          <span className="text-[11px] text-ink/45">飞星派图层</span>
-          <span className="rounded-[2px] border border-[#8a7442]/50 px-1 text-[9px] leading-[14px] text-[#8a6a2a]">
+          <span className="text-note text-muted">飞星派图层</span>
+          <span className="rounded-[2px] border border-[#8a7442]/50 px-1 text-note leading-[14px] text-seal">
             可选图层
           </span>
-          <span className="text-[10px] text-ink/35">
+          <span className="text-note text-muted">
             与生年四化是两套读法 · 默认收起
           </span>
         </summary>
@@ -49,7 +49,7 @@ export default function FlyingSihua({
           {flying ? (
             <>
               {/* 口径段固定排在数据之前：读者先知道这是哪一派，再看表。 */}
-              <div className="space-y-1 text-[10.5px] leading-[1.85] text-ink/55">
+              <div className="space-y-1 text-note leading-[1.85] text-muted">
                 <p data-flying-note="sect">
                   <span className="text-ink/70">派别　</span>
                   {flying.sect_note}
@@ -71,7 +71,7 @@ export default function FlyingSihua({
               <FlyingTable rows={flying.rows} />
 
               {flying.missing_stars.length > 0 && (
-                <p className="text-[10px] leading-relaxed text-[#8a6a2a]">
+                <p className="text-note leading-relaxed text-seal">
                   这些四化星不在本盘星曜表里，落宫留空而不是猜一个：
                   {flying.missing_stars.join("；")}
                 </p>
@@ -79,14 +79,14 @@ export default function FlyingSihua({
 
               <DecadalBlock decadal={flying.decadal} />
 
-              <details className="text-[10px] leading-relaxed text-ink/40">
-                <summary className="cursor-pointer list-none text-ink/45 hover:text-ink/70">
+              <details className="text-note leading-relaxed text-muted">
+                <summary className="cursor-pointer list-none text-muted hover:text-ink/70">
                   口径原文（ruleset）
                 </summary>
                 <dl className="mt-1 space-y-1 border-l border-ink/10 pl-2.5">
                   {Object.entries(flying.ruleset).map(([key, value]) => (
                     <div key={key}>
-                      <dt className="font-mono text-[9px] text-ink/35">{key}</dt>
+                      <dt className="font-mono text-note text-muted">{key}</dt>
                       <dd>{value}</dd>
                     </div>
                   ))}
@@ -94,21 +94,21 @@ export default function FlyingSihua({
               </details>
             </>
           ) : (
-            <p data-flying-off className="text-[10.5px] leading-[1.9] text-ink/55">
+            <p data-flying-off className="text-note leading-[1.9] text-muted">
               本次未启用该图层。
-              <span className="text-ink/40">
+              <span className="text-muted">
                 它是飞星派的宫干飞化，与三合派的生年四化分属两套读法，所以不默认计算。
               </span>
               {onEnable ? (
                 <button
                   type="button"
                   onClick={onEnable}
-                  className="ml-1.5 text-[10.5px] tracking-[0.16em] text-[#8f241c]/75 underline-offset-4 hover:text-[#8f241c] hover:underline"
+                  className="ml-1.5 text-note tracking-[0.16em] text-seal underline-offset-4 hover:text-seal hover:underline"
                 >
                   启用这一层（重新取盘）
                 </button>
               ) : (
-                <span className="text-ink/40">
+                <span className="text-muted">
                   报告里的盘是生成当时存下的快照，不重算，因此这里没有这一层。
                 </span>
               )}
@@ -124,13 +124,13 @@ export default function FlyingSihua({
 function FlyingTable({ rows }: { rows: ZiweiFlying["rows"] }) {
   return (
     <div className="-mx-1 overflow-x-auto">
-      <table className="w-full min-w-[640px] border-collapse text-left text-[10.5px]">
+      <table className="w-full min-w-[640px] border-collapse text-left text-note">
         <thead>
-          <tr className="text-[9.5px] tracking-[0.16em] text-ink/40">
+          <tr className="text-note tracking-[0.16em] text-muted">
             <th className="w-[104px] border-b border-ink/10 px-1 py-1 font-normal">起化宫</th>
             {(["禄", "权", "科", "忌"] as const).map((kind) => (
               <th key={kind} className="border-b border-ink/10 px-1 py-1 font-normal">
-                <span className={`rounded-[2px] px-1 text-[9px] ${MUTAGEN_STYLE[kind]}`}>{kind}</span>
+                <span className="p3-mutagen" data-kind={kind}>{kind}</span>
               </th>
             ))}
           </tr>
@@ -140,7 +140,7 @@ function FlyingTable({ rows }: { rows: ZiweiFlying["rows"] }) {
             <tr key={row.palace} data-flying-row className="align-top">
               <th scope="row" className="border-b border-ink/[0.07] px-1 py-1 text-left font-normal">
                 <span className="text-ink/80">{row.palace}</span>
-                <span className="ml-1 text-[9.5px] tabular-nums text-ink/35">
+                <span className="ml-1 text-note tabular-nums text-muted">
                   {row.stem}
                   {row.branch}
                 </span>
@@ -159,18 +159,18 @@ function FlyingTable({ rows }: { rows: ZiweiFlying["rows"] }) {
 }
 
 function HuaCell({ hua }: { hua: ZiweiFlyingHua }) {
-  if (!hua.star) return <span className="text-ink/25">—</span>;
+  if (!hua.star) return <span className="text-muted">—</span>;
   return (
     <span className="flex flex-wrap items-baseline gap-x-1">
       <span className="text-ink/80">{hua.star}</span>
-      <span className="text-[9.5px] text-ink/45">
+      <span className="text-note text-muted">
         {hua.palace ? `${hua.palace}${hua.branch ? `（${hua.branch}）` : ""}` : "未落宫"}
       </span>
       {hua.self_hua && (
         <span
           data-flying-self-hua
           title={`自化${MUTAGEN_FULL[hua.kind] ?? hua.kind}：所化之星落回起化本宫。只是位置标记，不判吉凶`}
-          className="rounded-[2px] border border-ink/20 px-1 text-[8.5px] leading-[13px] text-ink/45"
+          className="rounded-[2px] border border-ink/20 px-1 text-note leading-[13px] text-muted"
         >
           自化
         </span>
@@ -192,9 +192,9 @@ function DecadalBlock({ decadal }: { decadal: ZiweiFlying["decadal"] }) {
     <div data-flying-decadal className="rounded-[3px] border border-ink/10 bg-[#fdfbf6] px-2 py-1.5">
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <span className="label mb-0">大限四化</span>
-        <span className="text-[10px] tabular-nums text-ink/45">{basis.join(" · ")}</span>
+        <span className="text-note tabular-nums text-muted">{basis.join(" · ")}</span>
         {decadal.palace && (
-          <span className="text-[10.5px] text-ink/70">
+          <span className="text-note text-ink/70">
             起限宫 {decadal.palace.palace} {decadal.palace.stem}
             {decadal.palace.branch}
           </span>
@@ -206,15 +206,15 @@ function DecadalBlock({ decadal }: { decadal: ZiweiFlying["decadal"] }) {
           {decadal.hua.map((hua) => (
             <span
               key={hua.kind}
-              className="inline-flex items-center gap-1 rounded-sm border border-ink/10 px-1.5 py-0.5 text-[10px] text-ink/70"
+              className="inline-flex items-center gap-1 rounded-sm border border-ink/10 px-1.5 py-0.5 text-note text-ink/70"
             >
-              <span className={`rounded-sm px-1 text-[9px] ${MUTAGEN_STYLE[hua.kind] ?? "bg-ink/10"}`}>
+              <span className="p3-mutagen" data-kind={hua.kind}>
                 {hua.kind}
               </span>
               {hua.star}
-              <span className="text-ink/45">{hua.palace || "未落宫"}</span>
+              <span className="text-muted">{hua.palace || "未落宫"}</span>
               {hua.self_hua && (
-                <span data-flying-self-hua className="rounded-sm border border-ink/20 px-1 text-[8.5px] text-ink/45">
+                <span data-flying-self-hua className="rounded-sm border border-ink/20 px-1 text-note text-muted">
                   自化
                 </span>
               )}
@@ -222,13 +222,13 @@ function DecadalBlock({ decadal }: { decadal: ZiweiFlying["decadal"] }) {
           ))}
         </div>
       ) : (
-        <p className="mt-1.5 text-[10px] leading-relaxed text-ink/45">
+        <p className="mt-1.5 text-note leading-relaxed text-muted">
           {decadal.palace ? "这一限的宫干四化没有可显示的落宫。" : "本盘未排到该大限（起运前属童限），没有宫干可取。"}
         </p>
       )}
 
       {decadal.warnings.length > 0 && (
-        <ul className="mt-1.5 space-y-0.5 text-[10px] leading-relaxed text-[#8a6a2a]">
+        <ul className="mt-1.5 space-y-0.5 text-note leading-relaxed text-seal">
           {decadal.warnings.map((text) => (
             <li key={text}>· {text}</li>
           ))}

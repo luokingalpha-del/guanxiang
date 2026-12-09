@@ -29,7 +29,7 @@ export default function ChartBody({ kind, view, compact, onEnableFlying }: {
   onEnableFlying?: () => void;
 }) {
   if (!view) {
-    return <p className="py-4 text-[11px] text-ink/40">这张盘没有可画的视图数据。</p>;
+    return <p className="py-4 text-note text-muted">这张盘没有可画的视图数据。</p>;
   }
   if (kind === "ziwei") {
     return <ZiweiGrid view={view as ZiweiView} compact={compact} onEnableFlying={onEnableFlying} />;
@@ -39,7 +39,7 @@ export default function ChartBody({ kind, view, compact, onEnableFlying }: {
   if (kind === "tarot") return <TarotSpread view={view as TarotView} />;
   if (kind === "zodiac") return <ZodiacPanel view={view as ZodiacView} />;
   return (
-    <p className="py-4 text-[11px] text-ink/40">
+    <p className="py-4 text-note text-muted">
       「{kind}」还没有专门的呈现方式。
     </p>
   );

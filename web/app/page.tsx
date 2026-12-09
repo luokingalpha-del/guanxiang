@@ -218,6 +218,10 @@ export default function Page() {
     );
   }
 
+  if (stage.name === "reading") {
+    return <ReadingView input={stage.input} onReset={() => home()} onEdit={() => edit(stage.input)} />;
+  }
+
   return (
     <div className="min-h-screen">
       <div aria-hidden className="h-[3px] w-full bg-seal" />
@@ -239,11 +243,6 @@ export default function Page() {
         </div>
       )}
 
-      {stage.name === "reading" && (
-        <div className="mx-auto w-full max-w-[1240px] px-6 sm:px-10">
-          <ReadingView input={stage.input} onReset={() => home()} onEdit={() => edit(stage.input)} />
-        </div>
-      )}
 
     </div>
   );

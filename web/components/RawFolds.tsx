@@ -56,17 +56,17 @@ export default function RawFolds({ charts, subject, slots }: {
 
   return (
     <section className="mt-12 border-t rule pt-5">
-      <div className="flex flex-wrap gap-x-6 gap-y-2 text-[11.5px]">
+      <div className="flex flex-wrap gap-x-6 gap-y-2 text-note">
         {glossary.length > 0 && (
           <button type="button" onClick={() => setTerms((prev) => !prev)}
-                  className="border-b border-dashed border-ink/25 pb-px text-ink/45
+                  className="border-b border-dashed border-ink/25 pb-px text-muted
                              transition-colors hover:text-ink/70">
             {terms ? "收起术语" : `术语与出处（${glossary.length}）`}
           </button>
         )}
         {Boolean(slots?.birth_date) && (
           <button type="button" onClick={loadRaw}
-                  className="border-b border-dashed border-ink/25 pb-px text-ink/45
+                  className="border-b border-dashed border-ink/25 pb-px text-muted
                              transition-colors hover:text-ink/70">
             {raw ? "收起原始数据" : "原始数据（引擎输出）"}
           </button>
@@ -74,13 +74,13 @@ export default function RawFolds({ charts, subject, slots }: {
       </div>
 
       {terms && glossary.length > 0 && (
-        <ul className="mt-4 space-y-2">
+        <ul data-reading-glossary className="mt-4 space-y-2">
           {glossary.map((entry) => (
-            <li key={`${entry.kind}-${entry.id}`} className="flex flex-wrap gap-x-2
-                                                            text-[12px] leading-[1.85]">
-              <span className="text-ink/35">{entry.kind}</span>
+            <li key={entry.id} className="flex flex-wrap gap-x-2
+                                                            text-note leading-[1.85]">
+              <span className="text-muted">{entry.kind}</span>
               <span className="text-ink/70">{entry.claim}</span>
-              <span className="text-ink/30">{entry.id}</span>
+              <span className="text-muted">{entry.id}</span>
             </li>
           ))}
         </ul>
@@ -89,12 +89,12 @@ export default function RawFolds({ charts, subject, slots }: {
       {raw && (
         <div className="mt-4">
           {error ? (
-            <p className="text-[12px] text-seal/80">{error}</p>
+            <p className="text-note text-seal">{error}</p>
           ) : payload ? (
-            <pre className="max-h-80 overflow-auto rounded-sm bg-ink/[0.05] p-4
-                            text-[11px] leading-[1.7] text-ink/60">{payload}</pre>
+            <pre data-reading-raw className="max-h-80 overflow-auto rounded-sm bg-ink/[0.05] p-4
+                            text-note leading-[1.7] text-muted">{payload}</pre>
           ) : (
-            <p className="text-[12px] text-ink/40">正在取…</p>
+            <p className="text-note text-muted">正在取…</p>
           )}
         </div>
       )}

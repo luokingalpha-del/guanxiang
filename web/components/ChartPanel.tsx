@@ -52,7 +52,7 @@ export default function ChartPanel({
     };
   }, [kind, slots, withFlying]);
 
-  if (loading) return <p className="py-6 text-center text-xs text-ink/40">正在取盘…</p>;
+  if (loading && !chart) return <p className="py-6 text-center text-note text-muted">正在取盘…</p>;
   if (error) {
     return (
       <p className="rounded border border-rouge/30 bg-rouge/5 px-3 py-2 text-xs text-rouge">
@@ -60,18 +60,10 @@ export default function ChartPanel({
       </p>
     );
   }
-  if (!chart?.view) return <p className="text-xs text-ink/40">这张盘没有可画的视图数据</p>;
+  if (!chart?.view) return <p className="text-xs text-muted">这张盘没有可画的视图数据</p>;
 
   return (
-    <div>
-      <PlaceNoteLine place={chart.place} />
-      {chart.warnings && chart.warnings.length > 0 && (
-        <ul className="mt-2 space-y-1 border-l-2 border-[#8a7442]/35 pl-2.5">
-          {chart.warnings.map((item) => (
-            <li key={item} className="text-[10.5px] leading-relaxed text-ink/45">{item}</li>
-          ))}
-        </ul>
-      )}
+    <div aria-busy={loading}>
       <ChartBody
         kind={kind}
         view={chart.view}
@@ -79,6 +71,17 @@ export default function ChartPanel({
         // 只有紫微有宫干飞化图层；其它盘给了回调也无处可用。
         onEnableFlying={kind === "ziwei" && !withFlying ? () => setWithFlying(true) : undefined}
       />
+      {(chart.place || Boolean(chart.warnings?.length)) && (
+        <details className="p3-chart-details p3-chart-place">
+          <summary>排盘口径与地点</summary>
+          <PlaceNoteLine place={chart.place} />
+          {Boolean(chart.warnings?.length) && (
+            <ul className="mt-2 space-y-1 border-l-2 rule pl-2.5">
+              {chart.warnings?.map((item) => <li key={item} className="text-note text-muted">{item}</li>)}
+            </ul>
+          )}
+        </details>
+      )}
     </div>
   );
 }

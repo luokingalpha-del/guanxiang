@@ -235,7 +235,7 @@ export default function AnchoredText({ text, knowledge }: {
           // 深度版的四层小标题（结构 / 机制 / 时间 / 互证与反证）：
           // 小一号字 + 字距，读起来像分节标题，而不是正文里的一句强调。
           <strong key={index}
-                  className="mr-1 block pt-3 text-[11.5px] font-medium tracking-[0.2em] text-[#8f241c]/70">
+                  className="mr-1 block pt-3 text-note font-medium tracking-[0.2em] text-seal">
             {piece.value}
           </strong>
         ) : (
@@ -244,7 +244,7 @@ export default function AnchoredText({ text, knowledge }: {
             title={piece.system === "KB"
               ? kbTitle(knowledge?.[piece.body], piece.body)
               : `${piece.system}.${piece.body}`}
-            className="ml-0.5 cursor-help align-super text-[9.5px] tracking-[0.08em] text-[#8f241c]/45 transition-colors hover:text-[#8f241c]"
+            className="ml-0.5 cursor-help align-super text-note tracking-[0.08em] text-seal transition-colors hover:text-seal"
           >
             {MARKS[piece.system] ?? "·"}
           </sup>

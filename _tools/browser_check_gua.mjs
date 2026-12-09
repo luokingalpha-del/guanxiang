@@ -3,8 +3,8 @@
  *
  * 为什么需要它：`tsc` 与 `next build` 只证明"编译得过"。起卦入口有三件
  * 只能靠真实 DOM 才能证伪的事：
- * 1. **摇卦的随机在浏览器本地**——点「掷一次」不能发出任何 /api/gua 请求；
- * 2. 桩数据到页面的映射（六爻图的爻题、动爻高亮、体用一行与 `cast` 逐字对应）；
+ * 1. **摇卦的随机在浏览器本地**——录完六爻才允许一次只读取已掷爻的卦象预览；
+ * 2. 真盘到页面的映射（六爻图的爻题、动爻高亮、体用一行与 `cast` 逐字对应）；
  * 3. 390 宽不横向溢出（`scrollWidth <= 390`）。
  *
  * 用法（API 与 WEB 都要在跑）：
@@ -15,11 +15,12 @@ import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { captureReading, monitorBrowser } from "./browser_check.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const PROFILE = resolve(HERE, "chrome-profile-gua");
+const PROFILE = resolve(HERE, "_scratch", `p3-gua-chrome-${process.pid}`);
 const CHROME = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
-const PORT = 9224;
+const PORT = 9700 + (process.pid % 300);
 /** 默认打产品在跑的那个地址；`GUA_APP` 用于在临时构建上复核（不碰 3000 的进程） */
 const APP = process.env.GUA_APP ?? "http://127.0.0.1:3000/";
 
@@ -49,7 +50,8 @@ class Cdp {
     ws.addEventListener("message", (event) => {
       const message = JSON.parse(event.data);
       if (message.id && this.pending.has(message.id)) {
-        const { resolve: done, reject } = this.pending.get(message.id);
+        const { resolve: done, reject, stopTimer } = this.pending.get(message.id);
+        clearTimeout(stopTimer);
         this.pending.delete(message.id);
         if (message.error) reject(new Error(JSON.stringify(message.error)));
         else done(message.result);
@@ -59,8 +61,14 @@ class Cdp {
 
   send(method, params = {}) {
     const id = ++this.id;
-    this.ws.send(JSON.stringify({ id, method, params }));
-    return new Promise((done, reject) => this.pending.set(id, { resolve: done, reject }));
+    return new Promise((done, reject) => {
+      const stopTimer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error(`Chrome 调试请求超时：${method}`));
+      }, 15000);
+      this.pending.set(id, { resolve: done, reject, stopTimer });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
   }
 
   async eval(expression) {
@@ -105,10 +113,9 @@ const HELPERS = `
 
 async function main() {
   mkdirSync(PROFILE, { recursive: true });
-  mkdirSync(resolve(HERE, "shots"), { recursive: true });
   const args = [
     "--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${PROFILE}`,
-    "--no-first-run", "--no-default-browser-check", "--disable-gpu",
+    "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "--disable-gpu",
     "--window-size=1440,1200",
   ];
   // 打临时构建（不是 3000）时后端 CORS 会拦掉 /api/regions 与 /api/reading：
@@ -144,106 +151,92 @@ async function main() {
     });
     const cdp = new Cdp(ws);
     await cdp.send("Page.enable");
-    await cdp.send("Runtime.enable");
+    const monitor = await monitorBrowser(ws, cdp);
     await cdp.send("Emulation.setDeviceMetricsOverride",
       { width: 1440, height: 1200, deviceScaleFactor: 1, mobile: false });
     await cdp.send("Page.navigate", { url: APP });
 
-    // ── 1. 起卦在第二层：问这件事 → 起卦 ────────────────────────────
-    await waitFor(() => cdp.eval(`return Boolean(document.body)
-      && document.body.innerText.includes("问这件事");`),
-      { timeout: 30000, label: "首页渲染" });
     await waitFor(() => cdp.eval(`${HELPERS}
-      const hit = [...document.querySelectorAll("button")]
-        .find((b) => (b.textContent || "").includes("问这件事"));
-      return hydrated(hit);
-    `), { timeout: 30000, label: "首页水合" });
-
-    const entryCount = await cdp.eval(`
-      return [...document.querySelectorAll("button.entry-col")].length;
+      return hydrated(document.querySelector('.home-method'));
+    `), { label: "首页水合" });
+    const intents = await cdp.eval(`
+      const sections = [...document.querySelectorAll('.home-intent')];
+      const methods = [...sections[1].querySelectorAll('.home-method')].map(button => button.textContent);
+      return { groups: sections.map(section => section.querySelector('h2').textContent),
+        methods: methods.map(text => text.includes("塔罗开牌") ? "塔罗开牌" : text.includes("起卦") ? "起卦" : text) };
     `);
-    record("首页只有两张意图卡：看这个人 / 问这件事", entryCount === 2,
-      `实际 ${entryCount} 张`);
-
-    const chooser = await cdp.eval(`${HELPERS}
-      const hit = [...document.querySelectorAll("button")]
-        .find((b) => (b.textContent || "").includes("问这件事"));
-      if (!hit) return "找不到「问这件事」意图卡";
-      hit.click();
-      await new Promise((r) => setTimeout(r, 900));
-      const text = document.body.innerText;
-      const cards = [...document.querySelectorAll("button.entry-col")].length;
-      if (!text.includes("塔罗开牌")) return "意图页里没有「塔罗开牌」";
-      if (!text.includes("起卦")) return "意图页里没有「起卦」";
-      return cards === 2 ? "ok" : ("方式卡 " + cards + " 张");
-    `);
-    record("问这件事 → 塔罗 / 起卦 两种方式", chooser === "ok",
-      chooser === "ok" ? "" : String(chooser));
-
+    record("首页保留看这个人／问这件事两组意图",
+      intents.groups.join("/") === "看这个人/问这件事");
+    record("问这件事提供塔罗、起卦两个直达方式", intents.methods.join("/") === "塔罗开牌/起卦");
     const entered = await cdp.eval(`${HELPERS}
-      const hit = [...document.querySelectorAll("button.entry-col")]
-        .find((b) => (b.textContent || "").includes("起卦"));
-      if (!hit) return "方式页里找不到「起卦」";
-      hit.click();
-      await new Promise((r) => setTimeout(r, 900));
-      return document.querySelector('input[type="datetime-local"]') ? "ok" : "点了但表单没出来";
+      return clickText("起卦", document.querySelectorAll('.home-intent')[1]);
     `);
-    record("点「起卦」进入表单", entered === "ok", entered === "ok" ? "" : String(entered));
+    await waitFor(() => cdp.eval("return Boolean(document.querySelector('#gua-when'));"), { label: "起卦表单" });
+    record("点「起卦」直接进入表单", entered);
 
     // ── 2. 空问题 → 提交按钮禁用 ─────────────────────────────────
-    const gated = await cdp.eval(`${HELPERS}
-      const submit = [...document.querySelectorAll("button")]
-        .find((b) => (b.textContent || "").replace(/\\s/g, "") === "起卦" && b.disabled);
-      const hint = document.body.innerText.includes("一卦只回答一件事");
-      const when = document.querySelector('input[type="datetime-local"]')?.value || "";
-      return { disabled: Boolean(submit), hint, when };
-    `);
-    record("所问之事为空 → 提交禁用 + 说明原因", gated?.disabled === true && gated?.hint === true);
-    record("起卦时间默认已填（挂载后取当前时间）", Boolean(gated?.when), String(gated?.when));
+    const gated = await waitFor(() => cdp.eval(`
+      const submit = document.querySelector("button[data-entry-submit]");
+      const hint = document.querySelector('label[for="gua-question"]')?.textContent.includes("一卦一事");
+      const when = document.querySelector("#gua-when")?.value;
+      return when && { disabled: submit?.disabled, hint, when };
+    `), { label: "起卦时间默认值" });
+    record("所问之事为空 → 提交禁用 + 说明原因", gated.disabled === true && gated.hint === true);
+    record("起卦时间默认已填（挂载后取当前时间）", Boolean(gated.when), gated.when);
+    await waitFor(() => cdp.eval("return Boolean(document.querySelector('[data-preview=ready]'));"),
+      { label: "等默认时间卦预览完成" });
 
-    // ── 3. 摇卦：本地随机，不发请求 ───────────────────────────────
-    const toss = await cdp.eval(`${HELPERS}
+    // P2 的完整预览会在第六爻后请求一次。前五次必须纯本地，第六次请求只能提交既成的六爻。
+    await cdp.eval(`${HELPERS}
       window.__guaCalls = [];
-      const original = window.fetch;
-      window.fetch = (...args) => {
-        const url = String(args[0]);
-        if (url.includes("/api/gua")) window.__guaCalls.push(url);
-        return original(...args);
+      const fetchPreview = window.fetch.bind(window);
+      window.fetch = (url, options) => {
+        if (new URL(url, location.href).pathname === "/api/gua" && options?.method === "POST") {
+          window.__guaCalls.push(JSON.parse(options.body));
+        }
+        return fetchPreview(url, options);
       };
-      if (!clickText("摇卦")) return { error: "找不到「摇卦」方式" };
-      await new Promise((r) => setTimeout(r, 300));
-      for (let i = 0; i < 6; i += 1) {
-        const button = [...document.querySelectorAll("button")]
-          .find((b) => (b.textContent || "").includes("掷一次"));
-        if (!button) return { error: "找不到「掷一次」按钮（第 " + (i + 1) + " 次）" };
-        button.click();
-        await new Promise((r) => setTimeout(r, 120));
-      }
-      const body = document.body.innerText;
-      return {
-        calls: window.__guaCalls.length,
-        marks: (body.match(/本地掷出/g) || []).length,
-        full: body.includes("六爻已满"),
-        values: (body.match(/(老阴|少阳|少阴|老阳)（[6-9]）/g) || []).length,
-      };
+      return clickText("摇卦");
     `);
-    record("「掷一次」六次都在浏览器本地掷（零 /api/gua 请求）", toss?.calls === 0,
-      `${toss?.calls ?? "?"} 次请求`);
-    record("六爻掷满并逐个显示结果", toss?.marks === 6 && toss?.full === true && toss?.values === 6,
-      `本地掷出标记 ${toss?.marks} · 结果行 ${toss?.values}`);
+    const localThrows = await cdp.eval(`
+      const checkpoints = [];
+      for (let index = 1; index <= 6; index++) {
+        const toss = [...document.querySelectorAll("button")].find(button => button.textContent.includes("掷一次"));
+        if (!toss) throw new Error("无法继续本地掷第 " + index + " 爻");
+        toss.click();
+        await new Promise(requestAnimationFrame);
+        const row = document.querySelector("#gua-line-" + index);
+        checkpoints.push({ value: row.value, calls: window.__guaCalls.length,
+          marked: row.closest("li").textContent.includes("本地掷出") });
+      }
+      return checkpoints;
+    `);
+    await waitFor(() => cdp.eval("return Boolean(document.querySelector('[data-preview=ready]'));"),
+      { label: "摇卦直接预览显示" });
+    const toss = await cdp.eval(`
+      const values = Array.from({ length: 6 }, (_, index) => Number(document.querySelector("#gua-line-" + (index + 1)).value));
+      return { values, all: document.body.innerText.includes("六爻已满"),
+        calls: window.__guaCalls, marks: (document.body.innerText.match(/本地掷出/g) || []).length };
+    `);
+    record("前五爻无请求，第六爻仅预览已在本地掷好的六爻",
+      localThrows.slice(0, 5).every(checkpoint => checkpoint.calls === 0)
+      && toss.calls.length === 1 && toss.calls[0].method === "摇卦"
+      && JSON.stringify(toss.calls[0].throws) === JSON.stringify(toss.values),
+      `完整六爻后预览 ${toss.calls.length} 次`);
+    record("六爻掷满并逐个显示有效爻值",
+      toss.marks === 6 && toss.all && localThrows.every(checkpoint => checkpoint.marked && /^[6-9]$/.test(checkpoint.value)));
 
     // ── 4. 数字卦 + 北京 + 问题 → 起卦 ───────────────────────────
     const submitted = await cdp.eval(`${HELPERS}
       const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       if (!clickText("数字卦")) return "找不到「数字卦」方式";
       await sleep(300);
-      const inputs = [...document.querySelectorAll('input[placeholder="?"]')];
-      if (inputs.length !== 2) return "数字卦的数字输入不是两个：" + inputs.length;
+      const inputs = [...document.querySelectorAll('input[id^="gua-number-"]')];
+      if (inputs.length !== 3) return "数字卦的数字输入数：" + inputs.length;
       setValue(inputs[0], "8");
       setValue(inputs[1], "8");
-      const third = document.querySelector('input[placeholder="留空"]');
-      if (third) setValue(third, "1");
-      const question = document.querySelector("textarea");
+      setValue(inputs[2], "1");
+      const question = document.querySelector("#gua-question");
       if (!question) return "找不到所问之事";
       setValue(question, "这份工作要不要接");
 
@@ -271,9 +264,8 @@ async function main() {
       if (first) setValue(county, first.value);
       await sleep(500);
 
-      const submit = [...document.querySelectorAll("button")]
-        .find((b) => (b.textContent || "").replace(/\\s/g, "") === "起卦" && !b.disabled);
-      if (!submit) return "起卦按钮仍是禁用态";
+      const submit = document.querySelector("button[data-entry-submit]");
+      if (!submit || submit.disabled || submit.textContent.trim() !== "起卦") return "起卦按钮仍是禁用态";
       submit.click();
       return "ok";
     `);
@@ -281,27 +273,35 @@ async function main() {
 
     // ── 5. 卦象卡 / 声明卡 ───────────────────────────────────────
     await waitFor(() => cdp.eval(`
-      return document.body.innerText.includes("按这个起卦");
+      return Boolean(document.querySelector("[data-gua-board]")) && document.body.innerText.includes("按这个起卦");
     `), { timeout: 90000, interval: 600, label: "起卦声明卡" });
 
     const cast = await cdp.eval(`
-      const body = document.body.innerText;
+      const board = document.querySelector("[data-gua-board]");
+      const body = board.innerText;
+      const lines = [...board.querySelectorAll("[data-yao-line]")];
+      const bodyUse = board.querySelector("[data-gua-body-use]").innerText;
       return {
-        lines: (body.match(/(初六|初九|六二|九二|六三|九三|六四|九四|六五|九五|上六|上九)/g) || []).join(","),
+        lines: lines.map(line => line.dataset.yaoLine),
+        moving: lines.filter(line => line.dataset.moving === "true").map(line => line.dataset.yaoLine),
+        thick: lines.every(line => {
+          const strokes = [...line.querySelectorAll('[role="img"] > div:not([aria-hidden])')];
+          return strokes.length === 2 && strokes.every(stroke => getComputedStyle(stroke).height === "4px");
+        }),
+        ring: Boolean(board.querySelector('[data-moving="true"] [role="img"] > [aria-hidden]')),
         primary: body.includes("地地坤"),
-        moving: body.includes("六五"),
+        mutual: [...board.querySelectorAll('dt')].some(term => term.textContent === "互卦"
+          && term.nextElementSibling.textContent === "地地坤"),
         changed: body.includes("水地比"),
-        bodyUse: body.includes("坤土 / 坤土"),
-        leaning: body.includes("比和"),
-        label: body.includes("卦象"),
+        bodyUse: bodyUse.includes("坤土 / 坤土"),
+        leaning: bodyUse.includes("比和"),
       };
     `);
-    record("六爻图逐爻爻题（自下而上 6 条）",
-      (cast?.lines ?? "").split(",").filter(Boolean).length >= 6, String(cast?.lines));
-    record("本卦 / 动爻 / 变卦 与 cast 一致",
-      cast?.primary === true && cast?.moving === true && cast?.changed === true);
-    record("体用一行与 cast 一致（坤土 / 坤土 · 比和）",
-      cast?.bodyUse === true && cast?.leaning === true);
+    record("六爻逐爻标题（顶六至初六），爻线厚 4px",
+      cast.lines.join(",") === "上六,六五,六四,六三,六二,初六" && cast.thick, cast.lines.join(" / "));
+    record("本卦 / 互卦 / 动爻 / 变卦 与 cast 一致",
+      cast.primary && cast.mutual && cast.moving.join(",") === "六五" && cast.ring && cast.changed);
+    record("体用一行与 cast 一致（坤土 / 坤土 · 比和）", cast.bodyUse && cast.leaning);
 
     const declared = await cdp.eval(`
       const body = document.body.innerText;
@@ -322,14 +322,14 @@ async function main() {
     // ── 6. 解读：主题卡 / 边界 / 反馈 / 无 focus 切换 ─────────────
     await waitFor(() => cdp.eval(`
       const body = document.body.innerText;
-      return body.includes("哪里不可靠") || body.includes("已成卦");
+      return body.includes("已成卦");
     `), { timeout: 180000, interval: 800, label: "整篇写完" });
     await sleep(1200);
 
     const reading = await cdp.eval(`
       const body = document.body.innerText;
       return {
-        cards: [...document.querySelectorAll("ol > li > div > h3")].length,
+        cards: document.querySelectorAll("[data-reading-card]").length,
         boundary: body.includes("这卦哪里不可靠"),
         heading: body.includes("这一卦最突出的"),
         boundaryItems: (body.match(/一卦一事/g) || []).length,
@@ -339,7 +339,7 @@ async function main() {
         followUp: body.includes("还想问什么"),
         forbidden: ["上升", "宫位", "十神", "大限"].filter((t) => body.includes(t)),
         rawFolds: body.includes("原始数据（引擎输出）"),
-        insight: (document.querySelector("p.border-l-\\\\[3px\\\\]")?.textContent || "").trim(),
+        insight: (document.querySelector('[data-testid="reading-verdict"]')?.textContent || "").trim(),
       };
     `);
     record("主题卡 2–3 张（一卦一事的张数契约）",
@@ -357,80 +357,39 @@ async function main() {
     record("没有空的「原始数据」折叠按钮", reading?.rawFolds === false);
     record("洞察句渲染", Boolean(reading?.insight), String(reading?.insight ?? "").slice(0, 36) + "…");
 
-    // ── 7. 桌面整页截图 ─────────────────────────────────────────
-    let metrics = await cdp.send("Page.getLayoutMetrics");
-    let height = Math.min(Math.ceil(metrics.cssContentSize?.height ?? 2000), 12000);
-    await cdp.send("Emulation.setDeviceMetricsOverride",
-      { width: 1440, height, deviceScaleFactor: 1, mobile: false });
-    let shot = await cdp.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true });
-    writeFileSync(resolve(HERE, "shots", "gua_reading.png"), Buffer.from(shot.data, "base64"));
-    record("桌面截图", true, "_tools/shots/gua_reading.png");
-
-    // ── 8. 390 宽：不能横向溢出 ─────────────────────────────────
-    await cdp.send("Emulation.setDeviceMetricsOverride",
-      { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
-    await sleep(1000);
-    const mobile = await cdp.eval(`
-      const doc = document.documentElement;
-      const overflow = [...document.querySelectorAll("*")]
-        .filter((el) => el.getBoundingClientRect().width > 390.5)
-        .map((el) => el.tagName + "." + String(el.className || "").slice(0, 40));
-      return { scrollWidth: doc.scrollWidth, clientWidth: doc.clientWidth,
-               wider: overflow.slice(0, 5) };
-    `);
-    record("390 宽不横向溢出", (mobile?.scrollWidth ?? 0) <= 390,
-      `scrollWidth=${mobile?.scrollWidth} · 超宽元素 ${JSON.stringify(mobile?.wider)}`);
-    metrics = await cdp.send("Page.getLayoutMetrics");
-    height = Math.min(Math.ceil(metrics.cssContentSize?.height ?? 2000), 14000);
-    await cdp.send("Emulation.setDeviceMetricsOverride",
-      { width: 390, height, deviceScaleFactor: 2, mobile: true });
-    shot = await cdp.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true });
-    writeFileSync(resolve(HERE, "shots", "gua_reading_390.png"), Buffer.from(shot.data, "base64"));
-    record("390 宽截图", true, "_tools/shots/gua_reading_390.png");
+    record("真结果 SSE POST 返回 2xx", monitor.posts.some((post) => post.path === "/api/reading"
+      && post.status >= 200 && post.status < 300));
+    const done = await monitor.readingDone();
+    record("SSE 完成事件来自真模型且无降级", done?.writer === "llm" && done.degraded === false,
+      `writer=${done?.writer ?? "缺失"} degraded=${done?.degraded ?? "缺失"}`);
+    await captureReading(cdp, "gua", 1440, monitor, record);
+    await captureReading(cdp, "gua", 390, monitor, record);
 
     // ── 9. 地点未解析 / 体用不专：另一卦（不填地点 + 手动摇卦） ──
     const back = await cdp.eval(`${HELPERS}
       await new Promise((r) => setTimeout(r, 200));
       if (!clickText("重新选择")) return "找不到「重新选择」";
       await new Promise((r) => setTimeout(r, 1200));
-      // 回首页后是两层入口：先「问这件事」，再「起卦」
-      const intent = [...document.querySelectorAll("button")]
-        .find((b) => (b.textContent || "").includes("问这件事"));
-      if (!intent) return "回不到首页（找不到「问这件事」）";
-      intent.click();
-      await new Promise((r) => setTimeout(r, 900));
-      const hit = [...document.querySelectorAll("button.entry-col")]
-        .find((b) => (b.textContent || "").includes("起卦"));
-      if (!hit) return "意图页里找不到「起卦」";
-      hit.click();
-      await new Promise((r) => setTimeout(r, 900));
+      if (!clickText("起卦", document.querySelectorAll('.home-intent')[1])) return "找不到直达起卦";
+      await new Promise((r) => setTimeout(r, 700));
       if (!clickText("摇卦")) return "找不到「摇卦」";
-      await new Promise((r) => setTimeout(r, 300));
-      // 自下而上：7 8 9 6 7 8（上卦与下卦都有动爻 → 体用不专）
-      const order = ["少阳", "少阴", "老阳", "老阴", "少阳", "少阴"];
-      const rows = [...document.querySelectorAll("li")]
-        .filter((li) => (li.textContent || "").includes("第") && (li.textContent || "").includes("爻"));
-      // 界面自上而下是第 6→1 爻，所以按倒序点
-      const byPosition = {};
-      for (const row of rows) {
-        const hit = (row.textContent || "").match(/第\\s*([1-6])\\s*爻/);
-        if (hit) byPosition[Number(hit[1])] = row;
-      }
+      await new Promise((r) => setTimeout(r, 350));
+      const place = document.querySelector('select[aria-label="省"]');
+      if (!place) return "找不到省份下拉";
+      setValue(place, "");
+      const order = [7, 8, 9, 6, 7, 8];
       for (let position = 1; position <= 6; position += 1) {
-        const row = byPosition[position];
+        const row = document.querySelector("#gua-line-" + position);
         if (!row) return "找不到第 " + position + " 爻";
-        const button = [...row.querySelectorAll("button")]
-          .find((b) => (b.textContent || "").includes(order[position - 1]));
-        if (!button) return "第 " + position + " 爻点不到「" + order[position - 1] + "」";
-        button.click();
-        await new Promise((r) => setTimeout(r, 120));
+        setValue(row, String(order[position - 1]));
+        await new Promise(requestAnimationFrame);
+        if (Number(row.value) !== order[position - 1]) return "第 " + position + " 爻取值错误";
       }
-      const question = document.querySelector("textarea");
+      const question = document.querySelector("#gua-question");
       setValue(question, "这次要不要答应");
       await new Promise((r) => setTimeout(r, 400));
-      const submit = [...document.querySelectorAll("button")]
-        .find((b) => (b.textContent || "").replace(/\\s/g, "") === "起卦" && !b.disabled);
-      if (!submit) return "起卦按钮仍是禁用态";
+      const submit = document.querySelector("button[data-entry-submit]");
+      if (!submit || submit.disabled || place.value !== "") return "起卦没有就绪或地点未清空";
       submit.click();
       return "ok";
     `);
@@ -438,7 +397,7 @@ async function main() {
       back === "ok" ? "" : String(back));
 
     await waitFor(() => cdp.eval(`
-      return document.body.innerText.includes("按这个起卦");
+      return Boolean(document.querySelector("[data-gua-board]")) && document.body.innerText.includes("按这个起卦");
     `), { timeout: 90000, interval: 600, label: "第二卦声明卡" });
 
     const second = await cdp.eval(`
@@ -466,12 +425,16 @@ async function main() {
       (second?.textualBlock ?? null) === (second?.disputedShown ?? null),
       `block=${second?.textualBlock} disputed=${second?.disputedShown}`);
     record("断句问题不混进「这一项不确定」", second?.textualInUncertain === false);
+    record("浏览器 console 0 error", monitor.errors.length === 0, monitor.errors.join("、"));
   } finally {
     try { ws?.close(); } catch { /* ignore */ }
     stop();
   }
 
   const failed = results.filter((item) => !item.ok);
+  const mockups = resolve(HERE, "_scratch", "mockups");
+  mkdirSync(mockups, { recursive: true });
+  writeFileSync(resolve(mockups, "p3-gua-test.json"), JSON.stringify(results, null, 2));
   console.log(`\n${results.length - failed.length}/${results.length} 通过`);
   if (failed.length) {
     console.log("未通过：");

@@ -35,23 +35,23 @@ export default function KnowledgeList({
   return (
     <section className="mt-5 border-t rule pt-4">
       <p className="label">{title}</p>
-      <p className="mt-2 text-[11px] leading-relaxed text-ink/40">
+      <p className="mt-2 text-note leading-relaxed text-muted">
         以下不是盘面数据，是命理传统对同一结构的通行解释；每条都带失效条件，
         依据只到书名（未核校原文）。
       </p>
       <ul className="mt-3 space-y-3">
-        {items.map((item) => (
-          <li key={item.id} className="border-l border-accent/40 pl-3">
-            <p className="font-serif text-[13.5px] leading-[1.9] text-ink/85">{item.claim}</p>
-            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-ink/40">
-              <span className="rounded-sm bg-ink/[0.06] px-1 py-0.5 text-ink/55">
+        {items.map((item, index) => (
+          <li key={`${item.id}-${index}`} className="border-l border-accent/40 pl-3">
+            <p className="font-serif text-note leading-[1.9] text-ink/85">{item.claim}</p>
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-note text-muted">
+              <span className="rounded-sm bg-ink/[0.06] px-1 py-0.5 text-muted">
                 {LEVEL_HINT[item.level] ?? item.level}
               </span>
               {item.book && <span>{item.book}</span>}
               {item.strength && <span>· {item.strength}</span>}
             </p>
             {item.counter && (
-              <p className="mt-1 text-[11px] leading-relaxed text-ink/45">
+              <p className="mt-1 text-note leading-relaxed text-muted">
                 不适用：{item.counter}
               </p>
             )}

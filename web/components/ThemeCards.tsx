@@ -28,8 +28,6 @@ export type ReadingCard = import("@/lib/reading").ReadingCard & {
 
 export type Depth = "brief" | "standard" | "expert";
 
-const DEPTH_LABEL: Record<Depth, string> = { brief: "简洁", standard: "标准", expert: "专业" };
-
 /**
  * 分点字段（`scenes` / `reflect`）的清洗：剔除空条目与首尾空白。
  *
@@ -47,22 +45,18 @@ function cleanList(items?: string[] | null): string[] {
 }
 
 export default function ThemeCards({
-  insight,
   cards,
   boundary,
   sessionId,
   depth,
-  onDepthChange,
   title = "这张盘最突出的",
   boundaryTitle = "这盘哪里不可靠",
   summaries,
 }: {
-  insight: string;
   cards: ReadingCard[];
   boundary: string[];
   sessionId: string | null;
   depth: Depth;
-  onDepthChange: (next: Depth) => void;
   /** 栏目名。默认是"盘"的说法；起卦（梅花）传"卦"，不把卦叫成盘。 */
   title?: string;
   boundaryTitle?: string;
@@ -73,7 +67,7 @@ export default function ThemeCards({
    */
   summaries?: Record<string, string>;
 }) {
-  if (!cards.length && !insight) return null;
+  if (!cards.length) return null;
 
   // 前端兜底去重（P5-115）：流式过程中模型偶尔把整组卡写两遍，
   // 后端按签名去重也可能因字段顺序微差漏掉。读者不该看到两张一样的卡，
@@ -101,32 +95,9 @@ export default function ThemeCards({
       : script === "星盘" ? "astro" : ""] ?? "";
 
   return (
-    <section className="rise mt-12">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <p className="label">{title}</p>
-        {/* 档位切换：只改展开程度，不改内容 */}
-        <div className="flex items-baseline gap-3 text-[11.5px]">
-          {(Object.keys(DEPTH_LABEL) as Depth[]).map((key) => (
-            <button key={key} type="button" onClick={() => onDepthChange(key)}
-                    className={`border-b pb-0.5 tracking-[0.08em] transition-colors ${
-                      depth === key
-                        ? "border-seal text-seal"
-                        : "border-transparent text-ink/35 hover:text-ink/65"
-                    }`}>
-              {DEPTH_LABEL[key]}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {insight && (
-        <p className="max-w-3xl border-l-[3px] border-seal pl-6 font-serif text-[1.45rem]
-                      leading-[1.95] tracking-[0.02em]">
-          {insight}
-        </p>
-      )}
-
-      <ol className="mt-8 space-y-8">
+    <section className="p3-theme-cards" aria-label={title}>
+      <h2 className="p3-section-title">{title}</h2>
+      <ol className="p3-card-list">
         {ordered.map((card, index) => {
           const previous = index > 0 ? ordered[index - 1].script : null;
           const script = card.script ?? "";
@@ -136,13 +107,13 @@ export default function ThemeCards({
             ? ordered.slice(0, index + 1).filter((item) => item.script === script).length
             : undefined;
           return (
-            <li key={card.index}>
+            <li key={card.index} data-reading-card>
               {head && (
                 <div className="mb-5 border-t rule pt-5">
                   <p className="flex flex-wrap items-baseline gap-x-3">
-                    <span className="text-[11px] tracking-[0.24em] text-seal/80">{script}</span>
+                    <span className="text-note tracking-[0.24em] text-seal">{script}</span>
                     {summaryOf(script) && (
-                      <span className="text-[11.5px] leading-[1.7] tracking-[0.02em] text-ink/35">
+                      <span className="text-note leading-[1.7] tracking-[0.02em] text-muted">
                         {summaryOf(script)}
                       </span>
                     )}
@@ -157,11 +128,11 @@ export default function ThemeCards({
 
       {boundary.length > 0 && (
         <div className="mt-10 border-t rule pt-6">
-          <p className="mb-2.5 text-[11.5px] tracking-[0.14em] text-ink/50">{boundaryTitle}</p>
+          <p className="mb-2.5 text-note tracking-[0.14em] text-muted">{boundaryTitle}</p>
           <ul className="space-y-1.5">
             {boundary.map((item, index) => (
-              <li key={index} className="flex gap-2 text-[12.5px] leading-[1.9] text-ink/65">
-                <span className="text-accent/70">·</span>
+              <li key={index} className="p3-prose flex gap-2">
+                <span className="text-accent">·</span>
                 <span>{item}</span>
               </li>
             ))}
@@ -178,7 +149,8 @@ function CardBlock({ card, sessionId, depth, order }: {
    *  否则八字从 02 起、紫微又从 01 起，读者看到的是断掉的编号。 */
   order?: number;
 }) {
-  const [openEvidence, setOpenEvidence] = useState(false);
+  const [evidenceChoice, setEvidenceChoice] = useState<{ depth: Depth; open: boolean }>();
+  const openEvidence = evidenceChoice?.depth === depth ? evidenceChoice.open : depth === "expert";
   const [verdict, setVerdict] = useState<string>("");
   const evidence = useMemo(() => card.evidence ?? [], [card.evidence]);
   const judgments = useMemo(() => card.judgments ?? [], [card.judgments]);
@@ -204,15 +176,15 @@ function CardBlock({ card, sessionId, depth, order }: {
   const showTakeaway = Boolean(takeaway) && termOf(takeaway) !== termOf(card.title);
 
   return (
-    <div className="grid grid-cols-[auto_1fr] gap-x-5 border-b rule pb-9">
-      <span className="num pt-1">{String(order ?? card.index + 1).padStart(2, "0")}</span>
-      <div className="max-w-[38rem]">
-        <h3 className="font-serif text-[1.05rem] tracking-[0.06em] text-ink/85">
+    <div className="p3-theme-card">
+      <span className="p3-reading-number">{String(order ?? card.index + 1).padStart(2, "0")}</span>
+      <div className="min-w-0">
+        <h3 className={showTakeaway ? "p3-card-title" : "p3-card-takeaway"}>
           {card.title}
           {warn && (
             <span title={[...(card.blocked ?? []), ...(card.quality ?? []).map((q) => q.reason)]
                           .join("\n")}
-                  className="ml-2 cursor-help text-[10.5px] text-ink/30">· 待核</span>
+                  className="ml-2 cursor-help text-note text-muted">· 待核</span>
           )}
         </h3>
 
@@ -221,7 +193,7 @@ function CardBlock({ card, sessionId, depth, order }: {
             没有金句就整段不渲染：卡名（h3）下面直接接观察，不留空行、
             不补一句占位。卡头因此仍是满的，读者不会看到"开头是空的"。 */}
         {showTakeaway && (
-          <p className="mt-2 text-[13.5px] leading-[1.8] tracking-[0.04em] text-ink/50">
+          <p className="p3-card-takeaway mt-1">
             {takeaway}
           </p>
         )}
@@ -229,7 +201,7 @@ function CardBlock({ card, sessionId, depth, order }: {
         {/* 观察是骨架里必填的那一句：它缺了，这张卡就没有可读的正文。
             所以不摆一个空段落占位——这一行也一起不渲染。 */}
         {observe && (
-          <p className="mt-3.5 text-[15px] leading-[1.95] text-ink/85">
+          <p className="p3-prose mt-3">
             <AnchoredText text={observe} />
           </p>
         )}
@@ -238,8 +210,8 @@ function CardBlock({ card, sessionId, depth, order }: {
             正文刻意说人话，代价是读者看不出"这是命理"；这一行补的就是那口气，
             所以放在观察之后、场景之前——先给"凭什么"，再给"什么时候"。 */}
         {basisLine && (
-          <p className="mt-2.5 border-l border-[#8a6a2a]/30 pl-3 text-[12px]
-                        leading-[1.85] text-ink/50">
+          <p className="mt-2.5 border-l border-[#8a6a2a]/30 pl-3 text-note
+                        leading-[1.85] text-muted">
             <AnchoredText text={basisLine} />
           </p>
         )}
@@ -251,7 +223,7 @@ function CardBlock({ card, sessionId, depth, order }: {
             {scenes.length > 0 && (
               <ul className="mt-3 space-y-1.5">
                 {scenes.map((scene, index) => (
-                  <li key={index} className="flex gap-2 text-[13.5px] leading-[1.9] text-ink/65">
+                  <li key={index} className="p3-prose flex gap-2">
                     <span className="mt-[0.55em] h-1 w-1 shrink-0 rounded-full bg-ink/25" />
                     <span><AnchoredText text={scene} /></span>
                   </li>
@@ -264,44 +236,44 @@ function CardBlock({ card, sessionId, depth, order }: {
                 一旦把标签挪到条件外面、只留内容在条件里，页面就会出现
                 一个写着「张力」后面什么都没有的行。 */}
             {tension && (
-              <p className="mt-5 border-t border-dashed border-ink/10 pt-3.5 text-[13.5px] leading-[1.9] text-ink/60">
+              <p className="p3-prose mt-5 border-t border-dashed rule pt-3.5">
                 <AnchoredText text={tension} />
               </p>
             )}
 
             {attempt && (
-              <p className="mt-3 border-l-2 border-seal/40 pl-4 text-[13.5px]
-                            leading-[1.9] text-ink/80">
-                <AnchoredText text={attempt} />
+              <p className="p3-prose mt-3 border-l-2 border-seal/40 pl-4">
+                <span className="p3-card-label">可尝试</span><AnchoredText text={attempt} />
               </p>
             )}
 
             {/* 反思可以是 1 条，也可以整段没有。1 条就是一句追问，不需要序号；
                 多条仍并排在同一行（"想一想"紧跟第一问，是刻意的紧凑设计）。 */}
             {reflect.length > 0 && (
-              <p className="mt-4 text-[13px] leading-[1.9] italic text-ink/45">
-                {reflect.join("　")}
+              <p className="p3-prose mt-4">
+                <span className="p3-card-label">想一想</span>{reflect.join("　")}
               </p>
             )}
           </>
         )}
 
-        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11.5px]">
+        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-note">
           {/* 没有锚点就不留这颗按钮：写着「盘面依据（0）」、点开又是空的，
               读者会以为页面坏了。依据是这张卡的溯源，缺了是后端的硬错（card:no_anchor），
               界面上只负责不把缺口画成一个能点的空抽屉。 */}
           {depth !== "brief" && anchors.length > 0 && (
-            <button type="button" onClick={() => setOpenEvidence((prev) => !prev)}
-                    className="border-b border-dashed border-ink/25 pb-px text-ink/45
+            <button type="button" data-card-evidence aria-expanded={openEvidence}
+                    onClick={() => setEvidenceChoice({ depth, open: !openEvidence })}
+                    className="border-b border-dashed border-ink/25 pb-px text-muted
                                transition-colors hover:text-ink/70">
-              {openEvidence ? "收起" : `依据 ${anchors.length}`}
+              {openEvidence ? "收起盘面依据" : `盘面依据 ${anchors.length}`}
             </button>
           )}
           {/* 原典依据：这是「凭什么这么判」的入口。盘面依据回答"值对不对"，
               原典依据回答"判断有没有出处"——两件事，所以两颗按钮，不合并。 */}
           {judgments.length > 0 && (
-            <button type="button" onClick={() => setOpenJudgments((prev) => !prev)}
-                    className="border-b border-dashed border-ink/25 pb-px text-ink/45
+            <button type="button" data-card-judgments aria-expanded={openJudgments} onClick={() => setOpenJudgments((prev) => !prev)}
+                    className="border-b border-dashed border-ink/25 pb-px text-muted
                                transition-colors hover:text-ink/70">
               {openJudgments ? "收起" : "原典 " + judgments.length}
             </button>
@@ -311,7 +283,7 @@ function CardBlock({ card, sessionId, depth, order }: {
         </div>
 
         {openJudgments && judgments.length > 0 && (
-          <ul className="mt-3 space-y-2 rounded-sm bg-ink/[0.05] px-4 py-3">
+          <ul data-card-judgment-rows className="mt-3 space-y-2 bg-paper px-4 py-3">
             {judgments.map((row, index) => {
               // 「读法」是我们的概括，**不是原文**：只有在它确实有别于逐字原文时才摆出来。
               // 空串 / 纯空白 / 与 `quote` 相同（含只差首尾空白）都不显示——
@@ -323,45 +295,45 @@ function CardBlock({ card, sessionId, depth, order }: {
               const foreign = row.lang === "en" && reading.length > 0;
               const showReading = !foreign && reading.length > 0 && reading !== row.quote.trim();
               return (
-                <li key={index} className="text-[12px] leading-[1.9] text-ink/65">
+                <li key={index} className="text-note leading-[1.9] text-muted">
                   <blockquote className="border-l-2 border-seal/25 pl-2.5
                                          text-ink/70">{foreign ? reading : row.quote}</blockquote>
                   {foreign && (
-                    <p className="mt-1 text-[10px] leading-[1.75] text-ink/30">
+                    <p className="mt-1 text-note leading-[1.75] text-muted">
                       原文为英文，本版面按中文读法展示；原文可在数据中核对。
                     </p>
                   )}
                   {showReading && (
-                    <p className="mt-1.5 break-words text-[11.5px] leading-[1.8] text-ink/50">
-                      <span className="mr-1.5 text-[11px] tracking-[0.1em] text-accent/80">读法</span>
+                    <p className="mt-1.5 break-words text-note leading-[1.8] text-muted">
+                      <span className="mr-1.5 text-note tracking-[0.1em] text-accent">读法</span>
                       {reading}
                     </p>
                   )}
-                  <div className="mt-1 flex flex-wrap items-baseline gap-x-2 text-[11.5px] text-ink/40">
+                  <div className="mt-1 flex flex-wrap items-baseline gap-x-2 text-note text-muted">
                     <span>{row.source}</span>
-                    {row.verdict && <span className="text-seal/70">同向性：{row.verdict}</span>}
+                    {row.verdict && <span className="text-seal">同向性：{row.verdict}</span>}
                   </div>
                 </li>
               );
             })}
-            <li className="pt-1 text-[10px] leading-[1.75] text-ink/30">
+            <li className="pt-1 text-note leading-[1.75] text-muted">
               {JUDGMENT_QUOTE_NOTE}
             </li>
           </ul>
         )}
 
-        {(openEvidence || depth === "expert") && evidence.length > 0 && (
+        {depth !== "brief" && openEvidence && anchors.length > 0 && (
           <>
-            <ul className="mt-3 space-y-1 rounded-sm bg-ink/[0.05] px-4 py-3">
-              {evidence.map((row, index) => (
-                <li key={index} className="flex flex-wrap items-baseline gap-x-2 text-[12px]
-                                           leading-[1.8] text-ink/60">
-                  <span className="text-ink/40">{row.system}</span>
+            <ul data-card-evidence-rows className="mt-3 space-y-1 bg-paper px-4 py-3">
+              {evidence.length ? evidence.map((row, index) => (
+                <li key={index} className="flex flex-wrap items-baseline gap-x-2 text-note
+                                           leading-[1.8] text-muted">
+                  <span className="text-muted">{row.system}</span>
                   <span className="text-ink/75">{row.field}</span>
-                  <span className="text-seal/75">{row.value}</span>
-                  {row.detail && <span className="text-ink/40">{row.detail}</span>}
+                  <span className="text-seal">{row.value}</span>
+                  {row.detail && <span className="text-muted">{row.detail}</span>}
                 </li>
-              ))}
+              )) : anchors.map((anchor, index) => <li key={index}>{anchor}</li>)}
             </ul>
 
             {/* 依据档位：这句属于"较真的人才需要"的元信息，所以跟依据一起折叠——
@@ -369,7 +341,7 @@ function CardBlock({ card, sessionId, depth, order }: {
                 文案取自 lib/evidence.ts，与报告页「核对依据」同一句：
                 依据只到通行说法、我们没核过影印原文，两处说法必须一致，
                 否则读者会以为其中一处更权威（docs/22 的分档只有三档）。 */}
-            <p className="mt-1.5 text-[10px] leading-[1.75] text-ink/30">
+            <p data-evidence-tier className="mt-1.5 text-note text-muted">
               {EVIDENCE_TIER_NOTE}
             </p>
           </>
@@ -418,7 +390,7 @@ function Feedback({ sessionId, index, verdict, onPick }: {
   ];
 
   if (thanks) {
-    return <span className="text-[11.5px] text-seal/80">{thanks}</span>;
+    return <span className="text-note text-seal">{thanks}</span>;
   }
 
   return (
@@ -434,14 +406,14 @@ function Feedback({ sessionId, index, verdict, onPick }: {
                   await send(key);
                 }}
                 className={`transition-colors ${
-                  verdict === key ? "text-seal" : "text-ink/45 hover:text-ink/80"
+                  verdict === key ? "text-seal" : "text-muted hover:text-ink/80"
                 }`}>
           {label}
         </button>
       ))}
       {asking && (
         <>
-          <span className="text-[11.5px] text-ink/40">是哪部分不太像？</span>
+          <span className="text-note text-muted">是哪部分不太像？</span>
           {reasons.map(([key, label, reply]) => (
             <button key={key} type="button"
                     onClick={async () => {
@@ -449,8 +421,8 @@ function Feedback({ sessionId, index, verdict, onPick }: {
                       setThanks(reply);
                       await send("partial", label);
                     }}
-                    className="border-b border-dashed border-ink/25 pb-px text-[11.5px]
-                               text-ink/45 transition-colors hover:text-seal">
+                    className="border-b border-dashed border-ink/25 pb-px text-note
+                               text-muted transition-colors hover:text-seal">
               {label}
             </button>
           ))}

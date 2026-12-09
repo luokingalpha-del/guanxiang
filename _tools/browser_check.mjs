@@ -14,23 +14,25 @@
  * 5. 点「专业」→ 断言依据默认展开；再断言档位说明仍在、仍无禁用词；
  * 6. 点「不太像」→ 断言按钮进入选中态并真的 POST 了 /api/feedback；
  * 7. 点「原始数据」→ 断言引擎 JSON 出现在 <pre> 里；
- * 8. 截图落盘 `_tools/browser_check.png`，供人眼复核。
+ * 8. 真结果的两宽截图与完整 DOM 审计写入 `_tools/_scratch/mockups/`。
  *
  * 用法（API 与 WEB 都要在跑）：
- *   D:\nodejs\node.exe _tools\browser_check.mjs [--keep-open] [--focus=career]
+ *   node _tools/browser_check.mjs
  */
 
 import { spawn } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const PROFILE = resolve(HERE, "chrome-profile");
-const SHOT = resolve(HERE, "browser_check.png");
+const MOCKUPS = resolve(HERE, "_scratch", "mockups");
+const PROFILE = resolve(HERE, "_scratch", `p3-chart-chrome-${process.pid}`);
 const CHROME = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
-const PORT = 9223;
 const APP = "http://127.0.0.1:3000/";
+// engine/orchestrator/cards.py 的 CARD_MIN / CARD_MAX。
+const BIRTH_CARD_MIN = 3;
+const BIRTH_CARD_MAX = 4;
 
 /**
  * 界面禁用词：docs/22 的依据档位只有「口诀 / 通行说法 / 本工具推演」三档，
@@ -65,7 +67,8 @@ class Cdp {
     ws.addEventListener("message", (event) => {
       const message = JSON.parse(event.data);
       if (message.id && this.pending.has(message.id)) {
-        const { resolve: done, reject } = this.pending.get(message.id);
+        const { resolve: done, reject, stopTimer } = this.pending.get(message.id);
+        clearTimeout(stopTimer);
         this.pending.delete(message.id);
         if (message.error) reject(new Error(JSON.stringify(message.error)));
         else done(message.result);
@@ -75,8 +78,14 @@ class Cdp {
 
   send(method, params = {}) {
     const id = ++this.id;
-    this.ws.send(JSON.stringify({ id, method, params }));
-    return new Promise((done, reject) => this.pending.set(id, { resolve: done, reject }));
+    return new Promise((done, reject) => {
+      const stopTimer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error(`Chrome 调试请求超时：${method}`));
+      }, 15000);
+      this.pending.set(id, { resolve: done, reject, stopTimer });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
   }
 
   /** 在页面里跑一段 async 函数体，返回值序列化回来。 */
@@ -123,11 +132,97 @@ const HELPERS = `
   };
 `;
 
+export async function monitorBrowser(ws, cdp) {
+  const errors = [];
+  const posts = [];
+  const known = new Map();
+  ws.addEventListener("message", ({ data }) => {
+    const { method, params } = JSON.parse(data);
+    if (method === "Runtime.exceptionThrown") errors.push("运行时异常");
+    if (method === "Runtime.consoleAPICalled" && params.type === "error") errors.push("console.error");
+    if (method === "Log.entryAdded" && params.entry.level === "error") {
+      errors.push(`浏览器日志 ${params.entry.source}`);
+    }
+    if (method === "Network.requestWillBeSent" && params.request.method === "POST") {
+      const path = new URL(params.request.url).pathname;
+      if (path === "/api/reading" || path === "/api/feedback") {
+        const entry = { path, status: null, finished: false };
+        posts.push(entry);
+        known.set(params.requestId, entry);
+      }
+    }
+    if (method === "Network.responseReceived" && known.has(params.requestId)) {
+      known.get(params.requestId).status = params.response.status;
+    }
+    if (method === "Network.loadingFinished" && known.has(params.requestId)) {
+      known.get(params.requestId).finished = true;
+    }
+  });
+  for (const domain of ["Runtime", "Log", "Network"]) await cdp.send(`${domain}.enable`);
+  await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  return {
+    errors, posts,
+    async readingDone() {
+      const requestId = await waitFor(() => [...known].find(([, post]) =>
+        post.path === "/api/reading" && post.finished)?.[0], { label: "等待 SSE 完成" });
+      const reply = await cdp.send("Network.getResponseBody", { requestId });
+      const body = reply.base64Encoded ? Buffer.from(reply.body, "base64").toString("utf8") : reply.body;
+      const events = body.split(/\r?\n\r?\n/);
+      const payload = (frame) => {
+        const line = frame?.split(/\r?\n/).find(item => item.startsWith("data: "));
+        return line ? JSON.parse(line.slice(6)) : null;
+      };
+      const result = payload(events.find(frame => /^event: done(?:\r?\n)/.test(frame)));
+      const indices = new Set(events.filter(frame => /^event: card(?:\r?\n)/.test(frame))
+        .map(frame => payload(frame)?.index).filter(Number.isInteger));
+      return result ? { ...result, cards: indices.size } : null;
+    },
+  };
+}
+
+export async function captureReading(cdp, kind, width, monitor, record) {
+  const height = width === 390 ? 844 : 1200;
+  await cdp.send("Emulation.setDeviceMetricsOverride",
+    { width, height, deviceScaleFactor: 1, mobile: width === 390 });
+  await cdp.eval("await document.fonts.ready; window.scrollTo(0, 0); return true;");
+  const source = readFileSync(resolve(HERE, "design_audit.mjs"), "utf8");
+  const start = source.indexOf("function auditInPage()");
+  const end = source.indexOf("\nconst cdp = await Cdp.open");
+  if (start < 0 || end < start) throw new Error("找不到原始设计审计函数");
+  const audit = await cdp.eval(`return (${source.slice(start, end).trim()})();`);
+  const outsideSmall = await cdp.eval(`
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const found = [];
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      const el = node.parentElement;
+      if (!node.textContent.trim() || !el || el.closest(".p3-reading-rail")) continue;
+      const bounds = el.getBoundingClientRect();
+      if (bounds.width && bounds.height && getComputedStyle(el).visibility !== "hidden" &&
+          parseFloat(getComputedStyle(el).fontSize) < 12) found.push(node.textContent.trim().slice(0, 24));
+    }
+    return found;
+  `);
+  const layout = await cdp.send("Page.getLayoutMetrics");
+  // Capture the plate and the opening of the article. Audit the entire DOM even if the article keeps going.
+  const clip = { x: 0, y: 0, width, height: Math.min(2750, Math.ceil(layout.cssContentSize.height)), scale: 1 };
+  mkdirSync(MOCKUPS, { recursive: true });
+  const name = `p3-${kind}-${width}`;
+  writeFileSync(resolve(MOCKUPS, `${name}-audit.json`),
+    JSON.stringify({ ...audit, outsideSmall, screenshot: clip, errors: monitor.errors, posts: monitor.posts }, null, 2));
+  record(`${width} 全页设计审计`,
+    audit.text.fail === 0 && audit.text.distinctSizes <= 7 && !audit.overflowX && outsideSmall.length === 0,
+    `违规 ${audit.text.fail} / ${audit.text.distinctSizes} 档 / 盘外小字 ${outsideSmall.length} / 横滚 ${audit.overflowX}`);
+  const shot = await cdp.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip });
+  writeFileSync(resolve(MOCKUPS, `${name}.png`), Buffer.from(shot.data, "base64"));
+  record(`${width} 盘面与正文实页截图`, true, `${clip.width}×${clip.height}`);
+}
+
 async function main() {
   mkdirSync(PROFILE, { recursive: true });
   const chrome = spawn(CHROME, [
-    "--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${PROFILE}`,
-    "--no-first-run", "--no-default-browser-check", "--disable-gpu",
+    "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${PROFILE}`,
+    "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "--disable-gpu",
     "--window-size=1440,1200", "about:blank",
   ], { stdio: "ignore" });
 
@@ -136,28 +231,31 @@ async function main() {
 
   let ws;
   try {
-    const version = await waitFor(async () => {
+    const connection = await waitFor(async () => {
+      if (chrome.exitCode !== null) throw new Error(`Chrome 启动退出 ${chrome.exitCode}`);
       try {
-        const response = await fetch(`http://127.0.0.1:${PORT}/json/version`);
-        return response.ok ? await response.json() : null;
+        const port = Number(readFileSync(resolve(PROFILE, "DevToolsActivePort"), "utf8").split(/\r?\n/)[0]);
+        if (!Number.isInteger(port) || port <= 0) return null;
+        const response = await fetch(`http://127.0.0.1:${port}/json/version`);
+        return response.ok ? { port, version: await response.json() } : null;
       } catch { return null; }
     }, { timeout: 20000, label: "Chrome 调试端口" });
 
     const target = await (async () => {
-      const response = await fetch(`http://127.0.0.1:${PORT}/json/new?${encodeURIComponent(APP)}`,
+      const response = await fetch(`http://127.0.0.1:${connection.port}/json/new?${encodeURIComponent(APP)}`,
         { method: "PUT" });
       return response.ok ? await response.json() : null;
     })();
 
     ws = new WebSocket(target?.webSocketDebuggerUrl
-      ?? version.webSocketDebuggerUrl.replace(/\/devtools\/browser\/.*/, `/devtools/page/${target.id}`));
+      ?? connection.version.webSocketDebuggerUrl.replace(/\/devtools\/browser\/.*/, `/devtools/page/${target.id}`));
     await new Promise((done, reject) => {
       ws.addEventListener("open", done, { once: true });
       ws.addEventListener("error", reject, { once: true });
     });
     const cdp = new Cdp(ws);
     await cdp.send("Page.enable");
-    await cdp.send("Runtime.enable");
+    const monitor = await monitorBrowser(ws, cdp);
     await cdp.send("Emulation.setDeviceMetricsOverride",
       { width: 1440, height: 1200, deviceScaleFactor: 1, mobile: false });
     await cdp.send("Page.navigate", { url: APP });
@@ -169,40 +267,29 @@ async function main() {
       { timeout: 30000, label: "首页渲染" });
     record("首页渲染", true);
 
-    // 1.5 首页只有两层入口：先进「看这个人」，再点「生辰起盘」
     await waitFor(() => cdp.eval(`${HELPERS}
-      const hit = [...document.querySelectorAll("button")]
-        .find((b) => (b.textContent || "").includes("看这个人"));
-      return hydrated(hit);
-    `), { timeout: 30000, label: "首页水合" });
-
-    const intentCards = await cdp.eval(`
-      return [...document.querySelectorAll("button.entry-col")].length;
+      return hydrated(document.querySelector('.home-method'));
+    `), { label: "首页水合" });
+    const intents = await cdp.eval(`
+      const sections = [...document.querySelectorAll('.home-intent')];
+      return sections.length === 2
+        && sections[0].querySelector('h2').textContent === '看这个人'
+        && sections[1].querySelector('h2').textContent === '问这件事'
+        && sections.every(section => section.querySelectorAll('.home-method').length === 2);
     `);
-    record("首页只有两张意图卡（体系降为第二层）", intentCards === 2, `实际 ${intentCards} 张`);
-
-    const entered = await cdp.eval(`${HELPERS}
-      const intent = [...document.querySelectorAll("button")]
-        .find((b) => (b.textContent || "").includes("看这个人"));
-      if (!intent) return "找不到「看这个人」意图卡";
-      intent.click();
-      await new Promise((r) => setTimeout(r, 900));
-      const hit = [...document.querySelectorAll("button")]
-        .find((b) => (b.textContent || "").includes("生辰起盘"));
-      if (!hit) return "意图页里找不到「生辰起盘」";
-      hit.click();
-      await new Promise((r) => setTimeout(r, 1200));
-      return document.querySelector('input[placeholder="1990-05-20"]') ? "ok" : "点了但表单没出来";
-    `);
-    record("看这个人 → 生辰起盘 → 表单", entered === "ok", entered === "ok" ? "" : String(entered));
+    record("首页两组意图各保留两个直达方式", intents);
+    record("在「看这个人」直接选择「生辰起盘」", await cdp.eval(`${HELPERS}
+      return clickText("生辰起盘", document.querySelector('[aria-labelledby="person"]') || document.querySelector('.home-intent'));
+    `));
+    await waitFor(() => cdp.eval("return Boolean(document.querySelector('#birth-date-self'));"), { label: "生辰表单" });
 
     // 2. 填表
     const filled = await cdp.eval(`${HELPERS}
-      const date = document.querySelector('input[placeholder="1990-05-20"]');
+      const date = document.querySelector('#birth-date-self');
       if (!date) return "找不到日期输入";
       setValue(date, "1990-05-20");
       date.dispatchEvent(new Event("blur", { bubbles: true }));
-      const time = document.querySelector('input[type="time"]');
+      const time = document.querySelector('#birth-time-self');
       if (!time) return "找不到时刻输入";
       setValue(time, "14:30");
       if (!clickText("男")) return "找不到性别按钮";
@@ -222,9 +309,8 @@ async function main() {
     // 3. 起盘
     const submitted = await cdp.eval(`${HELPERS}
       await new Promise((r) => setTimeout(r, 400));
-      const buttons = [...document.querySelectorAll("button")];
-      const submit = buttons.find((b) => (b.textContent || "").replace(/\\s/g, "") === "起盘");
-      if (!submit) return "找不到起盘按钮（可能还没填完）";
+      const submit = document.querySelector("button[data-entry-submit]");
+      if (!submit || submit.disabled || submit.textContent.trim() !== "起盘") return "起盘按钮仍禁用或定位失败";
       submit.click();
       return "ok";
     `);
@@ -232,8 +318,7 @@ async function main() {
 
     // 4. 等结果：主题卡渲染出来（模型约 8–20 秒，给 180 秒余量）
     const insight = await waitFor(() => cdp.eval(`
-      const paragraph = [...document.querySelectorAll("p")]
-        .find((p) => (p.className || "").includes("border-l-[3px]"));
+      const paragraph = document.querySelector('[data-testid="reading-verdict"]');
       return paragraph && paragraph.textContent.trim() ? paragraph.textContent.trim() : null;
     `), { timeout: 180000, interval: 800, label: "洞察句" });
     record("洞察句渲染", Boolean(insight), String(insight).slice(0, 40) + "…");
@@ -241,7 +326,7 @@ async function main() {
     // 整篇写完（边界段出现 / 状态变成「已成盘」）再做结构断言
     await waitFor(() => cdp.eval(`
       const body = document.body.innerText;
-      return body.includes("这盘哪里不可靠") || body.includes("已成盘");
+      return body.includes("已成盘");
     `), { timeout: 180000, interval: 800, label: "整篇写完" });
     await sleep(1200);   // 最后一张卡与边界的事件通常紧挨着
 
@@ -250,14 +335,13 @@ async function main() {
       return {
         subjectCard: body.includes("按这个算"),
         precision: body.includes("精确到分钟") || body.includes("精度"),
-        cards: [...document.querySelectorAll("ol > li > div > h3")].length,
+        cards: document.querySelectorAll("[data-reading-card]").length,
         boundary: body.includes("这盘哪里不可靠"),
         timeWindow: body.includes("时间维度"),
         overview: body.includes("三盘") || body.includes("一瞥"),
         attempt: body.includes("可尝试"),
         reflect: body.includes("想一想"),
-        evidenceButtons: [...document.querySelectorAll("button")]
-          .filter((b) => (b.textContent || "").includes("盘面依据")).length,
+        evidenceButtons: document.querySelectorAll("[data-card-evidence]").length,
         feedback: ["符合我", "不太像", "想深入"]
           .filter((label) => body.includes(label)).length,
         folds: ["术语与出处", "原始数据"].filter((label) => body.includes(label)).length,
@@ -266,18 +350,21 @@ async function main() {
         tierNote: body.includes("依据档位"),
       };
     `);
-    record("出生信息确认卡", structure.subjectCard);
-    record("主题卡 3–5 张", structure.cards >= 3 && structure.cards <= 5, `${structure.cards} 张`);
+    record("出生信息确认卡与输入精度", structure.subjectCard && structure.precision);
+    record("三盘一瞥", structure.overview);
+    record(`主题卡 ${BIRTH_CARD_MIN}–${BIRTH_CARD_MAX} 张`,
+      structure.cards >= BIRTH_CARD_MIN && structure.cards <= BIRTH_CARD_MAX, `${structure.cards} 张`);
     record("边界声明", structure.boundary);
-    // 契约自洽：若边界写了"多写了 N 张、只展示前 5 张"，页面上就必须真的是 5 张。
-    // 上一版见过"说 5 张、实际 4 张"，这条断言就是为了不再靠肉眼发现它。
+    // 若边界说明裁切了多余卡片，同时核验说明中的上限、引擎契约和可见卡片数。
     const capNote = await cdp.eval(`
-      const match = document.body.innerText.match(/多写了\\s*(\\d+)\\s*张/);
-      return match ? Number(match[1]) : 0;
+      const text = document.body.innerText;
+      const surplus = text.match(/多写了\\s*(\\d+)\\s*张/);
+      const visible = text.match(/只展示前\\s*(\\d+)\\s*张/);
+      return surplus ? { extra: Number(surplus[1]), limit: visible ? Number(visible[1]) : null } : null;
     `);
-    if (capNote > 0) {
-      record("封顶说明与卡片数自洽", structure.cards === 5,
-        `写了 ${capNote} 张多余、页面 ${structure.cards} 张`);
+    if (capNote) {
+      record("封顶说明与卡片数自洽", capNote.extra > 0 && capNote.limit === BIRTH_CARD_MAX && structure.cards === capNote.limit,
+        `多写 ${capNote.extra} 张、说明上限 ${capNote.limit}、页面 ${structure.cards} 张`);
     }
     record("时间维度", structure.timeWindow);
     record("行动层/反思层", structure.attempt && structure.reflect);
@@ -296,13 +383,13 @@ async function main() {
       if (!button) return { error: "没有依据按钮" };
       button.click();
       await new Promise((r) => setTimeout(r, 500));
-      const rows = [...document.querySelectorAll("li")]
+      const rows = [...button.closest("[data-reading-card]").querySelectorAll("[data-card-evidence-rows] li")]
         .map((li) => li.textContent.trim()).filter((text) => text.length > 2);
       const body = document.body.innerText;
       // 禁用词清单与主脚本里那份一致：文案一旦把通行读法说成有出处就必须红
       const banned = ${JSON.stringify(BANNED_WORDS)}.filter((word) => body.includes(word));
       return { body: body.slice(0, 200), rows: rows.slice(0, 6),
-               expanded: button.textContent.includes("收起"),
+               expanded: button.getAttribute("aria-expanded") === "true",
                tierNote: body.includes("依据档位") && body.includes("未核校影印原文"),
                banned };
     `);
@@ -318,13 +405,17 @@ async function main() {
     const expert = await cdp.eval(`${HELPERS}
       clickText("专业");
       await new Promise((r) => setTimeout(r, 600));
-      const pre = [...document.querySelectorAll("ul li")].map((li) => li.textContent).join(" ");
       const body = document.body.innerText;
       const banned = ${JSON.stringify(BANNED_WORDS)}.filter((word) => body.includes(word));
-      return { expert: body.includes("专业"), evidenceVisible: pre.includes("·"),
-               tierNotes: (body.match(/依据档位/g) || []).length, banned };
+      const controls = [...document.querySelectorAll("[data-card-evidence]")];
+      return { expert: [...document.querySelectorAll('[aria-label="解读深度"] button')]
+                 .some(button => button.textContent === "专业" && button.getAttribute("aria-pressed") === "true"),
+               evidenceVisible: controls.length > 0 && controls.every(button =>
+                 button.getAttribute("aria-expanded") === "true" &&
+                 button.closest("[data-reading-card]").querySelector("[data-card-evidence-rows] li")),
+               tierNotes: document.querySelectorAll("[data-evidence-tier]").length, banned };
     `);
-    record("切到「专业」档", Boolean(expert?.expert));
+    record("切到「专业」档且各卡依据默认展开", Boolean(expert?.expert && expert?.evidenceVisible));
     // 专业档不点也要看得见档位说明（要求：展开依据或专业档二选一都要有）
     record("专业档不展开也见依据档位说明", (expert?.tierNotes ?? 0) >= 1,
       `出现 ${expert?.tierNotes ?? 0} 次`);
@@ -350,31 +441,93 @@ async function main() {
       && feedback?.reasons === 3, `原因选项 ${feedback?.reasons} 个`);
     record("选原因 → 给回执", Boolean(feedback?.picked) && Boolean(feedback?.thanked));
 
-    // 8. 原始数据折叠（会去请求 /api/chart）
-    const raw = await cdp.eval(`${HELPERS}
-      const clicked = clickText("原始数据");
-      await new Promise((r) => setTimeout(r, 2500));
-      const pre = document.querySelector("pre");
-      return { clicked, hasPre: Boolean(pre), length: pre ? pre.textContent.length : 0,
-               head: pre ? pre.textContent.slice(0, 40) : "" };
-    `);
-    record("点开原始数据 → 引擎 JSON", Boolean(raw?.clicked) && Boolean(raw?.hasPre) && raw.length > 400,
-      `${raw?.length ?? 0} 字符 · ${raw?.head ?? ""}`);
+    const feedbackResponse = await waitFor(() => monitor.posts.find((post) =>
+      post.path === "/api/feedback" && post.status !== null), { label: "反馈 POST 回执" });
+    record("反馈 POST 返回 2xx", feedbackResponse.status >= 200 && feedbackResponse.status < 300,
+      `HTTP ${feedbackResponse.status}`);
 
-    // 9. 截图（整页）
-    const metrics = await cdp.send("Page.getLayoutMetrics");
-    const height = Math.min(Math.ceil(metrics.cssContentSize?.height ?? 2000), 8000);
-    await cdp.send("Emulation.setDeviceMetricsOverride",
-      { width: 1440, height, deviceScaleFactor: 1, mobile: false });
-    const shot = await cdp.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true });
-    writeFileSync(SHOT, Buffer.from(shot.data, "base64"));
-    record("整页截图", true, SHOT);
+    const terms = await cdp.eval(`${HELPERS}
+      const first = clickText("术语与出处");
+      await new Promise(requestAnimationFrame);
+      const rows = document.querySelectorAll('[data-reading-glossary] li').length;
+      const close = clickText("收起术语");
+      await new Promise(requestAnimationFrame);
+      return first && rows > 0 && close && !document.querySelector("[data-reading-glossary]");
+    `);
+    record("术语折叠展开有条目，收起后移除", terms);
+
+    const raw = await cdp.eval(`${HELPERS} return clickText("原始数据");`);
+    const rawLength = await waitFor(() => cdp.eval(`
+      const pre = document.querySelector("[data-reading-raw]");
+      if (!pre) return 0;
+      const data = JSON.parse(pre.textContent);
+      return data && typeof data === "object" ? pre.textContent.length : 0;
+    `), { label: "原始数据返回" });
+    record("点开原始数据 → 引擎 JSON", raw && rawLength > 400, `${rawLength} 字符`);
+    record("收起原始数据", await cdp.eval(`${HELPERS} return clickText("收起原始数据");`));
+
+    const palace = await waitFor(() => cdp.eval(`
+      const grid = document.querySelector("[data-ziwei-grid]");
+      if (!grid || !document.querySelector("[data-bazi-pillars]")) return null;
+      const cells = [...grid.querySelectorAll("[data-palace]")];
+      const other = cells.find(cell => cell.getAttribute("aria-pressed") === "false");
+      if (!other) return null;
+      other.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      await new Promise(requestAnimationFrame);
+      const linked = cells.filter(cell => cell.dataset.linked === "true").length;
+      other.dispatchEvent(new MouseEvent("mouseout", { bubbles: true }));
+      other.click();
+      await new Promise(requestAnimationFrame);
+      const detail = document.querySelector("[data-palace-detail]").innerText;
+      return { count: cells.length, linked, selected: other.getAttribute("aria-pressed") === "true",
+        compactSize: getComputedStyle(document.querySelector('.p3-pillar-character')).fontSize,
+        order: Array.from(document.querySelectorAll('[data-chart-kind]'), plate => plate.dataset.chartKind).slice(0, 2),
+        detail: detail.includes(other.dataset.palace) && detail.includes("辅星") && detail.includes("长生") };
+    `), { label: "桌面四柱、十二宫与细目" });
+    record("紫微十二宫、三方四正与选宫细目", palace.count === 12 && palace.linked === 4 && palace.selected && palace.detail);
+    record("桌面先八字再紫微，紧凑干支 36px", palace.order.join("/") === "bazi/ziwei" && palace.compactSize === "36px");
+    const closed = await cdp.eval(`${HELPERS} return clickText("标准");`);
+    record("切回标准阅读留档", closed);
+    record("真结果 SSE POST 返回 2xx", monitor.posts.some((post) => post.path === "/api/reading"
+      && post.status >= 200 && post.status < 300));
+    const done = await monitor.readingDone();
+    record("SSE 完成事件来自真模型且无降级", done?.writer === "llm" && done.degraded === false,
+      `writer=${done?.writer ?? "缺失"} degraded=${done?.degraded ?? "缺失"} SSE 卡片索引数=${done?.cards ?? "缺失"}`);
+    record("SSE 卡片索引数与页面张数一致", done?.cards === structure.cards, `${done?.cards ?? "缺失"}/${structure.cards}`);
+
+    await captureReading(cdp, "chart", 1440, monitor, record);
+    await cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    const collapsed = await cdp.eval(`
+      return [...document.querySelectorAll('[data-chart-kind="bazi"] [data-bazi-pillars], [data-chart-kind="ziwei"] [data-ziwei-grid]')]
+        .filter(el => el.getBoundingClientRect().width === 0).length;
+    `);
+    record("390 默认收起八字、紫微", collapsed === 2);
+    await cdp.eval(`
+      document.querySelector('[data-chart-kind="bazi"] button[aria-expanded=false]').click();
+      document.querySelector('[data-chart-kind="ziwei"] button[aria-expanded=false]').click();
+    `);
+    const mobile = await waitFor(() => cdp.eval(`
+      const grid = document.querySelector("[data-ziwei-grid]");
+      if (!grid?.getBoundingClientRect().width) return null;
+      return {
+        columns: getComputedStyle(grid).gridTemplateColumns.split(" ").length,
+        count: grid.querySelectorAll("[data-palace]").length,
+        overflow: grid.scrollWidth > grid.clientWidth,
+        fullSize: getComputedStyle(document.querySelector('.p3-pillar-character')).fontSize,
+      };
+    `), { label: "手机展开紫微盘" });
+    record("390 展开十二宫四列无盘内横滚", mobile.columns === 4 && mobile.count === 12 && !mobile.overflow);
+    record("390 四柱详盘干支 52px", mobile.fullSize === "52px");
+    await captureReading(cdp, "chart", 390, monitor, record);
+    record("浏览器 console 0 error", monitor.errors.length === 0, monitor.errors.join("、"));
   } finally {
     try { ws?.close(); } catch { /* ignore */ }
     stop();
   }
 
   const failed = results.filter((item) => !item.ok);
+  mkdirSync(MOCKUPS, { recursive: true });
+  writeFileSync(resolve(MOCKUPS, "p3-chart-test.json"), JSON.stringify(results, null, 2));
   console.log(`\n${results.length - failed.length}/${results.length} 通过`);
   if (failed.length) {
     console.log("未通过：");
@@ -384,7 +537,9 @@ async function main() {
   return results;
 }
 
-main().catch((error) => {
-  console.error("浏览器实测失败：", error);
-  process.exitCode = 2;
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  main().catch((error) => {
+    console.error("浏览器实测失败：", error);
+    process.exitCode = 2;
+  });
+}

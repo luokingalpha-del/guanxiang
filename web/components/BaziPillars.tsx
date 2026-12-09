@@ -5,11 +5,11 @@ import type { BaziRelation, BaziView } from "@/lib/charttypes";
 
 /** 五行配色：木青 / 火赤 / 土黄 / 金白 / 水玄 */
 const WUXING: Record<string, string> = {
-  木: "text-[#3f7a4f]",
-  火: "text-[#b03a2e]",
-  土: "text-[#8c6b2f]",
-  金: "text-[#7a7a7a]",
-  水: "text-[#2f5d8c]",
+  木: "text-element-wood",
+  火: "text-element-fire",
+  土: "text-element-earth",
+  金: "text-element-metal",
+  水: "text-element-water",
 };
 
 /** 关系名与颜色：冲用朱色（对抗）、刑害用金（摩擦）、其余中性 */
@@ -21,23 +21,26 @@ const RELATION_TONE: Record<string, string> = {
 };
 
 export default function BaziPillars({ view, compact }: { view: BaziView; compact?: boolean }) {
+  const dayMaster = view.pillars.find((pillar) => pillar.label === "日柱")?.gan;
   return (
     <div className="space-y-2">
-      <PillarGrid view={view} />
+      <PillarGrid view={view} compact={compact} />
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink/60">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-note text-muted">
+        {dayMaster && <span>日主 {dayMaster}</span>}
         {view.strength && <span>日主强弱：{view.strength}</span>}
-        {view.pattern && <span>格局：{view.pattern}</span>}
+        {!compact && view.pattern && <span>格局：{view.pattern}</span>}
         {!compact && view.dayun_direction && <span>大运：{view.dayun_direction}</span>}
       </div>
 
       {!compact && (
-        <>
+        <details className="p3-chart-details space-y-2">
+          <summary>取用三法、四柱关系与大运</summary>
           {/* 定格存疑（P5-73）：引擎在月令被合/冲、或出现从/化/专旺特征时给的"可能"级提示。
               刻意紧贴在「格局」下面，而不是折进附录：读者读到"你是正官格"时，最该紧接着看到的
               就是"这条定格哪里不稳"。措辞是引擎原文，界面不加工、不概括，也不把它写成结论。 */}
           {view.pattern_caveats && view.pattern_caveats.length > 0 && (
-            <ul className="space-y-0.5 border-l-2 border-[#8a7442]/40 pl-3 text-[11px] leading-[1.9] text-ink/50">
+            <ul className="space-y-0.5 border-l-2 border-[#8a7442]/40 pl-3 text-note leading-[1.9] text-muted">
               {view.pattern_caveats.map((item, index) => (
                 <li key={index}>定格存疑：{item}</li>
               ))}
@@ -52,12 +55,12 @@ export default function BaziPillars({ view, compact }: { view: BaziView; compact
           <Shensha shensha={view.shensha} />
 
           {view.dayun.length > 0 && (
-            <div className="flex gap-1 overflow-x-auto pb-1">
+            <div className="flex flex-wrap gap-1 pb-1">
               {view.dayun.map((step, i) => (
                 <div key={`${step.ganzhi}-${i}`}
-                     className="shrink-0 rounded-sm border border-ink/15 bg-ink/[0.03] px-2 py-1 text-center text-[10px]">
+                     className="shrink-0 rounded-sm border border-ink/15 bg-ink/[0.03] px-2 py-1 text-center text-note">
                   <div className="font-medium text-ink/80">{step.ganzhi}</div>
-                  <div className="text-ink/45">{step.start_age ?? "—"} 岁起</div>
+                  <div className="text-muted">{step.start_age ?? "—"} 岁起</div>
                 </div>
               ))}
             </div>
@@ -66,7 +69,7 @@ export default function BaziPillars({ view, compact }: { view: BaziView; compact
           {/* 传统读法放最末：它是解释，不是盘面数据，位置上就该跟在盘面之后。
               放中间会让读者以为"四柱关系"和它是一类东西。 */}
           <KnowledgeList items={view.knowledge} />
-        </>
+        </details>
       )}
     </div>
   );
@@ -95,20 +98,20 @@ function YongshenMethods({ methods }: { methods?: BaziView["yongshen_methods"] }
     <section className="border-t rule pt-3">
       <p className="label">
         取用三法
-        {methods.season && <span className="ml-2 text-ink/35">月令属{methods.season}</span>}
+        {methods.season && <span className="ml-2 text-muted">月令属{methods.season}</span>}
       </p>
       <ul className="mt-2 space-y-1.5">
         {methods.rows.map((row) => (
-          <li key={row.method} className="text-[11.5px] leading-[1.9] text-ink/65">
-            <span className="mr-2 inline-block w-[2.5em] text-ink/45">{row.method}</span>
+          <li key={row.method} className="text-note leading-[1.9] text-muted">
+            <span className="mr-2 inline-block w-[2.5em] text-muted">{row.method}</span>
             {row.available ? (
               <>
-                <span className="text-[#8f241c]/85">{row.favorable.join("、")}</span>
-                {row.basis && <span className="ml-2 text-ink/55">依据：{row.basis}</span>}
-                {row.scope && <span className="ml-2 text-ink/35">边界：{row.scope}</span>}
+                <span className="text-seal">{row.favorable.join("、")}</span>
+                {row.basis && <span className="ml-2 text-muted">依据：{row.basis}</span>}
+                {row.scope && <span className="ml-2 text-muted">边界：{row.scope}</span>}
               </>
             ) : (
-              <span className="text-ink/40">
+              <span className="text-muted">
                 本盘不出{row.scope && <span className="ml-2">（{row.scope}）</span>}
               </span>
             )}
@@ -116,53 +119,42 @@ function YongshenMethods({ methods }: { methods?: BaziView["yongshen_methods"] }
         ))}
       </ul>
       {divergence && (
-        <p className="mt-2.5 border-l-2 border-[#8f241c]/35 pl-3 text-[11.5px]
+        <p className="mt-2.5 border-l-2 border-[#8f241c]/35 pl-3 text-note
                       leading-[1.95] text-ink/70">
-          <span className="mr-2 text-[#8f241c]/75">取法不一致</span>
+          <span className="mr-2 text-seal">取法不一致</span>
           {divergence}
         </p>
       )}
       {verdictNote && (
-        <p className="mt-1.5 text-[11.5px] leading-[1.9] text-ink/50">{verdictNote}</p>
+        <p className="mt-1.5 text-note leading-[1.9] text-muted">{verdictNote}</p>
       )}
-      {note && <p className="mt-1.5 text-[10.5px] leading-[1.85] text-ink/35">口径：{note}</p>}
+      {note && <p className="mt-1.5 text-note leading-[1.85] text-muted">口径：{note}</p>}
     </section>
   );
 }
 
-/**
- * 四柱表格：解读页与录入页右侧的实时预览共用这一份。
- *
- * 抽出来不是为了复用几行 JSX，而是因为"四柱长什么样"是产品的核心识别物：
- * 两份实现会漂——一处改了纳音位置、另一处忘改，用户就会看到两张不一样的盘。
- * 预览（`LiveBazi`）只需要这张表，不需要关系/神煞/大运/知识库。
- */
-export function PillarGrid({ view }: { view: BaziView }) {
+export function PillarGrid({ view, compact = false }: { view: BaziView; compact?: boolean }) {
   return (
-    <div className="grid grid-cols-4 gap-1.5 font-serif sm:gap-2">
+    <div className={`p3-pillars${compact ? " p3-pillars--compact" : ""}`} data-bazi-pillars>
       {view.pillars.map((pillar) => (
-        <div key={pillar.label} className="flex min-w-0 flex-col border border-ink/15 bg-ink/[0.03] px-1 py-1.5 text-center">
-          <div className="border-b border-ink/30 pb-1 text-[11px] leading-4 tracking-wider text-ink/70">{pillar.label}</div>
-          <div className={`mt-1.5 text-[26px] font-semibold leading-7 ${WUXING[pillar.gan_wuxing] ?? "text-ink"}`}>
-            {pillar.gan}
+        <div key={pillar.label} className="p3-pillar">
+          <h4>{pillar.label}</h4>
+          <div className={`p3-pillar-character ${WUXING[pillar.gan_wuxing] ?? "text-ink"}`}>{pillar.gan}</div>
+          <div className={`p3-pillar-character ${WUXING[pillar.zhi_wuxing] ?? "text-ink"}`}>{pillar.zhi}</div>
+          <div className="p3-pillar-elements" aria-label={`天干属${pillar.gan_wuxing}，地支属${pillar.zhi_wuxing}`}>
+            <i className={WUXING[pillar.gan_wuxing]} />
+            <i className={WUXING[pillar.zhi_wuxing]} />
           </div>
-          <div className={`text-[24px] font-medium leading-7 ${WUXING[pillar.zhi_wuxing] ?? "text-ink"}`}>
-            {pillar.zhi}
-          </div>
-          <div className="mt-1 text-xs font-medium leading-4 text-ink/80">{pillar.shishen}</div>
-          <div className="mb-1 mt-0.5 text-[11px] leading-4 text-ink/65">藏干 {pillar.hide.join(" ") || "—"}</div>
-          <div className="mt-auto border-t border-ink/10 pt-1 text-[11px] leading-4 text-ink/65">{pillar.nayin}</div>
+          {!compact && (
+            <dl className="p3-pillar-detail">
+              <div><dt>十神</dt><dd>{pillar.shishen || "—"}</dd></div>
+              <div><dt>藏干</dt><dd>{pillar.hide.join(" ") || "—"}</dd></div>
+              <div><dt>纳音</dt><dd>{pillar.nayin || "—"}</dd></div>
+            </dl>
+          )}
         </div>
       ))}
-      {view.missing_hour && (
-        <div className="flex items-center justify-center border border-dashed border-ink/20 bg-ink/[0.03] px-1 py-1.5 text-center text-[11px] leading-relaxed text-ink/65">
-          <span>
-            时辰未提供
-            <br />
-            时柱相关判断已跳过
-          </span>
-        </div>
-      )}
+      {view.missing_hour && <div className="p3-pillar p3-pillar--missing">时辰未提供<br />时柱相关判断已跳过</div>}
     </div>
   );
 }
@@ -177,7 +169,7 @@ export function PillarGrid({ view }: { view: BaziView }) {
 function Relations({ items }: { items: BaziRelation[] }) {
   if (!items || items.length === 0) {
     return (
-      <p className="text-[11px] text-ink/40">
+      <p className="text-note text-muted">
         四柱之间没有合冲刑害——这本身是结构信息，不是"没算"。
       </p>
     );
@@ -194,25 +186,25 @@ function Relations({ items }: { items: BaziRelation[] }) {
         ].map(({ title, list }) =>
           list.length === 0 ? null : (
             <div key={title} className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[10px] tracking-[0.2em] text-ink/35">{title}</span>
+              <span className="text-note tracking-[0.2em] text-muted">{title}</span>
               {list.map((item, index) => (
                 <span
                   key={`${item.kind}-${index}`}
                   title={item.text}
-                  className={`cursor-help rounded-sm border px-1.5 py-0.5 text-[11px] ${
+                  className={`cursor-help rounded-sm border px-1.5 py-0.5 text-note ${
                     RELATION_TONE[item.kind] ?? "border-ink/15 text-ink/70"
                   }`}
                 >
                   {item.at.map((slot) => `${slot.label}${slot.char}`).join("·")}
-                  <span className="ml-1 text-ink/45">{item.kind_label || item.kind}</span>
-                  {item.hua && <span className="ml-1 text-[10px] text-ink/40">化{item.hua}</span>}
+                  <span className="ml-1 text-muted">{item.kind_label || item.kind}</span>
+                  {item.hua && <span className="ml-1 text-note text-muted">化{item.hua}</span>}
                 </span>
               ))}
             </div>
           ),
         )}
       </div>
-      <p className="mt-2 text-[10px] leading-relaxed text-ink/40">
+      <p className="mt-2 text-note leading-relaxed text-muted">
         只报「有这条关系」，不判化气成不成立——化气要看月令时序，本盘不硬判。
       </p>
     </section>
@@ -232,7 +224,7 @@ function Shensha({ shensha }: { shensha: BaziView["shensha"] }) {
     <section className="border-t rule pt-3">
       <p className="label">神煞</p>
       {hits.length === 0 ? (
-        <p className="mt-2 text-[11px] text-ink/45">
+        <p className="mt-2 text-note text-muted">
           本盘神煞一颗未中（十九颗都查过，见下方清单）。
         </p>
       ) : (
@@ -241,7 +233,7 @@ function Shensha({ shensha }: { shensha: BaziView["shensha"] }) {
             <span
               key={star.name}
               title={[star.basis, star.source, star.confidence].filter(Boolean).join(" · ")}
-              className="cursor-help rounded-sm border border-ink/20 bg-ink/[0.03] px-1.5 py-0.5 text-[11px] text-ink/75"
+              className="cursor-help rounded-sm border border-ink/20 bg-ink/[0.03] px-1.5 py-0.5 text-note text-ink/75"
             >
               {star.name}
             </span>
@@ -250,16 +242,16 @@ function Shensha({ shensha }: { shensha: BaziView["shensha"] }) {
       )}
       {absent.length > 0 && (
         <details className="mt-2">
-          <summary className="cursor-pointer text-[10px] text-ink/40">
+          <summary className="cursor-pointer text-note text-muted">
             已查未中 {absent.length} 颗
           </summary>
-          <p className="mt-1 text-[10px] leading-relaxed text-ink/35">
+          <p className="mt-1 text-note leading-relaxed text-muted">
             {absent.join("、")}
           </p>
         </details>
       )}
       {shensha?.note && (
-        <p className="mt-2 text-[10px] leading-relaxed text-ink/40">{shensha.note}</p>
+        <p className="mt-2 text-note leading-relaxed text-muted">{shensha.note}</p>
       )}
     </section>
   );

@@ -16,8 +16,8 @@ import type { ReadingChart } from "@/lib/reading";
  */
 
 const WUXING: Record<string, string> = {
-  木: "text-[#3f7a4f]", 火: "text-[#b03a2e]", 土: "text-[#8c6b2f]",
-  金: "text-[#7a7a7a]", 水: "text-[#2f5d8c]",
+  木: "text-element-wood", 火: "text-element-fire", 土: "text-element-earth",
+  金: "text-element-metal", 水: "text-element-water",
 };
 const ELEMENT_BAR: Record<string, string> = {
   木: "bg-[#3f7a4f]", 火: "bg-[#b03a2e]", 土: "bg-[#8c6b2f]",
@@ -26,10 +26,10 @@ const ELEMENT_BAR: Record<string, string> = {
 };
 
 const SIHUA_TONE: Record<string, string> = {
-  禄: "border-[#3f7a4f]/40 text-[#3f7a4f]",
-  权: "border-[#b03a2e]/40 text-[#b03a2e]",
-  科: "border-[#8a7442]/45 text-[#8a6a2a]",
-  忌: "border-ink/25 text-ink/55",
+  禄: "border-[#3f7a4f]/40 text-element-wood",
+  权: "border-[#b03a2e]/40 text-element-fire",
+  科: "border-[#8a7442]/45 text-seal",
+  忌: "border-ink/25 text-muted",
 };
 
 const KIND_TITLE: Record<string, string> = { bazi: "八字", ziwei: "紫微", astro: "星盘" };
@@ -83,7 +83,7 @@ function ElementBar({ data }: { data: Record<string, number> }) {
                 style={{ width: `${(Number(value) / total) * 100}%` }} />
         ))}
       </div>
-      <div className="mt-1 flex flex-wrap gap-x-2.5 text-[11px] text-ink/45">
+      <div className="mt-1 flex flex-wrap gap-x-2.5 text-note text-muted">
         {entries.map(([name, value]) => (
           <span key={name}>{name} {Math.round(Number(value))}</span>
         ))}
@@ -115,15 +115,15 @@ export default function ReadingOverview({ charts }: { charts: ReadingChart[] }) 
         <p className="label">三盘一瞥</p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="p3-overview-grid">
         {shown.map((chart) => {
           const payload = chart.payload ?? {};
           return (
             <article key={chart.kind}
                      className="flex flex-col rounded-sm border border-ink/20 bg-ink/[0.03] p-4">
-              <header className="flex items-center gap-2 text-ink/50">
+              <header className="flex items-center gap-2 text-muted">
                 <Mark kind={chart.kind} />
-                <span className="text-[12px] tracking-[0.2em]">
+                <span className="text-note tracking-[0.2em]">
                   {KIND_TITLE[chart.kind] ?? chart.kind}
                 </span>
               </header>
@@ -133,11 +133,11 @@ export default function ReadingOverview({ charts }: { charts: ReadingChart[] }) 
                 <div className="mt-3 grid grid-cols-4 gap-1">
                   {payload.pillars.map((pillar) => (
                     <div key={pillar.label} className="text-center">
-                      <div className="text-[10.5px] text-ink/35">{pillar.label}</div>
-                      <div className={`text-[17px] font-medium leading-tight ${WUXING[pillar.gan_wuxing] ?? ""}`}>
+                      <div className="text-note text-muted">{pillar.label}</div>
+                      <div className={`text-reading font-medium leading-tight ${WUXING[pillar.gan_wuxing] ?? ""}`}>
                         {pillar.gan}
                       </div>
-                      <div className={`text-[17px] font-medium leading-tight ${WUXING[pillar.zhi_wuxing] ?? ""}`}>
+                      <div className={`text-reading font-medium leading-tight ${WUXING[pillar.zhi_wuxing] ?? ""}`}>
                         {pillar.zhi}
                       </div>
                     </div>
@@ -146,12 +146,12 @@ export default function ReadingOverview({ charts }: { charts: ReadingChart[] }) 
               )}
 
               <dl className="mt-3 space-y-1.5">
-                {(payload.facts ?? []).map((fact) => (
-                  <div key={fact.k} className="flex items-baseline gap-2">
-                    <dt className="w-16 shrink-0 text-[11.5px] tracking-[0.06em] text-ink/40">
+                {(payload.facts ?? []).map((fact, index) => (
+                  <div key={`${fact.k}-${index}`} className="flex items-baseline gap-2">
+                    <dt className="w-16 shrink-0 text-note tracking-[0.06em] text-muted">
                       {fact.k}
                     </dt>
-                    <dd className="min-w-0 flex-1 text-[13px] leading-relaxed text-ink/80">
+                    <dd className="min-w-0 flex-1 text-note leading-relaxed text-ink/80">
                       {fact.v}
                     </dd>
                   </div>
@@ -162,8 +162,8 @@ export default function ReadingOverview({ charts }: { charts: ReadingChart[] }) 
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {payload.sihua.map((item) => (
                     <span key={item.kind}
-                          className={`rounded border px-1.5 py-0.5 text-[11.5px] ${
-                            SIHUA_TONE[item.kind] ?? "border-ink/20 text-ink/50"}`}>
+                          className={`rounded border px-1.5 py-0.5 text-note ${
+                            SIHUA_TONE[item.kind] ?? "border-ink/20 text-muted"}`}>
                       {item.kind} {item.star}
                     </span>
                   ))}
@@ -178,15 +178,15 @@ export default function ReadingOverview({ charts }: { charts: ReadingChart[] }) 
 
       {clock.length > 0 && (
         <div className="mt-3 flex flex-wrap items-stretch gap-0 overflow-hidden rounded-sm border border-ink/20">
-          <span className="flex items-center px-3 text-[11px] tracking-[0.16em] text-ink/35">
+          <span className="flex items-center px-3 text-note tracking-[0.16em] text-muted">
             现在
           </span>
           {clock.map((item, index) => (
             <div key={item.label}
                  className={`flex-1 basis-40 border-l border-ink/10 px-3 py-2.5 ${
                    index === clock.length - 1 ? "bg-seal/[0.05]" : ""}`}>
-              <div className="text-[11.5px] tracking-[0.1em] text-ink/40">{item.label}</div>
-              <div className="mt-1 text-[13px] text-ink/85">{item.value}</div>
+              <div className="text-note tracking-[0.1em] text-muted">{item.label}</div>
+              <div className="mt-1 text-note text-ink/85">{item.value}</div>
             </div>
           ))}
         </div>
