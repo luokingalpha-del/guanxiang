@@ -138,6 +138,7 @@ export default function ReadingView({
   const [expanded, setExpanded] = useState<Record<string, boolean>>(
     input.mode === "zodiac" ? { zodiac: true } : {},
   );
+  const compactZiwei = input.mode === "chart" && !expanded.ziwei;
   // 换个方向再看：同一份输入换 focus 重发一次即可。
   // 排盘实测只要 43 ms（_tools/probe_chart_speed.py），所以不为此在后端存"盘面复用"——
   // 真正省的是用户不用回入口重填一遍生日，不是省那几十毫秒。
@@ -597,9 +598,14 @@ export default function ReadingView({
                   </>
                 )}
 
-                {chart.kind !== "zodiac" && expanded[chart.kind] && (
-                  <div className="mt-5 pl-0 sm:pl-28">
+                {chart.kind !== "zodiac" && (expanded[chart.kind] || (chart.kind === "ziwei" && compactZiwei)) && (
+                  <div className={chart.kind === "ziwei" && compactZiwei
+                    ? "mt-5 hidden lg:block"
+                    : chart.kind === "ziwei"
+                      ? "mt-5 pl-0"
+                      : "mt-5 pl-0 sm:pl-28"}>
                     <ChartPanel kind={chart.kind}
+                                compact={chart.kind === "ziwei" && compactZiwei}
                                 slots={(input.slots ?? null) as Record<string, unknown> | null} />
                   </div>
                 )}

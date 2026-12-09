@@ -7,7 +7,7 @@ import { fetchCharts } from "@/lib/api";
 import type { ChartOut } from "@/lib/charttypes";
 
 /**
- * 盘面面板：点开时才去取整张盘。
+ * 盘面面板：挂载时取整张盘，紧凑版和完整版共用盘面数据。
  *
  * 为什么不塞进 SSE 的 chart 事件：一次对话可能排三张盘，把完整 JSON
  * 塞进每一次事件既浪费带宽，也容易让人误以为那是"解读数据"。
@@ -15,9 +15,11 @@ import type { ChartOut } from "@/lib/charttypes";
 export default function ChartPanel({
   kind,
   slots,
+  compact,
 }: {
   kind: string;
   slots: Record<string, unknown> | null;
+  compact?: boolean;
 }) {
   const [chart, setChart] = useState<ChartOut | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -73,6 +75,7 @@ export default function ChartPanel({
       <ChartBody
         kind={kind}
         view={chart.view}
+        compact={compact}
         // 只有紫微有宫干飞化图层；其它盘给了回调也无处可用。
         onEnableFlying={kind === "ziwei" && !withFlying ? () => setWithFlying(true) : undefined}
       />

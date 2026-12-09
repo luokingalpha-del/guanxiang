@@ -60,8 +60,9 @@ function oppositeOf(branch: string): string {
  * 交互：悬停任一宫 → 同时点亮它的三方四正（同三合组 + 对宫），这是读盘最基本的动作，
  * 以前只能靠肉眼数格子。
  */
-export default function ZiweiGrid({ view, onEnableFlying }: {
+export default function ZiweiGrid({ view, compact = false, onEnableFlying }: {
   view: ZiweiView;
+  compact?: boolean;
   /** 解读页能按需重取带飞化图层的盘；报告页的盘是快照，不传 */
   onEnableFlying?: () => void;
 }) {
@@ -95,8 +96,10 @@ export default function ZiweiGrid({ view, onEnableFlying }: {
         </span>
       </div>
 
-      <div className="-mx-1 overflow-x-auto pb-1">
-      <div className="grid min-w-[560px] grid-cols-4 grid-rows-4 gap-px overflow-hidden rounded-sm border border-ink/25 bg-ink/20">
+      <div className={compact ? "pb-1" : "-mx-1 overflow-x-auto pb-1"}>
+      <div className={`grid grid-cols-4 grid-rows-4 gap-px overflow-hidden rounded-sm border border-ink/25 bg-ink/20 ${
+        compact ? "w-full" : "min-w-[560px]"
+      }`}>
         {cells.map((cell) => {
           const isDecadal = daxianRange.length === 2
             && cell.decadal[0] === daxianRange[0] && cell.decadal[1] === daxianRange[1];
@@ -118,16 +121,19 @@ export default function ZiweiGrid({ view, onEnableFlying }: {
               onMouseEnter={() => setHover(cell.branch)}
               onMouseLeave={() => setHover(null)}
               className={[
-                "relative flex min-h-[132px] flex-col px-2 py-1.5 transition-colors",
+                "relative flex flex-col transition-colors",
+                compact ? "min-h-[104px] px-1.5 py-1" : "min-h-[132px] px-2 py-1.5",
                 cell.is_soul ? "ring-1 ring-inset ring-accent/40" : "",
                 lit ? CELL_BG.lit : cell.is_soul ? CELL_BG.soul
                   : cell.sanfang ? CELL_BG.sanfang : CELL_BG.plain,
               ].join(" ")}
             >
               {/* 头部：宫名 + 命/身 + 干支与大限 */}
-              <div className="flex items-baseline justify-between gap-1">
-                <span className="flex items-baseline gap-1">
-                  <span className="text-[12.5px] font-medium tracking-[0.16em] text-ink/85">
+              <div className={`flex items-baseline justify-between gap-1 ${compact ? "flex-wrap gap-y-0.5" : ""}`}>
+                <span className={`flex items-baseline ${compact ? "flex-wrap gap-0.5" : "gap-1"}`}>
+                  <span className={`font-medium text-ink/85 ${compact
+                    ? "text-[11px] tracking-[0.08em]"
+                    : "text-[12.5px] tracking-[0.16em]"}`}>
                     {cell.palace}
                   </span>
                   {cell.is_soul && (
@@ -164,7 +170,9 @@ export default function ZiweiGrid({ view, onEnableFlying }: {
               <div className="mt-1.5 space-y-[3px]">
                 {cell.major.map((star) => (
                   <div key={star.name} className="flex items-center gap-1.5">
-                    <span className="text-[14px] font-semibold leading-[1.35] tracking-[0.08em] text-ink">
+                    <span className={`font-semibold leading-[1.35] tracking-[0.08em] text-ink ${
+                      compact ? "text-[13px]" : "text-[14px]"
+                    }`}>
                       {star.name}
                     </span>
                     {star.brightness && <BrightnessBadge level={star.brightness} />}
@@ -188,7 +196,9 @@ export default function ZiweiGrid({ view, onEnableFlying }: {
               {cell.minor.length > 0 && (
                 <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                   {cell.minor.map((star) => (
-                    <span key={star.name} className="flex items-center gap-0.5 text-[11px] leading-[1.5] text-ink/65">
+                    <span key={star.name} className={`flex items-center gap-0.5 leading-[1.5] text-ink/65 ${
+                      compact ? "text-[10px]" : "text-[11px]"
+                    }`}>
                       {star.name}
                       {star.brightness && (
                         <span className="text-[8.5px] text-ink/35">{star.brightness}</span>
@@ -200,7 +210,7 @@ export default function ZiweiGrid({ view, onEnableFlying }: {
               )}
 
               {/* 杂曜：38 颗年/月/日/时四系，不参与四化 */}
-              {cell.adjective.length > 0 && (
+              {!compact && cell.adjective.length > 0 && (
                 <div className="mt-0.5 flex flex-wrap gap-x-1 text-[9.5px] leading-[1.4] text-ink/35">
                   {cell.adjective.map((name) => (
                     <span key={name}>{name}</span>
@@ -210,12 +220,14 @@ export default function ZiweiGrid({ view, onEnableFlying }: {
 
               {/* 四颗十二神：每宫各一颗，都带二字标签。
                   博士与岁前同名的「小耗·大耗·病符」不加标签会看起来像画重了。 */}
-              <div className="mt-auto grid grid-cols-2 gap-x-2 gap-y-[1px] border-t border-ink/[0.07] pt-1 text-[9px] leading-[1.45]">
-                <God label="长生" value={cell.changsheng} />
-                <God label="博士" value={cell.boshi} />
-                <God label="将前" value={cell.jiangqian} />
-                <God label="岁前" value={cell.suiqian} />
-              </div>
+              {!compact && (
+                <div className="mt-auto grid grid-cols-2 gap-x-2 gap-y-[1px] border-t border-ink/[0.07] pt-1 text-[9px] leading-[1.45]">
+                  <God label="长生" value={cell.changsheng} />
+                  <God label="博士" value={cell.boshi} />
+                  <God label="将前" value={cell.jiangqian} />
+                  <God label="岁前" value={cell.suiqian} />
+                </div>
+              )}
             </div>
           );
         })}
@@ -294,32 +306,37 @@ export default function ZiweiGrid({ view, onEnableFlying }: {
       </div>
       </div>
 
-      <details className="group mt-2.5 text-[10px] leading-relaxed text-ink/45">
-        <summary className="cursor-pointer list-none text-ink/50 transition-colors hover:text-ink/75">
-          <span className="mr-1 inline-block transition-transform group-open:rotate-90">›</span>
-          图例与读法
-        </summary>
-        <div className="mt-1.5 space-y-1 border-l border-ink/10 pl-2.5">
-          <p>
-            主星加粗并带亮度条（庙 → 陷 五格，只是明暗，不是吉凶）；辅星居次；杂曜（年/月/日/时四系）更淡，
-            不参与四化，所以不带禄权科忌标记。
-          </p>
-          <p>
-            最后一行是<span className="text-ink/60"> 长生 / 博士 / 将前 / 岁前 </span>
-            四颗十二神，每宫各一颗，都带二字标签——博士与岁前同名的「小耗·大耗·病符」不加标签会看起来像画重了。
-            将前/岁前只按生年支定，与性别、时辰无关，不是今年的流年神煞。
-          </p>
-          <p>悬停任一宫会点亮它的三方四正（同三合组 + 对宫）。空宫标注「借对宫」，只是读法提示，不表示该宫无内容。</p>
-        </div>
-      </details>
+      {!compact && (
+        <details className="group mt-2.5 text-[10px] leading-relaxed text-ink/45">
+          <summary className="cursor-pointer list-none text-ink/50 transition-colors hover:text-ink/75">
+            <span className="mr-1 inline-block transition-transform group-open:rotate-90">›</span>
+            图例与读法
+          </summary>
+          <div className="mt-1.5 space-y-1 border-l border-ink/10 pl-2.5">
+            <p>
+              主星加粗并带亮度条（庙 → 陷 五格，只是明暗，不是吉凶）；辅星居次；杂曜（年/月/日/时四系）更淡，
+              不参与四化，所以不带禄权科忌标记。
+            </p>
+            <p>
+              最后一行是<span className="text-ink/60"> 长生 / 博士 / 将前 / 岁前 </span>
+              四颗十二神，每宫各一颗，都带二字标签——博士与岁前同名的「小耗·大耗·病符」不加标签会看起来像画重了。
+              将前/岁前只按生年支定，与性别、时辰无关，不是今年的流年神煞。
+            </p>
+            <p>悬停任一宫会点亮它的三方四正（同三合组 + 对宫）。空宫标注「借对宫」，只是读法提示，不表示该宫无内容。</p>
+          </div>
+        </details>
+      )}
 
       {view.liunian && <Liunian liunian={view.liunian} />}
 
       {/* 宫干飞化：飞星派的另一套读法，默认折叠、与生年四化分开摆。
           没有这一层时它也占位——写"本次未启用"，而不是留白。 */}
-      <FlyingSihua flying={view.flying} onEnable={onEnableFlying} />
-
-      <KnowledgeList items={view.knowledge} />
+      {!compact && (
+        <>
+          <FlyingSihua flying={view.flying} onEnable={onEnableFlying} />
+          <KnowledgeList items={view.knowledge} />
+        </>
+      )}
     </div>
   );
 }
