@@ -18,20 +18,19 @@ export default function ZodiacPanel({ view }: { view: ZodiacView }) {
       <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
         <ConstellationArt
           sign={view.sign}
-          className="block w-full max-w-[14rem] shrink-0 border bg-paper"
+          className="hidden w-full max-w-[14rem] shrink-0 border bg-paper lg:block"
         />
 
         <div className="min-w-0 flex-1 basis-[11rem] space-y-3">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            {glyph ? (
+            {glyph && (
               <span aria-hidden="true" className="font-sans text-[36px] leading-none text-accent">
                 {glyph}{"\uFE0E"}
               </span>
-            ) : (
-              <span className="font-serif text-[26px] leading-none tracking-[0.08em] text-ink">
-                {view.sign}
-              </span>
             )}
+            <span className={`font-serif text-[26px] leading-none tracking-[0.08em] text-ink${glyph ? " lg:hidden" : ""}`}>
+              {view.sign}
+            </span>
             <dl className="space-y-1">
               {view.range && (
                 <div className="flex items-baseline gap-2">
@@ -58,6 +57,16 @@ export default function ZodiacPanel({ view }: { view: ZodiacView }) {
           </dl>
         </div>
       </div>
+
+      {glyph && (
+        <details className="lg:hidden">
+          <summary className="cursor-pointer text-[10.5px] text-ink/65">星图</summary>
+          <ConstellationArt
+            sign={view.sign}
+            className="mt-2 block w-full max-w-[14rem] border bg-paper"
+          />
+        </details>
+      )}
 
       {view.traits.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">

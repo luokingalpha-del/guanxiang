@@ -2,8 +2,9 @@
  * 依据段 → 「层 + 点」的纯解析。放在这里而不是组件里，是为了能单独跑测试：
  * 排版错了用户看不出原因，只看到一个"没分点"的字墙。
  *
- * 两条路：
+ * 分点顺序：
  * - 模型照约定写成 `- 一条` → 按行拆；
+ * - 多行都以「星象：」开头且带星座锚点 → 按行拆；
  * - 万一它还是整段 → 按句号/分号拆兜底；
  * - 拆不开（一整段没有句末标点）→ 原样一条，宁可不分点也不硬切。
  */
@@ -19,6 +20,12 @@ export function splitReasonItems(body: string): string[] {
   const bullets = lines.filter((line) => BULLET_RE.test(line));
   if (bullets.length >= 2) {
     return lines.map((line) => line.replace(BULLET_RE, "").trim()).filter(Boolean);
+  }
+  if (
+    lines.length >= 2 &&
+    lines.every((line) => /^星象\s*[：:]/.test(line) && /\[星座\.[^\]]+\]/.test(line))
+  ) {
+    return lines;
   }
   const sentences = body
     .split(/(?<=[。；;])\s*/)

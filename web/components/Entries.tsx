@@ -49,7 +49,7 @@ const TIER_FALLBACK: TierOption[] = [
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-2 block text-[12px] tracking-[0.16em] text-ink/50">{label}</span>
+      <span className="mb-2 block text-[12px] tracking-[0.16em] text-ink/65">{label}</span>
       <span className="block border-b pb-2 transition-colors focus-within:border-seal/50">
         {children}
       </span>
@@ -400,7 +400,7 @@ export function SignEntry({
       </div>
 
       <div className="flex items-baseline gap-4 border-b pb-2">
-        <span className="shrink-0 text-[11px] tracking-[0.24em] text-ink/45">出生日期</span>
+        <span className="shrink-0 text-[11px] tracking-[0.24em] text-ink/65">出生日期</span>
         <span className="min-w-0 flex-1">
           <DateField value={birthday}
                      onChange={(next) => { setBirthday(next); setSign(null); }} />
@@ -473,12 +473,12 @@ export function TarotEntry({ onSubmit, initial }: {
     <div className="tarot-entry">
       {/* 主题必须在卡片之前：它决定下面出现哪三张卡，放在下面等于让人先看再改 */}
       <div>
-        <span className="mb-3 block text-[11px] tracking-[0.24em] text-ink/45">看哪个方向</span>
+        <span className="mb-3 block text-[11px] tracking-[0.24em] text-ink/65">看哪个方向</span>
         <FocusRow value={focus} onChange={(f) => { setFocus(f); setCardId(null); }} />
       </div>
 
       <div>
-        <span className="mb-3 block text-[11px] tracking-[0.24em] text-ink/45">你在问什么</span>
+        <span className="mb-3 block text-[11px] tracking-[0.24em] text-ink/65">你在问什么</span>
         <div className="grid gap-2.5 sm:grid-cols-3">
           {cards.map((card) => {
             const on = cardId === card.id;
@@ -538,7 +538,7 @@ export function TarotEntry({ onSubmit, initial }: {
       </div>
 
       <div>
-        <span className="mb-3 block text-[11px] tracking-[0.24em] text-ink/45">看多深</span>
+        <span className="mb-3 block text-[11px] tracking-[0.24em] text-ink/65">看多深</span>
         <div className="flex flex-wrap items-baseline gap-x-8 gap-y-3">
           {tiers.map((item) => (
             <button key={item.value} type="button" onClick={() => setTier(item.value)}
@@ -657,7 +657,7 @@ export function GuaEntry({ onSubmit, initial }: {
   return (
     <div className="space-y-8">
       <div>
-        <span className="mb-3 block text-[11px] tracking-[0.24em] text-ink/45">怎么起卦</span>
+        <span className="mb-3 block text-[11px] tracking-[0.24em] text-ink/65">怎么起卦</span>
         <div className="flex flex-wrap items-baseline gap-x-7 gap-y-3">
           {GUA_METHODS.map((item) => (
             <button key={item.value} type="button"
@@ -697,7 +697,7 @@ export function GuaEntry({ onSubmit, initial }: {
 
       {form.method === "数字卦" && (
         <div>
-          <span className="mb-3 block text-[11px] tracking-[0.24em] text-ink/45">
+          <span className="mb-3 block text-[11px] tracking-[0.24em] text-ink/65">
             报几个数
           </span>
           <div className="grid grid-cols-3 gap-x-5">
