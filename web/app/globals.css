@@ -797,3 +797,241 @@ html[data-theme="tarot"] {
   .p3-gua-lines { padding-inline: .32rem; }
   .p3-gua-lines [data-yao-line] > div { gap: .35rem; }
 }
+
+/* P4 night */
+.p4-tarot-frame {
+  --p4-frame-gold: #e0be60;
+  --p4-frame-silver: #d1daec;
+  --p4-face-velvet: #271c30;
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 3;
+  overflow: visible;
+}
+.p4-tarot-ground { fill: var(--p4-face-velvet); stroke: var(--p4-frame-gold); stroke-width: 1.5; }
+.p4-tarot-frame--back { --p4-face-velvet: #35243a; }
+.p4-tarot-border { fill: none; stroke: var(--p4-frame-gold); stroke-width: 1; opacity: .75; }
+.p4-tarot-flourish { opacity: .46; }
+.p4-tarot-corner-inlay { fill: var(--p4-frame-gold); opacity: .78; }
+.p4-tarot-back-lines, .p4-tarot-back-star {
+  fill: none;
+  stroke: var(--p4-frame-gold);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+.p4-tarot-back-lines { opacity: .45; }
+.p4-tarot-back-star { fill: #e0be6024; stroke-width: 1.8; }
+.p4-tarot-symbol {
+  fill: none;
+  stroke: var(--p4-frame-silver);
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.p4-tarot-symbol path { vector-effect: non-scaling-stroke; stroke-width: 1.35; }
+.p4-tarot-medallion {
+  fill: #190f23;
+  stroke: var(--p4-frame-gold);
+  stroke-width: .8;
+  stroke-dasharray: 1.5 2.8;
+}
+.p4-tarot-numeral {
+  color: var(--p4-frame-silver);
+  fill: currentColor;
+  font: 650 var(--size-note)/1 var(--latin);
+  letter-spacing: .075em;
+}
+.p4-tarot {
+  display: grid;
+  gap: .9rem;
+  min-width: 0;
+  color: rgb(var(--silver-rgb));
+}
+.p4-tarot-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem .5rem;
+  margin: .35rem 0 .2rem;
+}
+.p4-tarot-cards[data-card-count="1"] { grid-template-columns: minmax(0, 1fr); }
+.p4-tarot-cards[data-card-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.p4-tarot-card, .p4-tarot-back {
+  width: 100%;
+  max-width: 162px;
+  min-width: 0;
+  margin-inline: auto;
+  text-align: center;
+}
+.p4-tarot-card figcaption { display: grid; gap: .2rem; margin-top: .5rem; }
+.p4-tarot-position, .p4-tarot-orientation {
+  color: var(--muted);
+  font: 500 var(--size-note)/1.45 var(--sans);
+}
+.p4-tarot-name { font: 650 var(--size-reading)/1.3 var(--serif); }
+.p4-tarot-orientation { justify-self: center; padding-inline: .35rem; border: var(--rule-fine) solid var(--hairline); }
+.p4-tarot-card[data-reversed="true"] .p4-tarot-orientation {
+  color: rgb(var(--silver-rgb));
+  background-color: var(--surface-inset);
+}
+.p4-tarot-notes, .p4-night-fold { padding-block-start: .65rem; border-top: var(--rule-fine) solid var(--hairline); }
+.p4-tarot-notes li + li { margin-block-start: .35rem; }
+.p4-tarot-ask {
+  display: grid;
+  grid-template-columns: minmax(3.2rem, max-content) minmax(0, 1fr);
+  align-items: baseline;
+  gap: .3rem .65rem;
+  margin-block-start: .35rem;
+  font: 400 var(--size-note)/1.65 var(--sans);
+}
+.p4-tarot-ask dt { font-weight: 650; }
+.p4-tarot-raw {
+  max-width: 100%;
+  max-height: 14rem;
+  padding: .55rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--paper);
+  color: var(--muted);
+}
+.p4-data-heading { font: 650 var(--size-label)/1.35 var(--sans); color: var(--ink); }
+
+.p4-zodiac { display: grid; gap: .85rem; color: rgb(var(--silver-rgb)); }
+.p4-zodiac-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: .85rem;
+}
+.p4-zodiac-glyph {
+  display: grid;
+  place-items: center;
+  min-width: 4.7rem;
+  min-height: 4.3rem;
+  border-inline-end: var(--rule-strong) solid var(--edge);
+  padding-inline-end: .55rem;
+  font: 400 var(--size-display)/1 "Segoe UI Symbol", "Noto Sans Symbols 2", var(--serif);
+  font-variant-emoji: text;
+  font-synthesis: none;
+}
+.p4-zodiac-name { font: 650 var(--size-page)/1.16 var(--serif); }
+.p4-zodiac-range { margin-block: .15rem; font: 500 var(--size-label)/1.5 var(--sans); }
+.p4-zodiac-constellation {
+  min-width: 0;
+  border: var(--rule-fine) solid var(--edge);
+  background-color: var(--paper);
+  background-image: radial-gradient(ellipse at 48% 47%, rgb(var(--surface-inset-rgb) / .72), transparent 76%);
+}
+.p4-constellation-art { display: block; width: 100%; height: auto; color: rgb(var(--silver-rgb)); }
+.p4-constellation-art g[stroke-opacity] { stroke-width: 1.3; stroke-opacity: .72; }
+.p4-zodiac-constellation figcaption { border-top: var(--rule-fine) solid var(--hairline); padding: .35rem .5rem; }
+.p4-zodiac-attributes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-block: var(--rule-strong) solid var(--edge);
+  background: var(--surface-inset);
+}
+.p4-zodiac-attributes > div { min-width: 0; padding: .45rem .55rem; }
+.p4-zodiac-attributes > div + div { border-inline-start: var(--rule-fine) solid var(--hairline); }
+.p4-zodiac-attributes dt, .p4-zodiac-caveat { font: 400 var(--size-note)/1.65 var(--sans); color: var(--muted); }
+.p4-zodiac-attributes dd { font: 650 var(--size-reading)/1.4 var(--serif); }
+.p4-zodiac-perspective { display: grid; gap: .4rem; }
+.p4-zodiac-traits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem .8rem;
+  margin-block-end: .35rem;
+  font: 500 var(--size-label)/1.55 var(--sans);
+}
+.p4-zodiac-traits li { border-block-end: var(--rule-fine) solid var(--hairline); }
+.p4-zodiac-caveat { border-inline-start: var(--rule-strong) solid var(--edge); padding-inline-start: .55rem; }
+
+.p4-astro {
+  --p4-wheel-night: #131827;
+  --p4-wheel-panel: #1c2438;
+  --p4-wheel-inset: #2a3450;
+  --p4-wheel-silver: #becde4;
+  --p4-wheel-ice: #9dbfec;
+  --p4-wheel-rose: #f29b8b;
+  --p4-wheel-muted: #bdc6d9;
+  --p4-wheel-gold: #ddb773;
+  --p4-wheel-edge: #566481;
+  min-width: 0;
+  border: var(--rule-fine) solid var(--p4-wheel-edge);
+  padding: .5rem;
+  background: var(--p4-wheel-night);
+  color: var(--p4-wheel-silver);
+}
+.p4-astro-svg { display: block; width: min(100%, 440px); height: auto; margin: 0 auto; }
+.p4-astro-disc { fill: var(--p4-wheel-panel); stroke: var(--p4-wheel-gold); stroke-width: 1.5; }
+.p4-astro-ring, .p4-astro-aspect-ring {
+  stroke: var(--p4-wheel-edge);
+  stroke-width: 1;
+  fill: none;
+}
+.p4-astro-aspect-ring { fill: var(--p4-wheel-night); stroke-dasharray: 2 3; }
+.p4-astro-tick { stroke: var(--p4-wheel-edge); stroke-width: .7; }
+.p4-astro-tick--five { stroke: var(--p4-wheel-gold); stroke-width: 1.3; }
+.p4-astro-axis, .p4-astro-cusp { stroke: var(--p4-wheel-edge); stroke-width: 1; }
+.p4-astro-axis { stroke: var(--p4-wheel-gold); stroke-width: 1.8; }
+.p4-astro-svg :is(.p4-astro-axis, .p4-astro-aspect) { vector-effect: non-scaling-stroke; }
+.p4-astro-aspect { --p4-line-color: var(--p4-wheel-silver); --p4-line-weight: var(--rule-fine); }
+.p4-astro-aspect[data-tone="ice"] { --p4-line-color: var(--p4-wheel-ice); }
+.p4-astro-aspect[data-tone="rose"] { --p4-line-color: var(--p4-wheel-rose); }
+.p4-astro-aspect[data-weight="2"] { --p4-line-weight: var(--rule-strong); }
+.p4-astro-aspect[data-weight="4"] { --p4-line-weight: var(--rule-bold); }
+.p4-astro-svg .p4-astro-aspect { stroke: var(--p4-line-color); stroke-width: var(--p4-line-weight); }
+.p4-astro-sign, .p4-astro-planet, .p4-astro-legend-glyph {
+  color: var(--p4-wheel-silver);
+  fill: currentColor;
+  font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", var(--serif);
+  font-variant-emoji: text;
+  font-weight: 400;
+  font-size: 20px;
+}
+.p4-astro-planet-point { fill: var(--p4-wheel-silver); }
+.p4-astro-degree, .p4-astro-axis-label, .p4-astro-house-number {
+  color: var(--p4-wheel-silver);
+  fill: currentColor;
+  font: 500 var(--size-label)/1.4 var(--sans);
+}
+.p4-astro-guide { display: grid; gap: .75rem; padding: .3rem .45rem .45rem; }
+.p4-astro-caption, .p4-astro-axes dt { color: var(--p4-wheel-muted); font-size: var(--size-note); }
+.p4-astro-axes, .p4-astro-legend ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: .4rem .55rem;
+}
+.p4-astro-axes { border-block: var(--rule-strong) solid var(--p4-wheel-edge); padding-block: .4rem; }
+.p4-astro-axes dd { font: 500 var(--size-label)/1.4 var(--sans); }
+.p4-astro-heading { font: 650 var(--size-label)/1.35 var(--sans); margin-block-end: .35rem; }
+.p4-astro-legend li {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  padding: .34rem;
+  border: var(--rule-fine) solid var(--p4-wheel-edge);
+  background: var(--p4-wheel-inset);
+  font: 400 var(--size-label)/1.42 var(--sans);
+}
+.p4-astro-aspect-key { display: flex; flex-wrap: wrap; gap: .4rem .75rem; font-size: var(--size-note); }
+.p4-astro-aspect-key > span { display: inline-flex; align-items: center; gap: .3rem; }
+.p4-astro-aspect-key i { width: .95rem; height: var(--p4-line-weight); background: var(--p4-line-color); }
+.p4-astro-aspects { border-top: var(--rule-fine) solid var(--p4-wheel-edge); padding-block-start: .4rem; }
+.p4-astro-aspects summary { cursor: pointer; font-size: var(--size-note); }
+.p4-astro-aspects li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .15rem .6rem;
+  border-bottom: var(--rule-fine) solid var(--p4-wheel-edge);
+  padding-block: .23rem;
+  font-size: var(--size-label);
+}
+
+@media (min-width: 1280px) {
+  html[data-theme="tarot"] .p3-reading-grid--with-rail {
+    grid-template-columns: minmax(0, 533px) minmax(0, 1fr);
+  }
+}

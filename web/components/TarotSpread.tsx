@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import TarotFace from "@/components/TarotFace";
 import type { TarotCardReference, TarotView } from "@/lib/charttypes";
 
 /**
@@ -39,83 +40,66 @@ export default function TarotSpread({ view }: { view: TarotView }) {
   const hasReference = refs.some((ref) => ref.available || ref.no_quote_reason);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap gap-4">
+    <section className="p4-tarot" data-tarot-spread>
+      <ol className="p4-tarot-cards" data-card-count={cards.length} aria-label={view.spread_name || "塔罗牌阵"}>
         {cards.map((card, index) => (
-          <div key={`${card.position}-${index}`}
-               className="relative flex aspect-[2/3] w-[132px] max-w-full flex-col items-center justify-between
-                          border border-accent/60 bg-paper bg-gradient-to-b from-accent/10 to-transparent
-                          px-3 py-3 text-ink
-                          shadow-[0_22px_44px_-32px_rgba(0,0,0,.9)]">
-            {/* 内金线：牌面是"物"，不是表格单元格 */}
-            <span aria-hidden className="pointer-events-none absolute inset-[6px] border border-accent/30" />
-            <span className="block text-[10px] tabular-nums text-accent/80">
-              {String(index + 1).padStart(2, "0")}
-            </span>
-            <div className="max-w-full break-words text-center">
-              <span className={`block font-serif text-base leading-snug tracking-[0.06em] ${
-                card.reversed ? "text-accent" : ""
-              }`}>
-                {card.reversed ? "↓ " : ""}{card.name}
-              </span>
-              <span className="mt-1.5 block text-[10px] tracking-[0.16em] text-accent">
-                {card.reversed ? "逆位" : "正位"}
-                {card.is_major ? " · 大牌" : ""}
-              </span>
-            </div>
-            <span className="block max-w-full break-words text-center text-[11px]
-                             leading-snug tracking-[0.16em] text-ink/80">
-              {card.position}
-            </span>
-          </div>
+          <li key={`${card.position}-${index}`} className="p4-tarot-card" data-tarot-card
+              data-reversed={card.reversed}>
+            <figure>
+              <TarotFace name={card.name} reversed={card.reversed} />
+              <figcaption>
+                <p className="p4-tarot-position" data-tarot-position>{card.position || `第 ${index + 1} 张`}</p>
+                <p className="p4-tarot-name" data-tarot-name>{card.name}</p>
+                <p className="p4-tarot-orientation" data-tarot-orientation>{card.reversed ? "逆位" : "正位"}</p>
+              </figcaption>
+            </figure>
+          </li>
         ))}
-      </div>
+      </ol>
 
-      {cards.some((card) => card.asks) && (
-        <dl className="space-y-1">
-          <span className="block text-[9.5px] tracking-[0.24em] text-ink/35">
-            这一位在问什么
-          </span>
-          {cards.filter((card) => card.asks).map((card, index) => (
-            <div key={`ask-${card.position}-${index}`}
-                 className="flex gap-3 text-[10.5px] leading-[1.7] tracking-[0.05em]">
-              <dt className="w-16 shrink-0 text-seal/90">{card.position}</dt>
-              <dd className="flex-1 text-ink/50">
-                {card.asks}
-                {card.watch && (
-                  <span className="mt-0.5 block text-[10px] text-ink/30">易读偏：{card.watch}</span>
-                )}
-              </dd>
-            </div>
-          ))}
-        </dl>
+      {cards.some((card) => card.asks || card.watch) && (
+        <section className="p4-tarot-notes">
+          <h3 className="p4-data-heading">牌位提问</h3>
+          <dl>
+            {cards.filter((card) => card.asks || card.watch).map((card, index) => (
+              <div key={`ask-${card.position}-${index}`} className="p4-tarot-ask">
+                <dt>{card.position}</dt>
+                <dd>
+                  {card.asks}
+                  {card.watch && <p className="text-note text-muted">易读偏：{card.watch}</p>}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
       )}
 
-      {(view.major_verdict || view.absent_note || view.reversed_verdict) && (
-        <ul className="space-y-1 text-[10.5px] leading-[1.9] text-ink/45">
+      {(view.major_verdict || view.absent_note || view.absent_suits?.length || view.reversed_verdict) && (
+        <ul className="p4-tarot-notes text-note">
           {view.major_verdict && <li>{view.major_verdict}</li>}
           {view.reversed_verdict && <li>{view.reversed_verdict}</li>}
-          {view.absent_note && <li>{view.absent_note}</li>}
+          {view.absent_note ? <li>{view.absent_note}</li>
+            : Boolean(view.absent_suits?.length) && <li>缺席花色：{view.absent_suits?.join("、")}</li>}
         </ul>
       )}
 
       {view.adjacent?.some((hints) => hints.length > 0) && (
-        <div className="space-y-1">
-          <span className="block text-[9.5px] tracking-[0.24em] text-ink/35">相邻牌的相性</span>
-          {view.adjacent.map((hints, index) => (
-            <p key={`pair-${index}`} className="text-[10.5px] leading-[1.8] text-ink/45">
+        <section className="p4-tarot-notes">
+          <h3 className="p4-data-heading">相邻牌的相性</h3>
+          {view.adjacent.map((hints, index) => hints.length > 0 && (
+            <p key={`pair-${index}`} className="text-note">
               {hints.map((hint) => `${hint.label}（${hint.evidence}）`).join(" · ")}
             </p>
           ))}
-        </div>
+        </section>
       )}
 
       {/* 韦特原文：默认折叠；标题上先把"有没有原文、各档几张"摆出来 */}
       {hasReference && (
-        <details className="border-t rule pt-3">
-          <summary className="cursor-pointer text-[11.5px] tracking-[0.1em] text-seal/75 outline-none hover:text-[#8f241c]">
+        <details className="p4-night-fold" data-tarot-reference>
+          <summary className="cursor-pointer text-label">
             韦特原文与出处
-            <span className="ml-2 text-[10px] tracking-normal text-ink/35">
+            <span className="ml-2 text-note tracking-normal text-muted">
               {quoted}/{cards.length} 张有原文{tierTally ? ` · ${tierTally}` : ""}
             </span>
           </summary>
@@ -133,42 +117,42 @@ export default function TarotSpread({ view }: { view: TarotView }) {
               ].filter(Boolean).join(" · ");
               return (
                 <div key={`ref-${card.position}-${index}`}>
-                  <p className="text-[11px] tracking-[0.12em] text-ink/45">
+                  <p data-tarot-reference-card className="text-note text-muted">
                     {card.position || `第 ${index + 1} 张`} · {card.name}
-                    <span className="ml-1.5 text-ink/30">{card.reversed ? "逆位" : "正位"}</span>
+                    <span className="ml-1.5 text-muted">{card.reversed ? "逆位" : "正位"}</span>
                   </p>
                   {ref.available ? (
                     // 原文照抄：不截断、不改写、不翻译。引用样式与「卦辞原文」同一档
-                    <blockquote className="mt-1 border-l-2 border-[#8a7442]/45 pl-3 font-serif text-[13px] leading-[1.95] text-ink/80">
+                    <blockquote className="p3-prose mt-1 border-l-2 rule pl-3">
                       {ref.quote}
                     </blockquote>
                   ) : (
-                    <p className="mt-1 border-l-2 border-ink/20 pl-3 text-[12px] leading-[1.9] text-ink/55">
+                    <p className="mt-1 border-l-2 border-ink/20 pl-3 text-note leading-[1.9] text-muted">
                       {ref.no_quote_reason || "这张牌没有收录原典原文。"}
                     </p>
                   )}
                   {ref.our_reading && (
-                    <p className="mt-1 pl-3 text-[11px] leading-[1.85] text-ink/50">
-                      <span className="mr-1.5 text-[10px] tracking-[0.1em] text-ink/35">
+                    <p className="mt-1 pl-3 text-note leading-[1.85] text-muted">
+                      <span className="mr-1.5 text-note tracking-[0.1em] text-muted">
                         我们的概括
                       </span>
                       {ref.our_reading}
                     </p>
                   )}
                   {cite && (
-                    <p className="mt-1 pl-3 text-[10px] leading-[1.8] text-ink/35">{cite}</p>
+                    <p className="mt-1 pl-3 text-note leading-[1.8] text-muted">{cite}</p>
                   )}
-                  <p className="pl-3 text-[10px] leading-[1.8] text-ink/40">
+                  <p className="pl-3 text-note leading-[1.8] text-muted">
                     {tierLine}
                     {ref.english_support && (
-                      <span className="text-ink/30"> · 原句支持度 {ref.english_support}</span>
+                      <span className="text-muted"> · 原句支持度 {ref.english_support}</span>
                     )}
                   </p>
                   {ref.note && (
-                    <p className="pl-3 text-[10px] leading-[1.8] text-seal/80">{ref.note}</p>
+                    <p className="pl-3 text-note leading-[1.8] text-muted">{ref.note}</p>
                   )}
                   {ref.reversed_note && (
-                    <p className="pl-3 text-[10px] leading-[1.8] text-accent/90">
+                    <p className="pl-3 text-note leading-[1.8] text-muted">
                       {ref.reversed_note}
                     </p>
                   )}
@@ -177,7 +161,7 @@ export default function TarotSpread({ view }: { view: TarotView }) {
             })}
           </div>
           {(texts?.what_is_quoted || texts?.doctrine) && (
-            <p className="mt-2 text-[10px] leading-[1.8] text-ink/35">
+            <p className="mt-2 text-note leading-[1.8] text-muted">
               {[texts?.what_is_quoted, texts?.doctrine].filter(Boolean).join(" · ")}
             </p>
           )}
@@ -186,12 +170,16 @@ export default function TarotSpread({ view }: { view: TarotView }) {
 
       {/* 复现信息是塔罗的必需品：没有 seed 就无法回到同一卦 */}
       {(view.seed !== null && view.seed !== undefined) && (
-        <p className="font-mono text-[9.5px] leading-[1.8] text-ink/25">
+        <p className="font-mono text-note leading-[1.8] text-muted">
           复现：seed {view.seed} · {view.spread_name || view.spread}
           {view.time_factor ? ` · ${view.time_factor}` : ""}
         </p>
       )}
-    </div>
+      <details className="p4-night-fold" data-tarot-raw>
+        <summary className="cursor-pointer text-note">牌阵数据（引擎视图）</summary>
+        <pre className="p4-tarot-raw text-note" tabIndex={0}>{JSON.stringify(view, null, 2)}</pre>
+      </details>
+    </section>
   );
 }
 
