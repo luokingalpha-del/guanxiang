@@ -110,19 +110,23 @@ for (const name of METHODS) {
   );
   await sleep(1300);
   const text = await cdp.eval("document.body.innerText");
-  check("点开「" + name + "」", clicked === "ok" && text.includes(name), clicked);
+  const hasBack = /←\s*(看这个人|问这件事)/.test(text);
+  const hasField = await cdp.eval("!!document.querySelector('input, textarea, select')");
+  check("进入「" + name + "」入口页", clicked === "ok" && hasBack && hasField,
+    "back=" + hasBack + " field=" + hasField);
+  const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+  writeFileSync(resolve(OUT, name + "-" + W + ".png"), Buffer.from(shot.data, "base64"));
   const back = await cdp.eval(
     "(() => {" +
     " const nodes = [...document.querySelectorAll('button,a,[role=button]')];" +
-    " const hit = nodes.find((el) => /返回|看这个人|问这件事/.test(el.textContent || '')" +
-    "   && el.getBoundingClientRect().width > 0);" +
+    " const hit = nodes.find((el) => ((el.textContent || '').includes('看这个人') || (el.textContent || '').includes('问这件事')) && el.getBoundingClientRect().width > 0);" +
     " if (!hit) return 'no-back'; hit.click(); return 'ok';" +
     "})()"
   );
   await sleep(1000);
-  check("从「" + name + "」可返回", back === "ok", back);
-  const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
-  writeFileSync(resolve(OUT, name + "-" + W + ".png"), Buffer.from(shot.data, "base64"));
+  const backText = await cdp.eval("document.body.innerText");
+  check("从「" + name + "」可返回", back === "ok" && backText.includes("盘算清楚")
+    && !/←\s*(看这个人|问这件事)/.test(backText), back);
 }
 
 const uniqueErrors = [...new Set(cdp.errors)];

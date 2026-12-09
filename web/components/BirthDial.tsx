@@ -18,7 +18,7 @@ export default function BirthDial({ className }: { className?: string }) {
       width="100%"
       viewBox="0 0 240 240"
     >
-      <g fill="none" stroke="currentColor">
+      <g fill="none" stroke="currentColor" strokeOpacity=".38">
         <circle cx={CENTER} cy={CENTER} r="114" />
         <circle cx={CENTER} cy={CENTER} r={TICK_RADIUS} />
         {Array.from({ length: 24 }, (_, index) => {
@@ -27,7 +27,7 @@ export default function BirthDial({ className }: { className?: string }) {
           return <line key={index} x1={outer.x} y1={outer.y} x2={inner.x} y2={inner.y} />;
         })}
       </g>
-      <g fill="currentColor" className="font-serif" fontSize="20" textAnchor="middle" dominantBaseline="central">
+      <g fill="currentColor" className="font-serif text-note" textAnchor="middle" dominantBaseline="central">
         {EARTHLY_BRANCHES.map((branch, index) => (
           <text key={branch} {...dialPoint(94, index, EARTHLY_BRANCHES.length)}>{branch}</text>
         ))}

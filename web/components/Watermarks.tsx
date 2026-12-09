@@ -31,6 +31,29 @@ const HAN_FONT = "Songti SC, SimSun, serif";
 
 const roundCoordinate = (value: number) => value.toFixed(2);
 
+/** 入口预览共用的牌背。牌位作为可换行的图注留在牌外。 */
+export function TarotBackArt() {
+  return (
+    <svg viewBox="0 0 120 180" aria-hidden="true" className="block w-full text-accent">
+      <rect x="1" y="1" width="118" height="178" fill="var(--surface-inset)" stroke="currentColor" strokeWidth="2" />
+      <rect x="6" y="6" width="108" height="168" fill="none" stroke="currentColor" strokeOpacity=".7" />
+      <g fill="none" stroke="currentColor" strokeOpacity=".42">
+        {Array.from({ length: 12 }, (_, i) => (
+          <path key={i} d={`M${12 + i * 8} 14l-4 12m${i % 2 ? 0 : 4} 128l4 12`} />
+        ))}
+        <path d="M60 33 102 90 60 147 18 90Z" />
+        <circle cx="60" cy="90" r="32" />
+        <circle cx="60" cy="90" r="26" />
+      </g>
+      <g fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M13 25V13h12m70 0h12v12m0 130v12H95m-70 0H13v-12" />
+        <path d="m60 51 6 29 21-17-17 21 29 6-29 6 17 21-21-17-6 29-6-29-21 17 17-21-29-6 29-6-17-21 21 17Z" />
+      </g>
+      <circle cx="60" cy="90" r="4" fill="currentColor" />
+    </svg>
+  );
+}
+
 /* ────────────────────────────────────────────────────────────
    十二生肖环 + 八卦
    ──────────────────────────────────────────────────────────── */

@@ -1,19 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import AtlasCompass from "@/components/AtlasCompass";
-import BirthDial from "@/components/BirthDial";
-import { BirthEntry, GuaEntry, SignEntry, TarotEntry } from "@/components/Entries";
+import { BirthEntry, GuaEntry, SignEntry, TarotEntry, type EntryDrafts } from "@/components/Entries";
 import { PageFooter, PageFrame, PageHeader, Plate, Seal } from "@/components/PageFrame";
 import ReadingView from "@/components/ReadingView";
 import SynastryEntry from "@/components/SynastryEntry";
 import SynastryView from "@/components/SynastryView";
-import { BaguaRing, ZodiacWheel } from "@/components/Watermarks";
 import ZodiacSynastryEntry from "@/components/ZodiacSynastryEntry";
 import ZodiacSynastryView from "@/components/ZodiacSynastryView";
 import { clearHistory, loadHistory, whenLabel, type HistoryItem } from "@/lib/history";
 import type { ReadingInput, ReadingMode } from "@/lib/reading";
 import type { SynastryResult, ZodiacResult } from "@/lib/synastry";
+import { themeOf, useTheme } from "@/lib/theme";
 
 type IntentKey = "person" | "question";
 
@@ -36,8 +35,39 @@ const INTENTS: { key: IntentKey; title: string; methods: ReadingMode[] }[] = [
   { key: "question", title: "问这件事", methods: ["tarot", "gua"] },
 ];
 
+const ENTRY_VERSE: Record<ReadingMode, string> = {
+  chart: "以一辰为引，循四柱与十二宫观其形。",
+  zodiac: "从太阳所在的星宫，认出这一段黄道。",
+  tarot: "将眼前这一问，交给一幅牌阵照见。",
+  gua: "一事成问，六爻从下而上。",
+};
+
 function intentOf(mode: ReadingMode) {
   return INTENTS.find((intent) => intent.methods.includes(mode)) ?? INTENTS[0];
+}
+
+function EntryLayout({ mode, title, onBack, children }: {
+  mode: ReadingMode; title: string; onBack: () => void; children: ReactNode;
+}) {
+  useTheme(themeOf(mode));
+  return (
+    <PageFrame spine={`观象 · ${title}`}>
+      <PageHeader>
+        <button type="button" onClick={onBack} className="page-link min-h-10 text-label">
+          ← {intentOf(mode).title}
+        </button>
+        <Seal outline decorative>{mode === "tarot" ? "牌记" : mode === "zodiac" ? "星记" : "朱记"}</Seal>
+      </PageHeader>
+      <main className="page-shell pb-6 pt-4 sm:pb-9 sm:pt-6">
+        <div className="mb-4 border-l-bold border-seal pl-3 sm:mb-5 sm:pl-4">
+          <h1 className="font-serif text-page sm:text-display">{title}</h1>
+          <p className="mt-1 font-serif text-reading text-muted">{ENTRY_VERSE[mode]}</p>
+        </div>
+        {children}
+      </main>
+      <PageFooter><p className="text-note">未提交的填写内容仅暂存在当前页面，刷新会清除。</p></PageFooter>
+    </PageFrame>
+  );
 }
 
 export default function Page() {
@@ -45,15 +75,15 @@ export default function Page() {
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [pair, setPair] = useState(false);
   const [astroUpgrade, setAstroUpgrade] = useState(false);
+  const drafts = useRef<EntryDrafts>({});
+  const pairDrafts = useRef({ chart: false, zodiac: false });
 
   useEffect(() => {
     if (stage.name === "home") {
       setHistory(loadHistory());
-      setPair(false);
       setAstroUpgrade(false);
       if (stage.returnTo) document.getElementById(stage.returnTo)?.focus();
     }
-    if (stage.name === "entry" && !stage.initial) setPair(false);
   }, [stage]);
 
   const start = (input: ReadingInput) => setStage({ name: "reading", input });
@@ -63,10 +93,17 @@ export default function Page() {
   };
   const openMethod = (mode: ReadingMode) => {
     window.scrollTo(0, 0);
+    setAstroUpgrade(false);
+    setPair((mode === "chart" || mode === "zodiac") && pairDrafts.current[mode]);
     setStage({ name: "entry", mode });
   };
-  const edit = (input: ReadingInput) =>
+  const edit = (input: ReadingInput) => {
+    const astrology = input.mode === "chart" && Boolean(input.systems?.includes("astro"));
+    delete drafts.current[astrology ? "astro" : input.mode];
+    setPair(false);
+    setAstroUpgrade(astrology);
     setStage({ name: "entry", mode: input.mode, initial: input });
+  };
 
   if (stage.name === "home") {
     return (
@@ -144,93 +181,49 @@ export default function Page() {
     );
   }
 
+  if (stage.name === "entry") {
+    const { mode, initial } = stage;
+    const canPair = mode === "chart" || mode === "zodiac";
+    const intent = intentOf(mode);
+    const title = mode === "chart" && astroUpgrade ? "出生本命盘" : METHODS[mode].title;
+    const shared = { drafts: drafts.current, initial, onSubmit: start };
+    return (
+      <EntryLayout mode={mode} title={title} onBack={() => home(intent.key)}>
+        {canPair && (
+          <div role="group" aria-label="选择单人或合盘" className="mb-4 flex flex-wrap items-center gap-2">
+            <span className="mr-1 text-note text-muted">含合盘</span>
+            {([false, true] as const).map((flag) => (
+              <button key={String(flag)} type="button" aria-pressed={pair === flag}
+                      onClick={() => { pairDrafts.current[mode] = flag; setPair(flag); }}
+                      className={`min-h-8 border-fine px-2 text-label transition-colors hover:border-seal ${pair === flag
+                        ? "border-seal bg-surface-inset text-seal" : "border-edge text-muted"}`}>
+                {flag ? "合盘 · 两个人" : "单人"}
+              </button>
+            ))}
+          </div>
+        )}
+        {mode === "chart" && (pair
+          ? <SynastryEntry drafts={drafts.current} onDone={(result) => setStage({ name: "synastry-result", pair: "chart", result })} />
+          : <BirthEntry key={astroUpgrade ? "astro" : "chart"} {...shared} astrology={astroUpgrade} />)}
+        {mode === "zodiac" && (pair
+          ? <ZodiacSynastryEntry drafts={drafts.current} onDone={(result) => setStage({ name: "synastry-result", pair: "zodiac", result })} />
+          : <SignEntry {...shared} onWantChart={() => {
+              setPair(false);
+              setAstroUpgrade(true);
+              setStage({ name: "entry", mode: "chart" });
+            }} />)}
+        {mode === "tarot" && <TarotEntry {...shared} />}
+        {mode === "gua" && <GuaEntry {...shared} />}
+      </EntryLayout>
+    );
+  }
+
   return (
     <div className="min-h-screen">
       <div aria-hidden className="h-[3px] w-full bg-seal" />
       <header className="mx-auto w-full max-w-[1240px] px-6 py-5 sm:px-10">
         <button type="button" onClick={() => home()} className="seal-solid" aria-label="回到首页">观象</button>
       </header>
-
-      {stage.name === "entry" && (
-        <section className="relative flex min-h-[calc(100vh-92px)] flex-col justify-center overflow-hidden">
-          {stage.mode === "chart" && (
-            <BirthDial className="pointer-events-none absolute bottom-0 right-0 w-[min(680px,100vw)] translate-x-[28%] translate-y-1/4 text-ink opacity-[0.06]" />
-          )}
-          {stage.mode === "gua" && (
-            <span aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 w-[min(780px,110vw)] translate-x-1/2 text-ink opacity-[0.07]">
-              <BaguaRing size={780} monochrome className="block h-auto w-full" />
-            </span>
-          )}
-          {stage.mode === "zodiac" && (
-            <>
-              <span aria-hidden="true" className="halo pointer-events-none absolute inset-0" />
-              <span aria-hidden="true" className="pointer-events-none absolute -right-10 top-1/2 w-[clamp(320px,60vw,780px)] -translate-y-1/2 text-accent sm:-right-16">
-                <ZodiacWheel size={780} className="spin-slow block h-auto w-full" />
-              </span>
-            </>
-          )}
-
-          <div className={`relative mx-auto w-full px-6 py-12 sm:px-10 ${
-            stage.mode === "tarot"
-              || ((stage.mode === "chart" || stage.mode === "zodiac") && !pair)
-              ? "max-w-[1120px]"
-              : "max-w-3xl"
-          }`}>
-            <button type="button" onClick={() => home(intentOf(stage.mode).key)}
-                    className="mb-6 block font-sans text-label text-muted transition-colors hover:text-seal">
-              ← {intentOf(stage.mode).title}
-            </button>
-            <h2 className="font-serif text-[2.1rem] tracking-[0.14em]">
-              {METHODS[stage.mode].title}
-              {pair && <span className="ml-3 text-[0.95rem] tracking-[0.18em] text-seal">· 合盘</span>}
-            </h2>
-
-            {/* 双人模式是**下级功能**，不是第四个入口：它复用同一个模块的算法与口径，
-                只是把"一副盘"换成"两副盘"。所以做成模块内的一档切换。 */}
-            {(stage.mode === "chart" || stage.mode === "zodiac") && (
-              <div className="mt-6 flex flex-wrap items-baseline gap-x-5 gap-y-2">
-                {([false, true] as const).map((flag) => (
-                  <button key={String(flag)} type="button"
-                          onClick={() => setPair(flag)}
-                          className={`border-b pb-1 text-[12.5px] tracking-[0.18em] transition-colors ${
-                            pair === flag
-                              ? "border-seal text-seal"
-                              : "border-transparent text-ink/40 hover:text-ink/75"
-                          }`}>
-                    {flag ? "合盘 · 两个人" : "单人"}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <div className="mt-9">
-              {stage.mode === "chart" && !pair && (
-                <BirthEntry onSubmit={start} initial={stage.initial}
-                            systems={astroUpgrade ? ["astro"] : ["bazi", "ziwei"]} />
-              )}
-              {stage.mode === "chart" && pair && (
-                <SynastryEntry
-                  onDone={(result) => setStage({ name: "synastry-result", pair: "chart", result })} />
-              )}
-              {stage.mode === "zodiac" && !pair && (
-                <SignEntry onSubmit={start} initial={stage.initial}
-                           onWantChart={() => { setAstroUpgrade(true);
-                             setStage({ name: "entry", mode: "chart" }); }} />
-              )}
-              {stage.mode === "zodiac" && pair && (
-                <ZodiacSynastryEntry
-                  onDone={(result) => setStage({ name: "synastry-result", pair: "zodiac", result })} />
-              )}
-              {stage.mode === "tarot" && (
-                <TarotEntry onSubmit={start} initial={stage.initial} />
-              )}
-              {stage.mode === "gua" && (
-                <GuaEntry onSubmit={start} initial={stage.initial} />
-              )}
-            </div>
-          </div>
-        </section>
-      )}
 
       {stage.name === "synastry-result" && stage.pair === "chart" && (
         <div className="mx-auto w-full max-w-[1080px] px-6 sm:px-10">

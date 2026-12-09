@@ -483,3 +483,21 @@ svg text { font-variant-emoji: text; }
     scroll-behavior: auto !important;
   }
 }
+
+/* P2 entries */
+.p2-zodiac-glyph {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-synthesis: none;
+}
+
+html[data-theme="tarot"] {
+  --paper-rgb: 20 13 24;
+  --surface-rgb: 28 21 36;
+  --surface-inset-rgb: 53 36 58;
+  --muted-rgb: 201 184 205;
+  --accent-rgb: 224 190 96;
+  --edge-rgb: 157 128 78;
+  --divider-rgb: 106 83 115;
+  --page-light: radial-gradient(ellipse at 76% 14%, rgb(var(--surface-inset-rgb) / .78), transparent 68%);
+}
