@@ -7,7 +7,7 @@ import { fetchCharts } from "@/lib/api";
 import type { ChartOut } from "@/lib/charttypes";
 
 /**
- * 盘面面板：挂载时取整张盘，紧凑版和完整版共用盘面数据。
+ * 盘面面板：挂载时取整张盘，八字和紫微的紧凑版与完整版各自共用盘面数据。
  *
  * 为什么不塞进 SSE 的 chart 事件：一次对话可能排三张盘，把完整 JSON
  * 塞进每一次事件既浪费带宽，也容易让人误以为那是"解读数据"。

@@ -20,7 +20,7 @@ const RELATION_TONE: Record<string, string> = {
   六害: "text-accent border-accent/40",
 };
 
-export default function BaziPillars({ view }: { view: BaziView }) {
+export default function BaziPillars({ view, compact }: { view: BaziView; compact?: boolean }) {
   return (
     <div className="space-y-2">
       <PillarGrid view={view} />
@@ -28,42 +28,46 @@ export default function BaziPillars({ view }: { view: BaziView }) {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink/60">
         {view.strength && <span>日主强弱：{view.strength}</span>}
         {view.pattern && <span>格局：{view.pattern}</span>}
-        {view.dayun_direction && <span>大运：{view.dayun_direction}</span>}
+        {!compact && view.dayun_direction && <span>大运：{view.dayun_direction}</span>}
       </div>
 
-      {/* 定格存疑（P5-73）：引擎在月令被合/冲、或出现从/化/专旺特征时给的"可能"级提示。
-          刻意紧贴在「格局」下面，而不是折进附录：读者读到"你是正官格"时，最该紧接着看到的
-          就是"这条定格哪里不稳"。措辞是引擎原文，界面不加工、不概括，也不把它写成结论。 */}
-      {view.pattern_caveats && view.pattern_caveats.length > 0 && (
-        <ul className="space-y-0.5 border-l-2 border-[#8a7442]/40 pl-3 text-[11px] leading-[1.9] text-ink/50">
-          {view.pattern_caveats.map((item, index) => (
-            <li key={index}>定格存疑：{item}</li>
-          ))}
-        </ul>
-      )}
+      {!compact && (
+        <>
+          {/* 定格存疑（P5-73）：引擎在月令被合/冲、或出现从/化/专旺特征时给的"可能"级提示。
+              刻意紧贴在「格局」下面，而不是折进附录：读者读到"你是正官格"时，最该紧接着看到的
+              就是"这条定格哪里不稳"。措辞是引擎原文，界面不加工、不概括，也不把它写成结论。 */}
+          {view.pattern_caveats && view.pattern_caveats.length > 0 && (
+            <ul className="space-y-0.5 border-l-2 border-[#8a7442]/40 pl-3 text-[11px] leading-[1.9] text-ink/50">
+              {view.pattern_caveats.map((item, index) => (
+                <li key={index}>定格存疑：{item}</li>
+              ))}
+            </ul>
+          )}
 
-      {/* 取用三法紧跟在强弱/格局之后：它读的就是"日主强弱 → 取什么"这一条线，
-          放在四柱关系与神煞之前，读者顺着往下看不会先被术语打断。 */}
-      <YongshenMethods methods={view.yongshen_methods} />
+          {/* 取用三法紧跟在强弱/格局之后：它读的就是"日主强弱 → 取什么"这一条线，
+              放在四柱关系与神煞之前，读者顺着往下看不会先被术语打断。 */}
+          <YongshenMethods methods={view.yongshen_methods} />
 
-      <Relations items={view.relations} />
-      <Shensha shensha={view.shensha} />
+          <Relations items={view.relations} />
+          <Shensha shensha={view.shensha} />
 
-      {view.dayun.length > 0 && (
-        <div className="flex gap-1 overflow-x-auto pb-1">
-          {view.dayun.map((step, i) => (
-            <div key={`${step.ganzhi}-${i}`}
-                 className="shrink-0 rounded-sm border border-ink/15 bg-ink/[0.03] px-2 py-1 text-center text-[10px]">
-              <div className="font-medium text-ink/80">{step.ganzhi}</div>
-              <div className="text-ink/45">{step.start_age ?? "—"} 岁起</div>
+          {view.dayun.length > 0 && (
+            <div className="flex gap-1 overflow-x-auto pb-1">
+              {view.dayun.map((step, i) => (
+                <div key={`${step.ganzhi}-${i}`}
+                     className="shrink-0 rounded-sm border border-ink/15 bg-ink/[0.03] px-2 py-1 text-center text-[10px]">
+                  <div className="font-medium text-ink/80">{step.ganzhi}</div>
+                  <div className="text-ink/45">{step.start_age ?? "—"} 岁起</div>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-      )}
+          )}
 
-      {/* 传统读法放最末：它是解释，不是盘面数据，位置上就该跟在盘面之后。
-          放中间会让读者以为"四柱关系"和它是一类东西。 */}
-      <KnowledgeList items={view.knowledge} />
+          {/* 传统读法放最末：它是解释，不是盘面数据，位置上就该跟在盘面之后。
+              放中间会让读者以为"四柱关系"和它是一类东西。 */}
+          <KnowledgeList items={view.knowledge} />
+        </>
+      )}
     </div>
   );
 }

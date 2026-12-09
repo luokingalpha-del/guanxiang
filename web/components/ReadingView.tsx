@@ -138,7 +138,11 @@ export default function ReadingView({
   const [expanded, setExpanded] = useState<Record<string, boolean>>(
     input.mode === "zodiac" ? { zodiac: true } : {},
   );
-  const compactZiwei = input.mode === "chart" && !expanded.ziwei;
+  const birthReading = input.mode === "chart";
+  const compactChartClass: Partial<Record<string, string>> = {
+    bazi: birthReading && !expanded.bazi ? "hidden lg:block" : undefined,
+    ziwei: birthReading && !expanded.ziwei ? "hidden md:block" : undefined,
+  };
   // 换个方向再看：同一份输入换 focus 重发一次即可。
   // 排盘实测只要 43 ms（_tools/probe_chart_speed.py），所以不为此在后端存"盘面复用"——
   // 真正省的是用户不用回入口重填一遍生日，不是省那几十毫秒。
@@ -526,7 +530,7 @@ export default function ReadingView({
           : "grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,560px)_minmax(0,1fr)]")
         : ""}`}>
         {hasRail && (
-        <div className="min-w-0 lg:sticky lg:top-6 lg:self-start">
+        <div className={`min-w-0 lg:self-start${birthReading ? "" : " lg:sticky lg:top-6"}`}>
       {charts.length > 0 && (
         <section>
           <p className="label mb-1">{guaMode ? "卦象" : "盘面"}</p>
@@ -598,14 +602,11 @@ export default function ReadingView({
                   </>
                 )}
 
-                {chart.kind !== "zodiac" && (expanded[chart.kind] || (chart.kind === "ziwei" && compactZiwei)) && (
-                  <div className={chart.kind === "ziwei" && compactZiwei
-                    ? "mt-5 hidden md:block"
-                    : chart.kind === "ziwei"
-                      ? "mt-5 pl-0"
-                      : "mt-5 pl-0 sm:pl-28"}>
+                {chart.kind !== "zodiac" && (expanded[chart.kind] || compactChartClass[chart.kind]) && (
+                  <div className={`mt-5 ${compactChartClass[chart.kind] ??
+                    (chart.kind === "ziwei" ? "pl-0" : "pl-0 sm:pl-28")}`}>
                     <ChartPanel kind={chart.kind}
-                                compact={chart.kind === "ziwei" && compactZiwei}
+                                compact={Boolean(compactChartClass[chart.kind])}
                                 slots={(input.slots ?? null) as Record<string, unknown> | null} />
                   </div>
                 )}

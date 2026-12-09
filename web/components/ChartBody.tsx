@@ -35,7 +35,7 @@ export default function ChartBody({ kind, view, compact, onEnableFlying }: {
     return <ZiweiGrid view={view as ZiweiView} compact={compact} onEnableFlying={onEnableFlying} />;
   }
   if (kind === "astro") return <AstroWheel view={view as AstroView} />;
-  if (kind === "bazi") return <BaziPillars view={view as BaziView} />;
+  if (kind === "bazi") return <BaziPillars view={view as BaziView} compact={compact} />;
   if (kind === "tarot") return <TarotSpread view={view as TarotView} />;
   if (kind === "zodiac") return <ZodiacPanel view={view as ZodiacView} />;
   return (
