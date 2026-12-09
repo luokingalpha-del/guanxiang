@@ -527,10 +527,13 @@ export function TarotEntry({ onSubmit, initial }: {
           />
         </Field>
         {cardId !== null && (
-          <button type="button" onClick={() => { setCardId(null); noteRef.current?.focus(); }}
-                  className="mt-2 border-b border-transparent pb-0.5 text-[12px] tracking-[0.1em] text-ink/50 hover:text-ink/80">
-            自己写一个
-          </button>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-[10.5px] text-ink/45">或</span>
+            <button type="button" onClick={() => { setCardId(null); noteRef.current?.focus(); }}
+                    className="border-b border-transparent pb-0.5 text-[12px] tracking-[0.1em] text-ink/50 hover:text-ink/80">
+              <span aria-hidden="true">✎</span>{" 自己写一个"}
+            </button>
+          </div>
         )}
       </div>
 

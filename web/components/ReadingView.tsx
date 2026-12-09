@@ -13,6 +13,7 @@ import ThemeCards, { type Depth } from "@/components/ThemeCards";
 import ReadingOverview from "@/components/ReadingOverview";
 import StructuredReason from "@/components/StructuredReason";
 import ChartPanel from "@/components/ChartPanel";
+import ZodiacPanel from "@/components/ZodiacPanel";
 import TarotSpread from "@/components/TarotSpread";
 import { reportUrl } from "@/lib/api";
 import type { TarotView } from "@/lib/charttypes";
@@ -134,7 +135,9 @@ export default function ReadingView({
   const [state, setState] = useState(input.mode === "gua" ? "正在起卦" : "正在起盘");
   const [degraded, setDegraded] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [expanded, setExpanded] = useState<Record<string, boolean>>(
+    input.mode === "zodiac" ? { zodiac: true } : {},
+  );
   // 换个方向再看：同一份输入换 focus 重发一次即可。
   // 排盘实测只要 43 ms（_tools/probe_chart_speed.py），所以不为此在后端存"盘面复用"——
   // 真正省的是用户不用回入口重填一遍生日，不是省那几十毫秒。
@@ -549,7 +552,7 @@ export default function ReadingView({
                   <span className="flex-1 font-mono text-[13px] leading-relaxed text-ink/85">
                     {chart.payload?.cards?.length ? compactDraw(chart) : chart.summary}
                   </span>
-                  {chart.kind !== "zodiac" && chart.kind !== "tarot" && (
+                  {chart.kind !== "tarot" && (
                     <button
                       onClick={() => setExpanded((prev) => ({ ...prev, [chart.kind]: !prev[chart.kind] }))}
                       className="text-[10.5px] tracking-[0.22em] text-seal/70 hover:text-seal"
@@ -566,23 +569,35 @@ export default function ReadingView({
                   </div>
                 )}
 
-                {chart.payload?.boundary && (
-                  <p className="mt-4 max-w-xl border-l-2 border-accent/50 pl-3 text-[11px] leading-[1.95] text-accent sm:pl-28">
-                    {chart.payload.boundary}
-                  </p>
-                )}
-
-                {chart.payload?.traits && chart.payload.traits.length > 0 && (
-                  <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 pl-0 sm:pl-28">
-                    {chart.payload.traits.map((trait) => (
-                      <span key={trait} className="text-[12px] text-ink/60">
-                        · {trait}
-                      </span>
-                    ))}
+                {chart.kind === "zodiac" && expanded.zodiac && chart.payload?.sign ? (
+                  <div className="mt-5 pl-0 sm:pl-28">
+                    <ZodiacPanel view={{
+                      ...chart.payload,
+                      sign: chart.payload.sign,
+                      traits: chart.payload.traits ?? [],
+                    }} />
                   </div>
+                ) : (
+                  <>
+                    {chart.payload?.boundary && (
+                      <p className="mt-4 max-w-xl border-l-2 border-accent/50 pl-3 text-[11px] leading-[1.95] text-accent sm:pl-28">
+                        {chart.payload.boundary}
+                      </p>
+                    )}
+
+                    {chart.payload?.traits && chart.payload.traits.length > 0 && (
+                      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 pl-0 sm:pl-28">
+                        {chart.payload.traits.map((trait) => (
+                          <span key={trait} className="text-[12px] text-ink/60">
+                            · {trait}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </>
                 )}
 
-                {expanded[chart.kind] && (
+                {chart.kind !== "zodiac" && expanded[chart.kind] && (
                   <div className="mt-5 pl-0 sm:pl-28">
                     <ChartPanel kind={chart.kind}
                                 slots={(input.slots ?? null) as Record<string, unknown> | null} />
