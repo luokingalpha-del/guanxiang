@@ -12,14 +12,14 @@
  */
 
 import { spawn } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { captureBook, monitorBook, setBookWidth } from "./browser_check_report.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const PROFILE = resolve(HERE, "chrome-profile-capability");
+const PROFILE = resolve(HERE, "_scratch", `p5-capability-${process.pid}`);
 const CHROME = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
-const PORT = 9231;
 const APP = process.argv[2] ?? process.env.WEB_APP ?? "http://127.0.0.1:3000/capability";
 const API = process.env.API_BASE ?? "http://127.0.0.1:8000";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -70,10 +70,9 @@ async function main() {
   const expectedOut = expected.filter((item) => item.state === "out_of_scope");
 
   mkdirSync(PROFILE, { recursive: true });
-  mkdirSync(resolve(HERE, "shots"), { recursive: true });
   const chrome = spawn(CHROME, [
-    "--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${PROFILE}`,
-    "--no-first-run", "--no-default-browser-check", "--disable-gpu",
+    "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${PROFILE}`,
+    "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--hide-scrollbars",
     "--window-size=1440,1800", "about:blank",
   ], { stdio: "ignore" });
   const stop = () => { try { chrome.kill(); } catch { /* 已退出 */ } };
@@ -81,13 +80,18 @@ async function main() {
 
   let ws;
   try {
-    for (let i = 0; i < 60; i += 1) {
-      try { const r = await fetch(`http://127.0.0.1:${PORT}/json/version`); if (r.ok) break; }
-      catch { /* 还没起来 */ }
+    let port;
+    for (let i = 0; i < 80; i++) {
+      try {
+        port = Number(readFileSync(resolve(PROFILE, "DevToolsActivePort"), "utf8").split(/\r?\n/)[0]);
+        if (port > 0) break;
+      } catch { /* Chrome 正在启动 */ }
+      if (chrome.exitCode !== null) throw new Error("Chrome 启动失败");
       await sleep(250);
     }
+    if (!port) throw new Error("Chrome 调试端口未就绪");
     const target = await (async () => {
-      const r = await fetch(`http://127.0.0.1:${PORT}/json/new?${encodeURIComponent(APP)}`,
+      const r = await fetch(`http://127.0.0.1:${port}/json/new?${encodeURIComponent(APP)}`,
         { method: "PUT" });
       return r.ok ? await r.json() : null;
     })();
@@ -98,7 +102,8 @@ async function main() {
     });
     const cdp = new Cdp(ws);
     await cdp.send("Page.enable");
-    await cdp.send("Runtime.enable");
+    const monitor = await monitorBook(ws, cdp);
+    await setBookWidth(cdp, 1440);
     await cdp.send("Page.navigate", { url: APP });
 
     // 等页面把账本取回来：标题是静态的，**不能拿标题当就绪条件**——
@@ -106,7 +111,7 @@ async function main() {
     let ready = false;
     for (let i = 0; i < 60; i += 1) {
       ready = await cdp.eval(`return Boolean(document.body)
-        && document.querySelectorAll("li > span").length > 5
+        && document.querySelectorAll("[data-capability-item]").length === ${expected.length}
         && document.body.innerText.includes("已实现")`);
       if (ready) break;
       await sleep(300);
@@ -115,21 +120,23 @@ async function main() {
 
     const data = await cdp.eval(`
       const text = document.body.innerText;
-      const items = [...document.querySelectorAll("li")].filter(
-        (li) => li.querySelector("span")?.textContent?.trim().length > 0);
-      const states = [...document.querySelectorAll("li > span")].map(
-        (span) => (span.textContent || "").trim());
+      const items = [...document.querySelectorAll("[data-capability-item]")];
+      const states = items.map((row) => row.querySelector("[data-state-label]")?.textContent.trim() ?? "");
+      const ids = items.map((row) => [row.dataset.capabilityItem, row.dataset.capabilityState]);
       const start = ${JSON.stringify(BANNED_WORDS)};
       const banned = start.filter((word) => text.includes(word));
       const englishStates = states.filter(
         (state) => /^(implemented|computable|out_of_scope|deprecated)$/.test(state));
       const reasonCount = (text.match(/为什么不做：/g) || []).length;
-      return { itemCount: items.length, states, banned, englishStates, reasonCount,
+      return { itemCount: items.length, ids, states, banned, englishStates, reasonCount,
                hasFooter: text.includes("状态口径"), text };
     `);
 
     record("格子数与后端一致", data.itemCount === expected.length,
       `${data.itemCount}/${expected.length}`);
+    const expectedPairs = expected.map((item) => [item.id, item.state]);
+    record("逐个技法键与状态都与接口一致",
+      JSON.stringify(data.ids) === JSON.stringify(expectedPairs), `${data.ids.length} 个键`);
     record("状态标签没有英文 id", (data.englishStates ?? []).length === 0,
       (data.englishStates ?? []).join(","));
     record("不做的格子未被隐藏", data.reasonCount >= expectedOut.length,
@@ -143,16 +150,11 @@ async function main() {
       `return document.body.innerText.includes(${JSON.stringify(sample.name)})`);
     record(`「${sample.name}」出现在页面上`, sampleOk);
 
-    const metrics = await cdp.send("Page.getLayoutMetrics");
-    const height = Math.min(Math.ceil(metrics.cssContentSize?.height ?? 1600), 8000);
-    await cdp.send("Emulation.setDeviceMetricsOverride",
-      { width: 1440, height, deviceScaleFactor: 1, mobile: false });
-    await sleep(400);
-    const shot = await cdp.send("Page.captureScreenshot",
-      { format: "png", captureBeyondViewport: true });
-    const path = resolve(HERE, "shots", "capability.png");
-    writeFileSync(path, Buffer.from(shot.data, "base64"));
-    console.log("  ✓ 整页截图 ·", path);
+    if (process.env.BOOK_AUDIT_MODE !== "development") {
+      await captureBook(cdp, "capability", monitor, record);
+    }
+    record("浏览器 console 0 error", monitor.errors.length === 0, String(monitor.errors.length));
+    record("React 重复 key 0", monitor.duplicateKeys === 0, String(monitor.duplicateKeys));
 
     console.log(`\n${passed}/${passed + failures.length} 通过`);
     if (failures.length > 0) {

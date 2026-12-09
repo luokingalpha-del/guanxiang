@@ -19,6 +19,7 @@
 
 import { useMemo, useState } from "react";
 
+import { BookColumns, BookPage } from "@/components/BookPage";
 import { BirthFields } from "@/components/Entries";
 import { birthEmpty, birthReady, birthSlots, type BirthFieldsValue } from "@/lib/birth";
 import {
@@ -83,48 +84,49 @@ export default function TransitsPage() {
     }
   };
 
-  return (
-    <main className="mx-auto w-full max-w-[1180px] px-6 pb-24 pt-14 sm:px-10">
-      <header className="border-b rule pb-10">
-        <p className="label">行运行星 · 位置层</p>
-        <h1 className="mt-4 font-serif text-[1.9rem] leading-[1.5] tracking-[0.04em] text-ink/85">
-          这一页只答位置：谁在哪、跟谁成相、落第几宫
-        </h1>
-        <p className="mt-5 max-w-[62ch] text-[13.5px] leading-[2.05] text-ink/60">
-          五颗慢行星（木星、土星、天王、海王、冥王）在某一刻的黄经与星座，
-          它们与你本命盘上哪些点成了主要相位、容许度多少、在入相还是出相，以及落本命第几宫。
-          这三件事都是天文量与几何量，能逐条回到星历与相位表核对。
-        </p>
-        <p className="mt-4 max-w-[62ch] text-[13.5px] leading-[2.05] text-[#8f241c]/85">
-          它<span className="font-serif tracking-[0.06em]">不预测事件</span>：不判吉凶、
-          不给发生时间、不预言会发生什么。同一个行运在不同生活里对应什么，是解读的事，
-          而且必须回到现实信息去核对——所以这一页一个字都不朝那个方向写。
-        </p>
-        <p className="mt-4 max-w-[62ch] text-[12.5px] leading-[1.95] text-ink/40">
-          下面的完整边界清单——「这一层不算什么」——由后端{" "}
-          <code className="text-ink/55">ruleset.not_computed</code> 原样给出，
-          前端不复制、不改写，也不折叠。
-        </p>
-      </header>
+  const contents = [
+    { id: "inputs", title: "本命盘与行运时刻" },
+    ...(data ? [
+      { id: "boundaries", title: "这一层不算什么" },
+      { id: "moment", title: "时刻与时区" },
+      ...(data.warnings.length ? [{ id: "warnings", title: "不确定性" }] : []),
+      { id: "planets", title: "五颗慢行星" },
+      { id: "aspects", title: "行运相位" },
+      { id: "targets", title: "本命关键点" },
+      { id: "ruleset", title: "计算口径" },
+    ] : []),
+  ];
 
-      <section className="mt-12">
+  return (
+    <BookPage title="行运" route="/transits">
+      <header className="p5-book-intro">
+        <h1 className="p5-book-title">行运</h1>
+        <p>查五颗慢行星的位置、与本命点的相位，以及各自落入的本命宫位。</p>
+        <p>本页提供可复算的位置与相位数据，不预测事件。</p>
+      </header>
+      <BookColumns contents={contents}>
+      <section id="inputs" className="p5-book-section">
         <div className="flex flex-wrap items-baseline justify-between gap-3 border-b rule pb-3">
-          <h2 className="font-serif text-[1.15rem] tracking-[0.06em] text-ink/80">
+          <h2 className="p5-book-heading">
             本命盘与行运时刻
           </h2>
-          <span className="text-[11px] tracking-[0.12em] text-ink/35">
+          <span className="text-note tracking-[0.12em] text-muted">
             行运要挂在一张排好的本命盘上
           </span>
         </div>
 
-        <div className="mt-7 grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+        <form onSubmit={(event) => {
+          event.preventDefault();
+          if (ready) void run();
+        }}>
+        <div className="p5-transit-form">
           <div>
             <BirthFields value={birth} onChange={setBirth} idSuffix="transits" />
           </div>
 
           <div className="grid gap-y-6">
             <label className="block">
-              <span className="mb-2 block text-[12px] tracking-[0.16em] text-ink/50">
+              <span className="mb-2 block text-note tracking-[0.16em] text-muted">
                 行运时刻（可留空）
               </span>
               <span className="block border-b pb-2 transition-colors focus-within:border-[#8f241c]/50">
@@ -135,16 +137,16 @@ export default function TransitsPage() {
                   placeholder="留空＝此刻，或 2026-03-01 12:00"
                   aria-label="行运时刻"
                   data-field="when"
-                  className="w-full bg-transparent text-[15px] tabular-nums outline-none placeholder:text-ink/25"
+                  className="w-full bg-transparent text-control tabular-nums outline-none placeholder:text-muted"
                 />
               </span>
-              <span className="mt-2 block text-[11px] leading-[1.75] tracking-[0.04em] text-ink/35">
+              <span className="mt-2 block text-note leading-[1.75] tracking-[0.04em] text-muted">
                 {WHEN_HINT}
               </span>
             </label>
 
             <label className="block">
-              <span className="mb-2 block text-[12px] tracking-[0.16em] text-ink/50">
+              <span className="mb-2 block text-note tracking-[0.16em] text-muted">
                 该时刻的 UTC 偏移（分钟，可留空）
               </span>
               <span className="block border-b pb-2 transition-colors focus-within:border-[#8f241c]/50">
@@ -156,12 +158,12 @@ export default function TransitsPage() {
                   placeholder="480"
                   aria-label="行运时刻的 UTC 偏移"
                   data-field="tz-offset"
-                  className="w-full bg-transparent text-[15px] tabular-nums outline-none placeholder:text-ink/25"
+                  className="w-full bg-transparent text-control tabular-nums outline-none placeholder:text-muted"
                 />
               </span>
-              <span className="mt-2 block text-[11px] leading-[1.75] tracking-[0.04em] text-ink/35">
+              <span className="mt-2 block text-note leading-[1.75] tracking-[0.04em] text-muted">
                 {offsetBad ? (
-                  <span className="text-[#8f241c]">偏移要写成整数分钟，例如 480、-300、0。</span>
+                  <span className="text-seal">偏移要写成整数分钟，例如 480、-300、0。</span>
                 ) : (
                   OFFSET_HINT
                 )}
@@ -171,7 +173,7 @@ export default function TransitsPage() {
         </div>
 
         {error && (
-          <p className="mt-7 border-l-2 border-[#8f241c] pl-4 text-[12.5px] leading-relaxed text-[#8f241c]"
+          <p className="mt-7 border-l-2 border-[#8f241c] pl-4 text-note leading-relaxed text-seal"
              data-block="error">
             {error}
           </p>
@@ -179,26 +181,22 @@ export default function TransitsPage() {
 
         <div className="mt-8 lg:max-w-[420px]">
           <button
-            type="button"
+            type="submit"
             disabled={!ready}
-            onClick={run}
-            className={`w-full py-3.5 text-[13px] tracking-[0.42em] text-[#f1e9d8] transition-all ${
-              ready
-                ? "bg-[#8f241c] hover:bg-[#7c1d16]"
-                : "cursor-not-allowed bg-[#17150f]/10 text-[#17150f]/30"
-            }`}
+            className="p5-transit-submit"
           >
             {busy ? "计 算 中" : "看 行 运"}
           </button>
-          <p className="mt-3 text-[12px] leading-[1.9] tracking-[0.03em] text-ink/55">
+          <p className="mt-3 text-note leading-[1.9] tracking-[0.03em] text-muted">
             这一步<span className="text-ink/80">不调模型</span>：位置、相位、落宫都来自本地引擎，
             同输入同输出，可以重算到逐字节相同。
           </p>
         </div>
+        </form>
       </section>
 
       {!data && !busy && (
-        <p className="mt-14 text-[13px] leading-[1.9] text-ink/40">
+        <p className="mt-14 text-note leading-[1.9] text-muted">
           还没有结果。填完出生信息（需要准确时刻与出生地）后点「看行运」——
           没有经纬度就没有上升点与宫位，行运的「落第几宫」也就无从谈起，所以这里不做省略版。
         </p>
@@ -207,11 +205,11 @@ export default function TransitsPage() {
       {data && (
         <>
           {/* ── ① 边界：不做的清单原样摊开，放在数字之前 ─────────────── */}
-          <section className="mt-14" data-block="boundaries">
-            <p className="label">这一层不算什么</p>
-            <p className="mt-4 max-w-[62ch] text-[12.5px] leading-[1.95] text-ink/55">
+          <section id="boundaries" className="p5-book-section" data-block="boundaries">
+            <h2 className="p5-book-heading">这一层不算什么</h2>
+            <p className="mt-4 max-w-[62ch] text-note leading-[1.95] text-muted">
               下面 {data.ruleset.not_computed.length} 条是后端{" "}
-              <code className="text-ink/70">ruleset.not_computed</code> 的原样输出。
+              <code className="text-muted">ruleset.not_computed</code> 的原样输出。
               它们不是免责声明，是这一层的<span className="text-ink/80">能力边界</span>：
               清单里没有的东西，这里一个都不会给你。
             </p>
@@ -222,7 +220,7 @@ export default function TransitsPage() {
                   className="grid grid-cols-[2.4rem_1fr] items-baseline gap-x-4 border-b rule py-3"
                 >
                   <span className="num">{String(index + 1).padStart(2, "0")}</span>
-                  <span className="text-[12.5px] leading-[1.9] text-ink/70" data-not-computed="">
+                  <span className="text-note leading-[1.9] text-muted" data-not-computed="">
                     {item}
                   </span>
                 </li>
@@ -231,16 +229,16 @@ export default function TransitsPage() {
           </section>
 
           {/* ── ② 时刻口径：这一张截面是按哪个时刻、哪个偏移算的 ─────── */}
-          <section className="mt-12" data-block="moment">
+          <section id="moment" className="p5-book-section" data-block="moment">
             <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 border-b rule pb-3">
-              <h2 className="font-serif text-[1.15rem] tracking-[0.06em] text-ink/80">
+              <h2 className="p5-book-heading">
                 这一张截面
               </h2>
-              <span className="text-[11px] tracking-[0.12em] text-ink/35">
+              <span className="text-note tracking-[0.12em] text-muted">
                 时刻口径写在这里，不藏在括号里
               </span>
             </div>
-            <div className="mt-5 grid gap-x-10 gap-y-2 text-[12.5px] leading-[1.95] text-ink/60 sm:grid-cols-2">
+            <div className="mt-5 grid gap-x-10 gap-y-2 text-note leading-[1.95] text-muted sm:grid-cols-2">
               <p>
                 当地钟表时：
                 <span className="ml-2 text-ink/85 tabular-nums">{data.when.local}</span>
@@ -254,14 +252,14 @@ export default function TransitsPage() {
                 <span className="ml-2 text-ink/85 tabular-nums">
                   {offsetText(data.when.tz_offset_minutes)}
                 </span>
-                <span className="ml-2 text-ink/40">
+                <span className="ml-2 text-muted">
                   （{TZ_SOURCE_LABEL[data.when.tz_source]}）
                 </span>
               </p>
               <p>
                 本命盘：
                 <span className="ml-2 text-ink/85">{data.natal.place ?? "（未收到地名）"}</span>
-                <span className="ml-2 text-ink/40">
+                <span className="ml-2 text-muted">
                   {data.natal.house_system ?? ""}
                   {data.natal.house_system_fallback
                     ? ` → ${data.natal.house_system_fallback}`
@@ -270,12 +268,12 @@ export default function TransitsPage() {
               </p>
             </div>
             {data.when.date_only && (
-              <p className="mt-2 text-[11.5px] leading-[1.85] text-ink/45">
+              <p className="mt-2 text-note leading-[1.85] text-muted">
                 你只给了日期：按当地正午 12:00 计算（慢行星一天最多走 0.08°，正午足以代表当日）。
               </p>
             )}
             {data.when.tz_source === "natal" && (
-              <p className="mt-2 text-[11.5px] leading-[1.85] text-[#8f241c]/85">
+              <p className="mt-2 text-note leading-[1.85] text-seal">
                 这一条要留意：行运时刻的偏移是
                 <span className="font-serif">沿用出生时</span>
                 的，不是按行运日期现算的（本命盘只留了地名与偏移分钟，没有可解析的时区名）。
@@ -287,57 +285,58 @@ export default function TransitsPage() {
           {/* ── ③ warnings：朱框，单独一层，不许折叠 ────────────────── */}
           {data.warnings.length > 0 && (
             <section
-              className="mt-10 border-l-2 border-[#8f241c] bg-[#8f241c]/[0.04] px-5 py-4"
+              id="warnings"
+              className="p5-book-section p5-book-paper"
               data-block="warnings"
             >
-              <p className="text-[12px] tracking-[0.1em] text-[#8f241c]/85">
+              <p className="text-note tracking-[0.1em] text-seal">
                 这些不确定性要跟结果一起读（{data.warnings.length} 条）
               </p>
               <ul className="mt-3 space-y-2">
                 {data.warnings.map((item) => (
-                  <li key={item} className="text-[12px] leading-[1.9] text-ink/70" data-warning="">
+                  <li key={item} className="text-note leading-[1.9] text-muted" data-warning="">
                     {item}
                   </li>
                 ))}
               </ul>
-              <p className="mt-3 text-[11px] leading-[1.85] text-ink/40">
+              <p className="mt-3 text-note leading-[1.85] text-muted">
                 它们不是免责套话：每一条都指向这次计算里某个具体不牢的地方。
               </p>
             </section>
           )}
 
           {/* ── ④ 慢行星表 ─────────────────────────────────────────── */}
-          <section className="mt-12" data-block="planets">
+          <section id="planets" className="p5-book-section" data-block="planets">
             <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 border-b rule pb-3">
-              <h2 className="font-serif text-[1.15rem] tracking-[0.06em] text-ink/80">
+              <h2 className="p5-book-heading">
                 五颗慢行星的位置
               </h2>
-              <span className="text-[11px] tracking-[0.12em] text-ink/35">
+              <span className="text-note tracking-[0.12em] text-muted">
                 {data.planets.length} 颗 · 落宫按本命盘的 12 个宫头
               </span>
             </div>
-            <table className="mt-4 w-full border-collapse text-[12.5px]">
+            <table className="p5-book-table mt-2">
               <thead>
-                <tr className="text-left text-[10.5px] tracking-[0.18em] text-ink/35">
-                  <th className="w-[18%] border-b rule pb-2 font-normal">行运行星</th>
-                  <th className="w-[14%] border-b rule pb-2 font-normal">星座</th>
-                  <th className="w-[16%] border-b rule pb-2 font-normal">度数</th>
-                  <th className="w-[16%] border-b rule pb-2 font-normal">落本命宫</th>
-                  <th className="border-b rule pb-2 font-normal">顺逆 · 速度</th>
+                <tr className="text-left">
+                  <th scope="col" className="w-[18%] border-b rule pb-2 font-normal">行运行星</th>
+                  <th scope="col" className="w-[14%] border-b rule pb-2 font-normal">星座</th>
+                  <th scope="col" className="w-[16%] border-b rule pb-2 font-normal">度数</th>
+                  <th scope="col" className="w-[16%] border-b rule pb-2 font-normal">落本命宫</th>
+                  <th scope="col" className="border-b rule pb-2 font-normal">顺逆 · 速度</th>
                 </tr>
               </thead>
               <tbody>
                 {data.planets.map((row: TransitPlanet) => (
                   <tr key={row.name} data-planet={row.name}>
                     <td className="border-b rule py-2.5 text-ink/85">{row.name}</td>
-                    <td className="border-b rule py-2.5 text-ink/70">{row.sign}</td>
-                    <td className="border-b rule py-2.5 tabular-nums text-ink/70">
+                    <td className="border-b rule py-2.5 text-muted">{row.sign}</td>
+                    <td className="border-b rule py-2.5 tabular-nums text-muted">
                       {degText(row.deg_in_sign)}
                     </td>
-                    <td className="border-b rule py-2.5 text-ink/70">第 {row.house} 宫</td>
-                    <td className="border-b rule py-2.5 text-ink/50">
+                    <td className="border-b rule py-2.5 text-muted">第 {row.house} 宫</td>
+                    <td className="border-b rule py-2.5 text-muted">
                       {row.retrograde ? "逆行" : "顺行"}
-                      <span className="ml-2 tabular-nums text-ink/35">
+                      <span className="ml-2 tabular-nums text-muted">
                         {row.speed.toFixed(4)}°/日
                       </span>
                     </td>
@@ -348,13 +347,13 @@ export default function TransitsPage() {
           </section>
 
           {/* ── ⑤ 相位表（可按容许度排序）────────────────────────────── */}
-          <section className="mt-12" data-block="aspects">
+          <section id="aspects" className="p5-book-section" data-block="aspects">
             <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-3 border-b rule pb-3">
-              <h2 className="font-serif text-[1.15rem] tracking-[0.06em] text-ink/80">
+              <h2 className="p5-book-heading">
                 行运相位
               </h2>
-              <span className="flex flex-wrap items-baseline gap-x-4 gap-y-2 text-[11px] tracking-[0.12em]">
-                <span className="text-ink/30">排序</span>
+              <span className="flex flex-wrap items-baseline gap-x-4 gap-y-2 text-note tracking-[0.12em]">
+                <span className="text-muted">排序</span>
                 {([
                   ["orb", "容许度"],
                   ["transit", "行运星"],
@@ -366,8 +365,8 @@ export default function TransitsPage() {
                     data-sort={key}
                     className={`border-b pb-0.5 transition-colors ${
                       sortBy === key
-                        ? "border-[#8f241c] text-[#8f241c]"
-                        : "border-transparent text-ink/40 hover:text-ink/80"
+                        ? "border-[#8f241c] text-seal"
+                        : "border-transparent text-muted hover:text-ink/80"
                     }`}
                   >
                     {label}
@@ -378,7 +377,7 @@ export default function TransitsPage() {
                     type="button"
                     onClick={() => setDescending(!descending)}
                     data-sort-dir={descending ? "desc" : "asc"}
-                    className="border-b border-ink/20 pb-0.5 text-ink/45 transition-colors hover:text-[#8f241c]"
+                    className="border-b border-ink/20 pb-0.5 text-muted transition-colors hover:text-seal"
                   >
                     {descending ? "松 → 紧" : "紧 → 松"}
                   </button>
@@ -387,48 +386,48 @@ export default function TransitsPage() {
             </div>
 
             {aspects.length === 0 ? (
-              <p className="mt-4 text-[12.5px] leading-[1.9] text-ink/40">
+              <p className="mt-4 text-note leading-[1.9] text-muted">
                 这个时刻没有任何行运相位落进容许度。空表就是空表——不补"弱相位"来凑数。
               </p>
             ) : (
-              <table className="mt-4 w-full border-collapse text-[12.5px]">
+              <table className="p5-book-table mt-2">
                 <thead>
-                  <tr className="text-left text-[10.5px] tracking-[0.18em] text-ink/35">
-                    <th className="w-[16%] border-b rule pb-2 font-normal">行运星</th>
-                    <th className="w-[12%] border-b rule pb-2 font-normal">相位</th>
-                    <th className="w-[16%] border-b rule pb-2 font-normal">本命点</th>
-                    <th className="w-[14%] border-b rule pb-2 font-normal">容许度</th>
-                    <th className="w-[14%] border-b rule pb-2 font-normal">分离度</th>
-                    <th className="border-b rule pb-2 font-normal">入相 / 出相</th>
+                  <tr className="text-left">
+                    <th scope="col" className="w-[16%] border-b rule pb-2 font-normal">行运星</th>
+                    <th scope="col" className="w-[12%] border-b rule pb-2 font-normal">相位</th>
+                    <th scope="col" className="w-[16%] border-b rule pb-2 font-normal">本命点</th>
+                    <th scope="col" className="w-[14%] border-b rule pb-2 font-normal">容许度</th>
+                    <th scope="col" className="w-[14%] border-b rule pb-2 font-normal">分离度</th>
+                    <th scope="col" className="border-b rule pb-2 font-normal">入相 / 出相</th>
                   </tr>
                 </thead>
                 <tbody>
                   {aspects.map((row: TransitAspect) => (
                     <tr key={`${row.transit}-${row.natal}-${row.type}`} data-aspect="">
                       <td className="border-b rule py-2.5 text-ink/85">{row.transit}</td>
-                      <td className="border-b rule py-2.5 text-[#8f241c]/85">{row.type}</td>
-                      <td className="border-b rule py-2.5 text-ink/70">
+                      <td className="border-b rule py-2.5 text-seal">{row.type}</td>
+                      <td className="border-b rule py-2.5 text-muted">
                         {row.natal}
-                        <span className="ml-1.5 text-[10.5px] text-ink/30">
+                        <span className="ml-1.5 text-note text-muted">
                           {row.natal_kind === "angle" ? "轴" : row.natal_kind === "node" ? "交点" : ""}
                         </span>
                       </td>
-                      <td className="border-b rule py-2.5 tabular-nums text-ink/70">
+                      <td className="border-b rule py-2.5 tabular-nums text-muted">
                         {row.orb.toFixed(2)}°
-                        <span className="ml-1 text-[10.5px] text-ink/30">
+                        <span className="ml-1 text-note text-muted">
                           / {row.orb_limit.toFixed(1)}°
                         </span>
                       </td>
-                      <td className="border-b rule py-2.5 tabular-nums text-ink/50">
+                      <td className="border-b rule py-2.5 tabular-nums text-muted">
                         {row.separation.toFixed(2)}°
                       </td>
                       <td className="border-b rule py-2.5" data-phase={row.phase}>
                         {row.phase === "unknown" ? (
-                          <span className="border border-ink/25 px-1.5 py-0.5 text-[10.5px] tracking-[0.08em] text-ink/45">
+                          <span className="border border-ink/25 px-1.5 py-0.5 text-note tracking-[0.08em] text-muted">
                             {phaseText(row)}
                           </span>
                         ) : (
-                          <span className={row.phase === "入相" ? "text-[#8f241c]/85" : "text-ink/55"}>
+                          <span className={row.phase === "入相" ? "text-seal" : "text-muted"}>
                             {phaseText(row)}
                           </span>
                         )}
@@ -439,29 +438,29 @@ export default function TransitsPage() {
               </table>
             )}
 
-            <p className="mt-3 text-[11px] leading-[1.85] text-ink/40">
+            <p className="mt-3 text-note leading-[1.85] text-muted">
               {UNKNOWN_PHASE_NOTE}
-              <span className="ml-1 text-ink/30">（依据见下表 ruleset.phase_basis）</span>
+              <span className="ml-1 text-muted">（依据见下表 ruleset.phase_basis）</span>
             </p>
           </section>
 
           {/* ── ⑥ 本命关键点：相位表里的"本命点"各在哪 ───────────────── */}
-          <section className="mt-12" data-block="targets">
+          <section id="targets" className="p5-book-section" data-block="targets">
             <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 border-b rule pb-3">
-              <h2 className="font-serif text-[1.15rem] tracking-[0.06em] text-ink/80">
+              <h2 className="p5-book-heading">
                 本命关键点
               </h2>
-              <span className="text-[11px] tracking-[0.12em] text-ink/35">
+              <span className="text-note tracking-[0.12em] text-muted">
                 {data.targets.length} 个 · 十行星 + 北交点 + 上升/天顶
               </span>
             </div>
-            <table className="mt-4 w-full border-collapse text-[12.5px]">
+            <table className="p5-book-table mt-2">
               <thead>
-                <tr className="text-left text-[10.5px] tracking-[0.18em] text-ink/35">
-                  <th className="w-[22%] border-b rule pb-2 font-normal">本命点</th>
-                  <th className="w-[16%] border-b rule pb-2 font-normal">星座</th>
-                  <th className="w-[16%] border-b rule pb-2 font-normal">度数</th>
-                  <th className="border-b rule pb-2 font-normal">本命宫</th>
+                <tr className="text-left">
+                  <th scope="col" className="w-[22%] border-b rule pb-2 font-normal">本命点</th>
+                  <th scope="col" className="w-[16%] border-b rule pb-2 font-normal">星座</th>
+                  <th scope="col" className="w-[16%] border-b rule pb-2 font-normal">度数</th>
+                  <th scope="col" className="border-b rule pb-2 font-normal">本命宫</th>
                 </tr>
               </thead>
               <tbody>
@@ -470,17 +469,17 @@ export default function TransitsPage() {
                     <td className="border-b rule py-2 text-ink/80">
                       {row.name}
                       {row.kind === "angle" && (
-                        <span className="ml-1.5 text-[10.5px] text-ink/30">轴点</span>
+                        <span className="ml-1.5 text-note text-muted">轴点</span>
                       )}
                       {row.kind === "node" && (
-                        <span className="ml-1.5 text-[10.5px] text-ink/30">交点</span>
+                        <span className="ml-1.5 text-note text-muted">交点</span>
                       )}
                     </td>
-                    <td className="border-b rule py-2 text-ink/65">{row.sign}</td>
-                    <td className="border-b rule py-2 tabular-nums text-ink/65">
+                    <td className="border-b rule py-2 text-muted">{row.sign}</td>
+                    <td className="border-b rule py-2 tabular-nums text-muted">
                       {degText(row.deg_in_sign)}
                     </td>
-                    <td className="border-b rule py-2 text-ink/65">
+                    <td className="border-b rule py-2 text-muted">
                       {row.house === null ? "—" : `第 ${row.house} 宫`}
                     </td>
                   </tr>
@@ -490,12 +489,12 @@ export default function TransitsPage() {
           </section>
 
           {/* ── ⑦ 口径：15 个键原样摊开，行家能逐键对 ───────────────── */}
-          <section className="mt-12" data-block="ruleset">
+          <section id="ruleset" className="p5-book-section" data-block="ruleset">
             <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 border-b rule pb-3">
-              <h2 className="font-serif text-[1.15rem] tracking-[0.06em] text-ink/80">
+              <h2 className="p5-book-heading">
                 口径（ruleset）
               </h2>
-              <span className="text-[11px] tracking-[0.12em] text-ink/35">
+              <span className="text-note tracking-[0.12em] text-muted">
                 {Object.keys(data.ruleset).length} 键 · 后端原样透出
               </span>
             </div>
@@ -505,10 +504,10 @@ export default function TransitsPage() {
                   key={key}
                   className="grid gap-y-1 border-b rule py-3 sm:grid-cols-[180px_1fr] sm:gap-x-6"
                 >
-                  <dt className="text-[11px] tracking-[0.08em] text-ink/40">
+                  <dt className="text-note tracking-[0.08em] text-muted">
                     <code>{key}</code>
                   </dt>
-                  <dd className="text-[12px] leading-[1.9] text-ink/65" data-ruleset-key={key}>
+                  <dd className="text-note leading-[1.9] text-muted" data-ruleset-key={key}>
                     {rulesetValue(value)}
                   </dd>
                 </div>
@@ -518,9 +517,9 @@ export default function TransitsPage() {
 
           {/* ── ⑧ 引擎自己的 note：与页首两句同源，防止页面文案漂走 ───── */}
           <section className="mt-12 border-l-2 border-ink/20 px-5 py-3" data-block="note">
-            <p className="text-[11px] tracking-[0.14em] text-ink/40">引擎对这一层的自述</p>
-            <p className="mt-2 text-[12px] leading-[1.95] text-ink/60">{data.note}</p>
-            <p className="mt-2 text-[11px] leading-[1.85] text-ink/30">
+            <p className="text-note tracking-[0.14em] text-muted">引擎对这一层的自述</p>
+            <p className="mt-2 text-note leading-[1.95] text-muted">{data.note}</p>
+            <p className="mt-2 text-note leading-[1.85] text-muted">
               引擎版本 {data.ruleset.engine}@{data.ruleset.engine_version} ·
               星历 {data.ruleset.ephemeris}（{data.ruleset.backend}）·
               {data.ruleset.reproduce}
@@ -530,19 +529,14 @@ export default function TransitsPage() {
       )}
 
       <footer className="mt-16 border-t rule pt-6">
-        <p className="text-[11.5px] leading-[1.95] text-ink/35">
-          这一页只承接位置层。行运的<span className="text-ink/55">事件层</span>
+        <p className="text-note leading-[1.95] text-muted">
+          这一页只承接位置层。行运的<span className="text-muted">事件层</span>
           （"这段时间会发生什么"）在能力账本里是明确不做：
           行运与事件之间没有可核对的映射，写出来就是把解读伪装成推算。
         </p>
-        <a
-          href="/"
-          className="mt-5 inline-block border-b border-ink/20 pb-px text-[11.5px] tracking-[0.14em] text-ink/50 hover:text-[#8f241c]"
-        >
-          回到入口
-        </a>
       </footer>
-    </main>
+      </BookColumns>
+    </BookPage>
   );
 }
 

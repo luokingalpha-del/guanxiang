@@ -23,14 +23,14 @@
  */
 
 import { spawn } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { captureBook, monitorBook, setBookWidth } from "./browser_check_report.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const PROFILE = resolve(HERE, "chrome-profile-transits");
+const PROFILE = resolve(HERE, "_scratch", `p5-transits-${process.pid}`);
 const CHROME = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
-const PORT = 9233;
 const APP = process.argv[2] ?? process.env.WEB_APP ?? "http://127.0.0.1:3000/transits";
 const API = process.env.API_BASE ?? "http://127.0.0.1:8000";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -129,11 +129,10 @@ async function waitForOptions(cdp, label, timeoutMs = 15000) {
 
 async function main() {
   mkdirSync(PROFILE, { recursive: true });
-  mkdirSync(resolve(HERE, "shots"), { recursive: true });
 
   const chrome = spawn(CHROME, [
-    "--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${PROFILE}`,
-    "--no-first-run", "--no-default-browser-check", "--disable-gpu",
+    "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${PROFILE}`,
+    "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--hide-scrollbars",
     "--window-size=1440,1800", "about:blank",
   ], { stdio: "ignore" });
   const stop = () => { try { chrome.kill(); } catch { /* 已退出 */ } };
@@ -141,13 +140,18 @@ async function main() {
 
   let ws;
   try {
-    for (let i = 0; i < 60; i += 1) {
-      try { const r = await fetch(`http://127.0.0.1:${PORT}/json/version`); if (r.ok) break; }
-      catch { /* 还没起来 */ }
+    let port;
+    for (let i = 0; i < 80; i++) {
+      try {
+        port = Number(readFileSync(resolve(PROFILE, "DevToolsActivePort"), "utf8").split(/\r?\n/)[0]);
+        if (port > 0) break;
+      } catch { /* Chrome 正在启动 */ }
+      if (chrome.exitCode !== null) throw new Error("Chrome 启动失败");
       await sleep(250);
     }
+    if (!port) throw new Error("Chrome 调试端口未就绪");
     const target = await (async () => {
-      const r = await fetch(`http://127.0.0.1:${PORT}/json/new?${encodeURIComponent(APP)}`,
+      const r = await fetch(`http://127.0.0.1:${port}/json/new?${encodeURIComponent(APP)}`,
         { method: "PUT" });
       return r.ok ? await r.json() : null;
     })();
@@ -158,15 +162,18 @@ async function main() {
     });
     const cdp = new Cdp(ws);
     await cdp.send("Page.enable");
-    await cdp.send("Runtime.enable");
+    const monitor = await monitorBook(ws, cdp);
+    await setBookWidth(cdp, 1440);
     await cdp.send("Page.navigate", { url: APP });
 
     // ── 等表单（区划树取回来才算填得动），**不是**等标题 ────────────────
     const formReady = await (async () => {
       for (let i = 0; i < 60; i += 1) {
         const ok = await cdp.eval(`
-          return Boolean(document.querySelector('input[data-field="when"]'))
-            && Boolean(document.querySelector('input[type="time"]'));
+          const form = document.querySelector('#inputs form');
+          const ready = (node) => node && Object.keys(node).some(key => key.startsWith('__reactProps$'));
+          return ['#birth-date-transits', '#birth-time-transits', 'input[data-field="when"]', 'button[type="submit"]']
+            .every(selector => ready(form?.querySelector(selector)));
         `);
         if (ok) return true;
         await sleep(250);
@@ -177,8 +184,8 @@ async function main() {
     if (!formReady) throw new Error("表单没出现，后面的断言没有意义");
 
     // ── 填表单：日期 / 时刻 / 性别 / 出生地三级 / 行运时刻 ──────────────
-    const dateSet = await setField(cdp, 'input[placeholder="1990-05-20"]', BIRTH.birth_date);
-    const timeSet = await setField(cdp, 'input[type="time"]', "14:30");
+    const dateSet = await setField(cdp, '#birth-date-transits', BIRTH.birth_date);
+    const timeSet = await setField(cdp, '#birth-time-transits', "14:30");
     const genderClicked = await cdp.eval(`
       const button = [...document.querySelectorAll("button")]
         .find((item) => item.textContent.trim() === "男");
@@ -229,8 +236,7 @@ async function main() {
 
     // ── 提交 ──────────────────────────────────────────────────────────
     const submitted = await cdp.eval(`
-      const button = [...document.querySelectorAll("button")]
-        .find((item) => /看\\s*行\\s*运/.test(item.textContent || ""));
+      const button = document.querySelector('#inputs form button[type="submit"]');
       if (!button || button.disabled) return { ok: false, disabled: Boolean(button?.disabled) };
       button.click();
       return { ok: true };
@@ -354,17 +360,11 @@ async function main() {
     record("无禁用词", data.banned.length === 0, data.banned.join(","));
 
     // ── 整页截图 ─────────────────────────────────────────────────────
-    const metrics = await cdp.send("Page.getLayoutMetrics");
-    const height = Math.min(Math.ceil(metrics.cssContentSize?.height ?? 2000), 9000);
-    await cdp.send("Emulation.setDeviceMetricsOverride",
-      { width: 1440, height, deviceScaleFactor: 1, mobile: false });
-    await sleep(400);
-    const shot = await cdp.send("Page.captureScreenshot",
-      { format: "png", captureBeyondViewport: true });
-    // 截图路径就地算：原稿这里引用了一个从未定义过的常量，语法检查查不出、真跑才炸。
-    const shotPath = resolve(HERE, "shots", "transits.png");
-    writeFileSync(shotPath, Buffer.from(shot.data, "base64"));
-    console.log("  ✓ 整页截图 ·", shotPath);
+    if (process.env.BOOK_AUDIT_MODE !== "development") {
+      await captureBook(cdp, "transits", monitor, record);
+    }
+    record("浏览器 console 0 error", monitor.errors.length === 0, String(monitor.errors.length));
+    record("React 重复 key 0", monitor.duplicateKeys === 0, String(monitor.duplicateKeys));
 
     console.log(`\n${passed}/${passed + failures.length} 通过`);
     if (failures.length > 0) {

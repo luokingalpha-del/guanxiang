@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BookPage } from "@/components/BookPage";
 import ReportView from "@/components/ReportView";
 import { reportUrl } from "@/lib/api";
 
@@ -18,20 +19,12 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
 
   return (
-    <div className="min-h-screen">
-      <div aria-hidden className="h-[3px] w-full bg-[#8f241c]" />
-
-      <header className="mx-auto flex w-full max-w-[1000px] items-baseline justify-between gap-6 px-6 py-5 sm:px-10">
-        <a href="/" className="seal-solid" aria-label="回到首页">观象</a>
-        <a href={reportUrl(id)} target="_blank" rel="noreferrer"
-           className="text-[11px] tracking-[0.2em] text-ink/40 transition-colors hover:text-[#8f241c]">
-          下载 Markdown ↓
-        </a>
-      </header>
-
-      <main className="mx-auto w-full max-w-[1000px] px-6 pb-28 sm:px-10">
-        <ReportView sessionId={id} />
-      </main>
-    </div>
+    <BookPage title="四段报告" print tools={
+      <a href={reportUrl(id)} target="_blank" rel="noreferrer" data-report-download>
+        下载 Markdown
+      </a>
+    }>
+      <ReportView sessionId={id} />
+    </BookPage>
   );
 }

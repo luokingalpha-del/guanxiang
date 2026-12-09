@@ -244,7 +244,7 @@ export default function AnchoredText({ text, knowledge }: {
             title={piece.system === "KB"
               ? kbTitle(knowledge?.[piece.body], piece.body)
               : `${piece.system}.${piece.body}`}
-            className="ml-0.5 cursor-help align-super text-note tracking-[0.08em] text-seal transition-colors hover:text-seal"
+            className="p5-reference-mark"
           >
             {MARKS[piece.system] ?? "·"}
           </sup>

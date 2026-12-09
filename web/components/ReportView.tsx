@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { BookColumns, type BookLink } from "@/components/BookPage";
 import AnchoredText from "@/components/AnchoredText";
 import ChartBody from "@/components/ChartBody";
 import SelfCheckFold from "@/components/SelfCheckFold";
@@ -62,7 +63,7 @@ export default function ReportView({ sessionId }: { sessionId: string }) {
 
 function Loading() {
   return (
-    <p className="py-24 text-[12px] tracking-[0.24em] text-ink/40">正在调取报告…</p>
+    <p className="py-24 text-note tracking-[0.24em] text-muted">正在调取报告…</p>
   );
 }
 
@@ -70,12 +71,12 @@ function Unavailable({ detail, onRetry }: { detail: string; onRetry: () => void 
   return (
     <div className="mt-14 border-t rule pt-9">
       <p className="label">取报告</p>
-      <h1 className="display mt-5 text-[1.9rem]">报告暂不可用</h1>
-      <p className="mt-5 max-w-xl text-[13.5px] leading-[2] text-ink/60">{detail}</p>
+      <h1 className="p5-book-title mt-4">报告暂不可用</h1>
+      <p className="mt-5 max-w-xl text-note leading-[2] text-muted">{detail}</p>
       <button
         type="button"
         onClick={onRetry}
-        className="mt-7 border-b border-[#8f241c]/45 pb-1 text-[11.5px] tracking-[0.26em] text-[#8f241c] transition-colors hover:border-[#8f241c]"
+        className="mt-7 border-b border-[#8f241c]/45 pb-1 text-note tracking-[0.26em] text-seal transition-colors hover:border-[#8f241c]"
       >
         重 试
       </button>
@@ -129,36 +130,44 @@ export function ReportBody({ report }: { report: ReportPayload }) {
   const hasNothing = !rows.length && !blocks.length && !items.length && !lineText
     && drawn.length === 0 && judgments.length === 0;
 
+  const contents: BookLink[] = [];
+  if (rows.length) contents.push({ id: "overview", title: overview?.title || "能量总览" });
+  if (blocks.length) contents.push({ id: "base", title: base?.title || "底牌" });
+  if (items.length) contents.push({ id: "advice", title: advice?.title || "破局" });
+  if (lineText) contents.push({ id: "line", title: line?.title || "今日金句" });
+  if (judgments.length) contents.push({ id: "references", title: "原典判据" });
+  if (drawn.length) contents.push({ id: "appendix", title: "盘面附录" });
+
   return (
     <>
       <Masthead report={report} />
-
       {birth.length > 0 && <BirthStrip items={birth} />}
 
-      <div className="rise">
+      <BookColumns contents={contents}>
+      <div>
         {rows.length > 0 && (
-          <section>
+          <section id="overview" data-report-section="overview" className="p5-book-section">
             <SectionHead ordinal="一" title={overview?.title || "能量总览"} />
             <OverviewTable rows={rows} />
           </section>
         )}
 
         {blocks.length > 0 && (
-          <section>
+          <section id="base" data-report-section="base" className="p5-book-section">
             <SectionHead ordinal="二" title={base?.title || "底牌"} />
             <BaseBlocks blocks={blocks} knowledge={knowledge} />
           </section>
         )}
 
         {items.length > 0 && (
-          <section>
+          <section id="advice" data-report-section="advice" className="p5-book-section">
             <SectionHead ordinal="三" title={advice?.title || "破局"} hint="时间窗 · 动作 · 自检" />
             <AdviceList items={items} sessionId={report.meta.session_id} />
           </section>
         )}
 
         {lineText.length > 0 && (
-          <section>
+          <section id="line" data-report-section="line" className="p5-book-section">
             <SectionHead ordinal="四" title={line?.title || "今日金句"}
                          hint={line?.from ? sourceLabel(line.from) : ""} />
             <GoldenLine text={lineText} basis={line?.basis ?? []} note={line?.note ?? ""} />
@@ -166,7 +175,7 @@ export function ReportBody({ report }: { report: ReportPayload }) {
         )}
 
         {hasNothing && (
-          <p className="mt-16 border-t rule pt-7 text-[13px] leading-[2] text-ink/50">
+          <p className="mt-16 border-t rule pt-7 text-note leading-[2] text-muted">
             这次会话还没有能成段的盘面内容。重新起一次盘，四段才会齐。
           </p>
         )}
@@ -176,7 +185,7 @@ export function ReportBody({ report }: { report: ReportPayload }) {
             读者要的那个"可查"，所以不放附录；但也不是正文（正文是解读），
             所以不带解读口吻，只摆原文与出处。 */}
         {judgments.length > 0 && (
-          <section>
+          <section id="references" className="p5-book-section">
             <SectionHead ordinal="五" title="原典判据"
                          hint={`${judgments.length} 条 · 原文照录`} />
             <JudgmentList rows={judgments} />
@@ -184,7 +193,7 @@ export function ReportBody({ report }: { report: ReportPayload }) {
         )}
 
         {drawn.length > 0 && (
-          <section>
+          <section id="appendix" className="p5-book-section p5-report-appendix">
             <SectionHead ordinal="附" title="盘面" hint="与会话同时刻的排盘 · 不重算" />
             {drawn.map((kind) => (
               <div key={kind} className="mt-8">
@@ -192,7 +201,7 @@ export function ReportBody({ report }: { report: ReportPayload }) {
                 <ChartBody kind={kind} view={views[kind]} />
               </div>
             ))}
-            <p className="mt-6 max-w-2xl text-[11px] leading-[2] text-ink/40">
+            <p className="mt-6 max-w-2xl text-note leading-[2] text-muted">
               盘面取自本会话生成解读时排出的那一份，不做重算——流年也不会随打开日期变。
               紫微的流年、八字的大运都在各自盘面下方，标注了口径与缺口。
               星座只有太阳一个位置，所以是属性带而不是轮盘；它那 1/12 的精度写在属性带末尾。
@@ -210,10 +219,10 @@ export function ReportBody({ report }: { report: ReportPayload }) {
           <SelfCheckFold check={selfCheck} />
           {hasCharts && (
             <Fold summary="附录 · 盘面原始数据（审计用）">
-              <p className="mb-2 max-w-2xl text-[11px] leading-[2] text-ink/40">
+              <p className="mb-2 max-w-2xl text-note leading-[2] text-muted">
                 上面的盘面是排版视图；这里保留引擎原始输出，便于核对每个字段从哪来。
               </p>
-              <pre className="max-h-[58vh] overflow-auto border-l border-[#8a7442]/40 pl-4 font-mono text-[10.5px] leading-[1.85] text-ink/55">
+              <pre className="p5-book-raw p5-book-paper font-mono text-note text-muted">
                 {JSON.stringify(charts, null, 1)}
               </pre>
             </Fold>
@@ -221,9 +230,9 @@ export function ReportBody({ report }: { report: ReportPayload }) {
           {capabilities.length > 0 && (
           <section className="mt-14 border-t rule pt-6">
             <p className="label">本次用到的技法</p>
-            <p className="mt-3 max-w-2xl text-[11.5px] leading-[2] text-ink/45">
+            <p className="mt-3 max-w-2xl text-note leading-[2] text-muted">
               共 {capabilities.length} 格。其中
-              <span className="text-[#8a6a2a]/85"> {provisional.length} 格只能作旁证</span>
+              <span className="text-element-earth"> {provisional.length} 格只能作旁证</span>
               （规则确定，但命理没有外部真值可对，不能当唯一标准答案）：
               {provisional.length > 0
                 ? provisional.map((item) => item.name).join("、")
@@ -234,18 +243,18 @@ export function ReportBody({ report }: { report: ReportPayload }) {
               {capabilities.map((item) => (
                 <span key={item.id}
                       title={item.state === "computable" ? item.reason : item.spec}
-                      className={`border px-2 py-0.5 text-[11px] tracking-[0.04em] ${
+                      className={`border px-2 py-0.5 text-note tracking-[0.04em] ${
                         item.state === "computable"
-                          ? "border-[#8a6a2a]/30 text-[#8a6a2a]/85"
-                          : "border-ink/20 text-ink/55"
+                          ? "border-[#8a6a2a]/30 text-element-earth"
+                          : "border-ink/20 text-muted"
                       }`}>
                   {item.name}
                 </span>
               ))}
             </div>
-            <p className="mt-3 text-[11px] leading-[1.9] text-ink/30">
+            <p className="mt-3 text-note leading-[1.9] text-muted">
               完整账本（含明确不做的部分与理由）见
-              <a href="/capability" className="ml-1 border-b border-ink/20 pb-px hover:text-[#8f241c]">
+              <a href="/capability" className="ml-1 border-b border-ink/20 pb-px hover:text-seal">
                 能力地图
               </a>
             </p>
@@ -254,19 +263,20 @@ export function ReportBody({ report }: { report: ReportPayload }) {
 
         {disclaimer && (
             <Fold summary="免责声明">
-              <p className="max-w-2xl text-[11.5px] leading-[2] text-ink/50">{disclaimer}</p>
+              <p className="max-w-2xl text-note leading-[2] text-muted">{disclaimer}</p>
             </Fold>
           )}
           {/* 出站数据：报告生成后仍要让用户能回看"发出去的是什么" */}
           <Fold summary="这份报告的数据去了哪里">
-            <p className="max-w-2xl text-[11.5px] leading-[2] text-ink/50">{PRIVACY_NOTE}</p>
-            <p className="mt-2 max-w-2xl text-[11.5px] leading-[2] text-ink/40">
-              具体字段清单与取舍见 <code className="text-ink/55">docs/17-出站数据清单.md</code>；
-              可用 <code className="text-ink/55">python _tools/audit_outbound.py</code> 复核。
+            <p className="max-w-2xl text-note leading-[2] text-muted">{PRIVACY_NOTE}</p>
+            <p className="mt-2 max-w-2xl text-note leading-[2] text-muted">
+              具体字段清单与取舍见 <code className="text-muted">docs/17-出站数据清单.md</code>；
+              可用 <code className="text-muted">python _tools/audit_outbound.py</code> 复核。
             </p>
           </Fold>
         </footer>
       )}
+      </BookColumns>
     </>
   );
 }
@@ -277,18 +287,17 @@ function Masthead({ report }: { report: ReportPayload }) {
   const kinds = report.meta.kinds.map(sourceLabel);
   const meta = [
     kinds.length > 0 ? `盘面 ${kinds.join(" · ")}` : "",
-    report.meta.session_id ? `会话 ${report.meta.session_id}` : "",
     report.messages > 0 ? `消息 ${report.messages} 条` : "",
   ].filter(Boolean);
 
   return (
-    <header className="border-b rule pb-8 pt-10">
+    <header className="p5-book-intro">
       <p className="label">
         四段式报告{report.meta.generated_at ? ` · ${report.meta.generated_at}` : ""}
       </p>
-      <h1 className="display mt-5 text-[clamp(1.9rem,4.4vw,2.9rem)]">命理分析报告</h1>
+      <h1 className="p5-book-title mt-2">命理分析报告</h1>
       {meta.length > 0 && (
-        <div className="mt-7 flex flex-wrap items-baseline gap-x-7 gap-y-2 text-[11px] tracking-[0.16em] text-ink/40">
+        <div className="mt-7 flex flex-wrap items-baseline gap-x-7 gap-y-2 text-note tracking-[0.16em] text-muted">
           {meta.map((item) => <span key={item}>{item}</span>)}
         </div>
       )}
@@ -306,11 +315,11 @@ function splitBirthLine(line: string): { label: string; value: string } {
 
 function BirthStrip({ items }: { items: { label: string; value: string }[] }) {
   return (
-    <dl className="mt-9 grid gap-x-10 gap-y-2.5 sm:grid-cols-2">
+    <dl className="p5-book-paper mb-5 grid gap-x-6 gap-y-1 sm:grid-cols-2">
       {items.map((item, index) => (
-        <div key={`${item.label}-${index}`} className="flex items-baseline gap-3 text-[12.5px] leading-[1.9]">
-          <dt className="w-[4.6rem] shrink-0 text-ink/35">{item.label}</dt>
-          <dd className="text-ink/70">{item.value}</dd>
+        <div key={`${item.label}-${index}`} className="flex items-baseline gap-3 text-note leading-[1.9]">
+          <dt className="w-[4.6rem] shrink-0 text-muted">{item.label}</dt>
+          <dd className="text-muted">{item.value}</dd>
         </div>
       ))}
     </dl>
@@ -321,12 +330,12 @@ function BirthStrip({ items }: { items: { label: string; value: string }[] }) {
 
 function SectionHead({ ordinal, title, hint }: { ordinal: string; title: string; hint?: string }) {
   return (
-    <div className="mt-16 flex items-baseline justify-between gap-6 border-b rule pb-3">
-      <h2 className="font-serif text-[1.3rem] font-medium tracking-[0.16em]">
-        <span className="mr-4 align-baseline text-[11px] tracking-[0.3em] text-[#8f241c]">{ordinal}</span>
+    <div className="p5-book-rule">
+      <h2 className="p5-book-heading">
+        <span className="mr-4 align-baseline text-note tracking-[0.3em] text-seal">{ordinal}</span>
         {title}
       </h2>
-      {hint && <span className="shrink-0 text-[10px] tracking-[0.22em] text-ink/35">{hint}</span>}
+      {hint && <span className="shrink-0 text-note tracking-[0.22em] text-muted">{hint}</span>}
     </div>
   );
 }
@@ -335,22 +344,22 @@ function SectionHead({ ordinal, title, hint }: { ordinal: string; title: string;
 
 function OverviewTable({ rows }: { rows: ReportRow[] }) {
   return (
-    <table className="mt-1 w-full border-collapse text-left">
+    <table className="p5-book-table p5-report-overview">
       <thead>
         <tr className="border-b rule">
-          <th scope="col" className="w-[5.2rem] py-2.5 pr-4 text-[9.5px] font-normal uppercase tracking-[0.26em] text-ink/40">项目</th>
-          <th scope="col" className="py-2.5 pr-4 text-[9.5px] font-normal uppercase tracking-[0.26em] text-ink/40">内容</th>
-          <th scope="col" className="w-[5rem] py-2.5 text-right text-[9.5px] font-normal uppercase tracking-[0.26em] text-ink/40">出处</th>
+          <th scope="col" className="w-[5.2rem] py-2.5 pr-4 text-note font-normal uppercase tracking-[0.26em] text-muted">项目</th>
+          <th scope="col" className="py-2.5 pr-4 text-note font-normal uppercase tracking-[0.26em] text-muted">内容</th>
+          <th scope="col" className="w-[5rem] py-2.5 text-right text-note font-normal uppercase tracking-[0.26em] text-muted">出处</th>
         </tr>
       </thead>
       <tbody>
         {rows.map((row, index) => (
           <tr key={`${row.key}-${index}`} className="border-b rule align-top">
-            <th scope="row" className="py-2.5 pr-4 text-left font-serif text-[13px] font-normal tracking-[0.06em] text-ink/55">
+            <th scope="row" className="py-2.5 pr-4 text-left font-serif text-note font-normal tracking-[0.06em] text-muted">
               {row.key}
             </th>
-            <td className="break-words py-2.5 pr-4 text-[14px] leading-[1.85] text-ink/85">{row.value}</td>
-            <td className="py-2.5 text-right text-[9.5px] tracking-[0.2em] text-ink/35">
+            <td className="break-words py-2.5 pr-4 text-note leading-[1.85] text-ink/85">{row.value}</td>
+            <td className="py-2.5 text-right text-note tracking-[0.2em] text-muted">
               {sourceLabel(row.from)}
             </td>
           </tr>
@@ -373,13 +382,13 @@ function BaseBlocks({ blocks, knowledge }: {
           {block.type === "qa" ? (
             <>
               {block.question && (
-                <p className="font-serif text-[15px] leading-[1.85] tracking-[0.04em] text-ink/90">
-                  <span className="mr-2 text-[10px] tracking-[0.24em] text-[#8f241c]">问</span>
+                <p className="p5-book-prose font-semibold">
+                  <span className="mr-2 text-note tracking-[0.24em] text-seal">问</span>
                   {block.question}
                 </p>
               )}
               {block.answer && (
-                <p className="mt-3 whitespace-pre-wrap text-[14.5px] leading-[2] text-ink/80">
+                <p className="mt-3 whitespace-pre-wrap p5-book-prose">
                   <AnchoredText text={block.answer} knowledge={knowledge} />
                 </p>
               )}
@@ -388,9 +397,9 @@ function BaseBlocks({ blocks, knowledge }: {
           ) : (
             <>
               {block.label && (
-                <p className="text-[9.5px] uppercase tracking-[0.26em] text-ink/40">{block.label}</p>
+                <p className="text-note uppercase tracking-[0.26em] text-muted">{block.label}</p>
               )}
-              <p className="mt-2.5 whitespace-pre-wrap text-[14.5px] leading-[2] text-ink/85">
+              <p className="mt-2.5 whitespace-pre-wrap p5-book-prose">
                 <AnchoredText text={block.text} knowledge={knowledge} />
               </p>
             </>
@@ -418,16 +427,16 @@ function Evidence({ evidence }: { evidence?: EvidenceRow[] }) {
   const agree = evidence.filter((row) => row.ok === true).length;
   return (
     <details className="group mt-3">
-      <summary className="flex cursor-pointer list-none items-baseline gap-2 text-[10.5px] tracking-[0.12em] text-ink/40 hover:text-ink/70">
+      <summary className="flex cursor-pointer list-none items-baseline gap-2 text-note tracking-[0.12em] text-muted hover:text-muted">
         <span className="group-open:hidden">▸ 核对依据</span>
         <span className="hidden group-open:inline">▾ 收起依据</span>
-        <span className="text-ink/30">
+        <span className="text-muted">
           {agree}/{evidence.length} 条与盘面一致
         </span>
       </summary>
-      <table className="mt-2 w-full text-[11px] tabular-nums">
+      <table className="p5-book-table mt-2 tabular-nums">
         <thead>
-          <tr className="text-[9px] uppercase tracking-[0.18em] text-ink/30">
+          <tr className="text-note uppercase tracking-[0.18em] text-muted">
             <th scope="col" className="py-1 text-left font-normal">正文锚点</th>
             <th scope="col" className="py-1 text-left font-normal">盘面值</th>
             <th scope="col" className="py-1 text-right font-normal">核对</th>
@@ -436,15 +445,15 @@ function Evidence({ evidence }: { evidence?: EvidenceRow[] }) {
         <tbody>
           {evidence.map((row, index) => (
             <tr key={`${row.anchor}-${index}`} className="border-t rule align-baseline">
-              <td className="py-1 pr-3 font-mono text-[10px] text-ink/60">{row.key}</td>
-              <td className="py-1 pr-3 text-ink/70">
+              <td className="py-1 pr-3 font-mono text-note text-muted">{row.key}</td>
+              <td className="py-1 pr-3 text-muted">
                 {row.actual === null || row.actual === undefined
                   ? "—"
                   : String(row.actual)}
               </td>
               <td className="py-1 text-right">
                 <span className={row.ok === true ? "text-[#4a6b5c]"
-                                : row.ok === false ? "text-[#8f241c]" : "text-ink/35"}>
+                                : row.ok === false ? "text-seal" : "text-muted"}>
                   {row.ok === true ? "一致" : row.ok === false ? "不一致" : "无法核对"}
                 </span>
               </td>
@@ -456,7 +465,7 @@ function Evidence({ evidence }: { evidence?: EvidenceRow[] }) {
           注意这里的行是「正文锚点 vs 盘面值」，证明的是"这句话引用的字段确实在盘里"，
           不是出处；所以档位说明跟在表后，不冒充表里某一列。
           文案来自 lib/evidence.ts，两处漂移就会让读者以为哪一处更权威。 */}
-      <p className="mt-2.5 text-[11.5px] leading-[1.8] text-ink/40">{EVIDENCE_TIER_NOTE}</p>
+      <p className="mt-2.5 text-note leading-[1.8] text-muted">{EVIDENCE_TIER_NOTE}</p>
     </details>
   );
 }
@@ -494,27 +503,27 @@ function AdviceList({ items, sessionId }: { items: ReportAdviceItem[]; sessionId
     <>
       <ol>
         {items.map((item, index) => (
-          <li key={item.index} className="grid grid-cols-[2.1rem_minmax(0,1fr)] gap-x-4 border-b rule py-7 last:border-b-0">
-            <span className="pt-1 text-[10px] tabular-nums tracking-[0.16em] text-ink/30">
+          <li key={item.index} className="p5-report-advice grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 border-b rule py-5 last:border-b-0">
+            <span className="pt-1 text-note tabular-nums tracking-[0.16em] text-muted">
               {String(index + 1).padStart(2, "0")}
             </span>
             <div>
               {item.when && (
                 <p>
-                  <span className="when">{item.when}</span>
+                  <span className="p5-book-stamp text-seal">{item.when}</span>
                 </p>
               )}
-              <p className={`text-[14.5px] leading-[2] text-ink/85 ${item.when ? "mt-3" : ""}`}>
+              <p className={`p5-book-prose ${item.when ? "mt-3" : ""}`}>
                 {item.do}
               </p>
-              <p className="mt-2.5 text-[11.5px] leading-[1.9] text-ink/45">自检：{item.verify}</p>
+              <p className="mt-2.5 text-note leading-[1.9] text-muted">自检：{item.verify}</p>
               <VerdictRow mark={marks[String(item.index)]} pending={pending === item.index}
                           onPick={(verdict) => submit(item.index, verdict)} />
             </div>
           </li>
         ))}
       </ol>
-      {note && <p className="mt-4 text-[11px] text-[#8f241c]/80">{note}</p>}
+      {note && <p className="mt-4 text-note text-seal">{note}</p>}
     </>
   );
 }
@@ -531,8 +540,8 @@ function VerdictRow({ mark, pending, onPick }: {
   onPick: (verdict: Verdict) => void;
 }) {
   return (
-    <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1.5">
-      <span className="text-[10px] tracking-[0.18em] text-ink/30">做到了吗</span>
+    <div className="p5-report-feedback mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+      <span className="text-note tracking-[0.18em] text-muted">做到了吗</span>
       {(Object.keys(VERDICT_LABEL) as Verdict[]).map((verdict) => {
         const active = mark?.verdict === verdict;
         return (
@@ -542,17 +551,17 @@ function VerdictRow({ mark, pending, onPick }: {
             disabled={pending}
             onClick={() => onPick(verdict)}
             aria-pressed={active}
-            className={`border-b pb-0.5 text-[11px] tracking-[0.1em] transition-colors disabled:opacity-40 ${
+            className={`border-b pb-0.5 text-note tracking-[0.1em] transition-colors disabled:opacity-40 ${
               active
-                ? "border-[#8f241c] text-[#8f241c]"
-                : "border-transparent text-ink/40 hover:border-ink/25 hover:text-ink/70"
+                ? "border-[#8f241c] text-seal"
+                : "border-transparent text-muted hover:border-ink/25 hover:text-muted"
             }`}
           >
             {VERDICT_LABEL[verdict]}
           </button>
         );
       })}
-      {mark && <span className="text-[10px] tracking-[0.1em] text-ink/25">已记下，可改</span>}
+      {mark && <span className="text-note tracking-[0.1em] text-muted">已记下，可改</span>}
     </div>
   );
 }
@@ -561,17 +570,17 @@ function VerdictRow({ mark, pending, onPick }: {
 
 function GoldenLine({ text, basis, note }: { text: string; basis: string[]; note: string }) {
   return (
-    <figure className="fade-up mt-9 border-l-[3px] border-[#8f241c] pl-6 sm:pl-8">
-      <blockquote className="font-serif text-[clamp(1.15rem,2.4vw,1.5rem)] leading-[1.95] tracking-[0.04em] text-ink">
+    <figure className="p5-report-line mt-4">
+      <blockquote className="font-serif text-reading leading-[1.95] tracking-[0.04em] text-ink">
         {text}
       </blockquote>
       <figcaption className="mt-6">
         {basis.length > 0 && (
-          <p className="text-[10.5px] leading-[2] tracking-[0.06em] text-ink/40">
+          <p className="text-note leading-[2] tracking-[0.06em] text-muted">
             依据：{basis.join("；")}
           </p>
         )}
-        {note && <p className="mt-1.5 text-[10.5px] leading-[1.9] tracking-[0.06em] text-ink/30">{note}</p>}
+        {note && <p className="mt-1.5 text-note leading-[1.9] tracking-[0.06em] text-muted">{note}</p>}
       </figcaption>
     </figure>
   );
@@ -612,8 +621,8 @@ function JudgmentList({ rows }: { rows: JudgmentRow[] }) {
           const foreign = row.lang === "en" && reading.length > 0;
           const showReading = !foreign && reading.length > 0 && reading !== row.quote.trim();
           return (
-            <li key={row.id} className="grid grid-cols-[2.1rem_minmax(0,1fr)] gap-x-4 border-b rule pb-6 last:border-b-0">
-              <span className="num pt-1 text-[10px] tabular-nums tracking-[0.16em] text-ink/30">
+            <li key={`${row.id}-${index}`} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 border-b rule pb-5 last:border-b-0">
+              <span className="pt-1 text-note tabular-nums tracking-[0.16em] text-muted">
                 {String(index + 1).padStart(2, "0")}
               </span>
               <div>
@@ -621,24 +630,24 @@ function JudgmentList({ rows }: { rows: JudgmentRow[] }) {
                     `whitespace-pre-wrap` 保留原文自己的换行（韵文体靠它才不会糊成一段）。
                     外文底本例外：版面摆中文读法，英文只在数据里（`lang === "en"`）。 */}
                 <blockquote className="whitespace-pre-wrap border-l-2 border-[#8f241c]/30 pl-4
-                                       font-serif text-[14px] leading-[2] tracking-[0.02em] text-ink/80">
+                                       p5-book-prose">
                   {foreign ? reading : row.quote}
                 </blockquote>
                 {foreign && (
-                  <p className="mt-1.5 text-[11px] leading-[1.8] tracking-[0.02em] text-ink/35">
+                  <p className="mt-1.5 text-note leading-[1.8] tracking-[0.02em] text-muted">
                     原文为英文，本版面按中文读法展示；原文可在数据中核对。
                   </p>
                 )}
                 {showReading && (
-                  <p className="mt-2.5 break-words text-[11.5px] leading-[1.9] tracking-[0.02em] text-ink/55">
-                    <span className="mr-2 text-[10.5px] tracking-[0.12em] text-[#8a6a2a]/80">读法</span>
+                  <p className="mt-2.5 break-words text-note leading-[1.9] tracking-[0.02em] text-muted">
+                    <span className="mr-2 text-note tracking-[0.12em] text-element-earth">读法</span>
                     {reading}
                   </p>
                 )}
                 <div className="mt-2.5 flex flex-wrap items-baseline gap-x-4 gap-y-1
-                                text-[11px] tracking-[0.04em] text-ink/40">
+                                text-note tracking-[0.04em] text-muted">
                   {row.source && <span>{row.source}</span>}
-                  {row.verdict && <span className="text-[#8f241c]/70">同向性：{row.verdict}</span>}
+                  {row.verdict && <span className="text-seal">同向性：{row.verdict}</span>}
                   {row.grade && <span>档位：{row.grade}</span>}
                 </div>
               </div>
@@ -646,7 +655,7 @@ function JudgmentList({ rows }: { rows: JudgmentRow[] }) {
           );
         })}
       </ul>
-      <p className="mt-4 text-[11px] leading-[1.9] text-ink/35">{JUDGMENT_QUOTE_NOTE}</p>
+      <p className="mt-4 text-note leading-[1.9] text-muted">{JUDGMENT_QUOTE_NOTE}</p>
     </>
   );
 }
@@ -656,7 +665,7 @@ function JudgmentList({ rows }: { rows: JudgmentRow[] }) {
 function Fold({ summary, children }: { summary: string; children: React.ReactNode }) {
   return (
     <details className="group border-b rule py-5">
-      <summary className="flex cursor-pointer list-none items-baseline gap-3 text-[11px] tracking-[0.22em] text-ink/45 [&::-webkit-details-marker]:hidden hover:text-[#8f241c]">
+      <summary className="flex cursor-pointer list-none items-baseline gap-3 text-note tracking-[0.22em] text-muted [&::-webkit-details-marker]:hidden hover:text-seal">
         <span aria-hidden className="inline-block group-open:hidden">▸</span>
         <span aria-hidden className="hidden group-open:inline-block">▾</span>
         {summary}

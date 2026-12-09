@@ -22,15 +22,14 @@
  */
 
 import { spawn } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { captureBook, monitorBook, setBookWidth } from "./browser_check_report.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const PROFILE = resolve(HERE, "chrome-profile-knowledge");
+const PROFILE = resolve(HERE, "_scratch", `p5-knowledge-${process.pid}`);
 const CHROME = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
-// 端口与能力地图那一份错开：两份脚本同时跑时不会互相把对方踢掉
-const PORT = 9232;
 const APP = process.argv[2] ?? process.env.WEB_APP ?? "http://127.0.0.1:3000/knowledge";
 const API = process.env.API_BASE ?? "http://127.0.0.1:8000";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -89,10 +88,9 @@ async function main() {
   const expectedGaps = payload.gaps.length;
 
   mkdirSync(PROFILE, { recursive: true });
-  mkdirSync(resolve(HERE, "shots"), { recursive: true });
   const chrome = spawn(CHROME, [
-    "--headless=new", `--remote-debugging-port=${PORT}`, `--user-data-dir=${PROFILE}`,
-    "--no-first-run", "--no-default-browser-check", "--disable-gpu",
+    "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${PROFILE}`,
+    "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--hide-scrollbars",
     "--window-size=1440,1800", "about:blank",
   ], { stdio: "ignore" });
   const stop = () => { try { chrome.kill(); } catch { /* 已退出 */ } };
@@ -100,13 +98,18 @@ async function main() {
 
   let ws;
   try {
-    for (let i = 0; i < 60; i += 1) {
-      try { const r = await fetch(`http://127.0.0.1:${PORT}/json/version`); if (r.ok) break; }
-      catch { /* 还没起来 */ }
+    let port;
+    for (let i = 0; i < 80; i++) {
+      try {
+        port = Number(readFileSync(resolve(PROFILE, "DevToolsActivePort"), "utf8").split(/\r?\n/)[0]);
+        if (port > 0) break;
+      } catch { /* Chrome 正在启动 */ }
+      if (chrome.exitCode !== null) throw new Error("Chrome 启动失败");
       await sleep(250);
     }
+    if (!port) throw new Error("Chrome 调试端口未就绪");
     const target = await (async () => {
-      const r = await fetch(`http://127.0.0.1:${PORT}/json/new?${encodeURIComponent(APP)}`,
+      const r = await fetch(`http://127.0.0.1:${port}/json/new?${encodeURIComponent(APP)}`,
         { method: "PUT" });
       return r.ok ? await r.json() : null;
     })();
@@ -117,7 +120,8 @@ async function main() {
     });
     const cdp = new Cdp(ws);
     await cdp.send("Page.enable");
-    await cdp.send("Runtime.enable");
+    const monitor = await monitorBook(ws, cdp);
+    await setBookWidth(cdp, 1440);
     await cdp.send("Page.navigate", { url: APP });
 
     // 就绪：条目与缺口都真的渲染出来才算数。标题是静态文案，拿它当判据等于没判。
@@ -131,6 +135,26 @@ async function main() {
     }
     record("页面渲染出全部条目与缺口", ready,
       `条目 ${seen.items}/${expectedTotal} · 缺口 ${seen.gaps}/${expectedGaps}`);
+
+    const compactNodes = await cdp.eval(`
+      const walker = document.createTreeWalker(document.querySelector("main"), NodeFilter.SHOW_TEXT);
+      let count = 0;
+      while (walker.nextNode()) if (walker.currentNode.textContent.trim()) count++;
+      return count;
+    `);
+    record("默认仅显示条目摘要及逐条依据入口",
+      await cdp.eval('return document.querySelectorAll("[data-kb-source]").length === 0;'),
+      `正文非空文本节点 ${compactNodes}`);
+    const expectedSources = payload.items.reduce((sum, item) => sum + item.sources.length, 0);
+    await cdp.eval('document.querySelectorAll("[data-kb-evidence]").forEach(block => { block.open = true; });');
+    let expandedSources = 0;
+    for (let i = 0; i < 60; i++) {
+      expandedSources = await cdp.eval('return document.querySelectorAll("[data-kb-source]").length;');
+      if (expandedSources === expectedSources) break;
+      await sleep(125);
+    }
+    record("全部依据展开后，逐个来源与接口数量一致", expandedSources === expectedSources,
+      `${expandedSources}/${expectedSources}`);
 
     // ── 对账：条目 id、状态分布、档位分布 ───────────────────────────────
     const data = await cdp.eval(`
@@ -163,6 +187,8 @@ async function main() {
           (node) => (node.textContent || "").replace(/\\s+/g, " ")),
       };
     `);
+
+    await cdp.eval('document.querySelectorAll("[data-kb-evidence]").forEach(block => { block.open = false; });');
 
     record("条目数与接口一致", data.itemCount === expectedTotal,
       `${data.itemCount}/${expectedTotal}`);
@@ -244,16 +270,11 @@ async function main() {
       data.text.includes("这一页存在的意义是让人能挑错"));
 
     // ── 整页截图 ───────────────────────────────────────────────────────
-    const metrics = await cdp.send("Page.getLayoutMetrics");
-    const height = Math.min(Math.ceil(metrics.cssContentSize?.height ?? 1600), 12000);
-    await cdp.send("Emulation.setDeviceMetricsOverride",
-      { width: 1440, height, deviceScaleFactor: 1, mobile: false });
-    await sleep(400);
-    const shot = await cdp.send("Page.captureScreenshot",
-      { format: "png", captureBeyondViewport: true });
-    const path = resolve(HERE, "shots", "knowledge.png");
-    writeFileSync(path, Buffer.from(shot.data, "base64"));
-    console.log("  ✓ 整页截图 ·", path);
+    if (process.env.BOOK_AUDIT_MODE !== "development") {
+      await captureBook(cdp, "knowledge", monitor, record);
+    }
+    record("浏览器 console 0 error", monitor.errors.length === 0, String(monitor.errors.length));
+    record("React 重复 key 0", monitor.duplicateKeys === 0, String(monitor.duplicateKeys));
 
     console.log(`\n${passed}/${passed + failures.length} 通过`);
     if (failures.length > 0) {
