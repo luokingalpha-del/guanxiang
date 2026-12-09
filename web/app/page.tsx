@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import AtlasCompass from "@/components/AtlasCompass";
 import { BirthEntry, GuaEntry, SignEntry, TarotEntry, type EntryDrafts } from "@/components/Entries";
-import { PageFooter, PageFrame, PageHeader, Plate, Seal } from "@/components/PageFrame";
+import { PageFooter, PageFrame, PageHeader, Plate } from "@/components/PageFrame";
 import ReadingView from "@/components/ReadingView";
 import SynastryEntry from "@/components/SynastryEntry";
 import SynastryView from "@/components/SynastryView";
@@ -56,7 +56,6 @@ function EntryLayout({ mode, title, onBack, children }: {
         <button type="button" onClick={onBack} className="page-link min-h-10 text-label">
           ← {intentOf(mode).title}
         </button>
-        <Seal outline decorative>{mode === "tarot" ? "牌记" : mode === "zodiac" ? "星记" : "朱记"}</Seal>
       </PageHeader>
       <main className="page-shell pb-6 pt-4 sm:pb-9 sm:pt-6">
         <div className="mb-4 border-l-bold border-seal pl-3 sm:mb-5 sm:pl-4">
@@ -110,7 +109,6 @@ export default function Page() {
       <PageFrame spine="观象 · 图谱">
         <PageHeader>
           <span className="page-masthead__name text-label">观象</span>
-          <Seal outline>朱记</Seal>
         </PageHeader>
 
         <main className="page-shell home-main">
