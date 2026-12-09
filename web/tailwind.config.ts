@@ -1,31 +1,47 @@
-﻿/** @type {import('tailwindcss').Config} */
+const color = (name: string) => `rgb(var(--${name}-rgb) / <alpha-value>)`;
+
+function inkText({ opacityValue = 1 }: { opacityValue?: number | string }) {
+  const shade = Number(opacityValue);
+  // 低墨色文字对应次级文字 token。边框和底色仍使用各自的透明度。
+  return shade >= .25 && shade <= .5 ? "var(--muted)" : `rgb(var(--ink-rgb) / ${opacityValue})`;
+}
+
 export default {
   content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}"],
   theme: {
     extend: {
-      // 颜色走 CSS 变量（P0 主题地基）：`text-ink/85` 这类透明度写法会跟着
-      // `--ink-rgb` 一起变，四套主题因此不需要各写一份组件。
       colors: {
-        ink: "rgb(var(--ink-rgb) / <alpha-value>)",
-        paper: "rgb(var(--paper-rgb) / <alpha-value>)",
-        accent: "rgb(var(--accent-rgb) / <alpha-value>)",
-        jade: "rgb(var(--jade-rgb) / <alpha-value>)",
-        rouge: "rgb(var(--rouge-rgb) / <alpha-value>)",
-        seal: "rgb(var(--seal-rgb) / <alpha-value>)",
+        ink: color("ink"),
+        muted: color("muted"),
+        paper: color("paper"),
+        surface: { DEFAULT: color("surface"), inset: color("surface-inset") },
+        accent: color("accent"),
+        jade: color("jade"),
+        rouge: color("rouge"),
+        seal: color("seal"),
+        "seal-ink": color("seal-ink"),
+        silver: color("silver"),
+        edge: color("edge"),
+        divider: color("divider"),
+        element: {
+          wood: color("wood"), fire: color("fire"), earth: color("earth"),
+          metal: color("metal"), water: color("water"),
+        },
       },
-      // 全站唯一的线宽/线色：省得每个元素都写 border-[rgba(...)]
-      borderColor: {
-        DEFAULT: "rgb(var(--ink-rgb) / 0.16)",
+      textColor: { ink: inkText },
+      borderColor: { DEFAULT: "var(--hairline)" },
+      borderWidth: { fine: "var(--rule-fine)", strong: "var(--rule-strong)", bold: "var(--rule-bold)" },
+      fontFamily: { serif: "var(--serif)", sans: "var(--sans)", brush: "var(--brush)", latin: "var(--latin)" },
+      fontSize: {
+        note: ["var(--size-note)", { lineHeight: "var(--line-note)", letterSpacing: ".04em" }],
+        label: ["var(--size-label)", { lineHeight: "var(--line-label)", letterSpacing: ".025em", fontWeight: "500" }],
+        control: ["var(--size-control)", { lineHeight: "var(--line-control)", letterSpacing: ".01em" }],
+        reading: ["var(--size-reading)", { lineHeight: "var(--line-reading)", letterSpacing: ".01em", fontWeight: "400" }],
+        section: ["var(--size-section)", { lineHeight: "var(--line-section)", letterSpacing: ".015em", fontWeight: "600" }],
+        page: ["var(--size-page)", { lineHeight: "var(--line-page)", letterSpacing: ".02em", fontWeight: "650" }],
+        display: ["var(--size-display)", { lineHeight: "var(--line-display)", letterSpacing: ".025em", fontWeight: "650" }],
       },
-      fontFamily: {
-        // 顺序有讲究：SimSun 必须排在 Noto Serif SC 之后。
-        // 之前 SimSun 在前，Windows 上直接命中中易宋体，Noto 永远轮不到。
-        serif: ["Songti SC", "Noto Serif SC", "Source Han Serif SC", "Source Han Serif CN",
-                "STZhongsong", "STSong", "SimSun", "Georgia", "serif"],
-        sans: ["PingFang SC", "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei",
-               "system-ui", "sans-serif"],
-        latin: ["Georgia", "Times New Roman", "serif"],
-      },
+      transitionDuration: { DEFAULT: "var(--motion-state)", reveal: "var(--motion-reveal)" },
     },
   },
   plugins: [],

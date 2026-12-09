@@ -2,16 +2,17 @@
 
 import { useEffect } from "react";
 
+type ThemeName = "paper" | "chart" | "gua" | "zodiac" | "tarot";
+
 /**
  * 主题（P0）：在 <html> 上挂 `data-theme`，globals.css 里的 token 随之切换。
  *
  * 为什么挂 html 而不是包一层 div：页面底色与 `body` 的背景都要跟着换；
  * 只包 div 会出现"内容变了、页脚还是旧底色"的断层。
  *
- * 清理时恢复进入前的主题（首页默认没有 data-theme），避免从塔罗返回首页
- * 还停在紫底上。
+ * 纸本是文档的默认主题，星座和塔罗共享夜本色板。退出时恢复进入前的主题。
  */
-export function useTheme(theme: string): void {
+export function useTheme(theme: ThemeName): void {
   useEffect(() => {
     const root = document.documentElement;
     const previous = root.dataset.theme;
@@ -23,8 +24,8 @@ export function useTheme(theme: string): void {
   }, [theme]);
 }
 
-/** 入口/结果页的 mode → 主题名。命盘与卦共用纸本 token，星座与塔罗各自夜底。 */
-export function themeOf(mode: string): string {
+/** 保留入口和结果的体系名，色板由全局 token 统一选择。 */
+export function themeOf(mode: string): ThemeName {
   if (mode === "zodiac") return "zodiac";
   if (mode === "tarot") return "tarot";
   if (mode === "gua") return "gua";

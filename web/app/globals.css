@@ -2,102 +2,89 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ── 视觉基线 ────────────────────────────────────────────────
-   三色：纸 / 墨 / 朱，金只用于发丝线。
-   参考物是宋版书（界栏、书口、大小字悬殊、朱印压字）与当代编辑式网页（巨字首屏）。
-   结论性规则：
-     ① 字号要悬殊——标题动辄 5rem，注释可以 10px，中间层越少越好；
-     ② 线只做结构（界栏、书口、分割），不做装饰边框；
-     ③ 朱色只出现在三处：印章、栏目小标、被强调的那个词；
-     ④ 罗盘是出血背景，不是插画主体。 */
-
 :root {
   color-scheme: light;
-  --paper: #f1e9d8;
-  --paper-2: #e8ddc7;
-  --ink: #17150f;
-  --cinnabar: #8f241c;
-  --gold: #8a7442;
-  --hairline: rgba(23, 21, 15, 0.16);
+  --paper-rgb: 237 227 208;
+  --surface-rgb: 248 239 223;
+  --surface-inset-rgb: 223 206 176;
+  --ink-rgb: 38 32 21;
+  --muted-rgb: 89 73 52;
+  --accent-rgb: 139 48 38;
+  --seal-rgb: var(--accent-rgb);
+  --seal-ink-rgb: var(--surface-rgb);
+  --silver-rgb: 80 86 94;
+  --edge-rgb: 129 106 80;
+  --divider-rgb: 182 164 132;
+  --wood-rgb: 50 96 68;
+  --fire-rgb: 155 52 44;
+  --earth-rgb: 113 81 30;
+  --metal-rgb: 80 86 94;
+  --water-rgb: 49 87 121;
+  --jade-rgb: var(--wood-rgb);
+  --rouge-rgb: var(--fire-rgb);
 
-  /* 主题 token（P0）：Tailwind 的 ink/paper/accent/jade/rouge 读这三组 RGB。
-     默认=宣纸（首页/文档/命盘/卦）；星座与塔罗用夜底，只换 token 不换组件。 */
-  --ink-rgb: 23 21 15;
-  --paper-rgb: 241 233 216;
-  --accent-rgb: 138 116 66;
-  --jade-rgb: 74 107 92;
-  --rouge-rgb: 143 36 28;
-  --seal-rgb: 143 36 28;
+  --size-note: 12px;
+  --size-label: 14px;
+  --size-control: 16px;
+  --size-reading: 17px;
+  --size-section: 28px;
+  --size-page: 36px;
+  --size-display: 52px;
+  --line-note: 1.5;
+  --line-label: 1.55;
+  --line-control: 1.8;
+  --line-reading: 1.9;
+  --line-section: 1.3;
+  --line-page: 1.2;
+  --line-display: 1.14;
+  --rule-fine: 1px;
+  --rule-strong: 2px;
+  --rule-bold: 4px;
+  --motion-state: 120ms;
+  --motion-reveal: 180ms;
 
-  /* 字体：中文宋体优先（SimSun 排最后，它是兜底不是首选），正文用思源/苹方黑 */
-  --serif: "Songti SC", "Noto Serif SC", "Source Han Serif SC", "Source Han Serif CN",
-    "STZhongsong", "STSong", "SimSun", "Georgia", serif;
-  --sans: "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei",
-    ui-sans-serif, system-ui, sans-serif;
-  --latin: "Georgia", "Times New Roman", serif;
+  --serif: "Noto Serif SC", "Songti SC", "Source Han Serif SC", STZhongsong, STSong, SimSun, serif;
+  --sans: "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --brush: KaiTi, STKaiti, "华文楷体", var(--serif);
+  --latin: Georgia, "Times New Roman", serif;
+  --symbols: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", sans-serif;
+
+  --paper: rgb(var(--paper-rgb));
+  --surface: rgb(var(--surface-rgb));
+  --surface-inset: rgb(var(--surface-inset-rgb));
+  --ink: rgb(var(--ink-rgb));
+  --muted: rgb(var(--muted-rgb));
+  --cinnabar: rgb(var(--seal-rgb));
+  --seal-ink: rgb(var(--seal-ink-rgb));
+  --edge: rgb(var(--edge-rgb));
+  --hairline: rgb(var(--divider-rgb));
+  --page-light:
+    radial-gradient(ellipse at 23% 26%, rgb(var(--surface-rgb) / .68), transparent 65%),
+    radial-gradient(ellipse at 96% 98%, rgb(var(--earth-rgb) / .09), transparent 68%);
+  --page-grain:
+    repeating-linear-gradient(1deg, rgb(var(--ink-rgb) / .026) 0 1px, transparent 1px 5px),
+    repeating-linear-gradient(91deg, rgb(var(--ink-rgb) / .018) 0 1px, transparent 1px 7px);
 }
 
-/* 命盘：宣纸 + 朱墨（比默认纸略暖） */
-html[data-theme="chart"] {
-  --ink-rgb: 28 26 20;
-  --paper-rgb: 239 230 210;
-  --accent-rgb: 138 116 66;
-  --jade-rgb: 79 95 74;
-  --rouge-rgb: 150 41 31;
-  --seal-rgb: 150 41 31;
-  --hairline: rgba(28, 26, 20, 0.16);
-}
-
-/* 卦：与命盘同一套纸墨，不另起底色 */
-html[data-theme="gua"] {
-  --ink-rgb: 28 26 20;
-  --paper-rgb: 239 230 210;
-  --accent-rgb: 138 116 66;
-  --jade-rgb: 79 95 74;
-  --rouge-rgb: 150 41 31;
-  --seal-rgb: 150 41 31;
-  --hairline: rgba(28, 26, 20, 0.16);
-}
-
-/* 星座：夜穹 + 银蓝 */
-html[data-theme="zodiac"] {
+html:is([data-theme="zodiac"], [data-theme="tarot"]) {
   color-scheme: dark;
-  --ink-rgb: 232 238 248;
-  --paper-rgb: 8 12 20;
-  --accent-rgb: 227 199 120;
-  --jade-rgb: 120 150 190;
-  --rouge-rgb: 190 90 80;
-  --seal-rgb: 201 169 110;
-  --hairline: rgba(207, 217, 234, 0.16);
-}
-
-/* 塔罗：深紫绒 + 金 */
-html[data-theme="tarot"] {
-  color-scheme: dark;
-  --ink-rgb: 236 227 210;
-  --paper-rgb: 20 13 24;
-  --accent-rgb: 224 190 96;
-  --jade-rgb: 130 100 140;
-  --rouge-rgb: 170 70 60;
-  --seal-rgb: 201 162 39;
-  --hairline: rgba(201, 162, 39, 0.20);
-}
-
-html[data-theme="zodiac"] body {
-  background-color: #080c14;
-  background-image:
-    radial-gradient(900px 600px at 76% -10%, rgba(120, 160, 220, 0.16), transparent 60%),
-    radial-gradient(700px 520px at 8% 104%, rgba(201, 169, 110, 0.10), transparent 64%),
-    radial-gradient(1400px 900px at 50% 120%, rgba(30, 60, 110, 0.30), transparent 70%),
-    linear-gradient(180deg, #070a11, #0b1220 55%, #080c14);
-}
-
-html[data-theme="tarot"] body {
-  background-color: #140d18;
-  background-image:
-    radial-gradient(900px 600px at 78% -10%, rgba(201, 162, 39, 0.14), transparent 60%),
-    radial-gradient(700px 520px at 6% 108%, rgba(120, 60, 110, 0.22), transparent 64%),
-    linear-gradient(180deg, #110b15, #1a1120 55%, #120c16);
+  --paper-rgb: 19 24 39;
+  --surface-rgb: 28 36 56;
+  --surface-inset-rgb: 42 52 80;
+  --ink-rgb: 242 232 210;
+  --muted-rgb: 189 198 217;
+  --accent-rgb: 221 183 115;
+  --seal-ink-rgb: var(--paper-rgb);
+  --silver-rgb: 190 205 228;
+  --edge-rgb: 156 134 95;
+  --divider-rgb: 86 100 129;
+  --wood-rgb: 169 213 179;
+  --fire-rgb: 242 155 139;
+  --earth-rgb: 221 183 115;
+  --metal-rgb: 190 205 228;
+  --water-rgb: 157 191 236;
+  --page-light: radial-gradient(ellipse at 78% 10%, rgb(var(--surface-inset-rgb) / .75), transparent 70%);
+  --page-grain: none;
 }
 
 html {
@@ -106,332 +93,330 @@ html {
 }
 
 body {
-  background-color: rgb(var(--paper-rgb));
-  color: rgb(var(--ink-rgb));
+  background-color: var(--paper);
+  background-image: var(--page-light), var(--page-grain);
+  color: var(--ink);
   font-family: var(--sans);
-  font-feature-settings: "palt";
-  /* 纸：暖底 + 极淡纤维（横纹），不要"颗粒噪点"那种廉价质感 */
-  background-image:
-    radial-gradient(1200px 620px at 82% -10%, rgba(176, 138, 74, 0.12), transparent 60%),
-    radial-gradient(900px 520px at 4% 110%, rgba(143, 36, 28, 0.05), transparent 62%),
-    repeating-linear-gradient(0deg, rgba(23, 21, 15, 0.02) 0 1px, transparent 1px 4px);
+  font-size: var(--size-control);
+  line-height: var(--line-control);
 }
 
-/* 发丝线：全站唯一的"框" */
 .rule { border-color: var(--hairline); }
+::selection { background: var(--surface-inset); color: var(--ink); }
 
-/* ── 大字标题 ───────────────────────────────────────────────
-   中文巨字要三件事：真宋体（不吃合成粗）、字距略开、行距压到 1.05 左右。
-   左边距 -0.04em 是光学对齐：汉字左边缘自带侧边距，不抵消会显内缩。 */
-.display {
-  font-family: var(--serif);
-  font-weight: 500;
-  letter-spacing: 0.045em;
-  line-height: 1.06;
-  margin-left: -0.04em;
-  font-feature-settings: "palt";
+:where(button, input, textarea, a, [tabindex]):focus-visible {
+  outline: var(--rule-strong) solid var(--cinnabar);
+  outline-offset: 4px;
 }
 
-/* 实心朱印：印章的逻辑是"朱底反白"，不是细边框 */
+/* Shared page and figure structure. */
+.page-frame {
+  --frame-gutter: 16px;
+  --corner-size: 17px;
+  --corner-gutter: 6px;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  padding-block: calc(var(--frame-gutter) + 14px) calc(var(--frame-gutter) + 17px);
+}
+
+.page-shell { width: min(1190px, calc(100% - 84px)); margin-inline: auto; }
+
+.page-frame__rules {
+  position: absolute;
+  z-index: -1;
+  inset: var(--frame-gutter);
+  border: var(--rule-fine) solid var(--edge);
+  pointer-events: none;
+}
+
+.page-frame__rules::before {
+  content: "";
+  position: absolute;
+  inset: var(--corner-gutter);
+  border: var(--rule-fine) solid var(--hairline);
+}
+
+.page-frame__corner {
+  position: absolute;
+  width: var(--corner-size);
+  height: var(--corner-size);
+  border-block-start: var(--rule-strong) solid var(--cinnabar);
+  border-inline-start: var(--rule-strong) solid var(--cinnabar);
+}
+
+.page-frame__corner:nth-child(1) { inset-block-start: var(--corner-gutter); inset-inline-start: var(--corner-gutter); }
+.page-frame__corner:nth-child(2) { inset-block-start: var(--corner-gutter); inset-inline-end: var(--corner-gutter); transform: rotate(90deg); }
+.page-frame__corner:nth-child(3) { inset-block-end: var(--corner-gutter); inset-inline-end: var(--corner-gutter); transform: rotate(180deg); }
+.page-frame__corner:nth-child(4) { inset-block-end: var(--corner-gutter); inset-inline-start: var(--corner-gutter); transform: rotate(270deg); }
+
+.page-frame__spine {
+  display: none;
+  position: absolute;
+  z-index: -1;
+  left: 10px;
+  top: 42%;
+  padding-inline: 10px;
+  background: var(--paper);
+  color: var(--muted);
+  writing-mode: vertical-rl;
+}
+
+@media (min-width: 1280px) {
+  .page-frame__spine { display: block; }
+}
+
+.page-masthead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  padding-block: 4px 16px;
+  border-bottom: var(--rule-fine) solid var(--edge);
+}
+
+.page-masthead__name { color: var(--muted); }
+.page-masthead .page-seal--outline { margin-inline-start: auto; }
+
+.page-seal {
+  display: inline-grid;
+  place-items: center;
+  min-width: 34px;
+  min-height: 34px;
+  padding-inline: 6px;
+  background: var(--cinnabar);
+  border: var(--rule-fine) solid var(--cinnabar);
+  box-shadow: inset 0 0 0 2px var(--cinnabar), inset 0 0 0 3px var(--seal-ink);
+  color: var(--seal-ink);
+  font-family: var(--brush);
+  font-size: var(--size-control);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.page-seal--outline {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--surface), inset 0 0 0 3px var(--cinnabar);
+  color: var(--cinnabar);
+}
+
+.page-foot {
+  margin-block-start: auto;
+  padding-block: 18px 10px;
+  border-top: var(--rule-fine) solid var(--edge);
+  color: var(--muted);
+}
+
+.page-link { color: var(--cinnabar); text-decoration: underline; text-underline-offset: .25em; }
+.page-link:hover { color: var(--ink); }
+
+.atlas-plate {
+  min-width: 0;
+  margin: 0;
+  padding: 20px 24px 16px;
+  border: var(--rule-fine) solid var(--edge);
+  border-top: var(--rule-strong) solid var(--cinnabar);
+  background: var(--surface);
+}
+
+.atlas-plate__header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding-block-end: 10px;
+  border-bottom: var(--rule-fine) solid var(--hairline);
+}
+
+.atlas-plate__number {
+  padding: 2px 7px;
+  border: var(--rule-fine) solid var(--cinnabar);
+  color: var(--cinnabar);
+  white-space: nowrap;
+}
+
+.atlas-plate__caption {
+  padding-block-start: 10px;
+  border-top: var(--rule-fine) solid var(--hairline);
+  color: var(--muted);
+}
+
+/* Home directory and compass. */
+.home-main {
+  display: grid;
+  gap: clamp(28px, 5vw, 78px);
+  padding-block: clamp(32px, 7vh, 86px);
+}
+
+.home-intro {
+  margin-block-end: 26px;
+  padding-inline-start: 16px;
+  border-inline-start: var(--rule-bold) solid var(--cinnabar);
+}
+
+.home-title { font-size: var(--size-display); line-height: var(--line-display); font-weight: 650; letter-spacing: .025em; }
+.home-motto { margin-block-start: 14px; color: var(--muted); }
+
+.home-intent { padding-block: 13px 16px; border-top: var(--rule-fine) solid var(--edge); }
+.home-intent + .home-intent { border-bottom: var(--rule-fine) solid var(--edge); }
+.home-intent > h2 { margin-block-end: 10px; }
+
+.home-methods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+
+.home-method {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  gap: 0 6px;
+  width: 100%;
+  height: 100%;
+  min-height: 70px;
+  padding: 7px 9px 7px 11px;
+  border: var(--rule-fine) solid var(--edge);
+  border-bottom: var(--rule-strong) solid var(--edge);
+  background: var(--surface);
+  text-align: start;
+  transition: background-color var(--motion-state), border-color var(--motion-state);
+}
+
+.home-method:hover, .home-method:focus-visible { background: var(--surface-inset); border-color: var(--cinnabar); }
+.home-method__detail { grid-row: 2; color: var(--muted); }
+.home-method__arrow { align-self: center; grid-column: 2; grid-row: 1 / span 2; color: var(--cinnabar); }
+
+.atlas-compass-wrap { position: relative; width: min(100%, 500px); margin: 10px auto; }
+
+.atlas-compass-wrap > .page-seal {
+  position: absolute;
+  width: 10.46%;
+  height: 10.46%;
+  min-width: 0;
+  min-height: 0;
+  left: 50%;
+  top: 50%;
+  padding: 0;
+  transform: translate(-50%, -50%);
+}
+
+.atlas-compass { display: block; width: 100%; height: auto; }
+.atlas-compass circle, .atlas-compass path { fill: none; stroke: currentColor; stroke-width: var(--rule-fine); }
+.atlas-compass .atlas-compass__rim { fill: var(--paper); color: var(--cinnabar); stroke-width: var(--rule-strong); }
+.atlas-compass__zodiac { color: var(--ink); }
+.atlas-compass__directions { color: var(--muted); }
+.atlas-compass__branches { color: rgb(var(--ink-rgb) / .66); }
+.atlas-compass__axis { color: rgb(var(--muted-rgb) / .46); }
+.atlas-compass__axis > path:last-child { stroke-width: var(--rule-strong); }
+
+.atlas-compass text {
+  fill: currentColor;
+  font-family: var(--serif);
+  font-size: var(--size-note);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.atlas-compass .glyph { font-family: var(--symbols); font-size: var(--size-label); }
+
+.home-references, .home-history__actions { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.home-history { margin-block-end: 15px; }
+.home-history__header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.home-history__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  padding-block: 8px;
+  border-bottom: var(--rule-fine) solid var(--hairline);
+}
+.home-history__item > span:nth-child(2) { flex: 1 1 13ch; min-width: 0; overflow-wrap: anywhere; }
+.home-history > p { margin-block-start: 8px; }
+
+@media (min-width: 900px) {
+  .home-main { flex: 1; grid-template-columns: minmax(0, .96fr) minmax(0, 1.04fr); align-items: center; }
+}
+
+@media (max-width: 639px) {
+  .page-frame { --frame-gutter: 7px; --corner-size: 9px; --corner-gutter: 3px; }
+  .page-shell { width: calc(100% - 44px); }
+  .page-masthead { min-height: 42px; padding-block: 0 8px; }
+  .home-main { gap: 19px; padding-block: 21px 24px; }
+  .home-intro { margin-block-end: 17px; padding-inline-start: 10px; }
+  .home-title { font-size: var(--size-page); line-height: var(--line-page); }
+  .home-motto { margin-block-start: 9px; }
+  .home-intent { padding-block: 10px; }
+  .home-intent > h2 { margin-block-end: 8px; }
+  .home-method { min-height: 58px; }
+  .atlas-plate { padding: 10px 12px; }
+  .atlas-compass-wrap { width: min(100%, 250px); margin: 6px auto; }
+  .page-foot { padding-block-start: 12px; }
+}
+
+/* Shared styles used by the existing entry and reading flows. */
 .seal-solid {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--cinnabar);
-  color: #f6efe0;
-  font-family: var(--serif);
-  font-size: 15px;
-  line-height: 1;
-  letter-spacing: 0.12em;
   padding: 7px 9px 6px;
-  border-radius: 1px;
-  box-shadow: inset 0 0 0 1px rgba(246, 239, 224, 0.35);
-  transition: transform 0.4s cubic-bezier(0.22, 0.68, 0, 1), box-shadow 0.3s ease;
-}
-.seal-solid:hover {
-  transform: translateY(-1px);
-  box-shadow: inset 0 0 0 1px rgba(246, 239, 224, 0.5), 0 8px 18px -14px rgba(23, 21, 15, 0.8);
-}
-
-/* 竖排：书口题记 */
-.vert {
-  writing-mode: vertical-rl;
-  text-orientation: upright;
-  letter-spacing: 0.5em;
+  background: var(--cinnabar);
+  color: var(--seal-ink);
+  font-family: var(--serif);
+  font-size: var(--size-label);
+  line-height: 1;
+  letter-spacing: .12em;
+  box-shadow: inset 0 0 0 1px rgb(var(--seal-ink-rgb) / .35);
 }
 
-/* 章节小标：朱色短线 + 10px 大字距 */
+.vert { writing-mode: vertical-rl; text-orientation: upright; letter-spacing: .5em; }
+
 .label {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  font-size: 11.5px;
-  letter-spacing: 0.18em;
+  gap: .6rem;
+  font-size: var(--size-note);
+  letter-spacing: .18em;
   color: var(--cinnabar);
-  text-transform: uppercase;
 }
-.label::before {
-  content: "";
-  width: 18px;
-  height: 1px;
-  background: currentColor;
-  flex: none;
-}
+.label::before { content: ""; flex: none; width: 18px; height: var(--rule-fine); background: currentColor; }
 
-/* 界栏：宋版书的竖栏线，只作用于需要"分栏"的块 */
-.lattice {
-  position: relative;
-}
+.lattice { position: relative; }
 .lattice::before {
   content: "";
   position: absolute;
-  left: 0;
-  top: 2px;
-  bottom: 2px;
-  width: 1px;
+  inset: 2px auto 2px 0;
+  width: var(--rule-fine);
   background: var(--hairline);
 }
 
-/* 黄道符号（♈♉♊…）：Windows 默认走 Segoe UI Emoji，会渲染成彩色方块，
-   必须显式指定符号字体并关掉 emoji 呈现，否则整页风格被几个紫块毁掉 */
-.glyph {
-  font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", serif;
-  font-variant-emoji: text;
-  line-height: 1;
-}
+.glyph { font-family: var(--symbols); font-variant-emoji: text; line-height: 1; }
+svg text { font-variant-emoji: text; }
 
-/* SVG 里的 <text> 也走同一条规则：水印环上的符号同样不能变彩色方块 */
-svg text {
-  font-variant-emoji: text;
-}
-
-/* ── 首页入口三栏 ───────────────────────────────────────────
-   结构是一条界栏线 + 三行字。hover 时：线自左填朱、题号转朱、
-   标题右移 5px、箭头滑出 6px。动的是"线"和"位移"，不放大不发光。 */
-.entry-col {
-  position: relative;
-  /* 三张卡内容长短不一（标题字数、说明行数都不同），不撑成一样高就会参差：
-     底部对齐靠 flex + margin-top:auto，把「进入」压到同一条基线上。 */
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
-/* 界栏是整条通栏线（宋版书一行到底），不是每栏各画一段 */
-.entry-grid { border-top: 1px solid var(--hairline); }
-.entry-fill {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 1px;
-  width: 0;
-  background: var(--cinnabar);
-  transition: width 0.6s cubic-bezier(0.22, 0.68, 0, 1);
-}
-.entry-col:hover .entry-fill,
-.entry-col:focus-visible .entry-fill { width: 100%; }
-
-.entry-num {
-  display: block;
-  font-family: var(--serif);
-  font-size: 13px;
-  line-height: 1;
-  letter-spacing: 0.3em;
-  color: var(--gold);
-  transition: color 0.35s ease;
-}
-.entry-col:hover .entry-num { color: var(--cinnabar); }
-
-.entry-title {
-  display: block;
-  margin-top: 1.5rem;
-  font-family: var(--serif);
-  font-weight: 500;
-  font-size: 1.6rem;
-  letter-spacing: 0.055em;
-  line-height: 1.3;
-  transition: color 0.35s ease, transform 0.5s cubic-bezier(0.22, 0.68, 0, 1);
-}
-.entry-col:hover .entry-title {
-  color: var(--cinnabar);
-  transform: translateX(5px);
-}
-
-/* 意象句：和首屏副题同一口气（宋体、宽字距），是这张卡的"气象" */
-.entry-line {
-  display: block;
-  margin-top: 0.95rem;
-  max-width: 21rem;
-  font-family: var(--serif);
-  font-size: 1.06rem;
-  line-height: 1.85;
-  letter-spacing: 0.14em;
-  color: rgba(23, 21, 15, 0.82);
-  transition: color 0.35s ease;
-}
-.entry-col:hover .entry-line { color: var(--cinnabar); }
-
-/* 说明句：退到第二层，只说"点进去会得到什么"，不与意象句抢 */
-.entry-desc {
-  display: block;
-  margin-top: 0.7rem;
-  max-width: 21rem;
-  font-size: 12.5px;
-  line-height: 1.9;
-  letter-spacing: 0.01em;
-  color: rgba(23, 21, 15, 0.48);
-  transition: color 0.35s ease;
-}
-.entry-col:hover .entry-desc { color: rgba(23, 21, 15, 0.8); }
-
-.entry-pair {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin-top: 1.1rem;
-  font-size: 10px;
-  letter-spacing: 0.2em;
-  color: rgba(143, 36, 28, 0.62);
-}
-
-.entry-pair-dot {
-  width: 3px;
-  height: 3px;
-  border-radius: 999px;
-  background: currentColor;
-}
-
-.entry-go {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.55rem;
-  /* auto：与上一条 flex 配合，让三个入口的「进入」落在同一高度 */
-  margin-top: auto;
-  padding-top: 1.9rem;
-  font-size: 11px;
-  letter-spacing: 0.26em;
-  color: rgba(23, 21, 15, 0.3);
-  transition: color 0.35s ease;
-}
-.entry-col:hover .entry-go { color: var(--cinnabar); }
-.entry-arrow {
-  display: inline-block;
-  transition: transform 0.5s cubic-bezier(0.22, 0.68, 0, 1);
-}
-.entry-col:hover .entry-arrow { transform: translateX(6px); }
-
-@media (min-width: 1024px) {
-  /* 界栏：整列贯穿，与上下的通栏线接得上，才像"栏"而不像表格残片 */
-  .entry-col + .entry-col::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: 1px;
-    background: var(--hairline);
-  }
-}
-
-/* 进场：三栏错开落下（只在首次进入视口时跑一次） */
-html.js-motion .entry-grid .entry-col {
-  opacity: 0;
-  transform: translateY(22px);
-  transition:
-    opacity 0.85s cubic-bezier(0.22, 0.68, 0, 1),
-    transform 0.85s cubic-bezier(0.22, 0.68, 0, 1);
-}
-html.js-motion .entry-grid.in .entry-col { opacity: 1; transform: none; }
-html.js-motion .entry-grid.in .entry-col:nth-child(2) { transition-delay: 0.1s; }
-html.js-motion .entry-grid.in .entry-col:nth-child(3) { transition-delay: 0.2s; }
-
-/* 编号：01 / 02 / 03，等宽数字 */
 .num {
   font-variant-numeric: tabular-nums;
-  font-size: 12px;
-  letter-spacing: 0.12em;
-  color: var(--gold);
+  font-size: var(--size-note);
+  letter-spacing: .12em;
+  color: var(--muted);
 }
 
-/* 时间窗小签 */
 .when {
-  font-size: 11px;
-  letter-spacing: 0.12em;
+  font-size: var(--size-note);
+  letter-spacing: .12em;
   color: var(--cinnabar);
-  border-bottom: 1px solid rgba(143, 36, 28, 0.35);
+  border-bottom: var(--rule-fine) solid var(--hairline);
   padding-bottom: 1px;
   white-space: nowrap;
 }
 
-/* 分段上浮，幅度很小 */
 @keyframes rise {
   from { opacity: 0; transform: translateY(5px); }
-  to { opacity: 1; transform: translateY(0); }
+  to { opacity: 1; transform: none; }
 }
-.rise { animation: rise 0.5s cubic-bezier(0.22, 0.68, 0, 1) both; }
-
-/* ── 首屏进场 ───────────────────────────────────────────────
-   遮罩式逐行升起：每行自己一个 overflow:hidden，字从线下穿上来。
-   这是编辑类站点最常用也最耐看的一类入场，比整体淡入干净。 */
-@keyframes line-rise {
-  from { transform: translateY(110%); }
-  to { transform: translateY(0); }
-}
-.line {
-  display: block;
-  overflow: hidden;
-  padding-bottom: 0.08em;
-}
-.line > span {
-  display: block;
-  will-change: transform;
-  animation: line-rise 1s cubic-bezier(0.22, 0.68, 0, 1) both;
-}
-.line:nth-child(2) > span { animation-delay: 0.11s; }
-
-/* 朱线自左拉出 */
-@keyframes rule-draw {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
-}
-.rule-draw {
-  transform-origin: left center;
-  animation: rule-draw 0.75s 0.52s cubic-bezier(0.22, 0.68, 0, 1) both;
-}
-
-/* 引文淡入 */
-@keyframes fade-up {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-.fade-up { animation: fade-up 0.8s 0.72s cubic-bezier(0.22, 0.68, 0, 1) both; }
-
-/* 罗盘：先浮现，再极慢自转（320s 一圈，肉眼几乎察觉不到在动，但一直活着） */
-@keyframes compass-in {
-  from { opacity: 0; transform: scale(0.94); }
-  to { opacity: 0.17; transform: scale(1); }
-}
-.compass-in { animation: compass-in 1.4s 0.12s cubic-bezier(0.22, 0.68, 0, 1) both; }
-
-@keyframes fan-in {
-  from { opacity: 0; transform: translateY(12px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-.fan-in { animation: fan-in 1.2s 0.62s cubic-bezier(0.22, 0.68, 0, 1) both; }
+.rise, .fade-up { animation: rise var(--motion-reveal) ease-out both; }
 
 @keyframes spin { to { transform: rotate(360deg); } }
 .spin-slow { animation: spin 240s linear infinite; transform-origin: 50% 50%; }
-.spin-slower { animation: spin 320s linear infinite; transform-origin: 50% 50%; }
 
-@keyframes float-slow {
-  0%, 100% { transform: translateY(0) rotate(-1deg); }
-  50% { transform: translateY(-9px) rotate(1deg); }
-}
-.float-slow { animation: float-slow 11s ease-in-out infinite; }
-
-/* ── 星座卡片 ─────────────────────────────────────────────
-   卡片要有"物"的感觉：底纸、内金线、光晕、hover 微抬。
-   不是表格单元格，所以用 gap 隔开而不是共用边框。 */
 .zodiac-card {
   position: relative;
   display: flex;
@@ -439,164 +424,62 @@ html.js-motion .entry-grid.in .entry-col:nth-child(3) { transition-delay: 0.2s; 
   align-items: center;
   overflow: hidden;
   padding: 12px 4px;
-  border: 1px solid var(--hairline);
-  background-color: rgba(241, 233, 216, 0.72);
+  border: var(--rule-fine) solid var(--edge);
+  background: var(--surface);
   color: var(--ink);
-  transition: transform 0.25s cubic-bezier(0.22, 0.61, 0.36, 1),
-              border-color 0.25s ease,
-              box-shadow 0.25s ease,
-              background-color 0.25s ease;
+  transition: background-color var(--motion-state), border-color var(--motion-state);
 }
+
 .zodiac-card::after {
-  /* 内金线只在 hover / 选中时出现：常驻会让 12 张卡变"双线表格" */
   content: "";
   position: absolute;
   inset: 5px;
-  border: 1px solid rgba(138, 116, 66, 0);
-  transition: border-color 0.25s ease;
+  border: var(--rule-fine) solid transparent;
+  transition: border-color var(--motion-state);
   pointer-events: none;
 }
-.zodiac-card:hover::after { border-color: rgba(138, 116, 66, 0.35); }
-.zodiac-card:hover {
-  transform: translateY(-3px);
-  border-color: rgba(143, 36, 28, 0.45);
-  box-shadow: 0 10px 24px -18px rgba(23, 21, 15, 0.7);
-  background-color: rgba(245, 238, 224, 0.95);
-}
+
+.zodiac-card:hover { background: var(--surface-inset); border-color: var(--cinnabar); }
+.zodiac-card:hover::after { border-color: var(--edge); }
+
 .zodiac-card .zodiac-glow {
   position: absolute;
-  inset: -30% -10% auto -10%;
+  inset: -30% -10% auto;
   height: 120px;
-  background: radial-gradient(circle at 50% 0%, rgba(143, 36, 28, 0.16), transparent 68%);
+  background: radial-gradient(circle at 50% 0%, rgb(var(--seal-rgb) / .16), transparent 68%);
   opacity: 0;
-  transition: opacity 0.3s ease;
+  transition: opacity var(--motion-state);
   pointer-events: none;
 }
+
 .zodiac-card:hover .zodiac-glow { opacity: 1; }
-.zodiac-card.is-active {
-  background-color: var(--cinnabar);
-  border-color: var(--cinnabar);
-  color: #f1e9d8;
-}
-.zodiac-card.is-active::after { border-color: rgba(241, 233, 216, 0.3); }
+.zodiac-card.is-active { background: var(--cinnabar); border-color: var(--cinnabar); color: var(--seal-ink); }
+.zodiac-card.is-active::after { border-color: rgb(var(--seal-ink-rgb) / .3); }
 .zodiac-card.is-active .zodiac-glow {
   opacity: 1;
-  background: radial-gradient(circle at 50% 0%, rgba(241, 233, 216, 0.22), transparent 70%);
+  background: radial-gradient(circle at 50% 0%, rgb(var(--seal-ink-rgb) / .18), transparent 70%);
 }
 
-.tarot-entry {
-  display: grid;
-  row-gap: 2rem;
-}
-
+.tarot-entry { display: grid; row-gap: 2rem; }
 @media (min-width: 1024px) {
-  .tarot-entry {
-    grid-template-columns: minmax(0, 1fr) 340px;
-    column-gap: 3rem;
-  }
-
+  .tarot-entry { grid-template-columns: minmax(0, 1fr) 340px; column-gap: 3rem; }
   .tarot-entry > * { grid-column: 1; }
-
-  .tarot-entry > .tarot-preview {
-    grid-column: 2;
-    grid-row: 1 / span 5;
-    align-self: center;
-  }
+  .tarot-entry > .tarot-preview { grid-column: 2; grid-row: 1 / span 5; align-self: center; }
 }
 
-/* 迟缓光晕：星座页的"动态感"靠它，不铺星点 */
-@keyframes halo-breathe {
-  0%, 100% { opacity: 0.35; transform: scale(1); }
-  50% { opacity: 0.7; transform: scale(1.04); }
-}
 .halo {
-  background:
-    radial-gradient(620px 420px at 78% 12%, rgba(138, 116, 66, 0.16), transparent 68%),
-    radial-gradient(520px 380px at 18% 82%, rgba(143, 36, 28, 0.07), transparent 70%);
-  animation: halo-breathe 16s ease-in-out infinite;
+  background: radial-gradient(ellipse at 78% 12%, rgb(var(--accent-rgb) / .12), transparent 68%);
 }
 
-/* ── 减弱动效 ─────────────────────────────────────────────
-   系统层面关掉动画时，一律直接呈现"终态"，不留半透明的中间态。 */
+.astro-disc { fill: var(--surface); stroke: var(--edge); }
+.astro-stroke { stroke: var(--ink); }
+.astro-fill { fill: var(--ink); }
+.astro-accent { fill: var(--cinnabar); }
+
 @media (prefers-reduced-motion: reduce) {
-  .line > span,
-  .rule-draw,
-  .fade-up,
-  .compass-in,
-  .fan-in,
-  .rise,
-  .halo,
-  .spin-slow,
-  .spin-slower,
-  .float-slow {
-    animation: none;
-  }
-  .line > span { transform: none; }
-  .rule-draw { transform: none; }
-  .fade-up { opacity: 1; transform: none; }
-  .compass-in { opacity: 0.17; transform: none; }
-  .fan-in { opacity: 1; transform: none; }
-  html.js-motion .entry-grid .entry-col { opacity: 1; transform: none; transition: none; }
-  .zodiac-card,
-  .entry-fill,
-  .entry-arrow,
-  .entry-title,
-  .seal-solid {
-    transition: none;
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
   }
 }
-/* 选中文字也带一点朱，是纸上的朱，不是浏览器默认蓝 */
-::selection {
-  background: rgba(143, 36, 28, 0.16);
-  color: var(--ink);
-}
-
-/* 键盘焦点：只在键盘操作时出现，不干扰鼠标浏览 */
-:where(button, input, textarea, a):focus-visible {
-  outline: 2px solid rgba(143, 36, 28, 0.45);
-  outline-offset: 4px;
-}
-
-/* 星盘轮：用主题变量画，纸本/夜底都能读 */
-.astro-disc{fill:rgb(var(--paper-rgb));stroke:rgb(var(--ink-rgb));stroke-opacity:.25}
-.astro-stroke{stroke:rgb(var(--ink-rgb))}
-.astro-fill{fill:rgb(var(--ink-rgb))}
-.astro-accent{fill:rgb(var(--accent-rgb))}
-
-/* 星座入口：夜底下的 12 张卡不能用纸色（会像贴在黑底上的纸片） */
-html[data-theme="zodiac"] .zodiac-card {
-  background-color: rgba(10, 16, 28, 0.55);
-  color: rgb(var(--ink-rgb));
-  border-color: rgba(207, 217, 234, 0.20);
-}
-html[data-theme="zodiac"] .zodiac-card:hover {
-  background-color: rgba(20, 30, 48, 0.9);
-  border-color: rgba(201, 169, 110, 0.55);
-}
-html[data-theme="zodiac"] .zodiac-card.is-active {
-  background-color: #8f241c;
-  border-color: #8f241c;
-  color: #f1e9d8;
-}
-
-/* 夜底对比度（P5-135）：ink/35–45 在深底上只有 2.8–3.8:1，
-   正文与小字都读不清。夜底主题统一抬高这几档透明度（纸本不变）。 */
-html[data-theme="tarot"] .text-ink\/25,
-html[data-theme="zodiac"] .text-ink\/25 { color: rgb(var(--ink-rgb) / 0.55); }
-html[data-theme="tarot"] .text-ink\/30,
-html[data-theme="zodiac"] .text-ink\/30 { color: rgb(var(--ink-rgb) / 0.55); }
-html[data-theme="tarot"] .text-ink\/35,
-html[data-theme="zodiac"] .text-ink\/35 { color: rgb(var(--ink-rgb) / 0.58); }
-html[data-theme="tarot"] .text-ink\/40,
-html[data-theme="zodiac"] .text-ink\/40 { color: rgb(var(--ink-rgb) / 0.62); }
-html[data-theme="tarot"] .text-ink\/45,
-html[data-theme="zodiac"] .text-ink\/45 { color: rgb(var(--ink-rgb) / 0.68); }
-
-/* 章节小标在夜底也用金色：原来是朱红 #8f241c，深底上只有 2.2:1 */
-html[data-theme="tarot"] .label,
-html[data-theme="zodiac"] .label { color: rgb(var(--seal-rgb)); }
-
-html[data-theme="tarot"] .text-ink\/50,
-html[data-theme="zodiac"] .text-ink\/50 { color: rgb(var(--ink-rgb) / 0.62); }
-html[data-theme="tarot"] .num,
-html[data-theme="zodiac"] .num { color: rgb(var(--accent-rgb)); }
