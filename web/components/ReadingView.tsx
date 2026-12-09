@@ -600,7 +600,7 @@ export default function ReadingView({
 
                 {chart.kind !== "zodiac" && (expanded[chart.kind] || (chart.kind === "ziwei" && compactZiwei)) && (
                   <div className={chart.kind === "ziwei" && compactZiwei
-                    ? "mt-5 hidden lg:block"
+                    ? "mt-5 hidden md:block"
                     : chart.kind === "ziwei"
                       ? "mt-5 pl-0"
                       : "mt-5 pl-0 sm:pl-28"}>

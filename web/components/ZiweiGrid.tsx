@@ -78,29 +78,32 @@ export default function ZiweiGrid({ view, compact = false, onEnableFlying }: {
 
   return (
     <div>
-      <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-ink/45">
-        <span className="flex items-center gap-1">
-          <span className="h-2 w-2 rounded-full bg-accent/80" />命宫
-        </span>
-        <span className="flex items-center gap-1">
-          <span className="h-2 w-2 rounded-full bg-jade/70" />三方四正（命宫）
-        </span>
-        <span className="text-ink/30">|</span>
-        <span className="flex items-center gap-1">
-          {(["禄", "权", "科", "忌"] as const).map((kind) => (
-            <span key={kind} className={`rounded-[2px] px-1 text-[9px] ${MUTAGEN_STYLE[kind]}`}>
-              {kind}
-            </span>
-          ))}
-          生年四化
-        </span>
-      </div>
+      {!compact && (
+        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-ink/45">
+          <span className="flex items-center gap-1">
+            <span className="h-2 w-2 rounded-full bg-accent/80" />命宫
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="h-2 w-2 rounded-full bg-jade/70" />三方四正（命宫）
+          </span>
+          <span className="text-ink/30">|</span>
+          <span className="flex items-center gap-1">
+            {(["禄", "权", "科", "忌"] as const).map((kind) => (
+              <span key={kind} className={`rounded-[2px] px-1 text-[9px] ${MUTAGEN_STYLE[kind]}`}>
+                {kind}
+              </span>
+            ))}
+            生年四化
+          </span>
+        </div>
+      )}
 
       <div className={compact ? "pb-1" : "-mx-1 overflow-x-auto pb-1"}>
       <div className={`grid grid-cols-4 grid-rows-4 gap-px overflow-hidden rounded-sm border border-ink/25 bg-ink/20 ${
         compact ? "w-full" : "min-w-[560px]"
       }`}>
         {cells.map((cell) => {
+          const minorStars = compact ? cell.minor.filter((star) => star.mutagen) : cell.minor;
           const isDecadal = daxianRange.length === 2
             && cell.decadal[0] === daxianRange[0] && cell.decadal[1] === daxianRange[1];
           const isLiunian = Boolean(liunianBranch) && cell.branch === liunianBranch;
@@ -157,13 +160,15 @@ export default function ZiweiGrid({ view, compact = false, onEnableFlying }: {
                     </span>
                   )}
                 </span>
-                <span className="shrink-0 text-[9.5px] tabular-nums text-ink/40">
-                  {cell.stem}
-                  {cell.branch}
-                  {cell.decadal.length > 0 && (
-                    <span className="text-ink/30"> · {cell.decadal[0]}–{cell.decadal[1]}</span>
-                  )}
-                </span>
+                {!compact && (
+                  <span className="shrink-0 text-[9.5px] tabular-nums text-ink/40">
+                    {cell.stem}
+                    {cell.branch}
+                    {cell.decadal.length > 0 && (
+                      <span className="text-ink/30"> · {cell.decadal[0]}–{cell.decadal[1]}</span>
+                    )}
+                  </span>
+                )}
               </div>
 
               {/* 主星：一颗一行，名 + 亮度 + 四化 */}
@@ -175,7 +180,7 @@ export default function ZiweiGrid({ view, compact = false, onEnableFlying }: {
                     }`}>
                       {star.name}
                     </span>
-                    {star.brightness && <BrightnessBadge level={star.brightness} />}
+                    {!compact && star.brightness && <BrightnessBadge level={star.brightness} />}
                     {star.mutagen && <Mutagen kind={star.mutagen} />}
                   </div>
                 ))}
@@ -193,17 +198,17 @@ export default function ZiweiGrid({ view, compact = false, onEnableFlying }: {
               </div>
 
               {/* 辅星：与主星拉开一档字重 */}
-              {cell.minor.length > 0 && (
+              {minorStars.length > 0 && (
                 <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                  {cell.minor.map((star) => (
+                  {minorStars.map((star) => (
                     <span key={star.name} className={`flex items-center gap-0.5 leading-[1.5] text-ink/65 ${
                       compact ? "text-[10px]" : "text-[11px]"
                     }`}>
                       {star.name}
-                      {star.brightness && (
+                      {!compact && star.brightness && (
                         <span className="text-[8.5px] text-ink/35">{star.brightness}</span>
                       )}
-                      {star.mutagen && <Mutagen kind={star.mutagen} small />}
+                      {star.mutagen && <Mutagen kind={star.mutagen} variant={compact ? "compactMinor" : "minor"} />}
                     </span>
                   ))}
                 </div>
@@ -262,16 +267,18 @@ export default function ZiweiGrid({ view, compact = false, onEnableFlying }: {
             <div className="mt-1 text-[13px] tracking-[0.34em] text-ink/70">本命盘</div>
           </div>
 
-          <dl className="grid grid-cols-2 gap-x-5 gap-y-1.5 text-[11px]">
-            <CenterRow label="命宫" value={`${center.soul_palace_ganzhi}（${center.soul_branch}）`} />
-            <CenterRow label="身宫" value={center.body_branch} />
-            <CenterRow label="五行局" value={center.five_elements} />
-            <CenterRow label="命宫纳音" value={center.soul_palace_nayin || "—"} />
-            <CenterRow label="命主" value={center.soul_star || "—"} />
-            <CenterRow label="身主" value={center.body_star || "—"} />
-            <CenterRow label="紫微" value={center.ziwei_branch} />
-            <CenterRow label="天府" value={center.tianfu_branch} />
-          </dl>
+          {!compact && (
+            <dl className="grid grid-cols-2 gap-x-5 gap-y-1.5 text-[11px]">
+              <CenterRow label="命宫" value={`${center.soul_palace_ganzhi}（${center.soul_branch}）`} />
+              <CenterRow label="身宫" value={center.body_branch} />
+              <CenterRow label="五行局" value={center.five_elements} />
+              <CenterRow label="命宫纳音" value={center.soul_palace_nayin || "—"} />
+              <CenterRow label="命主" value={center.soul_star || "—"} />
+              <CenterRow label="身主" value={center.body_star || "—"} />
+              <CenterRow label="紫微" value={center.ziwei_branch} />
+              <CenterRow label="天府" value={center.tianfu_branch} />
+            </dl>
+          )}
 
           <div className="border-t border-ink/[0.08] pt-2.5">
             <div className="mb-1.5 text-center text-[9.5px] tracking-[0.2em] text-ink/35">
@@ -292,7 +299,7 @@ export default function ZiweiGrid({ view, compact = false, onEnableFlying }: {
             </div>
           </div>
 
-          {center.soul_four?.branches && (
+          {!compact && center.soul_four?.branches && (
             <div className="text-center text-[10px] leading-[1.7] text-ink/45">
               <span className="tracking-[0.14em] text-ink/35">命宫三方四正</span>
               <br />
@@ -327,7 +334,7 @@ export default function ZiweiGrid({ view, compact = false, onEnableFlying }: {
         </details>
       )}
 
-      {view.liunian && <Liunian liunian={view.liunian} />}
+      {!compact && view.liunian && <Liunian liunian={view.liunian} />}
 
       {/* 宫干飞化：飞星派的另一套读法，默认折叠、与生年四化分开摆。
           没有这一层时它也占位——写"本次未启用"，而不是留白。 */}
@@ -367,11 +374,17 @@ function BrightnessBadge({ level }: { level: string }) {
   );
 }
 
-function Mutagen({ kind, small = false }: { kind: string; small?: boolean }) {
+const MUTAGEN_SIZE = {
+  major: "px-1 text-[9px] leading-[14px]",
+  minor: "px-[2px] text-[8px] leading-[12px]",
+  compactMinor: "px-[2px] text-[10px] leading-[12px]",
+};
+
+function Mutagen({ kind, variant = "major" }: { kind: string; variant?: keyof typeof MUTAGEN_SIZE }) {
   return (
     <span
       title={MUTAGEN_FULL[kind] ?? kind}
-      className={`rounded-[2px] ${small ? "px-[2px] text-[8px] leading-[12px]" : "px-1 text-[9px] leading-[14px]"} ${
+      className={`rounded-[2px] ${MUTAGEN_SIZE[variant]} ${
         MUTAGEN_STYLE[kind] ?? "bg-ink/10"
       }`}
     >
