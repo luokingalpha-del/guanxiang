@@ -87,9 +87,11 @@ function Field({ label, children, htmlFor }: { label: string; children: ReactNod
   );
 }
 
-function Choice({ active, children, onClick }: { active: boolean; children: ReactNode; onClick: () => void }) {
+function Choice({ active, children, onClick, dataTier }: {
+  active: boolean; children: ReactNode; onClick: () => void; dataTier?: string;
+}) {
   return (
-    <button type="button" aria-pressed={active} onClick={onClick}
+    <button type="button" data-tier={dataTier} aria-pressed={active} onClick={onClick}
             className={`min-h-8 border-b-fine px-1 text-label transition-colors hover:text-seal ${active
               ? "border-seal bg-surface-inset text-seal" : "border-transparent text-muted"}`}>
       {children}
@@ -101,7 +103,7 @@ export function EntryPlates({ fields, preview }: {
   fields: ReactNode; preview: ReactNode;
 }) {
   return (
-    <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.24fr)_minmax(0,1fr)] lg:gap-6
+    <div className="entry-grid grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.24fr)_minmax(0,1fr)] lg:gap-6
                     [&>.atlas-plate]:px-3 [&>.atlas-plate]:py-3 sm:[&>.atlas-plate]:px-5 sm:[&>.atlas-plate]:py-4">
       <section aria-label="填写" className="atlas-plate atlas-plate--form">
         <div className="space-y-4 py-4 font-sans">{fields}</div>
@@ -420,7 +422,7 @@ export function TarotEntry({ drafts, onSubmit, initial }: EntryProps) {
           </Field>
           <Field label="深度">
             <div role="group" aria-label="深度" className="flex flex-wrap gap-x-2 gap-y-1">
-              {tiers.map((item) => <Choice key={item.value} active={tier === item.value} onClick={() => patch({ tier: item.value })}>{item.label}</Choice>)}
+              {tiers.map((item) => <Choice key={item.value} active={tier === item.value} dataTier={item.value} onClick={() => patch({ tier: item.value })}>{item.label}</Choice>)}
             </div>
             {tier === "deep" && <p className="text-note text-muted">按问题选牌阵</p>}
           </Field>
@@ -435,16 +437,16 @@ export function TarotEntry({ drafts, onSubmit, initial }: EntryProps) {
       preview={
         <>
           {positions.length ? (
-            <div className="flex justify-center gap-2 sm:gap-3">
+            <div className={`tarot-preview flex justify-center gap-2 sm:gap-3${tier === "standard" ? " tarot-preview--standard" : ""}`}>
               {positions.map((position) => (
-                <figure key={position} className="min-w-0 max-w-32 flex-1 text-center">
+                <figure key={position} className="tarot-preview-card min-w-0 max-w-32 flex-1 text-center">
                   <TarotBackArt />
                   <figcaption className="mt-2 text-note text-muted">{position}</figcaption>
                 </figure>
               ))}
             </div>
           ) : (
-            <figure className="mx-auto max-w-32 text-center">
+            <figure className="tarot-preview-card mx-auto max-w-32 text-center">
               <TarotBackArt />
               <figcaption className="mt-2 text-label text-accent">{spread}</figcaption>
             </figure>

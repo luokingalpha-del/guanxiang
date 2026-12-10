@@ -79,11 +79,12 @@ const clickAt = Date.now();
 record('点起盘', await evalx("const b=document.querySelector('[data-entry-submit]');if(!b||b.disabled)return false;b.click();return true;"));
 
 await waitFor('reading main', "return !!document.querySelector('main.p3-reading-main');", 30000);
-const first = await evalx("return new Promise((resolve)=>requestAnimationFrame(()=>resolve({scrollY:window.scrollY,theme:document.documentElement.dataset.theme,active:document.activeElement?.tagName,duration:getComputedStyle(document.querySelector('main.p3-reading-main')).animationDuration})))");
+const first = await evalx("return new Promise((resolve)=>requestAnimationFrame(()=>resolve({scrollY:window.scrollY,theme:document.documentElement.dataset.theme,active:document.activeElement?.tagName,duration:getComputedStyle(document.querySelector('main.p3-reading-main')).animationDuration,titleDuration:getComputedStyle(document.querySelector('.page-title-ink')).animationDuration})))");
 record('结果首帧：回顶', first.scrollY === 0, String(first.scrollY));
 record('结果首帧：chart 主题', first.theme === 'chart', first.theme);
 record('结果首帧：焦点页题', first.active === 'H1', String(first.active));
 record('结果首帧：150ms 落定', first.duration === '0.15s', first.duration);
+record('结果页题：360ms 行升', first.titleDuration === '0.36s', first.titleDuration || 'none');
 record('提交后 /api/reading 发出', requests.length > 0 && requests[0] - clickAt < 300, requests.length ? String(requests[0] - clickAt) + 'ms' : 'none');
 await waitFor('stream verdict', "return (document.querySelector('[data-testid=reading-verdict]')?.textContent || '').length > 10;", 90000);
 record('流式正文已出现', true);

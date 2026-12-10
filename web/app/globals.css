@@ -1388,15 +1388,83 @@ summary.p5-book-contents-heading { cursor: pointer; }
 
 @media print {
   .paper-watermark { display: none; }
+  .page-title-ink { animation: none; transform: none; }
 }
+
+
+/* ── P7.3 动效试点：罗盘、塔罗牌背、页题行升 ───────────────── */
+.atlas-compass__axis {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 120ms ease-out;
+}
+.atlas-compass__axis.is-live { transition: none; }
+
+.tarot-preview--standard .tarot-preview-card > svg {
+  transition: transform 120ms ease-out;
+}
+.tarot-preview--standard .p4-tarot-border,
+.tarot-preview--standard .p4-tarot-flourish,
+.tarot-preview--standard .p4-tarot-back-lines {
+  transition: opacity 120ms ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tarot-preview--standard .tarot-preview-card:hover > svg { transform: translateY(-2px); }
+  .tarot-preview--standard .tarot-preview-card:hover .p4-tarot-border { opacity: .95; }
+  .tarot-preview--standard .tarot-preview-card:hover .p4-tarot-flourish { opacity: .63; }
+  .tarot-preview--standard .tarot-preview-card:hover .p4-tarot-back-lines { opacity: .63; }
+}
+
+/* 键盘：选中的标准档获得 focus-visible 时，三张整组同幅，不加装饰 Tab 站点。 */
+.entry-grid:has([data-tier="standard"][aria-pressed="true"]:focus-visible)
+  .tarot-preview--standard .tarot-preview-card > svg { transform: translateY(-2px); }
+.entry-grid:has([data-tier="standard"][aria-pressed="true"]:focus-visible)
+  .tarot-preview--standard .p4-tarot-border { opacity: .95; }
+.entry-grid:has([data-tier="standard"][aria-pressed="true"]:focus-visible)
+  .tarot-preview--standard .p4-tarot-flourish { opacity: .63; }
+.entry-grid:has([data-tier="standard"][aria-pressed="true"]:focus-visible)
+  .tarot-preview--standard .p4-tarot-back-lines { opacity: .63; }
+
+@media (prefers-reduced-motion: reduce) {
+  .atlas-compass__axis { transition: none; transform: none !important; }
+  .tarot-preview--standard .tarot-preview-card > svg {
+    transition: none; transform: none !important;
+  }
+  .tarot-preview--standard .p4-tarot-border,
+  .tarot-preview--standard .p4-tarot-flourish,
+  .tarot-preview--standard .p4-tarot-back-lines { transition: none; }
+}
+/* 打印重置必须在所有动效定义之后，否则同优先级的后置动画会覆盖。 */
+@media print {
+  .paper-watermark { display: none !important; }
+  .page-settle,
+  .page-title-ink,
+  .atlas-compass__axis,
+  .tarot-preview--standard .tarot-preview-card > svg,
+  .tarot-preview--standard .p4-tarot-border,
+  .tarot-preview--standard .p4-tarot-flourish,
+  .tarot-preview--standard .p4-tarot-back-lines {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+  .page-settle { opacity: 1 !important; }
+}
+
+
 
 
 /* ── P7.2 切页：纸面落定 ─────────────────────────────────────
    只动主内容，页框/页头位置稳定；退出不等待，首帧即可操作。
    主题、滚动、焦点在页面切换前完成，动画只负责 4px 的视觉落定。 */
 @keyframes page-settle {
-  from { opacity: .92; transform: translateY(4px); }
-  to { opacity: 1; transform: none; }
+  from { opacity: .92; }
+  to { opacity: 1; }
+}
+@keyframes title-rise {
+  from { transform: translateY(4px); }
+  to { transform: none; }
 }
 @keyframes page-settle-doc {
   from { opacity: .92; }
@@ -1411,9 +1479,16 @@ summary.p5-book-contents-heading { cursor: pointer; }
   animation-name: page-settle-doc;
   animation-duration: 120ms;
 }
+.page-title-ink {
+  display: block;
+  animation: title-rise 360ms cubic-bezier(.2, .75, .25, 1);
+}
+.page-title-ink--static { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .page-settle { animation: none; }
+  .page-title-ink { animation: none; }
 }
+
 
 
 

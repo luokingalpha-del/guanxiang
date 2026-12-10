@@ -73,7 +73,7 @@ function EntryLayout({ mode, title, motif, restore, onBack, children }: {
       </PageHeader>
       <main className={`page-shell pb-6 pt-4 sm:pb-9 sm:pt-6 page-settle${restore ? " page-settle--back" : ""}`}>
         <div className="mb-4 border-l-bold border-seal pl-3 sm:mb-5 sm:pl-4">
-          <h1 ref={titleRef} tabIndex={-1} className="font-serif text-page focus:outline-none sm:text-display">{title}</h1>
+          <h1 ref={titleRef} tabIndex={-1} className="font-serif text-page focus:outline-none sm:text-display"><span className={`page-title-ink${restore ? " page-title-ink--static" : ""}`}>{title}</span></h1>
           <p className="mt-1 font-serif text-reading text-muted">{ENTRY_VERSE[mode]}</p>
         </div>
         {children}
@@ -141,7 +141,7 @@ export default function Page() {
         <main className={`page-shell home-main page-settle${stage.returnTo ? " page-settle--back" : ""}`}>
           <div className="home-guide">
             <div className="home-intro">
-              <h1 className="font-serif home-title">盘算清楚，<br />再谈选择。</h1>
+              <h1 className="font-serif home-title"><span className={`page-title-ink${stage.returnTo ? " page-title-ink--static" : ""}`}>盘算清楚，<br />再谈选择。</span></h1>
               <p className="font-serif text-reading home-motto">天垂象，地成文。观其象，择其行。</p>
             </div>
 

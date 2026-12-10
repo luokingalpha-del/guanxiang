@@ -453,7 +453,7 @@ export default function ReadingView({
           </div>
         </PageHeader>
         <main className="page-shell p3-reading-main page-settle page-settle--result">
-          <h1 ref={titleRef} tabIndex={-1} className="p3-reading-title focus:outline-none">{subtitle({ ...input, focus: activeFocus })}</h1>
+          <h1 ref={titleRef} tabIndex={-1} className="p3-reading-title focus:outline-none"><span className="page-title-ink">{subtitle({ ...input, focus: activeFocus })}</span></h1>
 
       {/* 换个方向再看：盘不用重排（实测 43 ms），要省的是用户回入口重填生日这件事。
           起卦没有这一栏：「一卦一事」，换个方向就等于换一卦，不是换个看法。 */}
