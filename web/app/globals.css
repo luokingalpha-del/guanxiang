@@ -1367,8 +1367,12 @@ summary.p5-book-contents-heading { cursor: pointer; }
 
 .paper-edge-mark { display: none; }
 
+/* 640–800 的内容左右只剩 22px，12px 条带塞不进框内；这一段不挂水印，
+   避免跨页框或压内容。390 的边距足够，保留书口条带。 */
 @media (max-width: 800px) {
   .paper-watermark__crop { display: none; }
+}
+@media (max-width: 639px) {
   .paper-edge-mark {
     display: block;
     position: absolute;
