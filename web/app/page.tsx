@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import AtlasCompass from "@/components/AtlasCompass";
 import { BirthEntry, GuaEntry, SignEntry, TarotEntry, type EntryDrafts } from "@/components/Entries";
 import { PageFooter, PageFrame, PageHeader, Plate, type PaperMotif } from "@/components/PageFrame";
@@ -18,7 +18,7 @@ type IntentKey = "person" | "question";
 
 type Stage =
   | { name: "home"; returnTo?: IntentKey }
-  | { name: "entry"; mode: ReadingMode; initial?: ReadingInput }
+  | { name: "entry"; mode: ReadingMode; initial?: ReadingInput; restore?: { scrollY: number; focus: string } }
   | { name: "reading"; input: ReadingInput }
   | { name: "synastry-result"; pair: "chart"; result: SynastryResult }
   | { name: "synastry-result"; pair: "zodiac"; result: ZodiacResult };
@@ -46,10 +46,24 @@ function intentOf(mode: ReadingMode) {
   return INTENTS.find((intent) => intent.methods.includes(mode)) ?? INTENTS[0];
 }
 
-function EntryLayout({ mode, title, motif, onBack, children }: {
-  mode: ReadingMode; title: string; motif?: PaperMotif; onBack: () => void; children: ReactNode;
+function EntryLayout({ mode, title, motif, restore, onBack, children }: {
+  mode: ReadingMode; title: string; motif?: PaperMotif;
+  restore?: { scrollY: number; focus: string };
+  onBack: () => void; children: ReactNode;
 }) {
   useTheme(themeOf(mode));
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!restore) titleRef.current?.focus({ preventScroll: true });
+  }, [restore]);
+  // 结果页「返回」：先恢复提交前的滚动位置，再把焦点还给发起提交的控件。
+  useLayoutEffect(() => {
+    if (!restore) return;
+    window.scrollTo(0, restore.scrollY);
+    const target = restore.focus ? document.querySelector(restore.focus) : null;
+    if (target instanceof HTMLElement) target.focus({ preventScroll: true });
+    else titleRef.current?.focus({ preventScroll: true });
+  }, [restore]);
   return (
     <PageFrame spine="观象" motif={motif} motifContext="entry">
       <PageHeader>
@@ -57,9 +71,9 @@ function EntryLayout({ mode, title, motif, onBack, children }: {
           ← {intentOf(mode).title}
         </button>
       </PageHeader>
-      <main className="page-shell pb-6 pt-4 sm:pb-9 sm:pt-6">
+      <main className={`page-shell pb-6 pt-4 sm:pb-9 sm:pt-6 page-settle${restore ? " page-settle--back" : ""}`}>
         <div className="mb-4 border-l-bold border-seal pl-3 sm:mb-5 sm:pl-4">
-          <h1 className="font-serif text-page sm:text-display">{title}</h1>
+          <h1 ref={titleRef} tabIndex={-1} className="font-serif text-page focus:outline-none sm:text-display">{title}</h1>
           <p className="mt-1 font-serif text-reading text-muted">{ENTRY_VERSE[mode]}</p>
         </div>
         {children}
@@ -76,21 +90,32 @@ export default function Page() {
   const [astroUpgrade, setAstroUpgrade] = useState(false);
   const drafts = useRef<EntryDrafts>({});
   const pairDrafts = useRef({ chart: false, zodiac: false });
+  const returnRef = useRef<{ scrollY: number; focus: string } | null>(null);
 
   useEffect(() => {
     if (stage.name === "home") {
       setHistory(loadHistory());
       setAstroUpgrade(false);
-      if (stage.returnTo) document.getElementById(stage.returnTo)?.focus();
+      if (stage.returnTo) document.getElementById(stage.returnTo)?.focus({ preventScroll: true });
     }
   }, [stage]);
 
-  const start = (input: ReadingInput) => setStage({ name: "reading", input });
+  const start = (input: ReadingInput, source: "entry" | "history" = "entry") => {
+    // 入口提交只认稳定的提交控件，不靠 activeElement 猜：Safari 指针点击按钮不聚焦。
+    // 历史「再看一次」不是入口提交，不记录/恢复入口滚动。
+    returnRef.current = source === "entry"
+      ? { scrollY: window.scrollY, focus: "[data-entry-submit]" }
+      : null;
+    // 结果页从顶端开始：提交时入口往往已经滚到表单中部。
+    window.scrollTo(0, 0);
+    setStage({ name: "reading", input });
+  };
   const home = (returnTo?: IntentKey) => {
-    if (!returnTo) window.scrollTo(0, 0);
+    window.scrollTo(0, 0);
     setStage({ name: "home", returnTo });
   };
   const openMethod = (mode: ReadingMode) => {
+    returnRef.current = null;
     window.scrollTo(0, 0);
     setAstroUpgrade(false);
     setPair((mode === "chart" || mode === "zodiac") && pairDrafts.current[mode]);
@@ -101,7 +126,9 @@ export default function Page() {
     delete drafts.current[astrology ? "astro" : input.mode];
     setPair(false);
     setAstroUpgrade(astrology);
-    setStage({ name: "entry", mode: input.mode, initial: input });
+    const restore = returnRef.current ?? undefined;
+    window.scrollTo(0, 0);
+    setStage({ name: "entry", mode: input.mode, initial: input, restore });
   };
 
   if (stage.name === "home") {
@@ -111,7 +138,7 @@ export default function Page() {
           <span className="page-masthead__name text-label">观象</span>
         </PageHeader>
 
-        <main className="page-shell home-main">
+        <main className={`page-shell home-main page-settle${stage.returnTo ? " page-settle--back" : ""}`}>
           <div className="home-guide">
             <div className="home-intro">
               <h1 className="font-serif home-title">盘算清楚，<br />再谈选择。</h1>
@@ -161,7 +188,7 @@ export default function Page() {
                       <a href={`/session/${item.sessionId}/report`} target="_blank" rel="noreferrer" className="page-link">
                         看报告
                       </a>
-                      <button type="button" className="page-link" onClick={() => start(item.input)}>再看一次</button>
+                      <button type="button" className="page-link" onClick={() => start(item.input, "history")}>再看一次</button>
                     </span>
                   </li>
                 ))}
@@ -191,9 +218,11 @@ export default function Page() {
     const canPair = mode === "chart" || mode === "zodiac";
     const intent = intentOf(mode);
     const title = mode === "chart" && astroUpgrade ? "出生本命盘" : METHODS[mode].title;
-    const shared = { drafts: drafts.current, initial, onSubmit: start };
+    const shared = { drafts: drafts.current, initial, onSubmit: (input: ReadingInput) => start(input, "entry") };
     return (
-      <EntryLayout mode={mode} title={title} motif={mode === "chart" && !astroUpgrade ? "bazi" : mode === "gua" ? "gua" : undefined}
+      <EntryLayout key={mode === "chart" && astroUpgrade ? "chart-astro" : mode}
+                   mode={mode} title={title} restore={stage.restore}
+                   motif={mode === "chart" && !astroUpgrade ? "bazi" : mode === "gua" ? "gua" : undefined}
                    onBack={() => home(intent.key)}>
         {canPair && (
           <div role="group" aria-label="选择单人或合盘" className="mb-4 flex flex-wrap items-center gap-2">
@@ -214,8 +243,10 @@ export default function Page() {
         {mode === "zodiac" && (pair
           ? <ZodiacSynastryEntry drafts={drafts.current} onDone={(result) => setStage({ name: "synastry-result", pair: "zodiac", result })} />
           : <SignEntry {...shared} onWantChart={() => {
+              returnRef.current = null;
               setPair(false);
               setAstroUpgrade(true);
+              window.scrollTo(0, 0);
               setStage({ name: "entry", mode: "chart" });
             }} />)}
         {mode === "tarot" && <TarotEntry {...shared} />}

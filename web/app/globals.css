@@ -1391,3 +1391,29 @@ summary.p5-book-contents-heading { cursor: pointer; }
 }
 
 
+/* ── P7.2 切页：纸面落定 ─────────────────────────────────────
+   只动主内容，页框/页头位置稳定；退出不等待，首帧即可操作。
+   主题、滚动、焦点在页面切换前完成，动画只负责 4px 的视觉落定。 */
+@keyframes page-settle {
+  from { opacity: .92; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes page-settle-doc {
+  from { opacity: .92; }
+  to { opacity: 1; }
+}
+.page-settle {
+  animation: page-settle 160ms cubic-bezier(.2, .75, .25, 1);
+}
+.page-settle--result { animation-duration: 150ms; }
+.page-settle--back { animation-duration: 120ms; }
+.page-settle--doc {
+  animation-name: page-settle-doc;
+  animation-duration: 120ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-settle { animation: none; }
+}
+
+
+

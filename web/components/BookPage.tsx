@@ -33,7 +33,7 @@ export function BookPage({ title, route, tools, print = false, children }: {
             </div>
           )}
         </PageHeader>
-        <main className="page-shell p5-book-main">{children}</main>
+        <main className="page-shell p5-book-main page-settle page-settle--doc">{children}</main>
         <PageFooter><a href="/" className="p5-book-home text-note">回到入口</a></PageFooter>
       </PageFrame>
     </div>

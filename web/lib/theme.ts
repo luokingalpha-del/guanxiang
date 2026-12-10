@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
+
+// 主题必须在首帧前落到 <html>：useEffect 在绘制后跑，夜本入口会先闪一帧纸色。
+const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 type ThemeName = "paper" | "chart" | "gua" | "zodiac" | "tarot";
 
@@ -13,7 +16,7 @@ type ThemeName = "paper" | "chart" | "gua" | "zodiac" | "tarot";
  * 纸本是文档的默认主题，星座和塔罗共享夜本色板。退出时恢复进入前的主题。
  */
 export function useTheme(theme: ThemeName): void {
-  useEffect(() => {
+  useIsoLayoutEffect(() => {
     const root = document.documentElement;
     const previous = root.dataset.theme;
     root.dataset.theme = theme;
