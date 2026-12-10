@@ -85,6 +85,6 @@ export default function SynastryEntry({ drafts, onDone }: {
         </div>
         <LiveBazi slots={missing.length ? null : birthSlots(selected.value)} missing={missing} />
       </>
-    } caption="样张单独显示所选一方的四柱与十二宫。" />
+    } />
   );
 }

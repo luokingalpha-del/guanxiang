@@ -141,7 +141,7 @@ export default function PlacePicker({ value, onChange }: {
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="或直接打县名/拼音，如 新化、xinhua"
+          placeholder="县名或拼音"
           className="w-full bg-transparent pt-1 text-[13px] outline-none placeholder:text-ink/25"
         />
       )}

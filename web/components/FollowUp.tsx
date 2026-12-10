@@ -76,7 +76,7 @@ export default function FollowUp({
   return (
     <section className="rise mt-14 border-t rule pt-7">
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
-        <p className="label">还想问什么</p>
+        <p className="label" data-followup>追问</p>
         {pending && <span className="text-note text-muted">正在回答…</span>}
       </div>
 

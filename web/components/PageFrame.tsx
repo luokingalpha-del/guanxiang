@@ -42,18 +42,18 @@ export function PageFooter({ children }: { children: ReactNode }) {
 
 export function Plate({ title, number, caption, children }: {
   title: string;
-  number: string;
-  caption: ReactNode;
+  number?: string;
+  caption?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <figure className="atlas-plate">
       <div className="atlas-plate__header">
         <h2 className="font-serif text-section">{title}</h2>
-        <span className="atlas-plate__number text-note">图版 {number}</span>
+        {number && <span className="atlas-plate__number text-note">图版 {number}</span>}
       </div>
       {children}
-      <figcaption className="atlas-plate__caption text-note">{caption}</figcaption>
+      {caption && <figcaption className="atlas-plate__caption text-note">{caption}</figcaption>}
     </figure>
   );
 }

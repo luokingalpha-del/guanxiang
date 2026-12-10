@@ -406,6 +406,8 @@ export default function ReadingView({
   };
 
   const hasRail = charts.length > 0 || Boolean(birthSubject) || Boolean(guaSubject);
+  const hasZiwei = charts.some((chart) => chart.kind === "ziwei");
+  const hasAstro = charts.some((chart) => chart.kind === "astro");
   const title = MODE_TITLE[input.mode] ?? "解读";
 
   useEffect(() => {
@@ -419,7 +421,7 @@ export default function ReadingView({
   }, [hasRail]);
 
   return (
-    <PageFrame spine={`观象 · ${title}`}>
+    <PageFrame spine="观象">
       <div className="p3-reading">
         <PageHeader>
           <div className="p3-header">
@@ -450,7 +452,7 @@ export default function ReadingView({
           起卦没有这一栏：「一卦一事」，换个方向就等于换一卦，不是换个看法。 */}
       {!crisis && !errors.length && !guaMode && (finished || segments.length > 0) && (
         <div className="mt-6 flex flex-wrap items-baseline gap-x-6 gap-y-2 text-note tracking-[0.18em]">
-          <span className="text-muted">换个方向再看</span>
+          <span className="text-muted" data-focus-switch>换方向</span>
           {(Object.keys(FOCUS_LABEL) as ReadingInput["focus"][]).map((key) => (
             <button key={key} onClick={() => switchFocus(key)}
                     disabled={!finished}
@@ -530,10 +532,11 @@ export default function ReadingView({
         {hasRail && (
           <aside ref={railRef} className="p3-reading-rail" aria-label={guaMode ? "卦象与起卦信息" : "盘面与核对信息"}>
             {charts.length > 0 && (
-              <Plate title={guaMode ? "卦象" : "盘面"} number="一" caption={
-                guaMode ? "六爻由下向上读。实线为阳，断线为阴，朱圈标记动爻。"
-                  : birthReading ? "四柱按年月日时排列。选中紫微宫位可查细目，悬停可看三方四正。"
-                  : "此图记录本次解读使用的盘面。"
+              <Plate title={guaMode ? "卦象" : "盘面"} caption={
+                guaMode ? "六爻自下而上；实线阳 · 断线阴 · 朱圈动"
+                  : hasZiwei ? "点宫看细目 · 三方四正随选宫点亮"
+                  : hasAstro ? "轮下可核对星体度数与相位"
+                  : undefined
               }>
                 <div className="p3-plate-charts">
                   {[...charts].sort((a, b) => chartOrder(a.kind) - chartOrder(b.kind)).map((chart) => {
@@ -610,7 +613,7 @@ export default function ReadingView({
                     summaries={Object.fromEntries(
                       charts.map((chart) => [chart.kind, chart.summary]))}
                     // 卦不叫"盘"：栏目名跟着体系走，不跟着组件走
-                    title={guaMode ? "这一卦最突出的" : undefined}
+                    title={guaMode ? "卦意要点" : undefined}
                     boundaryTitle={guaMode ? "这卦哪里不可靠" : undefined} />
       ) : (
         <>
@@ -631,7 +634,7 @@ export default function ReadingView({
       {items.length > 0 && (
         <section className="rise mt-14">
           <div className="mb-1 flex flex-wrap items-baseline justify-between gap-3">
-            <p className="label">可以做的事</p>
+            <p className="label">可尝试</p>
             {/* 建议要能带走：这两行是给"记进备忘录"的人用的 */}
             <button onClick={() => copyAll(items)}
                     className={`text-note tracking-[0.18em] hover:text-seal ${

@@ -37,7 +37,6 @@ export default function KnowledgePage() {
     <BookPage title="知识库" route="/knowledge">
       <header className="p5-book-intro">
         <h1 className="p5-book-title">知识库</h1>
-        <p>逐条查阅读法、出处状态与适用条件，并核对尚待补齐的来源。</p>
       </header>
       {error && <p role="alert" className="p5-book-paper text-seal">{error}</p>}
       {!error && !data && <p role="status" className="p5-book-meta">正在取台账……</p>}

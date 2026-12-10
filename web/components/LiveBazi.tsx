@@ -90,7 +90,8 @@ export default function LiveBazi({ slots, missing, astrology = false }: {
   const astro = data?.find((item) => item.kind === "astro");
   const astroView = astro?.view as AstroView | undefined;
   const hour = birth?.missing_hour ? undefined : birth?.pillars.find((item) => item.label === "时柱")?.zhi;
-  const status = error ?? (data ? "已按当前填写排盘。" : key ? "正在排盘…" : "填齐即出。");
+  const status = error ?? (data ? "已按当前资料排盘。" : key ? "正在排盘…" : "填齐即出。");
+  const quiet = Boolean(data) && !error && missing.length === 0;
 
   return (
     <div data-preview={data ? "ready" : "empty"} className="space-y-4">
@@ -120,7 +121,8 @@ export default function LiveBazi({ slots, missing, astrology = false }: {
         </>
       )}
       <p role="status" className={`text-note ${error ? "text-seal" : "text-muted"}`}>
-        {status}{missing.length > 0 && ` 还差${missing.join("、")}。`}
+        <span className={quiet ? "sr-only" : ""}>{status}</span>
+        {missing.length > 0 && ` 还差${missing.join("、")}。`}
       </p>
       {bazi && <PreviewNotes row={bazi} hour={hour} />}
       {astro && <PreviewNotes row={astro} />}

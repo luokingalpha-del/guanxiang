@@ -331,12 +331,12 @@ async function main() {
       return {
         cards: document.querySelectorAll("[data-reading-card]").length,
         boundary: body.includes("这卦哪里不可靠"),
-        heading: body.includes("这一卦最突出的"),
+        heading: body.includes("卦意要点"),
         boundaryItems: (body.match(/一卦一事/g) || []).length,
         feedback: ["符合我", "不太像", "想深入"].filter((t) => body.includes(t)).length,
         depth: ["简洁", "标准", "专业"].filter((t) => body.includes(t)).length,
-        focusSwitch: body.includes("换个方向再看"),
-        followUp: body.includes("还想问什么"),
+        focusSwitch: Boolean(document.querySelector("[data-focus-switch]")),
+        followUp: Boolean(document.querySelector("[data-followup]")),
         forbidden: ["上升", "宫位", "十神", "大限"].filter((t) => body.includes(t)),
         rawFolds: body.includes("原始数据（引擎输出）"),
         insight: (document.querySelector('[data-testid="reading-verdict"]')?.textContent || "").trim(),
@@ -345,12 +345,12 @@ async function main() {
     record("主题卡 2–3 张（一卦一事的张数契约）",
       (reading?.cards ?? 0) >= 2 && (reading?.cards ?? 0) <= 3, `${reading?.cards} 张`);
     record("边界段（含「一卦一事」）", reading?.boundary === true && (reading?.boundaryItems ?? 0) > 0);
-    record("栏目名跟着体系走（「这一卦最突出的 / 这卦哪里不可靠」）",
+    record("栏目名跟着体系走（「卦意要点 / 这卦哪里不可靠」）",
       reading?.heading === true);
     record("反馈按钮复用现有实现（3 个）", reading?.feedback === 3, `${reading?.feedback}`);
     record("简洁/标准/专业三档存在", reading?.depth === 3, `${reading?.depth}`);
-    record("起卦板块没有「换个方向再看」", reading?.focusSwitch === false);
-    record("起卦板块没有「还想问什么」追问", reading?.followUp === false);
+    record("起卦板块没有「换方向」", reading?.focusSwitch === false);
+    record("起卦板块没有「追问」", reading?.followUp === false);
     record("界面不出现其他体系术语（上升/宫位/十神/大限）",
       (reading?.forbidden ?? []).length === 0,
       (reading?.forbidden ?? []).join("/") || "干净");

@@ -101,8 +101,7 @@ export default function TransitsPage() {
     <BookPage title="行运" route="/transits">
       <header className="p5-book-intro">
         <h1 className="p5-book-title">行运</h1>
-        <p>查五颗慢行星的位置、与本命点的相位，以及各自落入的本命宫位。</p>
-        <p>本页提供可复算的位置与相位数据，不预测事件。</p>
+        <p>给出位置、落宫与相位，不预测事件。</p>
       </header>
       <BookColumns contents={contents}>
       <section id="inputs" className="p5-book-section">

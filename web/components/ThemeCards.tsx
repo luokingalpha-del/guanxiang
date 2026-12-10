@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useMemo, useState } from "react";
 
@@ -49,7 +49,7 @@ export default function ThemeCards({
   boundary,
   sessionId,
   depth,
-  title = "这张盘最突出的",
+  title = "要点",
   boundaryTitle = "这盘哪里不可靠",
   summaries,
 }: {

@@ -286,16 +286,14 @@ export function ReportBody({ report }: { report: ReportPayload }) {
 function Masthead({ report }: { report: ReportPayload }) {
   const kinds = report.meta.kinds.map(sourceLabel);
   const meta = [
+    report.meta.generated_at ? report.meta.generated_at : "",
     kinds.length > 0 ? `盘面 ${kinds.join(" · ")}` : "",
     report.messages > 0 ? `消息 ${report.messages} 条` : "",
   ].filter(Boolean);
 
   return (
     <header className="p5-book-intro">
-      <p className="label">
-        四段式报告{report.meta.generated_at ? ` · ${report.meta.generated_at}` : ""}
-      </p>
-      <h1 className="p5-book-title mt-2">命理分析报告</h1>
+      <h1 className="p5-book-title">命理分析报告</h1>
       {meta.length > 0 && (
         <div className="mt-7 flex flex-wrap items-baseline gap-x-7 gap-y-2 text-note tracking-[0.16em] text-muted">
           {meta.map((item) => <span key={item}>{item}</span>)}

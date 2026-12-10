@@ -26,7 +26,7 @@ type Stage =
 const METHODS: Record<ReadingMode, { title: string; detail: string }> = {
   chart: { title: "生辰起盘", detail: "八字与紫微" },
   zodiac: { title: "星座观象", detail: "太阳星座" },
-  tarot: { title: "塔罗开牌", detail: "牌阵解读" },
+  tarot: { title: "塔罗开牌", detail: "" },
   gua: { title: "起卦", detail: "时间、数字或摇卦" },
 };
 
@@ -51,7 +51,7 @@ function EntryLayout({ mode, title, onBack, children }: {
 }) {
   useTheme(themeOf(mode));
   return (
-    <PageFrame spine={`观象 · ${title}`}>
+    <PageFrame spine="观象">
       <PageHeader>
         <button type="button" onClick={onBack} className="page-link min-h-10 text-label">
           ← {intentOf(mode).title}
@@ -106,7 +106,7 @@ export default function Page() {
 
   if (stage.name === "home") {
     return (
-      <PageFrame spine="观象 · 图谱">
+      <PageFrame spine="观象">
         <PageHeader>
           <span className="page-masthead__name text-label">观象</span>
         </PageHeader>
@@ -127,7 +127,7 @@ export default function Page() {
                       <li key={mode}>
                         <button type="button" className="home-method" onClick={() => openMethod(mode)}>
                           <span className="text-control">{METHODS[mode].title}</span>
-                          <span className="text-note home-method__detail">{METHODS[mode].detail}</span>
+                          {METHODS[mode].detail && <span className="text-note home-method__detail">{METHODS[mode].detail}</span>}
                           <span className="home-method__arrow text-control" aria-hidden="true">→</span>
                         </button>
                       </li>
@@ -138,7 +138,7 @@ export default function Page() {
             </nav>
           </div>
 
-          <Plate title="观象罗盘" number="一" caption="外圈黄道，中圈二十四向，内圈十二支。">
+          <Plate title="观象罗盘">
             <AtlasCompass />
           </Plate>
         </main>
@@ -176,7 +176,7 @@ export default function Page() {
           </nav>
           <div className="home-colophon text-note">
             <p className="home-colophon__edition">
-              <span className="font-serif">观象 · 图谱本</span>
+              <span className="font-serif">观象</span>
               <time dateTime="2026">2026</time>
             </p>
             <p>盘由程序算，话由模型说；不预测必然。</p>

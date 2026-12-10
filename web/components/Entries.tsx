@@ -97,16 +97,16 @@ function Choice({ active, children, onClick }: { active: boolean; children: Reac
   );
 }
 
-export function EntryPlates({ fields, preview, caption }: {
-  fields: ReactNode; preview: ReactNode; caption: ReactNode;
+export function EntryPlates({ fields, preview }: {
+  fields: ReactNode; preview: ReactNode;
 }) {
   return (
     <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.24fr)_minmax(0,1fr)] lg:gap-6
                     [&>.atlas-plate]:px-3 [&>.atlas-plate]:py-3 sm:[&>.atlas-plate]:px-5 sm:[&>.atlas-plate]:py-4">
-      <Plate title="填写" number="一" caption="返回首页后，可继续本次填写。">
+      <section aria-label="填写" className="atlas-plate">
         <div className="space-y-4 py-4 font-sans">{fields}</div>
-      </Plate>
-      <Plate title="样张" number="二" caption={caption}>
+      </section>
+      <Plate title="实时预览">
         <div className="space-y-4 py-4">{preview}</div>
       </Plate>
     </div>
@@ -181,7 +181,7 @@ export function BirthFields({ value, onChange, idSuffix }: {
           <EntryPlace value={value.city} onChange={(city) => patch({ city })} />
         </Field>
       </div>
-      <p className="text-note text-muted sm:col-span-2">出生地用于真太阳时校正；缺少地点时按钟表时间排盘。</p>
+      <p className="text-note text-muted sm:col-span-2">按地点校正真太阳时；缺地点用钟表时间。</p>
     </div>
   );
 }
@@ -199,15 +199,15 @@ function DateField({ id, value, onChange }: { id: string; value: string; onChang
                setInvalid(Boolean(value.trim()) && !parsed);
                if (parsed && parsed !== value) onChange(parsed);
              }} />
-      {invalid && <p id={`${id}-hint`} className="text-note text-seal">请输入可读的日期，例如 1990-05-20。</p>}
+      {invalid && <p id={`${id}-hint`} className="text-note text-seal">日期格式 1990-05-20。</p>}
     </>
   );
 }
 
 function FocusRow({ value, onChange }: { value: Focus; onChange: (value: Focus) => void }) {
   return (
-    <Field label="解读方向">
-      <div role="group" aria-label="解读方向" className="flex flex-wrap gap-x-2 gap-y-1">
+    <Field label="方向">
+      <div role="group" aria-label="方向" className="flex flex-wrap gap-x-2 gap-y-1">
         {FOCUS_OPTIONS.map((item) => (
           <Choice key={item.value} active={value === item.value} onClick={() => onChange(item.value)}>{item.label}</Choice>
         ))}
@@ -286,7 +286,6 @@ export function BirthEntry({ drafts, onSubmit, initial, astrology }: EntryProps 
         </>
       }
       preview={<LiveBazi slots={slots} missing={missing} astrology={astrology} />}
-      caption={astrology ? "出生资料齐后由本地引擎排盘。" : "本地引擎排四柱与十二宫，随出生资料更新。"}
     />
   );
 }
@@ -321,6 +320,7 @@ export function SignPreview({ sign }: { sign: string | null }) {
         <span className="text-note text-muted">{item?.range ?? "选择星座后更新"}</span>
       </div>
       <ConstellationArt sign={sign ?? "金牛"} className="mx-auto block h-auto w-full max-w-[25rem]" />
+      <figcaption className="pb-2 text-note text-muted">星图示意</figcaption>
     </figure>
   );
 }
@@ -361,7 +361,6 @@ export function SignEntry({ drafts, onSubmit, onWantChart, initial }: EntryProps
         </>
       }
       preview={<SignPreview sign={active} />}
-      caption="星点间的连线勾勒所选太阳星座，图中方位为示意。"
     />
   );
 }
@@ -390,7 +389,6 @@ export function TarotEntry({ drafts, onSubmit, initial }: EntryProps) {
   const cards = data?.cards.filter((card) => card.focus === focus) ?? [];
   const tiers = data?.tiers ?? TIER_FALLBACK;
   const card = cards.find((item) => item.id === cardId);
-  const tierNote = tier === "deep" ? "" : tiers.find((item) => item.value === tier)?.note;
   const patch = (next: Partial<DraftValues["tarot"]>) => setDraft({ tier, focus, cardId, note, ...next });
   const positions = tier === "quick" ? ["此刻"] : tier === "standard" ? ["过去", "现在", "未来"] : [];
   const spread = SPREAD_LABEL[card?.deep_spread ?? "diamond"];
@@ -400,7 +398,7 @@ export function TarotEntry({ drafts, onSubmit, initial }: EntryProps) {
       fields={
         <>
           <FocusRow value={focus} onChange={(next) => patch({ focus: next, cardId: null })} />
-          <Field label="你在问什么">
+          <Field label="选题">
             <div className="grid gap-2 sm:grid-cols-3">
               {cards.map((item) => (
                 <button type="button" key={item.id} aria-pressed={cardId === item.id}
@@ -414,17 +412,17 @@ export function TarotEntry({ drafts, onSubmit, initial }: EntryProps) {
             </div>
             {!data && <p role="status" className="text-note text-muted">{loadFailed ? "问题卡暂不可用，可以直接写下你的问题。" : "正在取问题卡…"}</p>}
           </Field>
-          <Field label={cardId ? "补充问题（可留空）" : "你的问题"} htmlFor="tarot-question">
+          <Field label={cardId ? "补充（可留空）" : "问题"} htmlFor="tarot-question">
             <textarea id="tarot-question" ref={noteRef} value={note} rows={2}
-                      placeholder={cardId ? "例如时间、对象或已发生的关键一件事" : "要不要接下这个新项目？"}
+                      placeholder={cardId ? "时间、对象或关键一件事" : "要不要接下这个新项目？"}
                       onChange={(event) => patch({ note: event.target.value })} className={`${entryInput} resize-y`} />
             {cardId && <button type="button" className="page-link text-note" onClick={() => { patch({ cardId: null }); noteRef.current?.focus(); }}>自己写一个</button>}
           </Field>
-          <Field label="看多深">
-            <div role="group" aria-label="看多深" className="flex flex-wrap gap-x-2 gap-y-1">
+          <Field label="深度">
+            <div role="group" aria-label="深度" className="flex flex-wrap gap-x-2 gap-y-1">
               {tiers.map((item) => <Choice key={item.value} active={tier === item.value} onClick={() => patch({ tier: item.value })}>{item.label}</Choice>)}
             </div>
-            {tierNote && <p className="text-note text-muted">{tierNote}</p>}
+            {tier === "deep" && <p className="text-note text-muted">按问题选牌阵</p>}
           </Field>
           <EntrySubmit disabled={cardId === null && !note.trim()}
                        note="生成解读时，牌阵与所问之事会发送给模型服务商。"
@@ -454,7 +452,6 @@ export function TarotEntry({ drafts, onSubmit, initial }: EntryProps) {
           {card && <p className="border-t border-divider pt-3 text-label text-muted">{card.text}</p>}
         </>
       }
-      caption="牌背标示所选牌阵，抽牌后才揭牌。"
     />
   );
 }
@@ -484,8 +481,8 @@ function GuaPreview({ form, payload }: { form: GuaForm; payload: GuaRequest | nu
   const { data, error } = useLivePreview(key, loadGuaPreview);
   const writingThrows = form.method === "摇卦";
   const filled = form.throws.filter((value) => value !== null).length;
-  const status = error ?? (data ? "时刻或起卦条件改变后会重新排卦。"
-    : writingThrows ? `已记录 ${filled} 爻，共 6 爻。` : key ? "正在排卦…" : "填齐起卦条件后显示六爻。");
+  const status = error ?? (data ? "已排卦。" : writingThrows ? `已记录 ${filled}/6 爻` : key ? "正在排卦…" : "填齐后显示六爻");
+  const quiet = Boolean(data) && !error;
   return (
     <div data-preview={data ? "ready" : "empty"} className="space-y-3">
       <div className="border-fine border-edge bg-paper px-4 py-4 sm:px-7">
@@ -504,7 +501,9 @@ function GuaPreview({ form, payload }: { form: GuaForm; payload: GuaRequest | nu
           })}
         </ol>
       </div>
-      <p role="status" className={`text-note ${error ? "text-seal" : "text-muted"}`}>{status}</p>
+      <p role="status" className={`text-note ${error ? "text-seal" : "text-muted"}`}>
+        <span className={quiet ? "sr-only" : ""}>{status}</span>
+      </p>
     </div>
   );
 }
@@ -561,9 +560,9 @@ export function GuaEntry({ drafts, onSubmit, initial }: EntryProps) {
                    onChange={(event) => patch({ when: event.target.value.replace("T", " ") })} />
             {form.when && !guaWhenText(form.when) && <p className="text-note text-seal">请输入有效的日期和时刻。</p>}
           </Field>
-          <Field label="起卦地点（用于真太阳时）">
+          <Field label="地点">
             <EntryPlace value={form.place} onChange={(place) => patch({ place })} />
-            <p className="text-note text-muted">地点用于真太阳时校正；未提供时以钟表时间取数。</p>
+            <p className="text-note text-muted">按地点校正真太阳时；缺地点用钟表时间。</p>
           </Field>
 
           {form.method === "数字卦" && (
@@ -582,7 +581,7 @@ export function GuaEntry({ drafts, onSubmit, initial }: EntryProps) {
           )}
 
           {form.method === "摇卦" && (
-            <Field label="六次摇卦记录 · 自下而上">
+            <Field label="六爻 · 自下而上">
               <div className="flex flex-wrap gap-3 text-label">
                 <button type="button" className="page-link disabled:text-muted" onClick={toss} disabled={nextEmpty < 0}>
                   {nextEmpty < 0 ? "六爻已满" : `掷一次（第 ${nextEmpty + 1} 爻）`}
@@ -613,12 +612,12 @@ export function GuaEntry({ drafts, onSubmit, initial }: EntryProps) {
                   );
                 })}
               </ol>
-              <p className="text-note text-muted">本机随机掷三枚硬币；也可录入自己摇出的爻值。</p>
+              <p className="text-note text-muted">本机掷币；也可录入自己摇出的爻值。</p>
               {tossError && <p role="alert" className="text-note text-seal">{tossError}</p>}
             </Field>
           )}
 
-          <Field label="所问之事（一卦一事）" htmlFor="gua-question">
+          <Field label="问题（一卦一事）" htmlFor="gua-question">
             <textarea id="gua-question" rows={2} className={`${entryInput} resize-y`}
                       value={form.question} placeholder="这份工作要不要接"
                       onChange={(event) => patch({ question: event.target.value })} />
@@ -632,7 +631,6 @@ export function GuaEntry({ drafts, onSubmit, initial }: EntryProps) {
         </>
       }
       preview={<GuaPreview form={form} payload={payload} />}
-      caption="六爻自下而上。摇卦逐爻记录，朱线标动爻。"
     />
   );
 }

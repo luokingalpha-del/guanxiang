@@ -117,8 +117,8 @@ async function main() {
   console.log("盘面行：", JSON.stringify(rowsBefore));
   check("盘面三行", rowsBefore.length === 3, `实得 ${rowsBefore.length}`);
 
-  const hasSwitcher = (await evaluate("document.body.innerText")).includes("换个方向再看");
-  check("成篇后出现「换个方向再看」", hasSwitcher);
+  const hasSwitcher = Boolean(await evaluate("document.querySelector('[data-focus-switch]')"));
+  check("成篇后出现「换方向」", hasSwitcher);
   await shot("focus-1-before.png");
 
   // 切到「事业」

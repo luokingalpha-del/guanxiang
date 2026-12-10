@@ -30,7 +30,6 @@ export default function CapabilityPage() {
     <BookPage title="能力地图" route="/capability">
       <header className="p5-book-intro">
         <h1 className="p5-book-title">能力地图</h1>
-        <p>查看各体系已实现的技法、可用证据，以及明确留在范围外的能力。</p>
       </header>
       {error && <p role="alert" className="p5-book-paper text-seal">{error}</p>}
       {!error && !data && <p role="status" className="p5-book-meta">正在取账本……</p>}

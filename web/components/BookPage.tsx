@@ -18,7 +18,7 @@ export function BookPage({ title, route, tools, print = false, children }: {
 }) {
   return (
     <div className={`p5-book${print ? " p5-book--report" : ""}`} data-book-page>
-      <PageFrame spine={`观象 · ${title}`}>
+      <PageFrame spine="观象">
         <PageHeader>
           {route ? (
             <nav className="p5-book-nav" aria-label="查证工具">

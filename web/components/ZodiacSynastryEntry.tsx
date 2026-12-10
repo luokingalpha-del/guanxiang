@@ -72,6 +72,6 @@ export default function ZodiacSynastryEntry({ drafts, onDone }: {
           </div>
         ))}
       </div>
-    } caption="两幅示意星图随两人的选择各自更新。" />
+    } />
   );
 }
