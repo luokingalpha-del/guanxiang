@@ -103,7 +103,7 @@ export function EntryPlates({ fields, preview }: {
   return (
     <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.24fr)_minmax(0,1fr)] lg:gap-6
                     [&>.atlas-plate]:px-3 [&>.atlas-plate]:py-3 sm:[&>.atlas-plate]:px-5 sm:[&>.atlas-plate]:py-4">
-      <section aria-label="填写" className="atlas-plate">
+      <section aria-label="填写" className="atlas-plate atlas-plate--form">
         <div className="space-y-4 py-4 font-sans">{fields}</div>
       </section>
       <Plate title="实时预览">

@@ -1,14 +1,30 @@
 import type { ReactNode } from "react";
+import PaperWatermark, { PaperEdgeMark } from "@/components/PaperWatermark";
 
-export function PageFrame({ spine, children }: { spine: string; children: ReactNode }) {
+export type PaperMotif = "bazi" | "gua";
+
+export function PageFrame({ spine, motif, motifContext = "entry", children }: {
+  spine: string;
+  motif?: PaperMotif;
+  motifContext?: "entry" | "reading";
+  children: ReactNode;
+}) {
   return (
-    <div className="page-frame">
+    <div className="page-frame" data-paper-motif={motif} data-paper-context={motif ? motifContext : undefined}>
       <div className="page-frame__rules" aria-hidden="true">
         <i className="page-frame__corner" />
         <i className="page-frame__corner" />
         <i className="page-frame__corner" />
         <i className="page-frame__corner" />
       </div>
+      {motif && (
+        <div className="paper-watermark" aria-hidden="true">
+          <div className="paper-watermark__crop">
+            <PaperWatermark kind={motif} />
+          </div>
+          <PaperEdgeMark kind={motif} />
+        </div>
+      )}
       <span aria-hidden="true" className="page-frame__spine text-note">{spine}</span>
       {children}
     </div>

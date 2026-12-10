@@ -1,4 +1,4 @@
-﻿@tailwind base;
+@tailwind base;
 @tailwind components;
 @tailwind utilities;
 
@@ -1305,3 +1305,85 @@ summary.p5-book-contents-heading { cursor: pointer; }
 .p5-report-overview thead th:first-child { width: 24%; }
 .p5-report-overview thead th:last-child { width: 21%; }
 .p5-book--report .p5-book-nav { flex: 1; }
+
+
+/* ── P7.1b 纸本水印与去线框 ─────────────────────────────────
+   只作用于八字/卦的入口与结果：页框减为一条 1px；Plate 只留顶线，
+   填表区不留顶线；水印在内容后（z-index -2），裁切容器不裁 PageFrame。 */
+.paper-watermark {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  pointer-events: none;
+  color: rgb(var(--earth-rgb));
+}
+.paper-watermark__crop {
+  position: absolute;
+  inset: 1px;
+  overflow: hidden;
+}
+.paper-watermark__crop > svg {
+  position: absolute;
+  display: block;
+  height: auto;
+}
+
+.page-frame[data-paper-motif] .page-frame__rules::before { display: none; }
+.page-frame[data-paper-motif] .atlas-plate {
+  border-inline: 0;
+  border-bottom: 0;
+  border-top: var(--rule-fine) solid var(--edge);
+}
+.page-frame[data-paper-motif] .atlas-plate--form { border-block-start: 0; }
+.page-frame[data-paper-motif] .p3-theme-card { border-block-start: 0; }
+.page-frame[data-paper-motif] [data-entry-submit] {
+  border-width: 0;
+  box-shadow: none;
+}
+
+.page-frame[data-paper-motif="bazi"][data-paper-context="entry"] .paper-watermark__crop > svg {
+  width: 740px;
+  right: -38px;
+  bottom: -20px;
+}
+.page-frame[data-paper-motif="bazi"][data-paper-context="reading"] .paper-watermark__crop > svg {
+  width: 740px;
+  left: -138px;
+  right: auto;
+  bottom: -21px;
+}
+.page-frame[data-paper-motif="gua"][data-paper-context="entry"] .paper-watermark__crop > svg {
+  width: 612px;
+  right: -57px;
+  bottom: -150px;
+}
+.page-frame[data-paper-motif="gua"][data-paper-context="reading"] .paper-watermark__crop > svg {
+  width: 612px;
+  left: -135px;
+  right: auto;
+  bottom: -168px;
+}
+
+.paper-edge-mark { display: none; }
+
+@media (max-width: 800px) {
+  .paper-watermark__crop { display: none; }
+  .paper-edge-mark {
+    display: block;
+    position: absolute;
+    top: 150px;
+    right: 9px;
+    width: 12px;
+    height: 132px;
+    color: rgb(var(--earth-rgb));
+    pointer-events: none;
+  }
+  .page-frame[data-paper-context="reading"] .paper-edge-mark { top: 172px; }
+}
+
+@media print {
+  .paper-watermark { display: none; }
+}
+
+

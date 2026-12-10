@@ -6,7 +6,7 @@ import FollowUp from "@/components/FollowUp";
 import SubjectCardView from "@/components/SubjectCard";
 import GuaSubjectCard from "@/components/GuaSubjectCard";
 import GuaCastCard from "@/components/GuaCastCard";
-import { PageFooter, PageFrame, PageHeader, Plate } from "@/components/PageFrame";
+import { PageFooter, PageFrame, PageHeader, Plate, type PaperMotif } from "@/components/PageFrame";
 import RawFolds from "@/components/RawFolds";
 import SelfCheckFold from "@/components/SelfCheckFold";
 import TimeWindow from "@/components/TimeWindow";
@@ -408,6 +408,11 @@ export default function ReadingView({
   const hasRail = charts.length > 0 || Boolean(birthSubject) || Boolean(guaSubject);
   const hasZiwei = charts.some((chart) => chart.kind === "ziwei");
   const hasAstro = charts.some((chart) => chart.kind === "astro");
+  const systems = input.systems;
+  const paperMotif: PaperMotif | undefined = input.mode === "gua" ? "gua"
+    : input.mode === "chart" && (systems && systems.length > 0
+      ? systems.some((item) => item === "bazi" || item === "ziwei") : true)
+      ? "bazi" : undefined;
   const title = MODE_TITLE[input.mode] ?? "解读";
 
   useEffect(() => {
@@ -421,7 +426,7 @@ export default function ReadingView({
   }, [hasRail]);
 
   return (
-    <PageFrame spine="观象">
+    <PageFrame spine="观象" motif={paperMotif} motifContext="reading">
       <div className="p3-reading">
         <PageHeader>
           <div className="p3-header">

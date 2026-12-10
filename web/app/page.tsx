@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import AtlasCompass from "@/components/AtlasCompass";
 import { BirthEntry, GuaEntry, SignEntry, TarotEntry, type EntryDrafts } from "@/components/Entries";
-import { PageFooter, PageFrame, PageHeader, Plate } from "@/components/PageFrame";
+import { PageFooter, PageFrame, PageHeader, Plate, type PaperMotif } from "@/components/PageFrame";
 import ReadingView from "@/components/ReadingView";
 import SynastryEntry from "@/components/SynastryEntry";
 import SynastryView from "@/components/SynastryView";
@@ -46,12 +46,12 @@ function intentOf(mode: ReadingMode) {
   return INTENTS.find((intent) => intent.methods.includes(mode)) ?? INTENTS[0];
 }
 
-function EntryLayout({ mode, title, onBack, children }: {
-  mode: ReadingMode; title: string; onBack: () => void; children: ReactNode;
+function EntryLayout({ mode, title, motif, onBack, children }: {
+  mode: ReadingMode; title: string; motif?: PaperMotif; onBack: () => void; children: ReactNode;
 }) {
   useTheme(themeOf(mode));
   return (
-    <PageFrame spine="观象">
+    <PageFrame spine="观象" motif={motif} motifContext="entry">
       <PageHeader>
         <button type="button" onClick={onBack} className="page-link min-h-10 text-label">
           ← {intentOf(mode).title}
@@ -193,7 +193,8 @@ export default function Page() {
     const title = mode === "chart" && astroUpgrade ? "出生本命盘" : METHODS[mode].title;
     const shared = { drafts: drafts.current, initial, onSubmit: start };
     return (
-      <EntryLayout mode={mode} title={title} onBack={() => home(intent.key)}>
+      <EntryLayout mode={mode} title={title} motif={mode === "chart" && !astroUpgrade ? "bazi" : mode === "gua" ? "gua" : undefined}
+                   onBack={() => home(intent.key)}>
         {canPair && (
           <div role="group" aria-label="选择单人或合盘" className="mb-4 flex flex-wrap items-center gap-2">
             <span className="mr-1 text-note text-muted">含合盘</span>
