@@ -168,6 +168,130 @@ class TestPromptRouting:
         assert "每个术语各自跟一句" in legacy
         assert "每个术语各自跟一句" in astro
 
+    def test_prompt_requires_main_claim_and_limited_claim_binding(self):
+        """`主命题：` 是卡首必填字段；`判据：` 行不能替代它，旧 citation 口径也不能再排斥它。"""
+        from pathlib import Path
+        text = (Path(__file__).resolve().parents[1]
+                / "engine" / "orchestrator" / "prompts" / "theme_cards.md").read_text(encoding="utf-8")
+        assert "主命题：" in text
+        assert "`判据：` 行不能替代 `主命题：`" in text
+        assert "使用带 `limited_claim` 的条目时，必须在卡首同步写 `主命题：<该条目 id>`" in text
+        assert "id 只能放进 `[citation:<id>]` 外壳里" not in text
+        assert "[citation:<id>]" not in text
+        fmt = text.split("### 输出格式", 1)[1].split("### ", 1)[0]
+        assert "主命题：" in fmt
+        assert "判据：" in fmt
+
+    def test_good_card_example_passes_production_parser_and_gate(self):
+        from pathlib import Path
+        from engine.bazi.engine import build_bazi_chart
+        from engine.knowledge.match_record import EvaluationScope
+        from engine.orchestrator.cards import check_card, parse_cards
+        from engine.orchestrator.publication import project_card
+        from engine.orchestrator.slots import city_coords
+        from engine.reading.judgment_cards import cards_from
+
+        text = (Path(__file__).resolve().parents[1]
+                / "engine" / "orchestrator" / "prompts" / "theme_cards.md").read_text(encoding="utf-8")
+        block = text.split("### 一个合格卡的样子", 1)[1].split("```", 2)[1].strip("\n")
+        card = parse_cards("<<<主题>>>\n" + block).cards[0]
+        assert card.main_claim == "bz.zhengguan.yuegan"
+        assert card.judgments == ["bz.zhengguan.yuegan"]
+
+        payload = {
+            "calendar_type": "solar",
+            "is_leap_month": False,
+            "birth": {"year": 1993, "month": 8, "day": 12, "hour": 12, "minute": 0},
+            "gender": "male",
+            "time_precision": "L0",
+            "birthplace": city_coords("北京市东城区"),
+        }
+        scope = EvaluationScope("test_theme_cards", "good_example")
+        chart, query = build_bazi_chart(payload, scope=scope)
+        delivered = {item["id"]: item for item in
+                     cards_from({"bazi": chart}, primary="bazi", stats={}, focus="overall")}
+        assert "bz.zhengguan.yuegan" in delivered
+        findings = check_card(card, {"bazi": chart}, contract="term_v1",
+                              allowed_judgment_ids=set(delivered),
+                              delivered_judgments=delivered)
+        assert findings == []
+        projected = project_card(card, findings, contract="term_v1",
+                                 delivered=delivered, charts={"bazi": chart},
+                                 scope=scope, evaluation_queries={"bazi": query})
+        assert projected["status"] == "inference"
+        assert projected["data"]["anchors"] == ["[八字.日主.强弱=身弱]",
+                                                "[八字.格局.选定=正官格]"]
+
+    def test_ditian_example_passes_source_gate(self):
+        import re
+        import textwrap
+        from pathlib import Path
+        from engine.bazi.engine import build_bazi_chart
+        from engine.knowledge.match_record import EvaluationScope
+        from engine.orchestrator.cards import check_card, parse_cards
+        from engine.orchestrator.publication import project_card
+        from engine.orchestrator.slots import city_coords
+        from engine.reading.judgment_cards import cards_from
+
+        text = (Path(__file__).resolve().parents[1]
+                / "engine" / "orchestrator" / "prompts" / "theme_cards.md").read_text(encoding="utf-8")
+        blocks = re.findall(r"[ \t]*```\n(.*?)\n[ \t]*```", text, re.S)
+        example = next(textwrap.dedent(block) for block in blocks
+                       if "主命题：bz.ditian.shuaiwang" in block).strip()
+        lines = example.splitlines()
+        basis = next(line for line in lines if line.startswith("依据："))
+        judgment = next(line for line in lines if line.startswith("判据："))
+        assert "体系：八字" in lines
+        assert "主命题：bz.ditian.shuaiwang" in lines
+        assert basis == ("依据：[八字.日主.强弱=身强] [八字.流年.关系.类型=冲]，"
+                         "原文「旺中有衰者存，不可損也」——《滴天髓》")
+        assert judgment == "判据：bz.ditian.shuaiwang"
+
+        payload = {
+            "calendar_type": "solar",
+            "is_leap_month": False,
+            "birth": {"year": 1988, "month": 2, "day": 3, "hour": 12, "minute": 0},
+            "gender": "male",
+            "time_precision": "L0",
+            "birthplace": city_coords("北京市东城区"),
+        }
+        scope = EvaluationScope("test_theme_cards", "limited_example")
+        chart, query = build_bazi_chart(payload, scope=scope)
+        cards = cards_from({"bazi": chart}, primary="bazi", stats={}, focus="overall")
+        delivered = {card["id"]: card for card in cards}
+        assert "bz.ditian.shuaiwang" in delivered
+        assert delivered["bz.ditian.shuaiwang"]["limited_claim"] == "旺中有衰者存，不可損也"
+
+        full = ("<<<主题>>>\n"
+                "## 滴天髓 · 身强逢冲\n"
+                "体系：八字\n"
+                "主命题：bz.ditian.shuaiwang\n"
+                "金句：滴天髓：旺中有衰\n"
+                "盘面：日主身强又逢六冲，旺中有衰 → 先看被冲的是哪一支，再决定泄不泄。\n"
+                "观察：旺势像一棵有根的树，冲一下根就松了。有根时能扛事，根松时越使劲越没底气。\n"
+                "场景：\n"
+                "- 工作里接到一个必须马上拍的方案，先动用的正是原来的底子。\n"
+                "- 一次变动把原来的支点挪开，表面上还在推进，底子里先要找新的落点。\n"
+                "张力：好处是底子厚、能扛住事；代价是根一松，越用力越像在空转。\n"
+                "尝试：先停一步，核对被冲的是哪一支；再决定要不要泄。\n"
+                "反思：此刻想保住的，是原来的根，还是原来的做法？\n"
+                "传统：身强又逢六冲时要回完整盘面核对被冲的支；先看根在不在，再定泄不泄。\n"
+                + basis + "\n" + judgment + "\n"
+                "<<<边界>>>\n- 一条示例说明。\n")
+        card = parse_cards(full).cards[0]
+        findings = check_card(card, {"bazi": chart}, contract="term_v1",
+                              allowed_judgment_ids=set(delivered),
+                              delivered_judgments=delivered)
+        projected = project_card(card, findings, contract="term_v1",
+                                 delivered=delivered, charts={"bazi": chart},
+                                 scope=scope, evaluation_queries={"bazi": query})
+        assert projected["status"] == "source"
+        assert projected["data"]["source_claim"] == "旺中有衰者存，不可損也"
+        assert not [f for f in findings
+                    if f.get("severity") == "fatal"
+                    or str(f.get("kind") or "").split(":", 1)[0] == "anchor"]
+        assert projected["data"]["anchors"] == card.anchors
+
 
 class TestTermEvidence:
     def test_quote_and_source_come_from_same_source(self):
