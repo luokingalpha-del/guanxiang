@@ -214,3 +214,10 @@ def test_duplicate_or_conflict_blocks_only_that_slot(temp_canon):
     out = verified_bucket("bz.x", registry_path=_registry(temp_canon, expired))
     assert [item["paragraph"] for item in out["records"]] == ["篇二"]
     assert out["rejected"]
+
+
+def test_canon_json_indices_are_canonical_lf():
+    paths = sorted(canon.CANON_DIR.glob("*.json"))
+    assert paths
+    for path in paths:
+        assert b"\r\n" not in path.read_bytes(), path.name
