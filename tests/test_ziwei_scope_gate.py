@@ -393,7 +393,8 @@ def test_http_ziwei_single_eval_and_no_scope_leak(monkeypatch,
 
 def test_production_ziwei_has_no_premature_source():
     approved = {"zw.tianfu.caibo", "zw.tianji.caibo",
-                "zw.tianxiang.guanlu", "zw.lianzhen.guanlu"}
+                "zw.tianxiang.guanlu", "zw.lianzhen.guanlu",
+                "zw.wuqu.caibo"}
     reviewed_ziwei = {rule_id for rule_id, entry in lc.REVIEWED.items()
                       if entry.get("system") == "ziwei"}
     limited_ziwei = {rule_id for rule_id in lc.LIMITED_CLAIMS

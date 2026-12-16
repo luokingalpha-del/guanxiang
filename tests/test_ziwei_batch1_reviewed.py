@@ -62,9 +62,6 @@ APPROVED = {
     },
 }
 DEFERRED = {
-    "zw.wuqu.caibo": {"birth": {"year": 1990, "month": 1, "day": 2,
-                                "hour": 12, "minute": 0, "gender": "male"},
-                       "anchor": "[紫微.宫.财帛.主星=武曲,七杀]"},
     "zw.huoxing.caibo": {"birth": {"year": 1990, "month": 1, "day": 1,
                                    "hour": 6, "minute": 0, "gender": "male"},
                          "anchor": "[紫微.宫.财帛.主星=巨门]"},
@@ -223,13 +220,17 @@ def test_build_ziwei_chart_scope_qualify_positive_and_negative():
                              scope=scope, system="bazi") is False
 
 
-def test_six_deferred_rules_have_no_source_authority():
+def test_five_deferred_rules_have_no_source_authority():
     scope = EvaluationScope("s1", "b1")
     for rule_id, spec in DEFERRED.items():
         assert rule_id not in lc.LIMITED_CLAIMS
         assert rule_id not in lc.REVIEWED
         assert lc.limited_claim(rule_id) is None
-        assert (verified_bucket(rule_id)["records"] or []) == []
+        bucket = verified_bucket(rule_id)
+        assert bucket["state"] == "ok", (rule_id, bucket)
+        assert bucket["records"] and all(
+            record.get("verdict") == "弱支持"
+            for record in bucket["records"])
         chart, batch = build_ziwei_chart(_payload(spec["birth"]), scope=scope)
         hits = [item for item in chart.get("knowledge") or []
                 if item.get("id") == rule_id]
@@ -291,7 +292,7 @@ def test_http_wrong_claim_and_unreviewed_rule_stay_inference(monkeypatch):
     assert "**原典支持**" not in wrong["md"]
     for rule_id, claim, anchor in (
             ("zw.huoxing.caibo", "火星", DEFERRED["zw.huoxing.caibo"]["anchor"]),
-            ("zw.wuqu.caibo", "武曲", DEFERRED["zw.wuqu.caibo"]["anchor"])):
+            ("zw.tianfu.fuqi", "天府", DEFERRED["zw.tianfu.fuqi"]["anchor"])):
         result = _http_reading(
             monkeypatch, systems=["ziwei"],
             birth=DEFERRED[rule_id]["birth"], rule_id=rule_id,

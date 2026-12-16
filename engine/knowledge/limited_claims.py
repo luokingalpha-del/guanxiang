@@ -8,6 +8,7 @@ LIMITED_CLAIMS = {
     "zw.tianji.caibo": "天机劳心费力生财",
     "zw.tianxiang.guanlu": "官祿得之則顯榮",
     "zw.lianzhen.guanlu": "在官祿有威權",
+    "zw.wuqu.caibo": "武曲丰足",
 }
 
 REVIEWED = {
@@ -64,6 +65,17 @@ REVIEWED = {
             "revision": "13706661",
             "paragraph": "卷一·問廉貞所主若何？",
             "quote_sha256": "22715de0e61b7c5da29590680fb54958956a57990a1a6c37a070a16c8afdcdd2",
+        },
+    },
+    "zw.wuqu.caibo": {
+        "rule_version": "d0ddb3c8954c5a96",
+        "system": "ziwei",
+        "segment": {
+            "book": "紫微斗數全書",
+            "edition": "维基文库电子本，未与影印本对校",
+            "revision": "1963110",
+            "paragraph": "卷二·五财帛·武曲",
+            "quote_sha256": "b8ec0a820ff0083b60f21e5aa37f78d3127a0cf0ef05c63be68e744238ef78be",
         },
     },
 }
