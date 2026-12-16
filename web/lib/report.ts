@@ -169,7 +169,35 @@ export interface LineSection {
   note: string;
 }
 
-export type ReportSection = OverviewSection | BaseSection | AdviceSection | LineSection;
+export interface ReportCardItem {
+  title: string;
+  takeaway?: string;
+  main_claim?: string;
+  publication_status: string;
+  unsupported: boolean;
+  source_claim?: string;
+  basis?: string;
+  basis_line?: string;
+  observe: string;
+  scenes: string[];
+  tension?: string;
+  attempt?: string;
+  reflect: string[];
+  tradition?: string;
+  anchors: string[];
+  judgments: string[];
+}
+
+export interface CardsSection {
+  id: "cards";
+  title: string;
+  kind: "cards";
+  insight?: string;
+  items: ReportCardItem[];
+  boundary: string[];
+}
+
+export type ReportSection = OverviewSection | BaseSection | AdviceSection | LineSection | CardsSection;
 
 export interface ReportCapability {
   id: string;
@@ -439,6 +467,33 @@ function normalizeSection(value: unknown): ReportSection | null {
       return { id: "base", title, kind: "blocks", blocks: normalizeBlocks(value.blocks) };
     case "advice":
       return { id: "advice", title, kind: "list", items: normalizeAdvice(value.items) };
+    case "cards":
+      return {
+        id: "cards", title, kind: "cards",
+        insight: str(value.insight),
+        boundary: strList(value.boundary),
+        items: (Array.isArray(value.items) ? value.items : []).filter(isRecord).map((item) => {
+          const publicationStatus = str(item.publication_status) || "legacy";
+          return {
+            title: str(item.title),
+            takeaway: str(item.takeaway) || undefined,
+            main_claim: str(item.main_claim) || undefined,
+            publication_status: publicationStatus,
+            unsupported: Boolean(item.unsupported),
+            source_claim: publicationStatus === "source" ? (str(item.source_claim) || undefined) : undefined,
+            basis: publicationStatus === "inference" ? undefined : (str(item.basis) || undefined),
+            basis_line: str(item.basis_line) || undefined,
+            observe: str(item.observe),
+            scenes: strList(item.scenes),
+            tension: str(item.tension) || undefined,
+            attempt: str(item.attempt) || undefined,
+            reflect: strList(item.reflect),
+            tradition: str(item.tradition) || undefined,
+            anchors: strList(item.anchors),
+            judgments: publicationStatus === "inference" ? [] : strList(item.judgments),
+          };
+        }),
+      };
     case "line":
       return { id: "line", title, kind: "quote", text: str(value.text),
                basis: strList(value.basis), from: str(value.from), note: str(value.note) };

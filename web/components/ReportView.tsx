@@ -90,11 +90,15 @@ export function ReportBody({ report }: { report: ReportPayload }) {
   const base = pickSection(report.sections, "base");
   const advice = pickSection(report.sections, "advice");
   const line = pickSection(report.sections, "line");
+  const cards = pickSection(report.sections, "cards");
 
   const rows = (overview?.rows ?? []).filter((row) => row.value.trim().length > 0);
   const blocks = (base?.blocks ?? []).filter((block) =>
     block.type === "qa" ? Boolean(block.question || block.answer) : Boolean(block.text.trim()));
   const items = advice?.items ?? [];
+  // 只有术语型新卡进报告；卦/旧卡仍走原来的四段，不在报告里多出一节。
+  const cardItems = (cards?.items ?? []).filter(
+    (item) => Boolean(item.tradition) && item.publication_status !== "unpublished");
   const lineText = (line?.text ?? "").trim();
   const birth = report.birth.map(splitBirthLine).filter((item) => item.value.length > 0);
   const charts = report.appendix.charts;
@@ -127,12 +131,13 @@ export function ReportBody({ report }: { report: ReportPayload }) {
   // 只列 implemented / computable——不做的格子归能力地图页，不在这里铺免责。
   const capabilities = report.capabilities ?? [];
   const provisional = capabilities.filter((item) => item.state === "computable");
-  const hasNothing = !rows.length && !blocks.length && !items.length && !lineText
+  const hasNothing = !rows.length && !blocks.length && !cardItems.length && !items.length && !lineText
     && drawn.length === 0 && judgments.length === 0;
 
   const contents: BookLink[] = [];
   if (rows.length) contents.push({ id: "overview", title: overview?.title || "能量总览" });
   if (blocks.length) contents.push({ id: "base", title: base?.title || "底牌" });
+  if (cardItems.length) contents.push({ id: "cards", title: cards?.title || "主题卡" });
   if (items.length) contents.push({ id: "advice", title: advice?.title || "破局" });
   if (lineText) contents.push({ id: "line", title: line?.title || "今日金句" });
   if (judgments.length) contents.push({ id: "references", title: "原典判据" });
@@ -156,6 +161,67 @@ export function ReportBody({ report }: { report: ReportPayload }) {
           <section id="base" data-report-section="base" className="p5-book-section">
             <SectionHead ordinal="二" title={base?.title || "底牌"} />
             <BaseBlocks blocks={blocks} knowledge={knowledge} />
+          </section>
+        )}
+
+        {cardItems.length > 0 && (
+          <section id="cards" data-report-section="cards" className="p5-book-section">
+            <SectionHead ordinal="附" title={cards?.title || "主题卡"} hint="术语 · 意象 · 落点 · 传统" />
+            {cards?.insight && <p className="p3-prose mt-6">{cards.insight}</p>}
+            {cardItems.map((card, index) => {
+              const isInference = card.unsupported || card.publication_status === "inference";
+              const sourceClaim = card.publication_status === "source" && !isInference
+                ? (card.source_claim ?? "").trim() : "";
+              return (
+              <article key={`${index}-${card.title}`} className="p3-theme-card mt-5"
+                       data-publication-status={card.publication_status}>
+                <span className="p3-reading-number">{String(index + 1).padStart(2, "0")}</span>
+                <div className="min-w-0">
+                  <h3 className="p3-card-title">{card.title}</h3>
+                  {isInference && (
+                    <p data-report-inference className="mt-1 text-note text-muted">盘面推读 · 无原典支持</p>
+                  )}
+                  {sourceClaim && (
+                    <p data-report-source-claim className="mt-1 border-l-2 border-[#8a6a2a]/45 pl-3 text-note text-muted">
+                      原典支持 · 「{sourceClaim}」
+                    </p>
+                  )}
+                  {card.takeaway && <p className="p3-card-takeaway mt-1">{card.takeaway}</p>}
+                  {card.basis_line && (
+                    <p className="mt-2.5 border-l border-[#8a6a2a]/30 pl-3 text-note leading-[1.85] text-muted">
+                      {card.basis_line}
+                    </p>
+                  )}
+                  {card.observe && <p className="p3-prose mt-3">{card.observe}</p>}
+                  {card.scenes.length > 0 && (
+                    <ul className="mt-3 space-y-1.5">
+                      {card.scenes.map((scene) => (
+                        <li key={scene} className="p3-prose flex gap-2">
+                          <span className="mt-[0.55em] h-1 w-1 shrink-0 rounded-full bg-ink/25" />
+                          <span>{scene}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {card.tension && <p className="p3-prose mt-5 border-t border-dashed rule pt-3.5">{card.tension}</p>}
+                  {card.attempt && <p className="p3-prose mt-3 border-l-2 border-seal/40 pl-4"><span className="p3-card-label">可尝试</span>{card.attempt}</p>}
+                  {card.reflect.length > 0 && <p className="p3-prose mt-4"><span className="p3-card-label">想一想</span>{card.reflect.join("　")}</p>}
+                  {card.tradition && (
+                    <p className="mt-4 border-t border-dashed rule pt-3 text-note leading-[1.85] text-muted">{card.tradition}</p>
+                  )}
+                  {(card.anchors.length > 0 || (!isInference && card.judgments.length > 0)) && (
+                    <details className="mt-4 text-note text-muted">
+                      <summary className="cursor-pointer">
+                        依据 {card.anchors.length + (isInference ? 0 : card.judgments.length)}
+                      </summary>
+                      {card.anchors.length > 0 && <p className="mt-2 leading-[1.9]">盘面：{card.anchors.join("　")}</p>}
+                      {!isInference && card.judgments.length > 0 && <p className="mt-2 leading-[1.9]">原典：{card.judgments.join("、")}</p>}
+                    </details>
+                  )}
+                </div>
+              </article>
+              );
+            })}
           </section>
         )}
 

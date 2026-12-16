@@ -198,6 +198,13 @@ export interface ReadingCard {
   /** 金句：≤16 字，这张卡的骨头。缺了后端会在自检里记一条 advisory。 */
   takeaway?: string;
   observe: string;
+  /** 术语型主命题：本卡唯一绑定的 judgment id（旧卡没有）。 */
+  main_claim?: string;
+  /** 主命题无原典支持：正文保留，但整卡降级为「盘面推读」。 */
+  unsupported?: boolean;
+  publication_status?: "source" | "inference" | "unpublished" | "legacy";
+  /** 原典支持时的已审定限定短句；inference/legacy 不展示。 */
+  source_claim?: string;
   /**
    * 盘面：一句推理（术语 + 一句白话 + 所以），≤40 字。
    *
@@ -218,6 +225,8 @@ export interface ReadingCard {
   attempt?: string;
   /** 反思问题。可以整段没有，也可以只有一条。 */
   reflect?: string[];
+  /** 传统：适用条件与还需回盘核对的要素。旧卡没有；有它时走术语型版式。 */
+  tradition?: string;
   /** 依据锚点 `[体系.字段=值]`（契约保证有）。 */
   anchors?: string[];
   quality?: { kind: string; reason: string }[];

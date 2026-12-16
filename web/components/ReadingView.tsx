@@ -119,6 +119,7 @@ export default function ReadingView({
   useTheme(themeOf(input.mode));
   // 主题卡（docs/46）：一张卡一个事件，卡片写完就渲染，不等整篇
   const [cards, setCards] = useState<ReadingCard[]>([]);
+  const [unavailable, setUnavailable] = useState(false);
   const [boundary, setBoundary] = useState<string[]>([]);
   // 确认卡有两种：出生信息卡（chart）与起卦声明卡（gua）。字段完全不同，
   // 所以各存一份取值、各画一个组件，靠 `system` 字段区分——混在一张卡上
@@ -256,14 +257,17 @@ export default function ReadingView({
           if (data.kind === "crisis") setCrisis(data.text);
           else if (data.kind === "note") setNotes((prev) => [...prev, data.text]);
           break;
-        case "done":
+        case "done": {
           setDegraded(!!data.degraded);
-          setState(input.mode === "gua" ? "已成卦" : "已成盘");
+          const available = (data as { plan?: { available?: boolean } }).plan?.available !== false;
+          setUnavailable(!available);
+          setState(available ? (input.mode === "gua" ? "已成卦" : "已成盘") : "无可用解读");
           setFinished(true);
           setPhase("done");
-          // 成篇才记进历史：失败/中断的那些没有报告可回看
-          if (sessionRef.current) remember(sessionRef.current, body);
+          // 成篇且真有可发表卡才记进历史：无卡/失败不写成功历史
+          if (available && sessionRef.current) remember(sessionRef.current, body);
           break;
+        }
         case "error":
           // 流里的错误已经是契约形状（code/field/retryable/message/hint）
           setErrors((prev) => [...prev, data as ErrorPayload]);
@@ -302,6 +306,7 @@ export default function ReadingView({
     setItems([]);
     setNotes([]);
     setDegraded(false);
+    setUnavailable(false);
     setFinished(false);
     setPhase("charts");
     setElapsed(0);
@@ -611,7 +616,12 @@ export default function ReadingView({
         {birthSubject && <SubjectCardView data={birthSubject} />}
         {guaSubject && <GuaSubjectCard data={guaSubject} />}
       </div>
-      {cards.length > 0 ? (
+      {unavailable ? (
+        <div data-reading-empty className="border-t rule py-10 text-muted">
+          <p>本次没有可发布的解读。</p>
+          <p className="mt-2 text-note">可能是盘面依据不足或生成中断；可以重试，或换一个方向。</p>
+        </div>
+      ) : cards.length > 0 ? (
         <ThemeCards cards={cards}
                     boundary={boundary} sessionId={sessionId}
                     depth={depth}

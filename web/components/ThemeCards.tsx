@@ -75,7 +75,11 @@ export default function ThemeCards({
   const uniqueCards: ReadingCard[] = [];
   const seenKeys = new Set<string>();
   for (const card of cards) {
-    const key = `${(card.title ?? "").trim()}|${(card.observe ?? "").trim()}`;
+    const title = (card.title ?? "").trim();
+    const observe = (card.observe ?? "").trim();
+    // 字段还没到（流式半张卡）时不能按空值去重，否则四张会被折成一张。
+    if (!title && !observe) { uniqueCards.push(card); continue; }
+    const key = `${title}|${observe}`;
     if (seenKeys.has(key)) continue;
     seenKeys.add(key);
     uniqueCards.push(card);
@@ -156,6 +160,12 @@ function CardBlock({ card, sessionId, depth, order }: {
   const judgments = useMemo(() => card.judgments ?? [], [card.judgments]);
   const [openJudgments, setOpenJudgments] = useState(false);
   const warn = (card.quality ?? []).length > 0 || (card.blocked ?? []).length > 0;
+  // hard gate 的卡不展示「原典」：不能用别的有效 id 冒充主命题的依据。
+  const unsupported = card.unsupported === true || card.publication_status === "inference";
+  const sourceClaim = card.publication_status === "source" && !unsupported
+    ? (card.source_claim ?? "").trim() : "";
+  const visibleJudgments = (Boolean(card.tradition) && (card.blocked ?? []).length > 0)
+    || unsupported ? [] : judgments;
 
   // 六个字段里只有「卡名 + 观察」是骨架，其余都可能整段没有（见 lib/reading.ts）。
   // 缺失在线上有两种样子：键不出现（`undefined`）与空串/空数组。这里统一收敛成
@@ -167,6 +177,8 @@ function CardBlock({ card, sessionId, depth, order }: {
   const basisLine = (card.basis_line ?? "").trim();
   const tension = (card.tension ?? "").trim();
   const attempt = (card.attempt ?? "").trim();
+  const tradition = (card.tradition ?? "").trim();
+  const termStyle = Boolean(tradition);
   const scenes = cleanList(card.scenes);
   const reflect = cleanList(card.reflect);
   const anchors = cleanList(card.anchors);
@@ -174,9 +186,16 @@ function CardBlock({ card, sessionId, depth, order }: {
   // 术语相同就不重复渲染金句；术语不同（金句补充了另一面）才留作副题。
   const termOf = (text: string) => (text ?? "").split(/[：:]/)[0].trim();
   const showTakeaway = Boolean(takeaway) && termOf(takeaway) !== termOf(card.title);
+  const basisBlock = basisLine ? (
+    <p className="mt-2.5 border-l border-[#8a6a2a]/30 pl-3 text-note
+                  leading-[1.85] text-muted">
+      <AnchoredText text={basisLine} />
+    </p>
+  ) : null;
 
   return (
-    <div className="p3-theme-card">
+    <div className="p3-theme-card" data-card-main-claim={card.main_claim ?? ""}
+         data-publication-status={card.publication_status ?? ""}>
       <span className="p3-reading-number">{String(order ?? card.index + 1).padStart(2, "0")}</span>
       <div className="min-w-0">
         <h3 className={showTakeaway ? "p3-card-title" : "p3-card-takeaway"}>
@@ -200,21 +219,16 @@ function CardBlock({ card, sessionId, depth, order }: {
 
         {/* 观察是骨架里必填的那一句：它缺了，这张卡就没有可读的正文。
             所以不摆一个空段落占位——这一行也一起不渲染。 */}
+        {/* 术语型新卡：先给盘面/术语出处，再读意象；旧卡仍先观察、后盘面。 */}
+        {termStyle && basisBlock}
+
         {observe && (
           <p className="p3-prose mt-3">
             <AnchoredText text={observe} />
           </p>
         )}
 
-        {/* 盘面：一句推理（术语 + 白话 + 所以）。
-            正文刻意说人话，代价是读者看不出"这是命理"；这一行补的就是那口气，
-            所以放在观察之后、场景之前——先给"凭什么"，再给"什么时候"。 */}
-        {basisLine && (
-          <p className="mt-2.5 border-l border-[#8a6a2a]/30 pl-3 text-note
-                        leading-[1.85] text-muted">
-            <AnchoredText text={basisLine} />
-          </p>
-        )}
+        {!termStyle && basisBlock}
 
         {depth !== "brief" && (
           <>
@@ -257,6 +271,24 @@ function CardBlock({ card, sessionId, depth, order }: {
           </>
         )}
 
+        {unsupported && (
+          <p data-card-inference className="mt-3 border-l-2 border-amber-700/40 pl-3 text-note text-muted">
+            盘面推读 · 无原典支持
+          </p>
+        )}
+
+        {!unsupported && sourceClaim && (
+          <p data-card-source-claim className="mt-3 border-l-2 border-[#8a6a2a]/45 pl-3 text-note text-muted">
+            原典支持 · 「{sourceClaim}」
+          </p>
+        )}
+
+        {termStyle && tradition && (
+          <p className="mt-4 border-t border-dashed rule pt-3 text-note leading-[1.85] text-muted">
+            {tradition}
+          </p>
+        )}
+
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-note">
           {/* 没有锚点就不留这颗按钮：写着「盘面依据（0）」、点开又是空的，
               读者会以为页面坏了。依据是这张卡的溯源，缺了是后端的硬错（card:no_anchor），
@@ -271,20 +303,20 @@ function CardBlock({ card, sessionId, depth, order }: {
           )}
           {/* 原典依据：这是「凭什么这么判」的入口。盘面依据回答"值对不对"，
               原典依据回答"判断有没有出处"——两件事，所以两颗按钮，不合并。 */}
-          {judgments.length > 0 && (
+          {visibleJudgments.length > 0 && (
             <button type="button" data-card-judgments aria-expanded={openJudgments} onClick={() => setOpenJudgments((prev) => !prev)}
                     className="border-b border-dashed border-ink/25 pb-px text-muted
                                transition-colors hover:text-ink/70">
-              {openJudgments ? "收起" : "原典 " + judgments.length}
+              {openJudgments ? "收起" : "原典 " + visibleJudgments.length}
             </button>
           )}
           <Feedback sessionId={sessionId} index={card.index} verdict={verdict}
                     onPick={setVerdict} />
         </div>
 
-        {openJudgments && judgments.length > 0 && (
+        {openJudgments && visibleJudgments.length > 0 && (
           <ul data-card-judgment-rows className="mt-3 space-y-2 bg-paper px-4 py-3">
-            {judgments.map((row, index) => {
+            {visibleJudgments.map((row, index) => {
               // 「读法」是我们的概括，**不是原文**：只有在它确实有别于逐字原文时才摆出来。
               // 空串 / 纯空白 / 与 `quote` 相同（含只差首尾空白）都不显示——
               // 把原文再念一遍会给读者一个错觉：那也是书上的一行。
