@@ -4,6 +4,7 @@ from __future__ import annotations
 
 LIMITED_CLAIMS = {
     "bz.ditian.shuaiwang": "旺中有衰者存，不可損也",
+    "bz.tiande": "能回凶作善",
     "zw.tianfu.caibo": "天府富足",
     "zw.tianji.caibo": "天机劳心费力生财",
     "zw.tianxiang.guanlu": "官祿得之則顯榮",
@@ -21,6 +22,17 @@ REVIEWED = {
             "revision": "844360",
             "paragraph": "衰旺論·旺則宜洩宜傷",
             "quote_sha256": "644ff3a6e0322303825cf1e0bb34423222810fabdd9283b4a7ba7b4fda9b4d92",
+        },
+    },
+    "bz.tiande": {
+        "rule_version": "d1e3c58b6901d201",
+        "system": "bazi",
+        "segment": {
+            "book": "三命通會",
+            "edition": "维基文库电子本，未与影印本对校",
+            "revision": "2184219",
+            "paragraph": "卷三·论天月德（天德）",
+            "quote_sha256": "1f0bb8ec077453d749037e3809994d992cad4c8da6b69eab0da46c096a98661b",
         },
     },
     "zw.tianfu.caibo": {

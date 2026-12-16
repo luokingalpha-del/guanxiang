@@ -91,6 +91,7 @@ from __future__ import annotations
 import copy
 
 from engine.bazi import relations as _bazi_relations
+from engine.bazi import shensha as _bazi_shensha
 
 PALACE_STAR_FIELDS = ("major_stars", "minor_stars", "adjective_stars")
 PILLAR_KEYS = ("year", "month", "day", "time")
@@ -298,7 +299,8 @@ def _ctx_pillar(context: dict, key: str) -> dict:
     if norm not in pillars:
         raise PredicateError(f"该柱不存在或未排：{key}")
     item = pillars[norm]
-    if not isinstance(item, dict) or item.get("unarranged"):
+    if (not isinstance(item, dict) or item.get("unarranged")
+            or "malformed" in item):
         raise PredicateError(f"该柱不存在或未排：{key}")
     return {"norm": norm, "item": item}
 
@@ -308,6 +310,81 @@ def _ctx_palace(context: dict, name: str) -> dict:
         if isinstance(palace, dict) and palace.get('name') == name:
             return palace
     raise PredicateError(f"宫里没有这个宫名：{name}")
+
+
+def _pillar_tables():
+    from engine.common.calendar import BRANCHES, STEMS
+    return STEMS, BRANCHES
+
+
+def _is_legally_unarranged_time(key: str, pillar: dict) -> bool:
+    if (key != "time" or not isinstance(pillar, dict)
+            or "malformed" in pillar):
+        return False
+    if pillar.get("present") is not True or pillar.get("known") is not False:
+        return False
+    return all(field in pillar and pillar[field] is None
+               for field in ("gan", "zhi", "ganzhi"))
+
+
+def _validate_pillar_fields(key: str, pillar, *, require_full: bool) -> bool:
+    if (not isinstance(pillar, dict) or "malformed" in pillar
+            or pillar.get("unarranged")):
+        return False
+    if _is_legally_unarranged_time(key, pillar):
+        return True
+    stems, branches = _pillar_tables()
+    if not any(field in pillar for field in ("gan", "zhi", "ganzhi")):
+        return False
+    if require_full:
+        for field in ("gan", "zhi", "ganzhi"):
+            if field not in pillar or pillar.get(field) is None:
+                return False
+    if "gan" in pillar:
+        gan = pillar.get("gan")
+        if not isinstance(gan, str) or gan not in stems:
+            return False
+    if "zhi" in pillar:
+        zhi = pillar.get("zhi")
+        if not isinstance(zhi, str) or zhi not in branches:
+            return False
+    if "gan" in pillar and "zhi" in pillar:
+        if (stems.index(pillar["gan"]) % 2) != (branches.index(pillar["zhi"]) % 2):
+            return False
+    if "ganzhi" in pillar:
+        ganzhi = pillar.get("ganzhi")
+        if (not isinstance(ganzhi, str) or len(ganzhi) != 2
+                or ganzhi[0] not in stems or ganzhi[1] not in branches
+                or (stems.index(ganzhi[0]) % 2) != (branches.index(ganzhi[1]) % 2)):
+            return False
+        if "gan" in pillar and ganzhi[0] != pillar["gan"]:
+            return False
+        if "zhi" in pillar and ganzhi[1] != pillar["zhi"]:
+            return False
+    return True
+
+
+def _shensha_at_valid(item: dict, real_at: set, pillars: dict) -> bool:
+    at = item.get('at')
+    if not isinstance(at, list) or not at:
+        return False
+    fields = {"干": "gan", "支": "zhi", "柱": "ganzhi"}
+    for hit in at:
+        if not isinstance(hit, dict):
+            return False
+        pillar_key = hit.get('pillar')
+        unit = hit.get('unit')
+        char = hit.get('char')
+        if (not isinstance(pillar_key, str) or not isinstance(unit, str)
+                or not isinstance(char, str)):
+            return False
+        if (pillar_key, unit, char) not in real_at:
+            return False
+        field = fields.get(unit)
+        pillar = pillars.get(pillar_key)
+        if field is None or not isinstance(pillar, dict) or pillar.get(field) != char:
+            return False
+    return True
 
 
 def _evaluate_supported(context: dict, system: str, pred: tuple):
@@ -333,18 +410,23 @@ def _evaluate_supported(context: dict, system: str, pred: tuple):
         if system != "bazi":
             raise PredicateError("关系谓词只用于八字")
         _, kind = pred
-        if kind != "六冲":
+        if kind not in ("六冲", "六合"):
             return None
         relations = context.get('relations') or {}
-        chong = (relations.get('zhi') or {}).get('chong')
-        ok = bool(chong)
-        legal_pairs = _bazi_relations.ZHI_CHONG
+        field = "liuhe" if kind == "六合" else "chong"
+        entries = (relations.get('zhi') or {}).get(field)
+        ok = bool(entries)
+        legal_pairs = (_bazi_relations.ZHI_LIUHE if kind == "六合"
+                       else _bazi_relations.ZHI_CHONG)
         pillars = context.get('pillars') or {}
+        pillars_ok = isinstance(pillars, dict) and all(
+            _validate_pillar_fields(key, pillar, require_full=False)
+            for key, pillar in pillars.items())
         valid = False
-        if isinstance(chong, list) and chong:
+        if isinstance(entries, list) and entries and pillars_ok:
             valid = True
-            for item in chong:
-                if not isinstance(item, dict) or item.get('type') != '六冲':
+            for item in entries:
+                if not isinstance(item, dict) or item.get('type') != kind:
                     valid = False
                     break
                 pair = item.get('pair')
@@ -375,8 +457,61 @@ def _evaluate_supported(context: dict, system: str, pred: tuple):
                         or frozenset(pair) not in legal_pairs):
                     valid = False
                     break
-        return ok, {"expected": kind, "observed": copy.deepcopy(chong),
-                    "field_refs": ["relations.zhi.chong"],
+        return ok, {"expected": kind, "observed": copy.deepcopy(entries),
+                    "field_refs": ["relations.zhi." + field],
+                    "field_exists": valid, "ok": ok}
+    if name == "神煞":
+        if system != "bazi":
+            raise PredicateError("神煞谓词只用于八字")
+        _, star = pred
+        known = isinstance(star, str) and star in _bazi_shensha.SHENSHA_NAMES
+        shensha = context.get('shensha')
+        items = shensha.get('list') if isinstance(shensha, dict) else None
+        matches = ([item for item in items
+                    if isinstance(item, dict) and item.get("name") == star]
+                   if isinstance(items, list) else [])
+        ok = bool(known and matches)
+        valid = False
+        if known and matches:
+            pillars = context.get('pillars')
+            clean_pillars = None
+            if isinstance(pillars, dict):
+                keys = set(pillars)
+                if ({"year", "month", "day"} <= keys
+                        and keys <= {"year", "month", "day", "time"}
+                        and all(_validate_pillar_fields(key, pillar, require_full=True)
+                                for key, pillar in pillars.items())):
+                    clean_pillars = {}
+                    for key in ("year", "month", "day", "time"):
+                        if key not in pillars:
+                            continue
+                        pillar = pillars[key]
+                        if _is_legally_unarranged_time(key, pillar):
+                            continue
+                        clean_pillars[key] = {
+                            "gan": pillar["gan"],
+                            "zhi": pillar["zhi"],
+                            "ganzhi": pillar["gan"] + pillar["zhi"],
+                        }
+            real = None
+            if clean_pillars is not None:
+                try:
+                    real = _bazi_shensha.shensha(clean_pillars)
+                except (KeyError, ValueError, TypeError):
+                    real = None
+            real_items = real.get('list') if isinstance(real, dict) else []
+            real_at = set()
+            for entry in real_items or []:
+                if not isinstance(entry, dict) or entry.get('name') != star:
+                    continue
+                for hit in entry.get('at') or []:
+                    if isinstance(hit, dict):
+                        real_at.add((hit.get('pillar'), hit.get('unit'), hit.get('char')))
+            valid = (clean_pillars is not None and bool(real_at)
+                     and all(_shensha_at_valid(item, real_at, clean_pillars)
+                             for item in matches))
+        return ok, {"expected": star, "observed": copy.deepcopy(items),
+                    "field_refs": ["shensha.list"],
                     "field_exists": valid, "ok": ok}
     if name == "十神干":
         if system != "bazi":

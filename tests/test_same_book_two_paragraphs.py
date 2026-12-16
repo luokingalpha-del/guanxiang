@@ -59,10 +59,10 @@ class TestRealData:
         """
         citation = _rule().citation
         assert citation.status == STATUS_CITED
-        record = direction.verdict_for(RULE_ID)
-        assert record["paragraph"] == SECOND, (
-            "最强判定应当来自〈戰合論〉——这正是「名字与机制分两段」的由来")
-        assert direction_grade(RULE_ID) == "原典直引"
+        records = direction.load()[RULE_ID]
+        assert [record["paragraph"] for record in records] == [FIRST, SECOND]
+        assert [record["verdict"] for record in records] == ["弱支持", "弱支持"]
+        assert direction_grade(RULE_ID) == "原典部分支持"
 
     def test_k2_counts_one_book_not_two(self):
         """K2 数的是 distinct book：同书两段仍然只算 1 部。"""
@@ -143,9 +143,13 @@ class TestAnchorIsReachable:
         assert not problems, "\n".join(problems)
 
     def test_the_check_catches_a_planted_mismatch(self):
-        """反证：把〈戰合論〉从依据里拿掉，检查必须点名这条条目。"""
-        found = direction.uncited(RULE_ID, {("滴天髓", FIRST)})
-        assert found and RULE_ID in found and SECOND in found, found
+        """反证：把当前档位所依据的那段从依据里拿掉，检查必须点名这条条目。
+
+        用户 2026-12-16 审定后两条同名记录均为「弱支持」，`verdict_for` 的
+        同档并列取首条，因此现在的最强落点是〈通隔論〉。
+        """
+        found = direction.uncited(RULE_ID, {("滴天髓", SECOND)})
+        assert found and RULE_ID in found and FIRST in found, found
 
     def test_the_check_is_silent_when_the_paragraph_is_cited(self):
         cited = {("滴天髓", FIRST), ("滴天髓", SECOND)}

@@ -9,7 +9,7 @@ import json
 
 SCHEMA_VERSION = 1
 SYSTEM_VERSION = 1
-SYSTEM_VERSIONS = {"bazi": 2, "ziwei": 1}
+SYSTEM_VERSIONS = {"bazi": 3, "ziwei": 1}
 STAR_FIELDS = ("major_stars", "minor_stars", "adjective_stars")
 PILLAR_KEYS = ("year", "month", "day", "time")
 
@@ -37,6 +37,62 @@ def _star_list(value):
     return copy.deepcopy(value)
 
 
+def _project_relation_entries(value):
+    if not isinstance(value, list):
+        return copy.deepcopy(value)
+    projected = []
+    for entry in value:
+        if not isinstance(entry, dict):
+            projected.append(copy.deepcopy(entry))
+            continue
+        at_raw = entry.get('at')
+        if isinstance(at_raw, list):
+            at_items = []
+            for item in at_raw:
+                if isinstance(item, dict):
+                    at_items.append({'pillar': item.get('pillar'),
+                                     'char': item.get('char')})
+                else:
+                    at_items.append(copy.deepcopy(item))
+        else:
+            at_items = copy.deepcopy(at_raw)
+        projected.append({
+            'type': entry.get('type'),
+            'pair': entry.get('pair'),
+            'at': at_items,
+        })
+    return projected
+
+
+def _project_shensha_list(value):
+    if not isinstance(value, list):
+        return copy.deepcopy(value)
+    projected = []
+    for entry in value:
+        if not isinstance(entry, dict):
+            projected.append(copy.deepcopy(entry))
+            continue
+        item = {}
+        if 'name' in entry:
+            item['name'] = copy.deepcopy(entry.get('name'))
+        if 'at' in entry:
+            at_raw = entry.get('at')
+            if isinstance(at_raw, list):
+                at_items = []
+                for at in at_raw:
+                    if isinstance(at, dict):
+                        at_items.append({'pillar': at.get('pillar'),
+                                         'unit': at.get('unit'),
+                                         'char': at.get('char')})
+                    else:
+                        at_items.append(copy.deepcopy(at))
+            else:
+                at_items = copy.deepcopy(at_raw)
+            item['at'] = at_items
+        projected.append(item)
+    return projected
+
+
 def build_context(chart: dict, system: str) -> dict:
     chart = chart or {}
     if system == 'bazi':
@@ -47,8 +103,10 @@ def build_context(chart: dict, system: str) -> dict:
                 if key not in source:
                     continue
                 pillar = source.get(key)
-                if not isinstance(pillar, dict) or not pillar:
+                if pillar is None or pillar == {}:
                     item = {"unarranged": True}
+                elif not isinstance(pillar, dict):
+                    item = {"malformed": copy.deepcopy(pillar)}
                 else:
                     item = {"present": True}
                     if "zhi" in pillar:
@@ -57,6 +115,12 @@ def build_context(chart: dict, system: str) -> dict:
                         item["shishen_gan"] = copy.deepcopy(pillar.get("shishen_gan"))
                     else:
                         item["shishen_gan_missing"] = True
+                    if "gan" in pillar:
+                        item["gan"] = copy.deepcopy(pillar.get("gan"))
+                    if "ganzhi" in pillar:
+                        item["ganzhi"] = copy.deepcopy(pillar.get("ganzhi"))
+                    if "known" in pillar:
+                        item["known"] = copy.deepcopy(pillar.get("known"))
                 pillars[key] = item
         out = {"system": "bazi", "pillars": pillars}
         strength = chart.get('day_master_strength')
@@ -65,33 +129,16 @@ def build_context(chart: dict, system: str) -> dict:
         relations = chart.get('relations')
         if isinstance(relations, dict):
             zhi = relations.get('zhi')
-            if isinstance(zhi, dict) and 'chong' in zhi:
-                chong = zhi.get('chong')
-                if isinstance(chong, list):
-                    projected = []
-                    for entry in chong:
-                        if isinstance(entry, dict):
-                            at_raw = entry.get('at')
-                            if isinstance(at_raw, list):
-                                at_items = []
-                                for item in at_raw:
-                                    if isinstance(item, dict):
-                                        at_items.append({'pillar': item.get('pillar'),
-                                                         'char': item.get('char')})
-                                    else:
-                                        at_items.append(copy.deepcopy(item))
-                            else:
-                                at_items = copy.deepcopy(at_raw)
-                            projected.append({
-                                'type': entry.get('type'),
-                                'pair': entry.get('pair'),
-                                'at': at_items,
-                            })
-                        else:
-                            projected.append(copy.deepcopy(entry))
-                else:
-                    projected = copy.deepcopy(chong)
-                out['relations'] = {'zhi': {'chong': projected}}
+            if isinstance(zhi, dict):
+                projected_zhi = {}
+                for key in ('chong', 'liuhe'):
+                    if key in zhi:
+                        projected_zhi[key] = _project_relation_entries(zhi.get(key))
+                if projected_zhi:
+                    out['relations'] = {'zhi': projected_zhi}
+        shensha = chart.get('shensha')
+        if isinstance(shensha, dict) and 'list' in shensha:
+            out['shensha'] = {'list': _project_shensha_list(shensha.get('list'))}
         return out
     if system == 'ziwei':
         source = chart.get('palaces')
