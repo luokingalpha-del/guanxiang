@@ -27,14 +27,15 @@ P4 之后不再是"全部 cited"：八字的 3 条已升 `verified`（两个独�
 from __future__ import annotations
 
 from engine.knowledge import rules_astro, rules_bazi, rules_ziwei, rules_zodiac
-from engine.knowledge.match import PredicateError, holds, match as _match
+from engine.knowledge.match import (PredicateError, holds, match as _match,
+                                     match_with_batch as _match_with_batch)
 from engine.knowledge.schema import (Citation, LEVEL_COMMON, LEVELS, LEVEL_DERIVED,
                                      LEVEL_MNEMONIC, OUTBOUND_STATUSES, Rule,
                                      STATUSES, STATUS_CITED, STATUS_CORROBORATED,
                                      STATUS_DRAFT, STATUS_RANK, STATUS_VERIFIED,
                                      STRENGTHS, Source)
 
-__all__ = ["match", "rules_for", "stats", "provenance_line", "located_count",
+__all__ = ["match", "match_with_batch", "rules_for", "stats", "provenance_line", "located_count",
            "PredicateError", "Rule", "Source", "Citation", "LEVELS",
            "LEVEL_COMMON", "LEVEL_MNEMONIC", "LEVEL_DERIVED", "STRENGTHS",
            "STATUSES", "STATUS_RANK", "OUTBOUND_STATUSES", "STATUS_DRAFT",
@@ -61,7 +62,12 @@ def rules_for(kind: str) -> tuple[Rule, ...]:
 
 def match(kind: str, chart: dict) -> list[dict]:
     """返回命中的知识条目。没命中就是空列表——不补、不猜。"""
-    return _match(chart, rules_for(kind))
+    return _match(chart, rules_for(kind), kind=kind)
+
+
+def match_with_batch(kind: str, chart: dict, scope):
+    """One controlled build/match returning hits and sealed batch."""
+    return _match_with_batch(chart, rules_for(kind), kind=kind, scope=scope)
 
 
 def stats() -> dict:

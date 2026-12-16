@@ -277,8 +277,8 @@ def _verify_provided(provided: dict | None, pillars: dict) -> dict | None:
 
 # ---------------------------------------------------------------- 对外入口
 
-def build_bazi_chart(payload: dict) -> dict:
-    """主入口。返回符合需求方案 §4.1.3 契约的结构化 JSON。"""
+def build_bazi_chart(payload: dict, scope=None):
+    """主入口；带 scope 时同一轮返回 (chart, sealed batch)。"""
     bi = normalize(payload)  # 信息不足会抛 ChartInputError → 上层转追问
     resolve_true_solar_time(bi, payload)  # 有经度就默认开，出处写进 ruleset
 
@@ -381,6 +381,10 @@ def build_bazi_chart(payload: dict) -> dict:
     }
     # 知识库条目：条件由代码对上面这份盘求值，不由模型判断。
     # 放在最后算，因为它读的是 result 里的结构（pillars / shensha / relations）。
+    if scope is not None:
+        hits, batch = knowledge.match_with_batch("bazi", result, scope)
+        result["knowledge"] = hits
+        return result, batch
     result["knowledge"] = knowledge.match("bazi", result)
     return result
 

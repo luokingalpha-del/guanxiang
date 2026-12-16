@@ -88,6 +88,10 @@
 
 from __future__ import annotations
 
+import copy
+
+from engine.bazi import relations as _bazi_relations
+
 PALACE_STAR_FIELDS = ("major_stars", "minor_stars", "adjective_stars")
 PILLAR_KEYS = ("year", "month", "day", "time")
 PILLAR_LABELS = {"year": "年", "month": "月", "day": "日", "time": "时"}
@@ -287,20 +291,172 @@ def _astro_house(chart: dict, index: int) -> dict:
     raise PredicateError(f"盘上没有第 {index} 宫（盘上有 {[h.get('index') for h in houses]}）")
 
 
-def holds(chart: dict, system: str, pred: tuple) -> bool:
+def _ctx_pillar(context: dict, key: str) -> dict:
+    norm = key if key in ('year', 'month', 'day', 'time') else {
+        '年': 'year', '月': 'month', '日': 'day', '时': 'time'}.get(key, key)
+    pillars = context.get('pillars') or {}
+    if norm not in pillars:
+        raise PredicateError(f"该柱不存在或未排：{key}")
+    item = pillars[norm]
+    if not isinstance(item, dict) or item.get("unarranged"):
+        raise PredicateError(f"该柱不存在或未排：{key}")
+    return {"norm": norm, "item": item}
+
+
+def _ctx_palace(context: dict, name: str) -> dict:
+    for palace in context.get('palaces') or []:
+        if isinstance(palace, dict) and palace.get('name') == name:
+            return palace
+    raise PredicateError(f"宫里没有这个宫名：{name}")
+
+
+def _evaluate_supported(context: dict, system: str, pred: tuple):
+    """Return (ok, evidence) from the frozen P1b evaluation context."""
     name = pred[0]
-    if name == "宫有星":
-        _, palace_name, star = pred
-        return star in _stars(_palace(chart, palace_name))
-    if name == "宫无主星":
-        _, palace_name = pred
-        return not (_palace(chart, palace_name).get("major_stars") or [])
+    if name == "日主旺衰":
+        if system != "bazi":
+            raise PredicateError("日主旺衰谓词只用于八字")
+        _, wanted = pred
+        if wanted not in STRENGTH_VERDICTS:
+            raise PredicateError("未知日主旺衰取值")
+        entry = context.get('day_master_strength')
+        if not isinstance(entry, dict) or entry.get('verdict') is None:
+            raise PredicateError("盘上没有 day_master_strength.verdict")
+        actual = entry.get('verdict')
+        if not actual:
+            raise PredicateError("盘上没有 day_master_strength.verdict")
+        ok = actual == wanted
+        return ok, {"expected": wanted, "observed": actual,
+                    "field_refs": ["day_master_strength.verdict"],
+                    "field_exists": True, "ok": ok}
+    if name == "关系":
+        if system != "bazi":
+            raise PredicateError("关系谓词只用于八字")
+        _, kind = pred
+        if kind != "六冲":
+            return None
+        relations = context.get('relations') or {}
+        chong = (relations.get('zhi') or {}).get('chong')
+        ok = bool(chong)
+        legal_pairs = _bazi_relations.ZHI_CHONG
+        pillars = context.get('pillars') or {}
+        valid = False
+        if isinstance(chong, list) and chong:
+            valid = True
+            for item in chong:
+                if not isinstance(item, dict) or item.get('type') != '六冲':
+                    valid = False
+                    break
+                pair = item.get('pair')
+                at = item.get('at')
+                if (not isinstance(pair, str) or len(pair) != 2
+                        or not isinstance(at, list) or len(at) != 2):
+                    valid = False
+                    break
+                ends = []
+                for end in at:
+                    if not isinstance(end, dict):
+                        valid = False
+                        break
+                    pillar_key = end.get('pillar')
+                    char = end.get('char')
+                    if pillar_key not in ('year', 'month', 'day', 'time') or not isinstance(char, str):
+                        valid = False
+                        break
+                    pillar = pillars.get(pillar_key)
+                    if not isinstance(pillar, dict) or pillar.get('zhi') != char:
+                        valid = False
+                        break
+                    ends.append((pillar_key, char))
+                if not valid:
+                    break
+                if (len({end[0] for end in ends}) != 2
+                        or frozenset(pair) != frozenset(end[1] for end in ends)
+                        or frozenset(pair) not in legal_pairs):
+                    valid = False
+                    break
+        return ok, {"expected": kind, "observed": copy.deepcopy(chong),
+                    "field_refs": ["relations.zhi.chong"],
+                    "field_exists": valid, "ok": ok}
     if name == "十神干":
+        if system != "bazi":
+            raise PredicateError("十神干谓词只用于八字")
         _, key, shishen = pred
-        return _pillar(chart, key).get("shishen_gan") == shishen
+        pill = _ctx_pillar(context, key)
+        item = pill["item"]
+        exists = ("shishen_gan" in item and "shishen_gan_missing" not in item
+                  and "malformed" not in item)
+        actual = item.get("shishen_gan") if exists else None
+        ok = bool(exists and actual == shishen)
+        return ok, {
+            "expected": shishen, "observed": actual,
+            "field_refs": ["pillars[" + pill["norm"] + "].shishen_gan"],
+            "field_exists": exists, "ok": ok,
+        }
+    if name == "宫有星":
+        if system != "ziwei":
+            raise PredicateError("宫有星谓词只用于紫微")
+        _, palace_name, star = pred
+        palace = _ctx_palace(context, palace_name)
+        refs = []
+        stars = []
+        for field in PALACE_STAR_FIELDS:
+            entry = palace.get(field)
+            if not isinstance(entry, dict) or not entry.get('present'):
+                continue
+            refs.append("palaces[" + palace_name + "]." + field + "[].name")
+            value = entry.get('value')
+            if isinstance(value, list):
+                for item in value:
+                    if isinstance(item, dict) and isinstance(item.get('name'), str):
+                        stars.append(item['name'])
+        ok = star in stars
+        return ok, {
+            "expected": star, "observed": stars,
+            "field_refs": refs,
+            "field_exists": bool(refs), "ok": ok,
+        }
+    if name == "宫无主星":
+        if system != "ziwei":
+            raise PredicateError("宫无主星谓词只用于紫微")
+        _, palace_name = pred
+        palace = _ctx_palace(context, palace_name)
+        entry = palace.get('major_stars')
+        if entry is None:
+            return True, {
+                "expected": [], "observed": None,
+                "field_refs": ["palaces[" + palace_name + "].major_stars"],
+                "field_exists": False, "ok": True,
+            }
+        value = entry.get('value')
+        ok = not value
+        # Only a real empty list is proof; null/false/non-list are legacy hits only.
+        eligible = isinstance(value, list) and value == []
+        return ok, {
+            "expected": [], "observed": value,
+            "field_refs": ["palaces[" + palace_name + "].major_stars"],
+            "field_exists": eligible, "ok": ok,
+        }
+    return None
+
+
+def holds(chart: dict, system: str, pred: tuple) -> bool:
+    from engine.knowledge.match_record import build_context
+    result = _evaluate_supported(build_context(chart, system), system, pred)
+    if result is not None:
+        return result[0]
+    return _holds_legacy(chart, system, pred)
+
+
+def _holds_legacy(chart: dict, system: str, pred: tuple) -> bool:
+    name = pred[0]
     if name == "十神支":
         _, key, shishen = pred
-        return shishen in (_pillar(chart, key).get("shishen_zhi") or [])
+        if system != "bazi":
+            raise PredicateError("十神支谓词只用于八字")
+        pillar = _pillar(chart, key)
+        actual = list(pillar.get("shishen_zhi") or [])
+        return shishen in actual
     if name == "神煞":
         _, star = pred
         if system != "bazi":
@@ -447,24 +603,95 @@ def holds(chart: dict, system: str, pred: tuple) -> bool:
     raise PredicateError(f"未知谓词：{name}")
 
 
-def match(chart: dict, rules) -> list[dict]:
-    """返回命中条目（按规则表顺序，去重）。
+def match(chart: dict, rules, kind: str = "", scope=None) -> list[dict]:
+    return match_with_batch(chart, rules, kind=kind, scope=scope)[0]
 
-    命中即"盘上确实有这个结构"，所以这里不需要模型参与；
-    也正因为如此，报告里每一句基于知识库的话都能回指到一个可复算的 id。
 
-    每条命中带一个 `origin`：**同向性判定**（`docs/67`）。为什么在命中层拼、而不是写进
-    条目的 `citation`：判定会随回查影印本而变，写进条目就等于把"判定"冻进数据，
-    改一次判定要改 50 处文本；拼在这里，改登记表一处，提示词与报告同时变。
+def match_with_batch(chart: dict, rules, kind: str = "", scope=None):
+    return _match_impl(chart, rules, kind=kind, scope=scope)
+
+
+def _match_impl(chart: dict, rules, kind: str = "", scope=None):
+    """返回命中条目；P1a 只在三谓词同一次求值成功时生成 MatchRecord。
+
+    MatchRecord 由本函数当场生成，不接受外部 trace，也不能拿别的 chart 重打包。
+    未覆盖谓词/混合规则仍按 legacy 命中，但不挂记录。
     """
-    from engine.knowledge import direction
+    import copy
 
+    from engine.knowledge import direction
+    from engine.knowledge.match_record import (build_context as _build_context,
+                                                record_id as _record_id,
+                                                rule_version as _rule_version,
+                                                snapshot_id as _snapshot_id)
+
+    from engine.knowledge.match_record import BatchEvaluationError, _BatchCollector
+    batch = _BatchCollector(scope) if scope is not None else None
+    if scope is not None:
+        rules = tuple(rules)
+        seen_versions: dict[str, str] = {}
+        for rule in rules:
+            version = _rule_version(rule)
+            if rule.id in seen_versions and seen_versions[rule.id] != version:
+                raise BatchEvaluationError("two versions of one rule in one batch")
+            seen_versions[rule.id] = version
+    aliases = {"紫微": "ziwei", "ziwei": "ziwei", "八字": "bazi", "bazi": "bazi"}
+    trusted_kind = aliases.get(kind, kind)
+    contexts: dict[str, dict] = {}
+    snapshots: dict[str, str] = {}
     hits: list[dict] = []
     for rule in rules:
-        if all(holds(chart, rule.system, pred) for pred in rule.when):
-            item = rule.to_dict()
-            origin = direction.payload(rule.id)
-            if origin:
-                item["origin"] = origin
-            hits.append(item)
-    return hits
+        evidence: list[dict] = []
+        all_supported = True
+        matched = True
+        if rule.system not in contexts:
+            contexts[rule.system] = _build_context(chart, rule.system)
+            snapshots[rule.system] = _snapshot_id(contexts[rule.system], rule.system)
+        context = contexts[rule.system]
+        for index, pred in enumerate(rule.when):
+            result = _evaluate_supported(context, rule.system, pred)
+            if result is None:
+                all_supported = False
+                if not _holds_legacy(chart, rule.system, pred):
+                    matched = False
+                    break
+                continue
+            ok, item = result
+            if not ok:
+                matched = False
+                break
+            item["predicate_index"] = index
+            item["operator"] = pred[0]
+            item["operands"] = list(pred[1:])
+            item["rule_id"] = rule.id
+            item["system"] = rule.system
+            evidence.append(item)
+        if not matched:
+            continue
+        hit = rule.to_dict()
+        origin = direction.payload(rule.id)
+        if origin:
+            hit["origin"] = origin
+        kind_ok = not trusted_kind or rule.system == trusted_kind
+        if (kind_ok and all_supported and evidence and len(evidence) == len(rule.when)
+                and all(item.get("field_exists") is True for item in evidence)):
+            version = _rule_version(rule)
+            snapshot = snapshots[rule.system]
+            hit["match_record"] = {
+                "schema_version": 1,
+                "rule_id": rule.id,
+                "rule_version": version,
+                "system": rule.system,
+                "evaluation_snapshot_id": snapshot,
+                "evaluation_record_id": _record_id(version, rule.system, snapshot),
+                "trace": copy.deepcopy(evidence),
+                "claim": rule.claim,
+                "counter": rule.counter,
+                "sources": copy.deepcopy((hit.get("evidence") or {}).get("sources") or []),
+                "origin": copy.deepcopy(origin),
+                "evaluated": True,
+            }
+            if batch is not None:
+                batch.add(rule.id, hit["match_record"])
+        hits.append(hit)
+    return hits, (batch.seal() if batch is not None else None)
