@@ -114,7 +114,8 @@ def project_card(card, findings: list[dict], *, contract: str = "",
             try:
                 from engine.knowledge.match_record import _EvaluationQuery
                 source = (type(query) is _EvaluationQuery
-                          and query.qualify(rule_id, claim_text, sources, scope=scope) is True)
+                          and query.qualify(rule_id, claim_text, sources,
+                                            scope=scope, system=system) is True)
             except (TypeError, AttributeError):
                 source = False
 

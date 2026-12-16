@@ -171,7 +171,7 @@ def _attach_surrounded(palaces: list[dict]) -> None:
         }
 
 
-def build_ziwei_chart(payload: dict) -> dict:
+def build_ziwei_chart(payload: dict, scope=None):
     birth = normalize(payload)
 
     if birth.time_precision in ("L2", "L3"):
@@ -512,5 +512,9 @@ def build_ziwei_chart(payload: dict) -> dict:
         ruleset.update(flying.RULESET)
 
     # 知识库条目：条件由代码对上面这份盘求值（星落在哪一宫是事实，不由模型判断）。
+    if scope is not None:
+        hits, batch = knowledge.match_with_batch("ziwei", result, scope)
+        result["knowledge"] = hits
+        return result, batch
     result["knowledge"] = knowledge.match("ziwei", result)
     return result

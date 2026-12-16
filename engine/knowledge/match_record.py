@@ -166,7 +166,7 @@ class _EvaluationQuery:
         return any(entry.rule_id == rule_id for entry in self.__entries)
 
     def qualify(self, rule_id: str, main_claim: str, sources: list[dict], *,
-                scope: EvaluationScope) -> bool:
+                scope: EvaluationScope, system: str | None = None) -> bool:
         if type(scope) is not EvaluationScope:
             return False
         if (scope.session_id != self.__scope.session_id
@@ -179,7 +179,8 @@ class _EvaluationQuery:
             return False
         entry = next((item for item in self.__entries if item.rule_id == rule_id), None)
         if (entry is None or entry.rule_version != reviewed["rule_version"]
-                or entry.system != reviewed["system"]):
+                or entry.system != reviewed["system"]
+                or (system is not None and entry.system != system)):
             return False
         from engine.knowledge.source_support import pair_sources
         segment = reviewed["segment"]

@@ -111,7 +111,9 @@ def _charts_of(req: ReadingRequest, engines, today: _dt.date | None = None,
                      if k in ("birth_date", "hour", "minute", "time_precision",
                               "gender", "birthplace", "calendar_type")})
     charts = {}
-    for kind in CHART_KINDS:
+    kinds = tuple(kind for kind in CHART_KINDS
+                  if not req.systems or kind in req.systems)
+    for kind in kinds:
         if scope is not None and hasattr(engines, "build_with_scope"):
             chart, query = engines.build_with_scope(kind, slots, scope=scope)
             charts[kind] = chart
@@ -119,7 +121,8 @@ def _charts_of(req: ReadingRequest, engines, today: _dt.date | None = None,
                 queries_out[kind] = query
         else:
             charts[kind] = engines.build(kind, slots)
-    charts["ziwei"] = attach_liunian(charts["ziwei"], today or _dt.date.today())
+    if "ziwei" in charts:
+        charts["ziwei"] = attach_liunian(charts["ziwei"], today or _dt.date.today())
     return charts
 
 

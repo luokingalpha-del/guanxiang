@@ -252,6 +252,12 @@ class RealEngines:
         if kind == "bazi" and scope is not None:
             from engine.bazi.engine import build_bazi_chart
             return build_bazi_chart(self.payload(slots), scope=scope)
+        if kind == "ziwei" and scope is not None:
+            from engine.ziwei.engine import build_ziwei_chart
+            payload = self.payload(slots)
+            if options:
+                payload["options"] = dict(options)
+            return build_ziwei_chart(payload, scope=scope)
         return self.build(kind, slots, options=options), None
 
     def draw(self, question: str, spread: str, seed: int | None = None,
