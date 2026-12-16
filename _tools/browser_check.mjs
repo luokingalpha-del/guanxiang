@@ -336,6 +336,7 @@ async function main() {
         subjectCard: body.includes("按这个算"),
         precision: body.includes("精确到分钟") || body.includes("精度"),
         cards: document.querySelectorAll("[data-reading-card]").length,
+        mainClaims: document.querySelectorAll('[data-card-main-claim]:not([data-card-main-claim=""])').length,
         boundary: body.includes("这盘哪里不可靠"),
         timeWindow: body.includes("时间维度"),
         overview: body.includes("三盘") || body.includes("一瞥"),
@@ -370,6 +371,8 @@ async function main() {
     record("行动层/反思层", structure.attempt && structure.reflect);
     record("每卡「盘面依据」入口", structure.evidenceButtons === structure.cards,
       `${structure.evidenceButtons}/${structure.cards}`);
+    record("每卡绑定主命题", structure.mainClaims === structure.cards,
+      `${structure.mainClaims}/${structure.cards}`);
     record("反馈按钮（3 个/fixture）", structure.feedback === 3, `${structure.feedback}`);
     record("术语与原始数据折叠", structure.folds === 2, `${structure.folds}`);
     record("简洁/标准/专业三档", structure.depth === 3, `${structure.depth}`);
