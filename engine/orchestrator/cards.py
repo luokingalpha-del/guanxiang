@@ -83,7 +83,7 @@ PLAN_DIRECTION_RE = re.compile(
 # 卡片标题：`## 表达方式` / `## 关系中的安全感`
 CARD_HEAD_RE = re.compile(r"^##\s+(?P<title>.+?)\s*$", re.MULTILINE)
 # 字段行：`观察：…` `张力：…` `尝试：…` `依据：…`
-FIELD_RE = re.compile(r"^\s*(?P<key>金句|体系|盘面|观察|场景|张力|尝试|反思|依据|判据)\s*[：:]\s*(?P<value>.*)$")
+FIELD_RE = re.compile(r"^\s*(?P<key>主命题|金句|体系|盘面|观察|场景|张力|尝试|反思|传统|依据|判据)\s*[：:]\s*(?P<value>.*)$")
 BULLET_RE = re.compile(r"^\s*(?:[-·•*]|\d+[.、)])\s+(?P<text>.+)$")
 ANCHOR_RE = re.compile(r"\[(?P<prefix>[^\[\].]+)\.[^\[\]]+?=(?P<value>[^\[\]]*)\]")
 
@@ -183,6 +183,8 @@ class Card:
     tension: str = ""
     attempt: str = ""
     reflect: list[str] = field(default_factory=list)
+    # 「传统：」一行：这张卡的适用条件与还需回盘核对的要素。旧卡没有。
+    tradition: str = ""
     anchors: list[str] = field(default_factory=list)
     # 这张卡挂了哪几条原典判据（`判据：bz.tiande、bz.xing.zhizhi` 里的 id）。
     # 它是"结论有没有原典支撑"的唯一凭证：锚点只证明盘面值对，判据才证明判断有出处。
@@ -203,6 +205,13 @@ class Card:
     # 用户要的是"生辰测算分两部分输出"——前端按这个字段分栏，
     # 没有它就只能一列混排（P5-102）。
     script: str = ""
+    # 术语型合同：本卡唯一主命题（judgment_cards 的 id）。
+    main_claim: str = ""
+    # 统一发表投影（旧卡为空/legacy）。
+    publication_status: str = ""
+    unsupported: bool = False
+    published_anchors: list[str] = field(default_factory=list)
+    published_judgments: list[str] = field(default_factory=list)
     # 「判据：无（原因）」那一行的内容：显式弃权，与"整行没写"（`judgment:none`）不同。
     # P5-87 实测：4 张卡 4/4 都没写判据行——模型把"挑不出就不写"理解成了"可以整行省掉"。
     judgment_note: str = ""
@@ -212,10 +221,15 @@ class Card:
         return {"title": self.title, "takeaway": self.takeaway,
                 "observe": self.observe, "scenes": self.scenes,
                 "tension": self.tension, "attempt": self.attempt,
-                "reflect": self.reflect, "anchors": self.anchors,
+                "reflect": self.reflect, "tradition": self.tradition,
+                "anchors": self.anchors,
                 "judgments": self.judgments, "judgment_note": self.judgment_note,
                 "basis": self.basis, "basis_line": self.basis_line,
-                "script": self.script}
+                "script": self.script, "main_claim": self.main_claim,
+                "publication_status": self.publication_status,
+                "unsupported": self.unsupported,
+                "published_anchors": self.published_anchors,
+                "published_judgments": self.published_judgments}
 
 
 # ── 「待核」标记该由什么触发 ────────────────────────────────────────────────
@@ -231,7 +245,8 @@ class Card:
 #     这类问题的后果是"可以写得更好"，不该占用信任标记。
 # 判据本身一条没删——只是出口分开了。
 TRUST_KIND_PREFIXES = ("anchor", "quote")
-TRUST_KINDS = frozenset({"card:no_anchor", "insight:jargon",
+TRUST_KINDS = frozenset({"card:no_anchor", "card:missing_basis",
+                         "card:missing_tradition", "insight:jargon",
                          # P5-56：**编造的判据 id**。这条此前落在 `style`（读者完全看不到），
                          # 而它自己的 reason 写着"这是编造出处，读者按它会查不到东西"——
                          # 那正是「待核」这两个字的定义。同类判据的口径已经定过：
@@ -327,6 +342,8 @@ def is_trust_finding(finding: dict) -> bool:
 @dataclass
 class CardsDoc:
     insight: str = ""
+    # 生成本文档的合同 id（旧存档为空，按 legacy 处理）。
+    contract: str = ""
     cards: list[Card] = field(default_factory=list)
     boundary: list[str] = field(default_factory=list)
     # 卡片计划：[(卡名, 场景条数), …]。空表示模型没给计划（不报，见 `plan_findings`）。
@@ -336,6 +353,7 @@ class CardsDoc:
 
     def to_dict(self) -> dict:
         return {"insight": self.insight,
+                "contract": self.contract,
                 "cards": [card.to_dict() for card in self.cards],
                 "boundary": self.boundary,
                 "plan": [{"title": title, "scenes": count} for title, count in self.plan],
@@ -491,6 +509,8 @@ def _parse_card(block: str) -> Card:
             elif key == "体系":
                 # 这张卡用哪套盘：八字/紫微/星盘/卦/塔罗。前端按它分栏。
                 card.script = value.strip()
+            elif key == "主命题":
+                card.main_claim = value.strip()
             elif key == "盘面":
                 # 一句推理：术语 + 白话 + 所以。见 `Card.basis_line`。
                 card.basis_line = value
@@ -516,12 +536,16 @@ def _parse_card(block: str) -> Card:
                 card.scenes.append(value)
             elif key == "反思" and value:
                 card.reflect.append(value)
+            elif key == "传统":
+                card.tradition = value
             continue
         bullet = BULLET_RE.match(line)
         if bullet and current in ("场景", "反思"):
             text = bullet.group("text").strip()
             if text:
                 (card.scenes if current == "场景" else card.reflect).append(text)
+    if card.main_claim and card.main_claim not in card.judgments:
+        card.judgments.append(card.main_claim)
     return card
 
 
@@ -810,11 +834,11 @@ def _jargon_problems(card: Card, charts: dict) -> list[dict]:
             "severity": "advisory",
             "card": card.title,
         })
-    findings.extend(_judgment_problems(card, charts))
     return findings
 
 
-def _judgment_problems(card: Card, charts: dict) -> list[dict]:
+def _judgment_problems(card: Card, charts: dict,
+                       allowed_ids: set[str] | None = None) -> list[dict]:
     """卡片声明的判据 id 是否真实存在，以及"有锚点却一条判据都没挂"。
 
     **为什么必须在卡片这一格查**：锚点校验只能证明"盘面这个值存在"，
@@ -832,7 +856,9 @@ def _judgment_problems(card: Card, charts: dict) -> list[dict]:
     """
     from engine.reading.judgment_cards import index_of
 
-    known = index_of(charts)
+    # 校验以**实际送达清单**为准；旧调用没给清单时才退回全集。
+    known = ({ident: None for ident in allowed_ids}
+             if allowed_ids is not None else index_of(charts))
     if not card.judgments:
         # 显式弃权（`判据：无（原因）`）不是缺口：模型说了"这张卡没有对得上的条目"，
         # 与"整行没写"（下面这条 judgment:none）是两件事，不能混成一个指标。
@@ -1108,7 +1134,9 @@ def _card_text(card: Card) -> str:
     （`_parse_card` 只抽 `ANCHOR_RE` 命中的那几段）。只查字段的话，照契约写在
     依据行里的原话会被判成"没引"——一张合格的卡被判违规，是这条判据最不该出的错。
     """
-    return "\n".join(part for part in (card.raw, card.takeaway, _prose_text(card)) if part)
+    # 主命题是结构化 id，不是给读者看的正文；raw 里要剔掉，否则内部语言检查会误报。
+    raw = re.sub(r"^\s*主命题\s*[：:].*$", "", card.raw, flags=re.MULTILINE)
+    return "\n".join(part for part in (raw, card.takeaway, _prose_text(card)) if part)
 
 
 def _quote_problems(card: Card, charts: dict) -> list[dict]:
@@ -1484,13 +1512,23 @@ def _padding_reuse_problems(doc: CardsDoc, charts: dict) -> list[dict]:
     return findings
 
 
-def check_card(card: Card, charts: dict, focus: str | None = None) -> list[dict]:
+def check_card(card: Card, charts: dict, focus: str | None = None,
+               contract: str = "", allowed_judgment_ids: set[str] | None = None,
+               delivered_judgments: dict | None = None) -> list[dict]:
     """一张卡的自检。返回 finding 列表，空列表表示这张卡合格。
 
     `focus`（P1-11）：本方向的白名单。给了就查标题术语有没有跑到别的方向去——
     整篇级那条（`answer._focus_form_finding`）只能事后汇总，逐卡这条能指出是哪一张。
     """
     findings: list[dict] = []
+    from engine.reading.judgment_cards import index_of
+    is_term = contract == "term_v1"
+    # 旧合同仍按全盘 index 校验；送达 allowlist 只约束 term_v1。
+    if not is_term:
+        allowed_judgment_ids = None
+    elif allowed_judgment_ids is None:
+        # term_v1 没有送达清单＝没有已核证据，不能回退整盘 index。
+        allowed_judgment_ids = set()
 
     def add(kind: str, reason: str, severity: str = "advisory") -> None:
         findings.append({"kind": kind, "reason": reason, "severity": severity,
@@ -1503,6 +1541,34 @@ def check_card(card: Card, charts: dict, focus: str | None = None) -> list[dict]
         add("card:missing_field", f"「{card.title}」缺少：{'、'.join(missing)}")
     if card.scenes and len(card.scenes) < SCENE_MIN:
         add("card:thin_scene", f"「{card.title}」只有 1 个场景，读者很难对号入座")
+    if is_term and len(card.scenes) > 3:
+        add("style:too_many_scenes", f"「{card.title}」写了 {len(card.scenes)} 个场景：术语型合同上限 3 条，第三条只写独立反例")
+    if is_term and not card.basis_line:
+        add("card:missing_basis", f"「{card.title}」缺少盘面行：术语出处与定义是术语型卡的骨架")
+    if is_term and not card.tradition:
+        add("card:missing_tradition", f"「{card.title}」缺少「传统」：适用条件与待核要素要写清")
+    if is_term:
+        if not card.main_claim:
+            add("card:missing_main_claim",
+                f"「{card.title}」缺少主命题：术语型卡必须绑定一条实际送达的判据", "fatal")
+        else:
+            if delivered_judgments is not None:
+                known_main = delivered_judgments
+            elif allowed_judgment_ids is not None:
+                known_main = {ident: None for ident in allowed_judgment_ids}
+            else:
+                known_main = index_of(charts)
+            if card.main_claim not in known_main:
+                add("card:unknown_main_claim",
+                    f"「{card.title}」的主命题 `{card.main_claim}` 不在本次实际送达的判据里",
+                    "fatal")
+            elif delivered_judgments is not None:
+                claim_item = delivered_judgments.get(card.main_claim) or {}
+                verdict = str(claim_item.get("verdict") or "")
+                if not claim_item.get("verbatim") or verdict in ("反向", "无对应"):
+                    add("card:main_claim_unsupported",
+                        f"「{card.title}」的主命题没有同条目原文，或原典为「{verdict or '无原文'}」："
+                        "只能降级为推读/通行说法，不能标原典支持", "fatal")
     # 全卡"不使用你"（P5-108 用户拍板）：整张卡都是说明书写法——
     # 主语是盘面或行为，不直接对读者说话。标题/描述/场景/张力/尝试/反思一处都不许有。
     # 标题这一格是补上的：注释一直写着"标题也不许有"，但字段表漏了它，
@@ -1536,17 +1602,17 @@ def check_card(card: Card, charts: dict, focus: str | None = None) -> list[dict]
                 f"「{card.title}」对不上本方向任何一条必答问题："
                 "它多半是一张通用卡，答案放哪个方向都成立")
 
-    # 术语白话（用户要求"易懂有条理"）：括号里不能拿术语解释术语，
-    # 也不能短到等于没解释（"七杀＝压力"这种一句话要能独立读懂）。
-    for term, gloss in re.findall(r"([\u4e00-\u9fa5A-Za-z]{2,10})（([^）]{1,40})）",
-                                  card.basis_line or ""):
-        if term in gloss and len(gloss) - len(term) < 6:
-            add("style:gloss_repeats_term",
-                f"「{term}」的白话里又用了「{term}」自己：等于没解释，"
-                "要写它在生活里对应什么")
-        elif len(gloss) < 8:
-            add("style:thin_gloss",
-                f"「{term}」的白话只有 {len(gloss)} 字：读者看不懂这个词指什么")
+    # 术语白话（旧版逐词括号）：术语型新卡只解释核心术语一次，不再逐词套括号。
+    if not is_term:
+        for term, gloss in re.findall(r"([\u4e00-\u9fa5A-Za-z]{2,10})（([^）]{1,40})）",
+                                      card.basis_line or ""):
+            if term in gloss and len(gloss) - len(term) < 6:
+                add("style:gloss_repeats_term",
+                    f"「{term}」的白话里又用了「{term}」自己：等于没解释，"
+                    "要写它在生活里对应什么")
+            elif len(gloss) < 8:
+                add("style:thin_gloss",
+                    f"「{term}」的白话只有 {len(gloss)} 字：读者看不懂这个词指什么")
 
     # 句长（P1-7）：读者反馈"读不动"。平均句长 58 字是直接原因——
     # 一句里塞两三个分句，扫读时眼睛没有落点。判据按"最长句"报，不改写。
@@ -1563,9 +1629,10 @@ def check_card(card: Card, charts: dict, focus: str | None = None) -> list[dict]
 
     # 段落长度（P1-6）：读者反馈"文字堆砌、看不清"。判据只标黄条不改写——
     # 改短等于替写手重写，实测会把内容压没；这里只让"太长"变成可见的数字。
-    for field_name, text, cap in (("观察", card.observe, 80),
+    for field_name, text, cap in (("观察", card.observe, 70 if is_term else 80),
                                   ("张力", card.tension, 60),
-                                  ("尝试", card.attempt, 60)):
+                                  ("尝试", card.attempt, 60),
+                                  ("传统", card.tradition, 60)):
         if text and len(text) > cap:
             add("style:long_field",
                 f"「{card.title}」的{field_name} {len(text)} 字，超过 {cap} 字："
@@ -1592,13 +1659,32 @@ def check_card(card: Card, charts: dict, focus: str | None = None) -> list[dict]
         add("style:invented_dialogue",
             f"「{card.title}」的场景里写了对白（引号）：改成概括情形，不编具体对话")
 
-    # 观察必须是把盘面翻成白话（P5-104）：里面出现术语，就说明它把盘面又说了一遍。
-    if card.observe:
+    # 观察必须把盘面翻成白话（旧版）：出现术语就说明它把盘面又说了一遍。
+    # 术语型新卡的意象段允许出现已定义的核心术语，不再套这条。
+    if card.observe and not is_term:
         leaked = sorted({m.group(0) for m in TERM_RE.finditer(card.observe)})
         if leaked:
             add("style:term_in_plain",
                 f"「{card.title}」的观察里出现术语（{'、'.join(leaked)}）："
                 "观察是盘面的白话版，要一个术语都不出现")
+    if is_term:
+        if re.search(r"(?<!其)他|她", card.observe or ""):
+            add("style:imagery_person_subject",
+                f"「{card.title}」的意象段出现了人物主语（他/她）：意象段只写术语的象，具体的人放到场景")
+        if re.search(r"同事|会议|交付|汇报|领导|交接|项目", card.observe or ""):
+            add("style:imagery_workplace",
+                f"「{card.title}」的意象段出现了具体职场动作：具体动作留给场景/张力，不要塞进象里")
+        trad_claim = card.tradition or ""
+        if re.search(r"注定|必然|一定会|早晚|运势|福气", trad_claim) \
+                and not re.search(r"[不无非未待核]", trad_claim):
+            add("style:deterministic_tradition",
+                f"「{card.title}」的「传统」写了确定性吉凶：传统只写适用条件与待核要素，不写判决")
+        ritual = re.search(r"驿马|桃花|华盖|将星|天乙|喜[木火土金水]|忌[木火土金水]|用神|喜用",
+                           trad_claim + card.tension + "".join(card.scenes))
+        if ritual and not re.search(r"[不无非未待核需可能若如果]", trad_claim + card.tension):
+            add("style:unsourced_tradition_claim",
+                f"「{card.title}」把神煞/喜忌写成了断言：没有同卡来源就只写条件，或标「还需核对」")
+
     # 内心戏（P5-103）：正文要写"外人能看见的行为"，不写"心里想什么"。
     # 用户实测："太细节太主观"——三句里两句是内心独白，读者没法核对。
     # 计数口径（`docs/78` H4）：按**出现次数**算，不是按场景条数；观察/场景/张力/尝试
@@ -1649,7 +1735,8 @@ def check_card(card: Card, charts: dict, focus: str | None = None) -> list[dict]
     harsh = [word for word in HARSH_WORDS if word in body]
     if harsh:
         add("tone:harsh", f"「{card.title}」用了吓人的词：{'、'.join(harsh)}")
-    absolute = [word for word in ABSOLUTE_WORDS if word in body]
+    absolute = [word for word in ABSOLUTE_WORDS
+                if word in body and not re.search(r"[不无非未别][^。！？\n]{0,4}" + re.escape(word), body)]
     if absolute:
         add("tone:absolute", f"「{card.title}」把话说过头了：{'、'.join(absolute)}")
     for pattern in GENERIC_PATTERNS:
@@ -1659,7 +1746,11 @@ def check_card(card: Card, charts: dict, focus: str | None = None) -> list[dict]
             break
 
     findings.extend(_anchor_problems(card, charts))
-    findings.extend(_jargon_problems(card, charts))
+    # 术语型新卡的核心术语允许在正文出现（定义就在盘面行）；旧卡仍逐句查黑话。
+    if not is_term:
+        findings.extend(_jargon_problems(card, charts))
+    # 原典判断与术语扫描分开：术语型卡也要查判据 id/弃权，不能被黑话豁免一起跳过。
+    findings.extend(_judgment_problems(card, charts, allowed_ids=allowed_judgment_ids))
     # 读者可见文字里的内部语言（P5-54）：与黑话同属"读者看不懂/不该看"，
     # 但它的来源是我们自己的判定层，不是术语表，所以单独一条判据。
     findings.extend(_internal_language_problems(card))
@@ -1767,7 +1858,9 @@ def plan_findings(doc: CardsDoc, focus_label: str = "") -> list[dict]:
 
 
 def check_cards(doc: CardsDoc, charts: dict | None = None, *,
-                focus_label: str = "", per_card: bool = True) -> list[dict]:
+                focus_label: str = "", per_card: bool = True,
+                contract: str | None = None,
+                allowed_judgment_ids: set[str] | None = None) -> list[dict]:
     """整份文档的自检：卡数、洞察、计划对账、句式复用（+ 逐卡字段、语气、锚点）。
 
     `per_card=False` 只跑**整篇那一半**（卡数 / 洞察 / 边界 / 计划 / 句式复用 /
@@ -1781,6 +1874,7 @@ def check_cards(doc: CardsDoc, charts: dict | None = None, *,
     一条 finding 都没出。开关只是让出口能各走各的，判据本身没动。
     """
     charts = charts or {}
+    contract = doc.contract if contract is None else contract
     findings: list[dict] = []
 
     if not doc.cards:
@@ -1821,14 +1915,19 @@ def check_cards(doc: CardsDoc, charts: dict | None = None, *,
                          "reason": "没有写边界声明（时间精度 / 宫位 / 行运倾向）",
                          "severity": "advisory", "card": ""})
 
-    findings.extend(plan_findings(doc, focus_label))
+    plan_issues = plan_findings(doc, focus_label)
+    if contract == "term_v1":
+        # 新合同不再要求每张卡条数不同；计划与实写的对账仍保留。
+        plan_issues = [f for f in plan_issues if f.get("kind") != "plan:uniform"]
+    findings.extend(plan_issues)
     # 读者可见文本里的内部语言（P5-55）：**整篇一条**，排在逐卡那半之外——
     # 所以 `per_card=False` 时照跑。出口是 `answer._doc_level_findings` 的
     # `SEG_FORM` 黄条（P5-40 建的那条路），逐卡事件不再各报一遍。
     findings.extend(_doc_internal_language_problems(doc))
     if per_card:
         for card in doc.cards:
-            findings.extend(check_card(card, charts))
+            findings.extend(check_card(card, charts, contract=contract,
+                                       allowed_judgment_ids=allowed_judgment_ids))
 
     # 句式复用要看整份文档：单卡内部只有一次，骨架复用是跨卡发生的。
     for name, count in frame_counts(doc).items():

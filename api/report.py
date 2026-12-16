@@ -20,6 +20,8 @@ import re
 
 from api.viewmodel import view_for
 from engine.orchestrator import events as ev
+from engine.orchestrator.publication_document import (legacy_publishable_cards,
+                                                       valid_publication)
 
 CATEGORY = {"career": "事业", "love": "感情", "money": "财运", "health": "健康",
             "study": "学业", "social": "人际", "overall": "整体"}
@@ -335,22 +337,87 @@ def _evidence_rows(text: str, charts: dict | None) -> list[dict]:
         return []
 
 
-def _card_rows(cards: dict | None) -> list[dict]:
-    """主题卡的可导出形态。字段与前端一致，缺的不补。"""
+def _valid_report_publication(publication, contract: str = "") -> bool:
+    """Report-side view of the single shared publication validator."""
+    return valid_publication(publication, contract=contract,
+                             allow_legacy_status=True)
+
+
+def _card_rows(cards: dict | None, publication: dict | None = None,
+               contract: str = "") -> list[dict]:
+    """主题卡的可导出形态；现代发表文档缺失时按合同 fail-closed。"""
+    use_pub = _valid_report_publication(publication, contract)
+    if use_pub:
+        rows: list[dict] = []
+        for record in publication.get("cards") or []:
+            payload = record.get("payload") or {}
+            unsupported = bool(record.get("unsupported")
+                               or payload.get("unsupported"))
+            inference = record.get("status") == "inference" or unsupported
+            row = {
+                "index": record.get("card_id"),
+                "publication_status": record.get("status") or "",
+                "unsupported": unsupported,
+                "title": record.get("title") or payload.get("title") or "",
+                "takeaway": payload.get("takeaway") or "",
+                "main_claim": record.get("main_claim") or "",
+                "basis_line": payload.get("basis_line") or "",
+                "script": payload.get("script") or "",
+                "tradition": payload.get("tradition") or "",
+                "observe": payload.get("observe") or "",
+                "scenes": payload.get("scenes") or [],
+                "tension": payload.get("tension") or "",
+                "attempt": payload.get("attempt") or "",
+                "reflect": payload.get("reflect") or [],
+                "anchors": record.get("published_anchors") or [],
+                "basis": "" if inference else (payload.get("basis") or ""),
+                "judgments": [] if inference else (record.get("published_judgments") or []),
+                "judgment_note": "" if inference else (payload.get("judgment_note") or ""),
+            }
+            claim = payload.get("source_claim")
+            if (not inference and record.get("status") == "source"
+                    and isinstance(claim, str) and claim.strip()):
+                row["source_claim"] = claim.strip()
+            rows.append(row)
+        return rows
+    if publication is not None or contract == "term_v1":
+        return []
     if not cards:
         return []
     rows: list[dict] = []
-    for index, card in enumerate(cards.get("cards") or []):
-        rows.append({
+    for index, card in legacy_publishable_cards(cards):
+        inference = (card.get("publication_status") == "inference"
+                     or bool(card.get("unsupported")))
+        if "published_judgments" in card:
+            judgments = card.get("published_judgments") or []
+        else:
+            judgments = card.get("judgments") or []
+        row = {
             "index": index,
+            "publication_status": card.get("publication_status") or "legacy",
+            "unsupported": bool(card.get("unsupported")),
             "title": card.get("title") or f"主题 {index + 1}",
+            "takeaway": card.get("takeaway") or "",
+            "main_claim": card.get("main_claim") or "",
+            "blocked": card.get("blocked") or [],
+            "basis_line": card.get("basis_line") or "",
+            "script": card.get("script") or "",
+            "tradition": card.get("tradition") or "",
             "observe": card.get("observe") or "",
             "scenes": card.get("scenes") or [],
             "tension": card.get("tension") or "",
             "attempt": card.get("attempt") or "",
             "reflect": card.get("reflect") or [],
-            "anchors": card.get("anchors") or [],
-        })
+            "anchors": card.get("published_anchors") or card.get("anchors") or [],
+            "basis": "" if inference else (card.get("basis") or ""),
+            "judgments": [] if inference else judgments,
+            "judgment_note": "" if inference else (card.get("judgment_note") or ""),
+        }
+        claim = card.get("source_claim")
+        if (not inference and row["publication_status"] == "source"
+                and isinstance(claim, str) and claim.strip()):
+            row["source_claim"] = claim.strip()
+        rows.append(row)
     return rows
 
 
@@ -436,7 +503,9 @@ def self_check_of(messages: list[dict]) -> dict | None:
 def build_report_sections(*, session_id: str, slots: dict, charts: dict,
                           summaries: dict[str, str], messages: list[dict],
                           suggestions: list[dict] | None = None,
-                          cards: dict | None = None) -> dict:
+                          cards: dict | None = None,
+                          publication: dict | None = None,
+                          contract: str = "") -> dict:
     """返回结构化报告：前端可以直接按段渲染，导出时再拼 Markdown。
 
     `cards` 是主题卡文档（`plan["cards_doc"]`）。有卡时报告多一节「主题卡」，
@@ -462,11 +531,15 @@ def build_report_sections(*, session_id: str, slots: dict, charts: dict,
                      # 只把盘里真有的锚点列出来，核对用 verify.anchor_evidence（与闸门同源）。
                      "evidence": _evidence_rows(body, charts)})
 
-    card_rows = _card_rows(cards)
+    use_pub = _valid_report_publication(publication, contract)
+    card_rows = _card_rows(cards, publication, contract=contract)
     if card_rows:
         # 主题卡里的「尝试」就是行动层：报告不再另起一份建议清单，
         # 否则同一件事会以两种措辞出现，读者还得自己对齐（docs/46）。
-        advice = _advice_items(_suggestions_from_cards(cards)) or advice
+        advice_source = ({"cards": [record.get("payload") or {}
+                                for record in (publication or {}).get("cards") or []]}
+                         if use_pub else cards)
+        advice = _advice_items(_suggestions_from_cards(advice_source)) or advice
 
     return {
         "meta": {
@@ -482,9 +555,11 @@ def build_report_sections(*, session_id: str, slots: dict, charts: dict,
             # 主题卡插在「底牌」与「破局」之间：先看这张盘说了什么，
             # 再看能做什么。没有卡（星座/塔罗/旧会话）时这一节不出现。
             *([{"id": "cards", "title": "主题卡", "kind": "cards",
-                "insight": (cards or {}).get("insight", ""),
+                "insight": ((publication or {}).get("insight", "")
+                            if use_pub else (cards or {}).get("insight", "")),
                 "items": card_rows,
-                "boundary": (cards or {}).get("boundary") or []}] if card_rows else []),
+                "boundary": ((publication or {}).get("boundary") or []
+                             if use_pub else (cards or {}).get("boundary") or [])}] if card_rows else []),
             {"id": "advice", "title": "破局", "kind": "list", "items": advice},
             {"id": "line", "title": "今日金句", "kind": "quote",
              "text": line["text"], "basis": line["basis"],
@@ -583,13 +658,32 @@ def render_markdown(report: dict) -> str:
             if insight:
                 lines += [f"> {insight}", ""]
             for card in section.get("items") or []:
-                lines += [f"### {card['title']}", "", f"- 观察：{card['observe']}", "- 场景："]
+                lines += [f"### {card['title']}", ""]
+                is_inference = (card.get("publication_status") == "inference"
+                                or bool(card.get("unsupported")))
+                if is_inference:
+                    lines += ["**盘面推读 · 无原典支持**", ""]
+                elif (card.get("publication_status") == "source"
+                      and card.get("source_claim")):
+                    lines += [f"**原典支持**：「{card['source_claim']}」", ""]
+                if card.get("basis_line"):
+                    lines += [f"- 盘面：{card['basis_line']}"]
+                lines += [f"- 观察：{card['observe']}", "- 场景："]
                 lines += [f"  - {scene}" for scene in card.get("scenes") or []]
                 lines += [f"- 张力：{card['tension']}", f"- 尝试：{card['attempt']}"]
                 if card.get("reflect"):
                     lines += ["- 反思：" + "；".join(card["reflect"])]
-                if card.get("anchors"):
+                if card.get("tradition"):
+                    lines += [f"- 传统：{card['tradition']}"]
+                if (not is_inference and card.get("tradition") and card.get("basis")):
+                    lines += ["- 依据：" + card["basis"]]
+                elif card.get("anchors"):
                     lines += ["- 依据：" + " ".join(card["anchors"])]
+                if not is_inference and card.get("tradition"):
+                    if card.get("judgments"):
+                        lines += ["- 判据：" + "、".join(str(item) for item in card["judgments"])]
+                    elif card.get("judgment_note"):
+                        lines += ["- 判据：" + card["judgment_note"]]
                 lines.append("")
             boundary = section.get("boundary") or []
             if boundary:

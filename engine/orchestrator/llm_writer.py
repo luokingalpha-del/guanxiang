@@ -28,6 +28,8 @@ SYNASTRY_APPEND = Path(__file__).resolve().parent / "prompts" / "synastry_append
 FOLLOWUP_PATH = Path(__file__).resolve().parent / "prompts" / "followup.md"
 BASICS_PATH = Path(__file__).resolve().parent / "prompts" / "basics.md"
 CARDS_PATH = Path(__file__).resolve().parent / "prompts" / "theme_cards.md"
+# 旧合同（星座/塔罗/星盘/合盘）仍用逐词白话那版；术语型只给八字/紫微。
+LEGACY_CARDS_PATH = Path(__file__).resolve().parent / "prompts" / "theme_cards_legacy.md"
 # 卦用另一份卡片契约：术语、卡数上限、边界都要换（docs/50）。
 # 不写进 theme_cards.md 的原因很实际——两份规则混在一起，模型会挑它先看到的执行。
 GUA_CARDS_PATH = Path(__file__).resolve().parent / "prompts" / "gua_cards.md"
@@ -196,13 +198,20 @@ def _calibration_block(avoid: Iterable[str] | None,
 
 def _cards_prompt(kinds: Iterable[str] | None = None, *, deep: bool = True,
                   avoid: Iterable[str] | None = None,
-                  deeper: Iterable[str] | None = None) -> str:
+                  deeper: Iterable[str] | None = None,
+                  contract: str = "") -> str:
     """主题卡契约：底线 + 卡片规则 + 锚点白名单（+ 已知反馈）。
 
     **不带三段式格式块**：卡路径输出的是 `洞察/主题/边界`，
     两套格式同时在场时模型会二选一，通常选它先看到的那个。
     """
-    cards_path = GUA_CARDS_PATH if ("gua" in tuple(kinds or ())) else CARDS_PATH
+    kind_tuple = tuple(kinds or ())
+    if "gua" in kind_tuple:
+        cards_path = GUA_CARDS_PATH
+    elif contract == "term_v1" and kind_tuple and set(kind_tuple) <= {"bazi", "ziwei"}:
+        cards_path = CARDS_PATH
+    else:
+        cards_path = LEGACY_CARDS_PATH
     parts = [BASICS_PATH.read_text(encoding="utf-8"),
              cards_path.read_text(encoding="utf-8"),
              anchor_rules(kinds), anchor_alias_lines(kinds),
@@ -262,13 +271,28 @@ def build_payload(ctx: dict, *, metrics: dict | None = None) -> dict:
     # 这里把 `ctx["kind"]` 显式交给 `cards_from`，顺序从此有据可查。
     from engine.reading.judgment_cards import cards_from
 
-    stats: dict = {}
-    focus = ctx.get("focus") or (ctx.get("intent") or {}).get("domain")
-    judgments = cards_from(charts, primary=primary, stats=stats, focus=focus)
+    # 首轮证据清单必须冻结：第二次洞察/重写再调 build_messages 时，
+    # 不能重新裁一批材料，否则校验、展示、回放会各说各话。
+    snapshot = ctx.get("_judgment_snapshot")
+    if snapshot is None:
+        stats: dict = {}
+        focus = ctx.get("focus") or (ctx.get("intent") or {}).get("domain")
+        judgments = cards_from(charts, primary=primary, stats=stats, focus=focus)
+        snapshot = {
+            "cards": judgments,
+            "stats": stats,
+            "ids": [str(item.get("id")) for item in judgments if item.get("id")],
+            "by_id": {str(item.get("id")): item for item in judgments if item.get("id")},
+        }
+        ctx["_judgment_snapshot"] = snapshot
+    judgments = snapshot["cards"]
     if judgments:
         out["judgment_cards"] = judgments
+    # 实际送达清单：校验与展示都以这份为准，不能再用 index_of 的全集。
+    ctx["judgment_ids"] = list(snapshot["ids"])
+    ctx["judgment_by_id"] = dict(snapshot["by_id"])
     if metrics is not None:
-        metrics["judgment_cards"] = stats
+        metrics["judgment_cards"] = snapshot["stats"]
     return out
 
 
@@ -415,7 +439,8 @@ class LLMWriter:
         self.last_meta = meta
         messages = build_messages(
             ctx, system=_cards_prompt(kinds, avoid=ctx.get("avoid"),
-                                      deeper=ctx.get("deeper")),
+                                      deeper=ctx.get("deeper"),
+                                      contract=str(ctx.get("contract") or "")),
             metrics=meta,
             extra=(("按「卦象卡」契约输出：<<<主题>>> 2–3 张卡 → <<<边界>>>。"
                     "洞察由系统随后单独生成，**不要写 <<<洞察>>> 段**。"

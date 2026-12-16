@@ -140,6 +140,29 @@ def _lang_of(quote: str) -> str:
     return "zh" if han / max(1, len(text)) >= 0.1 else "en"
 
 
+def _first_quote_and_source(evidence: dict) -> tuple[str, str]:
+    """返回同一来源对象里的 (quote, source)，不把主源出处配到次源原文上。"""
+    main_source = _source_text(evidence)
+    evidence_book = (evidence.get("book") or "").strip()
+    for source in evidence.get("sources") or []:
+        if not isinstance(source, dict):
+            continue
+        quote = (source.get("quote") or "").strip()
+        if quote:
+            src_book = (source.get("book") or "").strip()
+            paragraph = (source.get("paragraph") or "").strip()
+            # 同一来源的版别可能写在 evidence.book（含馆藏/电子本说明），
+            # 而 source.book 只有书名；只有前缀匹配时才合并，避免把 B 的原文配 A 的出处。
+            book = evidence_book if src_book and evidence_book.startswith(src_book) else src_book
+            if not book:
+                # 无坐标的引文宁可降级，也不能回配主源。
+                return quote, ""
+            if paragraph:
+                return quote, f"{book}·{paragraph}"
+            return quote, book
+    return "", main_source
+
+
 def card_of(item: dict) -> dict | None:
     """一条 knowledge → 一张判据卡。
 
@@ -155,7 +178,7 @@ def card_of(item: dict) -> dict | None:
     evidence = item.get("evidence") or {}
     if not isinstance(evidence, dict):
         return None
-    quote = _first_quote(evidence)
+    quote, source_text = _first_quote_and_source(evidence)
     reading = (evidence.get("text") or "").strip()
     claim = (item.get("claim") or "").strip()
     ident = (item.get("id") or "").strip()
@@ -169,7 +192,7 @@ def card_of(item: dict) -> dict | None:
         "reading": reading,
         "lang": _lang_of(quote),
         "verbatim": bool(quote),
-        "source": _source_text(evidence),
+        "source": source_text,
         "verdict": (origin.get("verdict") or "").strip(),
         "grade": (origin.get("grade") or "").strip(),
         "counter": (item.get("counter") or "").strip(),
@@ -182,6 +205,10 @@ def card_of(item: dict) -> dict | None:
     seed = scene_seed_for(ident)
     if seed:
         card["scene_seed"] = seed
+    from engine.knowledge.limited_claims import limited_claim
+    short_claim = limited_claim(ident)
+    if short_claim:
+        card["limited_claim"] = short_claim
     return card
 
 
@@ -249,8 +276,12 @@ def cards_from(charts: dict | None, *, limit: int = MAX_PER_SYSTEM,
                                           "primary": kind == primary, "topic": topic})
         # 性格只是底色：跑偏方向时最多留 1 条，避免六份都变成"你是个讲规矩的人"。
         picked: list[dict] = []
+        from engine.knowledge.limited_claims import REVIEWED
         for topic in order:
             group = cards_by_topic[topic]
+            # Reviewed limited-claim items win the topic quota without changing
+            # the remaining table order; the per-topic cap stays unchanged.
+            group.sort(key=lambda c: 0 if c.get("id") in REVIEWED else 1)
             picked.append(group[0])
             if topic == "性格":
                 del group[1:]

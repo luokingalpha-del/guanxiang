@@ -138,7 +138,7 @@ def client():
 
 def _scripted(events: list[ev.Event]):
     """把一段固定事件序列冒充成 `oneshot.reading`（接口链路测的是落库，不是生成）。"""
-    def run(request, *, writer=None, engines=None, today=None, charts_out=None):
+    def run(request, *, writer=None, engines=None, today=None, charts_out=None, scope=None):
         if charts_out is not None:
             charts_out.update({})
         yield from events

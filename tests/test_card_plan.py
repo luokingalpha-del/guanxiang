@@ -109,7 +109,7 @@ class TestPromptCarriesThePlan:
         text = (Path(__file__).resolve().parents[1]
                 / "engine" / "orchestrator" / "prompts" / "theme_cards.md").read_text(encoding="utf-8")
         assert "<<<计划>>>" in text
-        assert "至少有一张与其它不同" in text
+        assert "场景：2–3 条" in text
         assert "对得上" in text, "提示词必须要求计划与交付一致，否则计划只是装饰"
 
 class TestPlanDirection:

@@ -17,7 +17,7 @@ from __future__ import annotations
 import pytest
 
 from engine.orchestrator.evidence import explain
-from engine.orchestrator.cards import (CardsDoc, check_cards, metrics, parse_cards)
+from engine.orchestrator.cards import (CardsDoc, check_card, check_cards, metrics, parse_cards)
 
 GOOD = """<<<洞察>>>
 伤官贴身：话到嘴边先替对方想一遍。
@@ -61,6 +61,29 @@ GOOD = """<<<洞察>>>
 """
 
 
+TERM_ALLOWED = {"bz.example"}
+TERM_GOOD = """<<<洞察>>>
+先自己找路，再补别人的顺序。
+
+<<<主题>>>
+## 偏印 · 月令本气戊
+体系：八字
+主命题：bz.example
+金句：偏印：先找路，再补顺序
+盘面：月令本气戊为偏印；偏印是生日主、阴阳相同的五行 → 先自己找路，再补别人的顺序。
+观察：偏印像一条自己找路的暗渠，水不大，却认山势。不急着汇入大河，先要知道往哪里流。
+场景：
+- 接到陌生任务，先找材料对照，拼出自己的顺序。
+- 成品交出去，接手的人还得追问从哪一步开始。
+张力：好处是交出来的东西常带自己的印记；代价是同一套方法讲给别人听，要多花口舌。
+尝试：交付时附上步骤，标出必做项和可变通处。
+反思：希望别人接手时，看到的是成品，还是一套只有自己能讲清的方法？
+传统：偏印的喜忌与神煞要回完整盘面核对；单看月令本气不足以定格局。
+依据：[八字.月令.本气=戊]
+<<<边界>>>
+- 月令本气只说明偏印落在月令，不足以单独定格局高低。
+"""
+
 class TestParse:
     def test_parses_three_sections(self):
         doc = parse_cards(GOOD)
@@ -74,6 +97,40 @@ class TestParse:
         assert len(card.scenes) == 2
         assert card.tension and card.attempt
         assert card.reflect and card.anchors == ["[八字.日主.强弱=身弱]"]
+
+    def test_term_tradition_is_parsed_and_exported(self):
+        card = parse_cards(TERM_GOOD).cards[0]
+        assert card.tradition.startswith("偏印的喜忌")
+        assert card.to_dict()["tradition"] == card.tradition
+
+    def test_term_contract_requires_basis_and_tradition(self):
+        card = parse_cards(TERM_GOOD).cards[0]
+        card.basis_line = ""
+        card.tradition = ""
+        kinds = {f["kind"] for f in check_card(card, {}, contract="term_v1", allowed_judgment_ids=TERM_ALLOWED)}
+        assert {"card:missing_basis", "card:missing_tradition"} <= kinds
+
+    def test_replay_keeps_basis_line_and_tradition(self):
+        from api.replay import document_text
+        plan = {"cards_doc": {"insight": "一句", "cards": [{
+            "title": "偏印 · 月令本气戊",
+            "basis_line": "月令本气戊为偏印；偏印是生日主、阴阳相同的五行。",
+            "tradition": "偏印的喜忌要回完整盘面核对。",
+            "scenes": [], "basis": "[八字.月令.本气=戊]",
+        }]}}
+        text = document_text(plan)
+        assert "盘面：月令本气戊为偏印" in text
+        assert "传统：偏印的喜忌要回完整盘面核对。" in text
+
+    def test_report_rows_keep_basis_line_and_tradition(self):
+        from api.report import _card_rows
+        rows = _card_rows({"cards": [{
+            "title": "偏印 · 月令本气戊",
+            "basis_line": "月令本气戊为偏印。",
+            "tradition": "喜忌要回盘核对。",
+        }]})
+        assert rows[0]["basis_line"] == "月令本气戊为偏印。"
+        assert rows[0]["tradition"] == "喜忌要回盘核对。"
 
     def test_partial_marker_does_not_leak_into_insight(self):
         """流式时标记可能只到一半（`<<<主题`）：它不该出现在洞察句里。"""
@@ -99,6 +156,145 @@ class TestParse:
         card = parse_cards(text).cards[0]
         assert card.title.startswith("太阳化禄在夫妻")
         assert card.takeaway == ""
+
+
+class TestPromptRouting:
+    def test_term_prompt_only_for_bazi_ziwei(self):
+        from engine.orchestrator.llm_writer import _cards_prompt
+        term = _cards_prompt(("bazi", "ziwei"), contract="term_v1")
+        legacy = _cards_prompt(("bazi", "ziwei"), contract="legacy")
+        astro = _cards_prompt(("astro",), contract="term_v1")
+        assert "只解释核心术语一次" in term
+        assert "每个术语各自跟一句" in legacy
+        assert "每个术语各自跟一句" in astro
+
+
+class TestTermEvidence:
+    def test_quote_and_source_come_from_same_source(self):
+        from engine.reading.judgment_cards import card_of
+        item = {
+            "id": "bz.x", "claim": "一条判断",
+            "evidence": {"book": "甲书", "paragraph": "甲篇", "text": "读法",
+                         "sources": [{"book": "甲书", "paragraph": "甲篇", "quote": ""},
+                                     {"book": "乙书", "paragraph": "乙篇", "quote": "乙书原文"}]},
+            "origin": {"verdict": "支持", "grade": "原典部分支持"},
+        }
+        card = card_of(item)
+        assert card["quote"] == "乙书原文"
+        assert "乙书" in card["source"] and "乙篇" in card["source"]
+
+    def test_main_claim_without_verbatim_support_is_fatal(self):
+        card = parse_cards(TERM_GOOD).cards[0]
+        delivered = {"bz.example": {"verbatim": False, "verdict": "反向"}}
+        kinds = {f["kind"] for f in check_card(card, {}, contract="term_v1",
+                                                allowed_judgment_ids={"bz.example"},
+                                                delivered_judgments=delivered)}
+        assert "card:main_claim_unsupported" in kinds
+
+    def test_empty_delivery_list_rejects_main_claim(self):
+        card = parse_cards(TERM_GOOD).cards[0]
+        kinds = {f["kind"] for f in check_card(card, {}, contract="term_v1",
+                                                allowed_judgment_ids=set())}
+        assert "card:unknown_main_claim" in kinds
+
+    def test_unsent_judgment_id_is_rejected(self):
+        card = parse_cards(TERM_GOOD).cards[0]
+        card.main_claim = "bz.unsent"
+        card.judgments = ["bz.unsent"]
+        kinds = {f["kind"] for f in check_card(card, {}, contract="term_v1",
+                                                allowed_judgment_ids=TERM_ALLOWED)}
+        assert "card:unknown_main_claim" in kinds
+        assert "judgment:unknown_id" in kinds
+
+
+class TestPublicationProjection:
+    def _project(self, delivered, anchors=None):
+        from engine.orchestrator.publication import project_card
+        card = parse_cards(TERM_GOOD).cards[0]
+        if anchors is not None:
+            card.anchors = anchors
+        findings = check_card(card, {}, contract="term_v1",
+                              allowed_judgment_ids=set(delivered),
+                              delivered_judgments=delivered)
+        return project_card(card, findings, contract="term_v1", delivered=delivered)
+
+    def test_source_inference_unpublished(self):
+        source = self._project({"bz.example": {"verbatim": True, "verdict": "支持", "when": "月柱"}})
+        inference = self._project({"bz.example": {"verbatim": False, "verdict": "通行说法", "when": "月柱"}})
+        unpublished = self._project({"bz.example": {"verbatim": True, "verdict": "支持", "when": "月柱"}}, anchors=[])
+        assert source["status"] == "inference" and source["data"]["judgments"] == []
+        assert inference["status"] == "inference" and inference["data"]["judgments"] == []
+        assert unpublished["status"] == "unpublished" and unpublished["skip"]
+
+
+class TestPublicationDocument:
+    def test_stable_id_and_states(self):
+        from engine.orchestrator.publication_document import build_publication
+        card = parse_cards(TERM_GOOD).cards[0]
+        delivered = {"bz.example": {"verbatim": True, "verdict": "支持", "when": "月柱"}}
+        findings = check_card(card, {}, contract="term_v1",
+                              allowed_judgment_ids={"bz.example"},
+                              delivered_judgments=delivered)
+        doc = build_publication([card], {0: findings}, contract="term_v1", delivered=delivered)
+        assert doc["cards"][0]["card_id"] == 0
+        assert doc["cards"][0]["status"] == "inference"
+        assert doc["counts"] == {"published": 1, "unpublished": 0}
+        bad = build_publication([card], {0: findings}, contract="term_v1", delivered=delivered)
+        assert bad["available"]
+
+
+class TestTermStyle:
+    def test_term_card_passes_current_checks(self):
+        assert check_card(parse_cards(TERM_GOOD).cards[0], {}, contract="term_v1", allowed_judgment_ids=TERM_ALLOWED) == []
+
+    def test_imagery_person_subject_is_flagged(self):
+        text = TERM_GOOD.replace(
+            "偏印像一条自己找路的暗渠，水不大，却认山势。",
+            "他像一条自己找路的暗渠，水不大，却认山势。", 1)
+        kinds = {f["kind"] for f in check_card(parse_cards(text).cards[0], {}, contract="term_v1", allowed_judgment_ids=TERM_ALLOWED)}
+        assert "style:imagery_person_subject" in kinds
+
+    def test_imagery_workplace_is_flagged(self):
+        text = TERM_GOOD.replace(
+            "偏印像一条自己找路的暗渠，水不大，却认山势。",
+            "偏印像一条暗渠，同事一催就改道。", 1)
+        kinds = {f["kind"] for f in check_card(parse_cards(text).cards[0], {}, contract="term_v1", allowed_judgment_ids=TERM_ALLOWED)}
+        assert "style:imagery_workplace" in kinds
+
+    def test_more_than_three_scenes_is_flagged(self):
+        text = TERM_GOOD.replace(
+            "- 成品交出去，接手的人还得追问从哪一步开始。",
+            "- 成品交出去，接手的人还得追问从哪一步开始。\n- 第四条场景\n- 第五条场景", 1)
+        kinds = {f["kind"] for f in check_card(parse_cards(text).cards[0], {}, contract="term_v1", allowed_judgment_ids=TERM_ALLOWED)}
+        assert "style:too_many_scenes" in kinds
+
+    def test_term_card_still_checks_judgment_ids(self):
+        card = parse_cards(TERM_GOOD).cards[0]
+        card.judgments = ["bz.fake.id"]
+        kinds = {f["kind"] for f in check_card(card, {}, contract="term_v1", allowed_judgment_ids=TERM_ALLOWED)}
+        assert "judgment:unknown_id" in kinds
+
+    def test_assertive_ritual_claim_is_flagged(self):
+        text = TERM_GOOD.replace(
+            "偏印的喜忌与神煞要回完整盘面核对；单看月令本气不足以定格局。",
+            "此盘带驿马，喜木为用。", 1)
+        kinds = {f["kind"] for f in check_card(parse_cards(text).cards[0], {}, contract="term_v1", allowed_judgment_ids=TERM_ALLOWED)}
+        assert "style:unsourced_tradition_claim" in kinds
+
+    def test_negated_absolute_is_not_flagged(self):
+        text = TERM_GOOD.replace(
+            "偏印的喜忌与神煞要回完整盘面核对；单看月令本气不足以定格局。",
+            "不预测必然；喜忌与神煞还需核对。", 1)
+        kinds = {f["kind"] for f in check_card(parse_cards(text).cards[0], {}, contract="term_v1", allowed_judgment_ids=TERM_ALLOWED)}
+        assert "style:deterministic_tradition" not in kinds
+        assert "style:unsourced_tradition_claim" not in kinds
+
+    def test_deterministic_tradition_is_flagged(self):
+        text = TERM_GOOD.replace(
+            "偏印的喜忌与神煞要回完整盘面核对；单看月令本气不足以定格局。",
+            "偏印注定早年平平，中年必有转机。", 1)
+        kinds = {f["kind"] for f in check_card(parse_cards(text).cards[0], {}, contract="term_v1", allowed_judgment_ids=TERM_ALLOWED)}
+        assert "style:deterministic_tradition" in kinds
 
 
 class TestCheck:

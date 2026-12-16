@@ -17,8 +17,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from engine.orchestrator.answer import _card_event
-from engine.orchestrator.cards import (INSIGHT_MAX, TAKEAWAY_MAX, Card, check_cards,
-                                       is_trust_finding, parse_cards)
+from engine.orchestrator.cards import (INSIGHT_MAX, TAKEAWAY_MAX, Card, check_card,
+                                       check_cards, is_trust_finding, parse_cards)
 
 GOOD_CARD = dict(
     title="表达方式",
@@ -34,7 +34,7 @@ GOOD_CARD = dict(
 
 def _payload(**overrides) -> dict:
     card = Card(**{**GOOD_CARD, **overrides})
-    return _card_event(card, 0, {}, lambda card, charts: _findings_for(card)) .data
+    return _card_event(card, 0, {}, check_card).data
 
 
 def _findings_for(card: Card) -> list[dict]:

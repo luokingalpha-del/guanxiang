@@ -13,6 +13,7 @@ import datetime as _dt
 import json
 import logging
 import time as _time
+import uuid
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
@@ -23,9 +24,11 @@ from api.store import get_store
 from engine.orchestrator import events as ev
 from engine.orchestrator.oneshot import (MODES_SUPPORTED, ReadingRequest, question_text,
                                          reading)
+from engine.orchestrator.publication_document import published_cards_from_plan
 from engine.reading.feedback import avoid_themes, deeper_themes
 from engine.common.errors import ChartInputError, describe
 from engine.orchestrator.slots import Slots, city_coords
+from engine.knowledge.match_record import EvaluationScope
 from engine.tarot.questions import get_card, spread_for
 from engine.zodiac import knowledge as zodiac
 
@@ -129,8 +132,9 @@ def create_reading(req: ReadingIn) -> StreamingResponse:
     # 交给引擎比对。只取最近 6 次，太多会把"上个月看过"也算进来。
     recent_titles: dict[str, list[str]] = {}
     for item in history[:6]:
-        doc = (item.get("plan") or {}).get("cards_doc") or {}
-        titles = [card.get("title") for card in (doc.get("cards") or []) if card.get("title")]
+        cards = published_cards_from_plan(item.get("plan"))
+        titles = [card.get("title") for card in cards.values()
+                  if card.get("title")]
         if titles:
             recent_titles.setdefault(item.get("focus") or "overall", []).extend(titles)
     request = ReadingRequest(mode=req.mode, slots=req.slots,
@@ -143,15 +147,18 @@ def create_reading(req: ReadingIn) -> StreamingResponse:
                              deeper=tuple(deeper_themes(history)),
                              recent_titles=recent_titles)
 
+    scope = EvaluationScope(session.id, uuid.uuid4().hex)
+
     def stream():
         collected: list[ev.Event] = []
         charts: dict = {}
         plan: dict = {}
         first_at: float | None = None
+        persisted = False
         started = _time.monotonic()
         try:
             for event in reading(request, writer=make_writer(), engines=get_engines(),
-                                 today=_dt.date.today(), charts_out=charts):
+                                 today=_dt.date.today(), charts_out=charts, scope=scope):
                 if first_at is None:
                     first_at = _time.monotonic()
                     # 关键诊断：请求到第一帧隔了多久、第一帧是什么。
@@ -161,6 +168,23 @@ def create_reading(req: ReadingIn) -> StreamingResponse:
                 collected.append(event)
                 if event.type == ev.DONE:
                     plan = event.data.get("plan") or {}
+                    # 先落库再发正式 DONE：发表文档失败时不能假装成功。
+                    persisted = _persist(store, session, req, question, spread,
+                                         collected, plan, charts)
+                    if not persisted:
+                        yield ("event: error\ndata: " + json.dumps(
+                            {"message": "发表文档保存失败，本次结果未保存"},
+                            ensure_ascii=False) + "\n\n")
+                        return
+                    publication = plan.get("publication") or {}
+                    event.data["plan"] = {
+                        "mode": plan.get("mode"), "focus": plan.get("focus"),
+                        "tier": plan.get("tier"), "charts": plan.get("charts") or [],
+                        "available": bool(publication.get("available")),
+                        "published": int((publication.get("counts") or {}).get("published") or 0),
+                        "unpublished": int((publication.get("counts") or {}).get("unpublished") or 0),
+                        "card_diagnostics": plan.get("card_diagnostics") or {},
+                    }
                 yield event.sse()
         except Exception as exc:      # noqa: BLE001 — 流已开始，只能发事件
             log.exception("reading failed (session=%s, mode=%s, slots=%s)",
@@ -172,7 +196,8 @@ def create_reading(req: ReadingIn) -> StreamingResponse:
             log.info("reading finished session=%s in %.2fs, events=%d, charts=%s",
                      session.id, _time.monotonic() - started, len(collected),
                      sorted(charts))
-            _persist(store, session, req, question, spread, collected, plan, charts)
+            if not persisted:
+                _persist(store, session, req, question, spread, collected, plan, charts)
 
     return StreamingResponse(stream(), media_type="text/event-stream",
                              headers={**SSE_HEADERS, "X-Session-Id": session.id})
@@ -223,7 +248,7 @@ def _final_text(events: list[ev.Event]) -> str:
 
 def _persist(store, session, req: ReadingIn, question: str, spread: str,
              collected: list[ev.Event],
-             plan: dict, charts: dict) -> None:
+             plan: dict, charts: dict) -> bool:
     """落库。失败不影响已经发给用户的内容，只记日志。
 
     `question`/`spread` 是**解析后**的值（问题卡文案、按档位选出的牌阵），
@@ -256,12 +281,14 @@ def _persist(store, session, req: ReadingIn, question: str, spread: str,
         if failed:
             log.warning("reading produced nothing (session=%s, mode=%s, events=%d)",
                         session.id, req.mode, len(collected))
-            return
+            return True
         store.append_message(session.id, "assistant", text,
                              events=[_stored_event(e, charts) for e in collected
                                      if e.type in STORED_EVENT_TYPES or _is_form_event(e)])
+        return True
     except Exception:                 # noqa: BLE001
         log.exception("persist failed for session %s", session.id)
+        return False
 
 
 def _is_form_event(event: ev.Event) -> bool:

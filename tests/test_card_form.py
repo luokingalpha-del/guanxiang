@@ -94,6 +94,57 @@ class _ChunkWriter:
             yield self.text[index:index + self.size]
 
 
+def _diagnostics(text: str) -> dict:
+    ctx = {"charts": {}}
+    generator = answer_mod.stream_cards(_ChunkWriter(text), ctx, charts={})
+    while True:
+        try:
+            next(generator)
+        except StopIteration:
+            break
+    return ctx.get("card_diagnostics") or {}
+
+
+def test_diagnostics_classifies_empty_and_format(  ):
+    assert _diagnostics("")["empty_reason"] == "writer_empty"
+    bad = _diagnostics("模型只写了一段没有主题标记的正文。")
+    assert bad["empty_reason"] == "format_invalid"
+    assert bad["output_chars"] > 0
+
+
+class _BoomWriter:
+    name = "boom"
+    last_meta: dict = {}
+
+    def stream_cards(self, ctx):
+        from engine.common.errors import EngineUnavailableError
+        raise EngineUnavailableError("llm", "注入：写卡阶段不可用")
+        yield  # pragma: no cover
+
+
+def test_early_diagnostics_records_stage_and_error():
+    ctx = {"charts": {}}
+    generator = answer_mod.stream_cards(_BoomWriter(), ctx, charts={})
+    while True:
+        try:
+            next(generator)
+        except StopIteration:
+            break
+    diag = ctx.get("card_diagnostics") or {}
+    assert diag.get("stage") == "cards"
+    assert diag.get("empty_reason") == "engine_unavailable"
+    assert diag.get("error_code")
+
+
+class TestCardDiagnostics:
+    def test_valid_text_has_candidate_and_parsed_counts(self):
+        text = _doc_text([_card("伤官格", _scenes(2))])
+        diag = _diagnostics(text)
+        assert diag["cards_written_candidates"] >= 1
+        assert diag["cards_parsed"] >= 1
+        assert diag["schema_version"] == 1
+
+
 def _events(text: str) -> list:
     """跑一遍 `stream_cards`，把事件全收下来（返回值不关心）。"""
     generator = answer_mod.stream_cards(_ChunkWriter(text), {"charts": {}}, charts={})

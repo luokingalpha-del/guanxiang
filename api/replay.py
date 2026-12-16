@@ -32,6 +32,7 @@ from typing import Iterator
 from engine.orchestrator import events as ev
 from engine.orchestrator.answer import stream_cards
 from engine.orchestrator.oneshot import FOCUS_LABEL
+from api.publication_replay import publication_text
 
 
 class _TextWriter:
@@ -68,16 +69,23 @@ def document_text(plan: dict | None) -> str:
     lines.append("<<<主题>>>")
     for card in doc.get("cards") or []:
         lines += [f"## {card.get('title') or ''}",
+                  f"体系：{card.get('script') or ''}",
+                  f"主命题：{card.get('main_claim') or ''}",
                   f"金句：{card.get('takeaway') or ''}",
+                  f"盘面：{card.get('basis_line') or ''}",
                   f"观察：{card.get('observe') or ''}", "场景："]
         lines += [f"- {scene}" for scene in card.get("scenes") or []]
         lines += [f"张力：{card.get('tension') or ''}",
                   f"尝试：{card.get('attempt') or ''}"]
         lines += [f"反思：{question}" for question in card.get("reflect") or []]
+        if card.get("tradition"):
+            lines.append(f"传统：{card.get('tradition')}")
         lines += [f"依据：{card.get('basis') or ''}"]
         ids = [str(item) for item in card.get("judgments") or [] if item]
         if ids:
             lines.append(f"判据：{'、'.join(ids)}")
+        elif card.get("judgment_note"):
+            lines.append(f"判据：{card.get('judgment_note')}")
     boundary = doc.get("boundary") or []
     if boundary:
         lines += ["", "<<<边界>>>"] + [f"- {item}" for item in boundary]
@@ -97,6 +105,7 @@ def replay_events(session) -> list[ev.Event]:
     返回空事件：空事件会让调用方以为"重放通过、零 finding"，那是假绿。
     """
     plan = session.plan or {}
+    snapshot = plan.get("judgment_snapshot") or {}
     if not (plan.get("cards_doc") or {}).get("cards"):
         raise ValueError("这个会话没有卡片文档：离线重放只覆盖主题卡路径（chart / gua）")
     text = document_text(plan)
@@ -106,7 +115,14 @@ def replay_events(session) -> list[ev.Event]:
                               # 重放要带上方向（方案 R）：逐卡判据里有"这张卡答的是不是
                               # 本方向的问题"，不带 focus 会得到与在线不同的 finding 集合。
                               "focus": plan.get("focus") or "overall",
-                              "focus_label": focus_label(plan)},
+                              "focus_label": focus_label(plan),
+                              # 旧存档没有 contract，按 legacy 验；新文档按生成时合同验。
+                              "contract": plan.get("contract") or "",
+                              "_judgment_snapshot": snapshot or None,
+                              **(({"judgment_by_id": snapshot.get("by_id") or {}})
+                                 if snapshot else {}),
+                              **(({"judgment_ids": plan["judgment_ids"]})
+                                 if "judgment_ids" in plan else {})},
                              charts=session.charts)
     while True:
         try:

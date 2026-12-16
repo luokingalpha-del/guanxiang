@@ -27,8 +27,28 @@ class _Flag:
         self.value = False
 
 
+def _early_card_diagnostics(ctx: dict, text: str, *, stage: str, error: Exception,
+                             chunks: int = 0) -> None:
+    candidates = len(re.findall(r"^\s*##\s+", text, flags=re.MULTILINE)) if text else 0
+    ctx["card_diagnostics"] = {
+        "schema_version": 1,
+        "stage": stage,
+        "output_chars": len(text),
+        "chunk_count": chunks,
+        "finish_reason": None,
+        "finish_known": False,
+        "error_code": getattr(error, "code", None) or type(error).__name__,
+        "cards_written_candidates": candidates,
+        "cards_parsed": 0,
+        "cards_selected": 0,
+        "cards_published": 0,
+        "cards_unpublished": 0,
+        "empty_reason": "engine_unavailable",
+    }
+
+
 def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
-                 tier=None) -> Iterator[ev.Event]:
+                 tier=None, scope=None, evaluation_queries=None) -> Iterator[ev.Event]:
     """主题卡路径：边收边切卡，一张卡写完就发出去。
 
     为什么不是"段切换时校验"（`stream_answer` 那套）：卡路径没有段，
@@ -48,6 +68,8 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
       标记尖括号写错（`form:marker_two_angle`），全部 advisory，不改内容、不降级。
     """
     charts = charts if charts is not None else (ctx.get("charts") or {})
+    contract = str(ctx.get("contract") or "")
+    allowed_judgments = None
     from engine.orchestrator.cards import (MARK_BOUNDARY, card_range, check_card, metrics,
                                           parse_cards)
     limit = card_range(charts)[1]
@@ -55,6 +77,7 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
     text = ""
     cursor = 0          # 已处理到 doc.cards 的第几张（可能被跳过）
     emitted = 0         # 已真正发给前端的张数（去重后）
+    unpublished_ids: set[int] = set()
     sent_insight = 0
     # 本方向（P1-11）：逐卡判据要用它查标题术语越界；整篇级那条也用同一份值。
     focus_key = ctx.get("focus") or (ctx.get("intent") or {}).get("domain")
@@ -64,9 +87,16 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
     # 流式阶段就按签名去重，否则前端会先收到 8 个 index、收尾只覆盖前 4 个。
     seen_signatures: set[tuple] = set()  # (标题, 解释)
     try:
+        chunk_count = 0
         for chunk in writer.stream_cards(ctx):
+            chunk_count += 1
             text += chunk
+            # 首次 chunk 前，build_payload 已把实际送达清单写进 ctx。
+            # 空列表是“本次没有送达证据”，不能折成 None 再回退整盘 index。
+            ids = ctx.get("judgment_ids")
+            allowed_judgments = set(ids) if ids is not None else None
             doc = parse_cards(text)
+            doc.contract = contract
             # 洞察先逐字冒出来：读者第一眼要的是"它说中了我"，不是等 40 秒
             if doc.insight and len(doc.insight) > sent_insight:
                 yield ev.delta(ev.SEG_VERDICT, doc.insight[sent_insight:])
@@ -80,24 +110,40 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
                 # （实测见过「尝试：空」），然后被最终版本覆盖——闪一下比晚一点更糟。
                 # **内容提示不挡**：张力只写一面、缺金句这类 advisory 是"写完但可以更好"，
                 # 拿它们当门槛的后果是整篇卡都留到最后一次性冒出来（实测过）。
-                if _incomplete(candidate):
+                if _incomplete(candidate, contract):
                     break
                 signature = _signature(candidate)
                 # 去重键用"标题 + 解释"：这两样是模型重复整组卡时逐字相同的部分；
                 # `_signature` 还含锚点/字段顺序，重复写两遍时可能因顺序微差而不等。
                 dedupe_key = ((candidate.title or "").strip(),
                               (candidate.observe or "").strip())
-                if dedupe_key not in seen_signatures:
-                    yield _card_event(candidate, emitted, charts, check_card, focus_key)
+                if dedupe_key in seen_signatures:
+                    cursor += 1
+                    continue
+                event = _card_event(candidate, cursor, charts, check_card, focus_key,
+                                    contract=contract,
+                                    allowed_judgment_ids=allowed_judgments,
+                                    delivered_judgments=ctx.get("judgment_by_id"),
+                                    scope=scope, evaluation_queries=evaluation_queries)
+                if event is None:
+                    unpublished_ids.add(cursor)
+                else:
+                    yield event
                     seen_signatures.add(dedupe_key)
-                    sent_signature[emitted] = signature
+                    sent_signature[cursor] = signature
                     emitted += 1
                 cursor += 1
     except EngineUnavailableError as exc:
+        _early_card_diagnostics(ctx, text, stage="cards", error=exc, chunks=chunk_count)
         yield ev.error(**describe(exc))
         return "", True, {}, {}
 
+    # 第一遍写卡结束立即冻结 meta：第二轮 insight 会重置 writer.last_meta。
+    cards_meta = dict(getattr(writer, "last_meta", {}) or {})
+    ids = ctx.get("judgment_ids")
+    allowed_judgments = set(ids) if ids is not None else None
     doc = parse_cards(text)
+    doc.contract = contract
     # 第二遍：洞察（P5-117，用户选两次生成）。第一遍只写卡片，这里把卡片标题回喂，
     # 让模型写一句不与任何卡重复的洞察；写手没有这个方法（回放/桩）就跳过。
     if not doc.insight and hasattr(writer, "insight"):
@@ -125,6 +171,7 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
                     if retry and not repeated_card_terms(retry, titles):
                         verdict = retry
         except EngineUnavailableError as exc:
+            _early_card_diagnostics(ctx, text, stage="insight", error=exc, chunks=chunk_count)
             yield ev.error(**describe(exc))
             return "", True, {}, {}
         if verdict:
@@ -145,11 +192,21 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
     # "字段还没到"的版本（模型先写标题再补内容），前端按 index 覆盖，
     # 所以重发既安全又能保证「页面看到的」与「自检量的」是同一份东西。
     for index, card in enumerate(doc.cards):
+        if index in unpublished_ids:
+            continue
         # 没发过的必须发（哪怕自检有 findings：卡片带标注比整张消失好）；
         # 发过且一字未改的不重发——事件数与卡数要能对上。
         if index in sent_signature and sent_signature[index] == _signature(card):
             continue
-        yield _card_event(card, index, charts, check_card, focus_key)
+        event = _card_event(card, index, charts, check_card, focus_key,
+                            contract=contract,
+                            allowed_judgment_ids=allowed_judgments,
+                            delivered_judgments=ctx.get("judgment_by_id"),
+                            scope=scope, evaluation_queries=evaluation_queries)
+        if event is None:
+            unpublished_ids.add(index)
+            continue
+        yield event
         sent_signature[index] = _signature(card)
     # 这里原来还有一个 `while sent_cards < len(doc.cards)` 的"补齐"循环。
     # 它是死代码：上面的 for 已经把每个 index 都处理过，但**不推进 sent_cards**，
@@ -168,6 +225,22 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
         line = f"取用有分歧：{divergence['divergence']}。两种取法都成立，取决于你更需要哪一种。"
         if not any("取用" in item for item in boundary):
             boundary.append(line)
+    unpublished = len(unpublished_ids)
+    if unpublished:
+        boundary.append(f"有 {unpublished} 条解读因缺少可核验的盘面依据，本次未展示。")
+        ctx["unpublished_cards"] = unpublished
+    # 统一发表文档：以原序号为稳定身份，封稿一次；后续报告/回放/反馈消费它。
+    from engine.orchestrator.publication_document import build_publication
+    findings_by_index = {
+        index: (check_card(card, charts, contract=contract,
+                           allowed_judgment_ids=allowed_judgments,
+                           delivered_judgments=ctx.get("judgment_by_id")))
+        for index, card in enumerate(doc.cards)
+    }
+    ctx["publication"] = build_publication(
+        doc.cards, findings_by_index, contract=contract,
+        delivered=ctx.get("judgment_by_id"), insight=doc.insight, boundary=boundary,
+        charts=charts, scope=scope, evaluation_queries=evaluation_queries)
     if boundary:
         yield ev.boundary(boundary)
 
@@ -179,6 +252,33 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
     facts["cards_written"] = len(doc.cards) + extra_cards
     # 发出去的张数：它与 `cards` 不等就说明有卡没能渲染到页面上（实测见过一次 5/4）
     facts["cards_emitted"] = len(sent_signature)
+    facts["cards_unpublished"] = unpublished
+    publication = ctx.get("publication") or {}
+    published_count = len(publication.get("cards") or [])
+    candidates = len(re.findall(r"^\s*##\s+", text, flags=re.MULTILINE)) if text else 0
+    if not text.strip():
+        empty_reason = "writer_empty"
+    elif not doc.cards:
+        empty_reason = "format_invalid"
+    elif not published_count:
+        empty_reason = "all_filtered"
+    else:
+        empty_reason = ""
+    ctx["card_diagnostics"] = {
+        "schema_version": 1,
+        "output_chars": len(text),
+        "chunk_count": chunk_count,
+        "finish_reason": cards_meta.get("finish_reason") or cards_meta.get("stop_reason"),
+        "finish_known": bool(cards_meta.get("finish_reason") or cards_meta.get("stop_reason")),
+        "cards_written_candidates": candidates,
+        # parsed = 裁切前（parse 后去重口径）；selected = 最终展示的裁切后张数。
+        "cards_parsed": len(doc.cards) + extra_cards,
+        "cards_selected": len(doc.cards),
+        "cap_dropped": extra_cards,
+        "cards_published": published_count,
+        "cards_unpublished": len(publication.get("unpublished") or []),
+        "empty_reason": empty_reason,
+    }
     # ── 整篇级自检（P5-40）────────────────────────────────────────────────
     # `cards.check_cards` 一直有整篇那一半（卡数 / 洞察 / 边界 / 计划对账 / 句式复用），
     # 但卡片路径只调了**逐卡**的 `check_card`，整篇那一半从来没被调用过：
@@ -187,7 +287,9 @@ def stream_cards(writer, ctx: dict, *, charts: dict | None = None,
     #
     # 只取整篇那一半（`per_card=False`）：逐卡结论已经由 `_card_event` 分别进了
     # `quality` / `style` / `blocked`，再报一遍会让「· 待核」翻倍。
-    doc_findings = _doc_level_findings(doc, charts, ctx.get("focus_label") or "", facts)
+    doc_findings = _doc_level_findings(doc, charts, ctx.get("focus_label") or "", facts,
+                                      contract=contract,
+                                      allowed_judgment_ids=allowed_judgments)
     # 方向越界（P1-3 收尾）：前面的 hint 只到写手指标；这里接上读者可见的出口，
     # 与其它整篇级判据同一条黄条（`SEG_FORM`）。命中的术语来自卡片标题。
     focus_finding = _focus_form_finding(doc, focus_key)
@@ -265,12 +367,14 @@ def _with_questions(doc, focus_key: str | None) -> dict:
 CARD_LIMIT = 5
 
 
-def _incomplete(card) -> bool:
+def _incomplete(card, contract: str = "") -> bool:
     """卡片是否还"没写完"：字段缺、没锚点、场景不够。
 
     只看结构，不看语气/内容提示——那些是写完之后的评价，不该挡住流式。
     """
     from engine.orchestrator.cards import REQUIRED_FIELDS, SCENE_MIN
+    if contract == "term_v1" and (not card.basis_line or not card.tradition or not card.main_claim):
+        return True
     if not card.anchors or len(card.scenes) < SCENE_MIN:
         return True
     return any(not getattr(card, {"观察": "observe", "场景": "scenes", "张力": "tension",
@@ -284,23 +388,38 @@ def _signature(card) -> tuple:
     页面上那张卡的依据行就是流式阶段那一版——而自检量的是最终版。两侧必须是同一份东西。
     """
     return (card.title, card.observe, tuple(card.scenes), card.tension,
-            card.attempt, tuple(card.reflect), tuple(card.anchors), card.basis)
+            card.attempt, tuple(card.reflect), card.tradition, card.basis_line,
+            card.main_claim, tuple(card.anchors), card.basis)
 
 
-def _resolve_judgments(ids, charts) -> list[dict]:
-    """判据 id → 可展示的原典条目。**不改引文**，只做查表。"""
+def _resolve_judgments(ids, charts, delivered: dict | None = None) -> list[dict]:
+    """判据 id → 可展示的原典条目。**不改引文**，只做查表。
+
+    有本次送达快照时只查快照：方向补充条目不在全盘 index 里，查全盘会显示 unknown。
+    """
+    if delivered is not None:
+        wanted = [str(item) for item in (ids or ()) if str(item) in delivered]
+        return [delivered[str(item)] for item in wanted]
     from engine.reading.judgment_cards import resolve
 
     return resolve(list(ids or ()), charts)
 
 
 def _card_event(card, index: int, charts: dict, check_card,
-                focus: str | None = None) -> ev.Event:
+                focus: str | None = None, contract: str = "",
+                allowed_judgment_ids: set[str] | None = None,
+                delivered_judgments: dict | None = None,
+                scope=None, evaluation_queries=None) -> ev.Event | None:
     """一张卡 + 它自己的自检结果。fatal 的卡也发，但把原因写进 `blocked`：
     少一张卡比"整篇没了"好，界面会把它标成待核。"""
     from engine.orchestrator.evidence import explain
 
-    findings = check_card(card, charts, focus) if focus else check_card(card, charts)
+    findings = (check_card(card, charts, focus, contract=contract,
+                           allowed_judgment_ids=allowed_judgment_ids,
+                           delivered_judgments=delivered_judgments) if focus
+                else check_card(card, charts, contract=contract,
+                                allowed_judgment_ids=allowed_judgment_ids,
+                                delivered_judgments=delivered_judgments))
     # 内部语言（P5-55）：一份解读只报一条，出口在整篇那一半
     # （`_doc_level_findings` → `SEG_FORM` 黄条）。逐卡再报一遍的话，
     # 3 张卡就是 3 条同样的「· 待核」——同一件事被数了三遍。
@@ -312,7 +431,22 @@ def _card_event(card, index: int, charts: dict, check_card,
     # 绝大多数原因是"金句长了三个字"，那会让整个标记失去意义。
     from engine.orchestrator.cards import is_trust_finding
 
-    data = card.to_dict()
+    from engine.orchestrator.publication import project_card
+
+    projected = project_card(card, findings, contract=contract,
+                             delivered=delivered_judgments or {}, charts=charts,
+                             scope=scope, evaluation_queries=evaluation_queries)
+    if projected["skip"]:
+        card.publication_status = "unpublished"
+        card.unsupported = True
+        card.published_anchors = []
+        card.published_judgments = []
+        return None
+    data = projected["data"]
+    card.publication_status = str(projected["status"])
+    card.unsupported = bool(data.get("unsupported"))
+    card.published_anchors = list(data.get("anchors") or [])
+    card.published_judgments = list(data.get("judgments") or [])
     # 方向问题（P5-128）：这张卡答的是哪一条必答问题。`cards.check_card` 里只用它
     # 判"对不上"，这里把 id 与问题原文带上——读者侧（自检折叠）与审计脚本都要能
     # 复算，不能只有一个布尔。
@@ -328,7 +462,7 @@ def _card_event(card, index: int, charts: dict, check_card,
     from engine.orchestrator.cards import FOREIGN_QUOTE_KIND, scrub_foreign_quotes
 
     scrubbed = 0
-    for key in ("takeaway", "observe", "tension", "attempt", "basis"):
+    for key in ("takeaway", "observe", "tension", "attempt", "tradition", "basis"):
         if isinstance(data.get(key), str):
             data[key], hits = scrub_foreign_quotes(data[key])
             scrubbed += hits
@@ -380,10 +514,10 @@ def _card_event(card, index: int, charts: dict, check_card,
 
     return ev.card({**data,
                     # 溯源层：锚点翻成人话，相位补容许度（只有完整盘面里有）
-                    "evidence": explain(card.anchors, charts),
-                    # 判据 id 解析成"原文 + 出处"，界面可以直接展示；
-                    # 查不到的 id 原样返回（`verdict: unknown`），不静默吞掉。
-                    "judgments": _resolve_judgments(card.judgments, charts),
+                    "evidence": explain(data.get("anchors") or [], charts),
+                    # 只解析投影后的判据；推读投影的 judgments 是空数组，不能再从原卡补。
+                    "judgments": _resolve_judgments(data.get("judgments") or [], charts,
+                                                     delivered_judgments),
                     "quality": [{"kind": f["kind"], "reason": f["reason"]}
                                 for f in findings
                                 if f["severity"] != "fatal" and is_trust_finding(f)],
@@ -420,6 +554,8 @@ def _card_body(doc) -> str:
         lines += ["", f"## {card.title or '主题'}", ""]
         if card.takeaway:
             lines.append(f"金句：{card.takeaway}")
+        if card.tradition and card.basis_line:
+            lines.append(f"盘面：{card.basis_line}")
         if card.observe:
             lines.append(f"观察：{card.observe}")
         lines += [f"- 场景：{scene}" for scene in card.scenes if str(scene).strip()]
@@ -429,6 +565,8 @@ def _card_body(doc) -> str:
             lines.append(f"尝试：{card.attempt}")
         lines += [f"- 反思：{question}" for question in card.reflect
                   if str(question).strip()]
+        if card.tradition:
+            lines.append(f"传统：{card.tradition}")
     boundary = [item for item in (doc.boundary or []) if str(item).strip()]
     if boundary:
         lines.append("")
@@ -511,7 +649,8 @@ def _focus_form_finding(doc, focus_key: str | None) -> dict | None:
 
 
 def _doc_level_findings(doc, charts: dict, focus_label: str,
-                        facts: dict | None = None) -> list[dict]:
+                        facts: dict | None = None, contract: str = "",
+                        allowed_judgment_ids: set[str] | None = None) -> list[dict]:
     """整篇级自检：`cards.check_cards` 里**不属于任何单张卡**的那一半。
 
     取数只做一件事：`per_card=False`（不重复报逐卡结论，那部分自有出口）。
@@ -556,7 +695,9 @@ def _doc_level_findings(doc, charts: dict, focus_label: str,
     from engine.orchestrator.cards import (check_cards, judgment_coverage_finding,
                                             quote_coverage_finding)
 
-    findings = check_cards(doc, charts, focus_label=focus_label, per_card=False)
+    findings = check_cards(doc, charts, focus_label=focus_label, per_card=False,
+                           contract=contract,
+                           allowed_judgment_ids=allowed_judgment_ids)
     # 引文质量的四个计数（P5-66）：此前只活在 `done.plan` 里，view 没字段、前端没位置
     # （`docs/69` §2 的断点）。它们量的正是这几批投入最大的方向，读者却一个字看不到。
     # 收成**整份一条**进自检块——与 `quality:internal_language` 同一个形态，

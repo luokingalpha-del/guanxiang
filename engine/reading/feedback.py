@@ -22,6 +22,8 @@
 
 from __future__ import annotations
 
+from engine.orchestrator.publication_document import published_cards_from_plan
+
 # 与前端 `FOCUS_OPTIONS`、后端 `ReadingIn.focus` 同一套取值
 #
 # `academic`（学业）= 升学/考试/求学/专业选择，与 `study`（成长）是两个方向，
@@ -105,6 +107,11 @@ def summarise(history: list[dict]) -> dict:
 CARD_VERDICT_LABEL = {"fit": "符合我", "off": "不太像", "think": "想深入"}
 
 
+def _published_cards(session: dict) -> dict[int, dict]:
+    """Only frozen published cards; legacy fallback only when no publication."""
+    return published_cards_from_plan(session.get("plan"))
+
+
 def _card_titles(history: list[dict], verdicts: tuple[str, ...], limit: int = 5) -> list[str]:
     """从历史里捞"被标记为 off / think 的卡片标题"，去重、保序、限量。
 
@@ -112,14 +119,12 @@ def _card_titles(history: list[dict], verdicts: tuple[str, ...], limit: int = 5)
     """
     titles: list[str] = []
     for session in history or []:
-        cards = ((session.get("plan") or {}).get("cards_doc") or {}).get("cards") or []
+        cards = _published_cards(session)
         for raw_index, mark in (session.get("card_feedback") or {}).items():
             if (mark or {}).get("verdict") not in verdicts:
                 continue
-            index = int(raw_index)
-            if not 0 <= index < len(cards):
-                continue
-            title = (cards[index].get("title") or "").strip()
+            card = cards.get(int(raw_index))
+            title = (card.get("title") or "").strip() if card else ""
             if title and title not in titles:
                 titles.append(title)
     return titles[:limit]
@@ -161,8 +166,7 @@ def carryover(history: list[dict], order: tuple[str, ...] = FOCUS_ORDER) -> dict
     # 但"我上次说过哪张不像"必须能回显，否则用户点了也不知道有没有生效。
     last_cards: list[dict] = []
     if last:
-        for index, card in enumerate(
-                ((last.get("plan") or {}).get("cards_doc") or {}).get("cards") or []):
+        for index, card in _published_cards(last).items():
             mark = (last.get("card_feedback") or {}).get(index) or {}
             last_cards.append({"index": index, "title": card.get("title") or "",
                                "observe": card.get("observe") or "",

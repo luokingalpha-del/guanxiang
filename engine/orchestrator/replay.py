@@ -173,6 +173,9 @@ class ScriptedEngines:
                              "cards": [{"name": "星星", "reversed": False}]}}
         raise AssertionError(f"未预期的模块：{kind}")
 
+    def build_with_scope(self, kind: str, slots, *, scope, options: dict | None = None):
+        return self.build(kind, slots, options=options), None
+
     def draw(self, question: str, spread: str) -> dict:
         self.calls["tarot"] = self.calls.get("tarot", 0) + 1
         if "tarot" in self.fail:
@@ -244,6 +247,12 @@ class RealEngines:
             body = self.payload(slots)
             return build_astro_chart({**body, "birthplace": place})
         raise AssertionError(f"不可直接构建：{kind}")
+
+    def build_with_scope(self, kind: str, slots, *, scope, options: dict | None = None):
+        if kind == "bazi" and scope is not None:
+            from engine.bazi.engine import build_bazi_chart
+            return build_bazi_chart(self.payload(slots), scope=scope)
+        return self.build(kind, slots, options=options), None
 
     def draw(self, question: str, spread: str, seed: int | None = None,
              time_factor: str | None = None) -> dict:

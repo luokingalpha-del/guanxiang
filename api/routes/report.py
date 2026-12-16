@@ -36,6 +36,8 @@ def report(session_id: str, format: str = Query(default="md", pattern="^(md|json
         suggestions=(session.plan or {}).get("suggestion_items"),
         # 主题卡文档：报告多一节「主题卡」，行动层由卡上的「尝试」派生（docs/46）
         cards=(session.plan or {}).get("cards_doc"),
+        publication=(session.plan or {}).get("publication"),
+        contract=str((session.plan or {}).get("contract") or ""),
     )
     if format == "json":
         return {**payload, "markdown": render_markdown(payload),

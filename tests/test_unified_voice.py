@@ -54,8 +54,8 @@ class TestCommonThreeRules:
         assert "不出现「你」" in text, "第一条：全入口说明书写法"
         assert all(word in text for word in ("不编造对白", "次数", "内心")), \
             "第二条：不编对白 / 具体次数 / 内心活动"
-        assert all(word in text for word in ("括号白话", "意思是", "常见情形")), \
-            "第三条：术语逐词跟白话，不写提示语"
+        assert all(word in text for word in ("核心处解释一次", "不再逐词套括号", "意思是", "常见情形")), \
+            "第三条：术语只在核心处解释一次，不写提示语"
 
 
 class TestChatSystemVoice:

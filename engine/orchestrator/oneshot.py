@@ -97,7 +97,8 @@ def question_text(req: ReadingRequest) -> str:
     return _focus_text(req)
 
 
-def _charts_of(req: ReadingRequest, engines, today: _dt.date | None = None) -> dict:
+def _charts_of(req: ReadingRequest, engines, today: _dt.date | None = None,
+               scope=None, queries_out: dict | None = None) -> dict:
     """按 mode 取盘。这里不猜、不补：缺什么就抛错，由 API 层转成 422。
 
     紫微在这一步补流年：引擎早就算得出来（`engine/ziwei/liunian.py`），
@@ -109,7 +110,15 @@ def _charts_of(req: ReadingRequest, engines, today: _dt.date | None = None) -> d
     slots = Slots(**{k: v for k, v in req.slots.items()
                      if k in ("birth_date", "hour", "minute", "time_precision",
                               "gender", "birthplace", "calendar_type")})
-    charts = {kind: engines.build(kind, slots) for kind in CHART_KINDS}
+    charts = {}
+    for kind in CHART_KINDS:
+        if scope is not None and hasattr(engines, "build_with_scope"):
+            chart, query = engines.build_with_scope(kind, slots, scope=scope)
+            charts[kind] = chart
+            if query is not None and queries_out is not None:
+                queries_out[kind] = query
+        else:
+            charts[kind] = engines.build(kind, slots)
     charts["ziwei"] = attach_liunian(charts["ziwei"], today or _dt.date.today())
     return charts
 
@@ -158,7 +167,7 @@ def _description(req: ReadingRequest, charts: dict, today: _dt.date) -> dict:
 
 def reading(req: ReadingRequest, *, writer, engines,
             today: _dt.date | None = None,
-            charts_out: dict | None = None) -> Iterator[ev.Event]:
+            charts_out: dict | None = None, scope=None) -> Iterator[ev.Event]:
     """流式产出事件。
 
     `charts_out` 是**出参**：把算好的盘交给调用方（API 层要落库、导出报告要完整数据），
@@ -179,10 +188,14 @@ def reading(req: ReadingRequest, *, writer, engines,
         return
 
     yield ev.state(ev.S3, label=STEP_LABEL[req.mode])
-    charts = _charts_of(req, engines, today)
+    evaluation_queries: dict = {}
+    charts = _charts_of(req, engines, today, scope=scope,
+                        queries_out=evaluation_queries)
     if req.systems:
         wanted = set(req.systems)
         charts = {kind: chart for kind, chart in charts.items() if kind in wanted}
+        evaluation_queries = {kind: query for kind, query in evaluation_queries.items()
+                              if kind in wanted}
     if req.mode == "tarot":
         charts = {"tarot": engines.draw(req.question or FOCUS_LABEL.get(req.focus, ""),
                                         req.spread)}
@@ -218,14 +231,25 @@ def reading(req: ReadingRequest, *, writer, engines,
 
     yield ev.state(ev.S4)
     ctx = _description(req, charts, today)
+    # 术语型合同只给八字/紫微；星盘/合盘/星座/塔罗仍走旧合同。
+    contract = ("term_v1" if req.mode == "chart" and charts
+                and set(charts) <= {"bazi", "ziwei"} else "legacy")
+    ctx["contract"] = contract
     # 三盘合参与卦象走主题卡（docs/46、docs/50）：解释/行动/边界分五层，不再写一篇通稿。
     # 星座与塔罗凑不出 3 张有生活场景的卡，硬凑就是编，仍走三段。
     if req.mode in ("chart", "gua"):
         joined, degraded, facts, cards_doc = yield from stream_cards(
-            writer, ctx, charts=charts, tier=tier)
+            writer, ctx, charts=charts, tier=tier, scope=scope,
+            evaluation_queries=evaluation_queries)
         yield ev.done(message_id=f"r_{today.isoformat()}", degraded=degraded,
                       writer=getattr(writer, "name", "unknown"),
                       plan={"mode": req.mode, "focus": req.focus, "tier": tier.name,
+                            "contract": contract,
+                            "judgment_ids": ctx.get("judgment_ids") or [],
+                            "judgment_snapshot": ctx.get("_judgment_snapshot"),
+                            "publication": ctx.get("publication"),
+                            "card_diagnostics": ctx.get("card_diagnostics") or {},
+                            "unpublished_cards": ctx.get("unpublished_cards") or 0,
                             "charts": sorted(charts), "suggestion_items": [],
                             # 指标给界面与脚本看；文档给报告与导出用
                             "cards": facts, "cards_doc": cards_doc})
