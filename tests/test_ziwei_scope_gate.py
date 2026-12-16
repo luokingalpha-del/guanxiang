@@ -392,6 +392,11 @@ def test_http_ziwei_single_eval_and_no_scope_leak(monkeypatch,
 
 
 def test_production_ziwei_has_no_premature_source():
-    assert all(entry.get("system") != "ziwei"
-               for entry in lc.REVIEWED.values())
-    assert all(not rule_id.startswith("zw.") for rule_id in lc.LIMITED_CLAIMS)
+    approved = {"zw.tianfu.caibo", "zw.tianji.caibo",
+                "zw.tianxiang.guanlu", "zw.lianzhen.guanlu"}
+    reviewed_ziwei = {rule_id for rule_id, entry in lc.REVIEWED.items()
+                      if entry.get("system") == "ziwei"}
+    limited_ziwei = {rule_id for rule_id in lc.LIMITED_CLAIMS
+                     if rule_id.startswith("zw.")}
+    assert reviewed_ziwei == approved
+    assert limited_ziwei == approved
