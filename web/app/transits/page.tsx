@@ -386,7 +386,7 @@ export default function TransitsPage() {
 
             {aspects.length === 0 ? (
               <p className="mt-4 text-note leading-[1.9] text-muted">
-                这个时刻没有任何行运相位落进容许度。空表就是空表——不补"弱相位"来凑数。
+                这个时刻没有任何行运相位落进容许度。空表就是空表——不补&quot;弱相位&quot;来凑数。
               </p>
             ) : (
               <table className="p5-book-table mt-2">
@@ -530,7 +530,7 @@ export default function TransitsPage() {
       <footer className="mt-16 border-t rule pt-6">
         <p className="text-note leading-[1.95] text-muted">
           这一页只承接位置层。行运的<span className="text-muted">事件层</span>
-          （"这段时间会发生什么"）在能力账本里是明确不做：
+          （&quot;这段时间会发生什么&quot;）在能力账本里是明确不做：
           行运与事件之间没有可核对的映射，写出来就是把解读伪装成推算。
         </p>
       </footer>

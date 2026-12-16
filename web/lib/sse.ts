@@ -9,7 +9,7 @@
  */
 import { clientId } from "@/lib/client";
 
-export type SseEvent = { type: string; data: any };
+export type SseEvent = { type: string; data: unknown };
 
 export type ErrorPayload = {
   code: string;

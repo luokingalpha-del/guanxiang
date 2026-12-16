@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { PageFooter, PageFrame, PageHeader } from "@/components/PageFrame";
 
@@ -34,7 +35,7 @@ export function BookPage({ title, route, tools, print = false, children }: {
           )}
         </PageHeader>
         <main className="page-shell p5-book-main page-settle page-settle--doc">{children}</main>
-        <PageFooter><a href="/" className="p5-book-home text-note">回到入口</a></PageFooter>
+        <PageFooter><Link href="/" className="p5-book-home text-note">回到入口</Link></PageFooter>
       </PageFrame>
     </div>
   );

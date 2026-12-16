@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import PaperWatermark, { PaperEdgeMark } from "@/components/PaperWatermark";
 
@@ -46,7 +47,7 @@ export function Seal({ children, outline = false, decorative = false }: {
 export function PageHeader({ children }: { children?: ReactNode }) {
   return (
     <header className="page-shell page-masthead">
-      <a href="/" aria-label="观象首页"><Seal>观</Seal></a>
+      <Link href="/" aria-label="观象首页"><Seal>观</Seal></Link>
       {children}
     </header>
   );

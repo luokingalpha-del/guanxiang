@@ -179,7 +179,7 @@ export default function ReadingView({
       setSessionId(sessionRef.current);
     },
     onEvent: (event) => {
-      const data = event.data ?? {};
+      const raw = event.data ?? {}; const data = asReadingEventData(raw);
       switch (event.type) {
         case "state":
           setState(data.label ?? "");
@@ -190,7 +190,7 @@ export default function ReadingView({
         case "chart":
           // 按 kind 覆盖而不是追加：换方向重看时盘面相同，追加会造成重复 key 与闪一下
           setCharts((prev) => {
-            const incoming = data as ReadingChart;
+            const incoming = raw as ReadingChart;
             const index = prev.findIndex((item) => item.kind === incoming.kind);
             if (index < 0) return [...prev, incoming];
             const next = [...prev];
@@ -233,15 +233,15 @@ export default function ReadingView({
               : item));
           break;
         case "suggest":
-          setItems(Array.isArray(data) ? data : (data.items ?? []));
+          setItems(Array.isArray(data) ? (raw as Suggestion[]) : ((data.items ?? []) as Suggestion[]));
           break;
         case "subject":
-          setSubject(data as SubjectCardData | GuaSubject);
+          setSubject(raw as SubjectCardData | GuaSubject);
           break;
         case "card":
           // 按 index 覆盖：换方向重看时同一张卡会重发，追加会重复
           setCards((prev) => {
-            const incoming = data as ReadingCard;
+            const incoming = raw as ReadingCard;
             const index = prev.findIndex((item) => item.index === incoming.index);
             if (index < 0) return [...prev, incoming];
             const next = [...prev];
@@ -259,7 +259,7 @@ export default function ReadingView({
           break;
         case "done": {
           setDegraded(!!data.degraded);
-          const available = (data as { plan?: { available?: boolean } }).plan?.available !== false;
+          const available = data.plan?.available !== false;
           setUnavailable(!available);
           setState(available ? (input.mode === "gua" ? "已成卦" : "已成盘") : "无可用解读");
           setFinished(true);
@@ -270,7 +270,7 @@ export default function ReadingView({
         }
         case "error":
           // 流里的错误已经是契约形状（code/field/retryable/message/hint）
-          setErrors((prev) => [...prev, data as ErrorPayload]);
+          setErrors((prev) => [...prev, raw as ErrorPayload]);
           setState("失败了");
           setFinished(true);
           setPhase("failed");
@@ -729,5 +729,20 @@ function compactDraw(chart: ReadingChart): string {
   return `${spread} · seed ${chart.payload?.seed}${time}`;
 }
 
+type ReadingEventData = {
+  label: string;
+  seg: string;
+  text: string;
+  why?: string;
+  status?: string;
+  kind?: string;
+  degraded?: boolean;
+  items?: unknown;
+  detail?: unknown;
+  plan?: { available?: boolean };
+};
 
-
+/** SSE data is unknown at the transport layer; assert the stream payload contract once. */
+function asReadingEventData(value: unknown): ReadingEventData {
+  return (value ?? {}) as ReadingEventData;
+}

@@ -14,7 +14,7 @@ import type { ReadingChart, SubjectCard } from "@/lib/reading";
  * 原始数据是**引擎的原始输出**（点开才请求 `/api/chart`），不是模型复述：
  * 用户要核的是"盘是不是这么排的"，看模型的转述没有意义。
  */
-export default function RawFolds({ charts, subject, slots }: {
+export default function RawFolds({ charts, slots }: {
   charts: ReadingChart[]; subject: SubjectCard | null;
   /** 原始数据的入参：直接用这次解读的 slots，不从确认卡里拼——
    *  拼出来的那份缺 gender 之类字段，接口会 422 */

@@ -170,7 +170,7 @@ function Relations({ items }: { items: BaziRelation[] }) {
   if (!items || items.length === 0) {
     return (
       <p className="text-note text-muted">
-        四柱之间没有合冲刑害——这本身是结构信息，不是"没算"。
+        四柱之间没有合冲刑害——这本身是结构信息，不是&quot;没算&quot;。
       </p>
     );
   }

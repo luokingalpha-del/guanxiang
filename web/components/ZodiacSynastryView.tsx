@@ -41,7 +41,7 @@ export default function ZodiacSynastryView({ result, onReset }: {
           用户带着"给我个结论"的预期进来，晚一步解释就已经被误读了 */}
       <section className="border-l-[3px] border-[#8f241c] bg-[#8f241c]/[0.03] px-5 py-4">
         <p className="text-[13px] leading-[2] tracking-[0.04em] text-ink/75">
-          这里<span className="text-[#8f241c]">没有匹配度</span>，也没有"合不合"的结论。
+          这里<span className="text-[#8f241c]">没有匹配度</span>，也没有&quot;合不合&quot;的结论。
         </p>
         <p className="mt-2 text-[11.5px] leading-[1.95] text-ink/50">
           {result.score_absent_reason}

@@ -53,7 +53,8 @@ export default function SynastryReading({ a, b, labels }: {
     void streamChat(READING_URL, { a, b, labels, focus: "overall" }, {
       signal: controller.signal,
       onEvent: (event) => {
-        const data = event.data ?? {};
+        const raw = event.data ?? {};
+        const data = asSynastryEventData(raw);
         switch (event.type) {
           case "delta":
             setSegments((prev) => {
@@ -80,7 +81,7 @@ export default function SynastryReading({ a, b, labels }: {
             setRunning(false);
             break;
           case "error":
-            setError(data as ErrorPayload);
+            setError(raw as ErrorPayload);
             setRunning(false);
             break;
           default:
@@ -161,4 +162,16 @@ export default function SynastryReading({ a, b, labels }: {
       )}
     </section>
   );
+}
+
+type SynastryEventData = {
+  seg: string;
+  text: string;
+  why?: string;
+  status?: string;
+  degraded?: boolean;
+};
+
+function asSynastryEventData(value: unknown): SynastryEventData {
+  return (value ?? {}) as SynastryEventData;
 }
