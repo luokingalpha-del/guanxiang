@@ -14,7 +14,7 @@
 
 > **`pyswisseph` 的版本约束是硬事实**：PyPI 上最新版仍是 2.10.3.2（2023-06-04），
 > 全部制品只有 cp36–cp311，没有 cp312/cp313/abi3。因此本项目运行时固定为 **Python 3.11**，
-> 生产镜像用 `python:3.11-slim`。详见 `docs/05-西方本命盘.md` §1。
+> 生产镜像用 `python:3.11-slim`。详见 `docs/archive/05-西方本命盘.md` §1。
 >
 > 星历说明：未安装 `.se1` 星历文件时，swisseph 会静默退回内置 **Moshier** 解析星历。
 > `ruleset.ephemeris` 与 `warnings` 会如实上报实际使用的是哪一种，不允许含糊。
@@ -37,7 +37,7 @@
 > 闭环方式：换官方 registry 跑 `npm audit`，或查 nextjs.org 的 CVE 页面。
 
 > **不引入 `react-iztro`（MIT）**：它会在浏览器里自己重算紫微盘，与"单一真源"冲突。
-> 只借鉴其设计语言（4×4 宫格/中宫/四化配色），组件自绘，见 `docs/10` §11.1。
+> 只借鉴其设计语言（4×4 宫格/中宫/四化配色），组件自绘，见 `docs/archive/10-技术方案-问答版.md` §11.1。
 
 ## 测试依赖
 
@@ -100,7 +100,7 @@
 `ChesterRa/mingpan`（Apache-2.0）、`jinchenma94/bazi-skill`（MIT）、
 `katelouie/arcanite`（MIT）、`Ivapol2005/tarotAI`（Apache-2.0）。
 复核命令：`python _tools/survey_licences.py`（逐个取 LICENSE 原文，不看 GitHub 的 SPDX 判断）。
-完整审查见 `docs/19-参考项目审查意见.md`。
+完整审查见 `docs/archive/19-参考项目审查意见.md`。
 
 ## 随仓库分发的数据
 
@@ -119,7 +119,7 @@
 
 > **为什么有两份地理数据**：`cities.json`（GeoNames）负责别名检索（拼音/罗马字/旧名），
 > `regions.json`（AreaCity）负责官方三级名称与坐标。二者答的不是同一个问题，
-> 合并会两头失真（见 `docs/38-选到县.md` §2）。
+> 合并会两头失真（见 `docs/archive/38-选到县.md` §2）。
 
 > **CC BY 4.0 要求署名**：任何对外发布（报告页、文档、宣传）如需展示城市数据来源，须写明「城市坐标数据来自 GeoNames（CC BY 4.0）」。
 > 只收录 `country_code ∈ {CN, HK, MO, TW}` 的居民点，**全是 UTC+8 且无夏令时**，因此时区偏移可以钉死为 +480。
@@ -141,7 +141,7 @@
 | `iztro`（SylarLong/iztro） | 2.6.5 | MIT | 紫微斗数 **金样本生成器**（Node 侧） | 用作对齐校验的 oracle；Python 运行时只依赖其产出的 JSON fixture，不依赖该包本身 |
 
 > 金样本与定位表已固化为 `tests/fixtures/*.json`；生成脚本在 `_tools/iztro-oracle/`（**2026-07-20 起已入版本库**——
-> 之前整目录被 `.gitignore` 忽略，导致"可复现对齐"实际无法复现，见 `docs/14-iztro对照与借鉴.md` §5）。
+> 之前整目录被 `.gitignore` 忽略，导致"可复现对齐"实际无法复现，见 `docs/archive/14-iztro对照与借鉴.md` §5）。
 > 若未来要重新生成，需 `npm i iztro@2.6.5`，且仅在测试环境运行。
 > 亮度表的抽取脚本 `_tools/gen_brightness_table.mjs` 亦已入版本库。
 
@@ -155,7 +155,7 @@
 
 ## 本仓库自身许可证
 
-**AGPL-3.0**（见 `LICENSE`）。该选择由项目负责人裁定，用于换取使用 Swiss Ephemeris（AGPL-3.0）实现西方占星的能力；代价与隔离方案见 `docs/02-技术选型与评审.md` §3。
+**AGPL-3.0**（见 `LICENSE`）。该选择由项目负责人裁定，用于换取使用 Swiss Ephemeris（AGPL-3.0）实现西方占星的能力；代价与隔离方案见 `docs/archive/02-技术选型与评审.md` §3。
 
 ## 待办（上线前必须闭环）
 
