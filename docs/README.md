@@ -24,12 +24,19 @@
 
 ## 3. 展示素材
 
+> 当前展示素材包含 1 张主视觉头图（JPG，1344×756）+ 1 张 6 格视觉墙（2× WebP，2400×1450）+ 9 张 2× 界面截图（WebP，合成演示数据，不含真实用户信息）。图片说明见 [项目 README](../README.md)。
+
 - [`hero-banner.jpg`](assets/hero-banner.jpg)
-- [`ui-home.png`](assets/ui-home.png)
-- [`ui-reading.png`](assets/ui-reading.png)
-- [`ui-report.png`](assets/ui-report.png)
-- [`ui-capability.png`](assets/ui-capability.png)
-- [`ui-knowledge.png`](assets/ui-knowledge.png)
+- [`showcase-wall.webp`](assets/showcase-wall.webp)
+- [`ui-home.webp`](assets/ui-home.webp)
+- [`ui-reading.webp`](assets/ui-reading.webp)
+- [`ui-report.webp`](assets/ui-report.webp)
+- [`ui-ziwei.webp`](assets/ui-ziwei.webp)
+- [`ui-tarot.webp`](assets/ui-tarot.webp)
+- [`ui-gua.webp`](assets/ui-gua.webp)
+- [`ui-transits.webp`](assets/ui-transits.webp)
+- [`ui-capability.webp`](assets/ui-capability.webp)
+- [`ui-knowledge.webp`](assets/ui-knowledge.webp)
 
 ## 4. 历史归档
 
